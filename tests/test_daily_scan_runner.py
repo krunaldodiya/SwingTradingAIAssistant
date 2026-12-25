@@ -115,12 +115,19 @@ def _page(path: Path, candidates: list[str]) -> None:
 
 
 def _stub_doppler(path: Path, log: Path, page: Path) -> None:
-    """Record calls and replay the page for the scan stage only."""
+    """Record calls, replay the scan page and run Rotation-4 review stubs."""
     path.write_text(
         "#!/usr/bin/env bash\n"
         'printf "%s\\n" "$*" >> "$STUB_LOG"\n'
         'case "$*" in\n'
         '  *" scan "*) cat "$STUB_SOURCE" ;;\n'
+        '  *"rotation4_readiness review"*)\n'
+        '    while [ "$#" -gt 0 ]; do\n'
+        '      if [ "$1" = "--" ]; then shift; exec "$@"; fi\n'
+        "      shift\n"
+        "    done\n"
+        "    exit 91\n"
+        "    ;;\n"
         "  *) echo '{}' ;;\n"
         "esac\n"
     )
@@ -198,6 +205,7 @@ def _run_full(
     source: Path,
     *,
     capture: dict[str, str] | None = None,
+    extra: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     ledger = root / "ledger"
     (ledger / "entries" / "2026").mkdir(parents=True, exist_ok=True)
@@ -215,6 +223,8 @@ def _run_full(
         "SWING_LEDGER_ROOT": str(ledger),
         "SWING_RCLONE_BIN": "/bin/true",
     }
+    env.update(extra or {})
+    env.setdefault("LEDGER_CALL_LOG", str(root / "ledger-calls.log"))
     return subprocess.run(  # noqa: S603 - trusted repository test script
         [str(script)], env=env, capture_output=True, text=True, check=False
     )
@@ -927,6 +937,7 @@ def _preflight_fixture(
     _schedule(tmp_path, closed=None)
     log = tmp_path / "log"
     log.mkdir(exist_ok=True)
+    log.chmod(0o700)
     source = tmp_path / "scan-source.json"
     _page(source, [] if candidates is None else candidates)
     doppler = tmp_path / "doppler"
@@ -1434,23 +1445,112 @@ def test_nse_scan_stops_before_capture_if_same_session_universe_fails(
     )
 
 
-@pytest.mark.parametrize("mode", ["1", "watchlist"])
-def test_isolated_daily_report_consumes_one_capture(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str
-) -> None:
+def _rotation4_stub_repo(tmp_path: Path) -> Path:
     repo, _ = _ledger_stub_repo(tmp_path)
-    script = repo / "scripts/daily_after_close_scan.sh"
+    research = repo / "research" / "rotation_challenger"
+    research.mkdir(parents=True, exist_ok=True)
+    (repo / "scripts" / "seal_rotation4_ranking.py").write_text(
+        "#!/usr/bin/env python3\n"
+        "import json, os, sys\n"
+        "log = os.environ.get('ROTATION4_CALL_LOG')\n"
+        "if log:\n"
+        "    with open(log, 'a') as handle:\n"
+        "        handle.write('seal ' + ' '.join(sys.argv[1:]) + '\\n')\n"
+        "if int(os.environ.get('SEAL_EXIT', '0')):\n"
+        "    print(json.dumps({'status': 'REJECTED', 'error': 'RANKING_SEAL_FAILED'}))\n"
+        "    raise SystemExit(int(os.environ['SEAL_EXIT']))\n"
+        "session = sys.argv[sys.argv.index('--session') + 1]\n"
+        "print(json.dumps({\n"
+        "    'status': 'RANKING_SEALED', 'session': session,\n"
+        "    'watchlist_digest': 'a' * 64, 'watchlist_receipt_digest': 'c' * 64,\n"
+        "}, sort_keys=True))\n"
+    )
+    (research / "rotation4_readiness.py").write_text(
+        "import json, os, sys\n"
+        "log = os.environ.get('ROTATION4_CALL_LOG')\n"
+        "if log:\n"
+        "    with open(log, 'a') as handle:\n"
+        "        handle.write('review ' + ' '.join(sys.argv[1:]) + '\\n')\n"
+        "if int(os.environ.get('REVIEW_EXIT', '0')):\n"
+        "    print(json.dumps({'status': 'BLOCKED', 'error': os.environ.get(\n"
+        "        'REVIEW_ERROR', 'OWNER_ATTESTATION_UNSAFE')}))\n"
+        "    raise SystemExit(int(os.environ['REVIEW_EXIT']))\n"
+        "print(json.dumps({\n"
+        "    'status': 'OWNER_ATTESTED_REVIEW', 'review_id': 'd' * 16,\n"
+        "    'blockers': [], 'recheck_performed': True,\n"
+        "    'ranking_session': '2026-10-23', 'market_state': 'AFTER_CLOSE',\n"
+        "    'ledger_loaded': True, 'record_status': None,\n"
+        "    'json': '/private/cache/rotation4_review.json',\n"
+        "    'text': '/private/cache/rotation4_review.txt',\n"
+        "}, sort_keys=True))\n"
+    )
+    (repo / "scripts" / "check_rotation4_daily_review.py").write_text(
+        "#!/usr/bin/env python3\n"
+        "import json, os, sys\n"
+        "log = os.environ.get('ROTATION4_CALL_LOG')\n"
+        "if log:\n"
+        "    with open(log, 'a') as handle:\n"
+        "        handle.write('check ' + ' '.join(sys.argv[1:]) + '\\n')\n"
+        "code = int(os.environ.get('CHECK_EXIT', '0'))\n"
+        "if code:\n"
+        "    print(json.dumps({'status': 'REJECTED', 'error': 'TEST_CHECK_REJECTED'}))\n"
+        "    raise SystemExit(code)\n"
+        "print(json.dumps({\n"
+        "    'status': 'VERIFIED', 'review_id': 'd' * 16,\n"
+        "    'assessment_status': 'OWNER_ATTESTED_REVIEW',\n"
+        "    'ranking_session': '2026-10-23', 'market_state': 'AFTER_CLOSE',\n"
+        "}, sort_keys=True))\n"
+    )
+    (repo / "scripts" / "refresh_current_nifty200.py").write_text("print('ok')\n")
+    fixture = repo / "src" / "swing_trading_ai_assistant" / "historical_evaluation"
+    fixture.mkdir(parents=True, exist_ok=True)
+    (fixture.parent / "__init__.py").touch()
+    (fixture / "fresh_universe.py").write_text(
+        "def read_nifty500(*args, **kwargs):\n"
+        " return None, dict(same_session_record_sha256='ok', "
+        "nifty500_source_sha256='a'*64), None\n"
+    )
+    return repo
+
+
+def _nifty500_review_fixture(
+    tmp_path: Path,
+) -> tuple[Path, Path, Path, Path, Path, Path, dict[str, str]]:
+    repo = _rotation4_stub_repo(tmp_path)
     _, log, source, doppler, calls, root = _preflight_fixture(tmp_path)
-    monkeypatch.setenv("LEDGER_CALL_LOG", str(tmp_path / "ledger.log"))
-    monkeypatch.setenv("SWING_DAILY_PAPER", mode)
     identity = {"nifty500_source_sha256": "a" * 64}
     receipt = _capture_receipt(provider="nse-bhavcopy", universe_name="nifty500")
     for key in ("sessions", "adjusted"):
         section = receipt[key]
         assert isinstance(section, dict)
         section["universe"] = identity
-    original = _capture_env(tmp_path, log, receipt=receipt)
-    original.update(SWING_SCAN_PROVIDER="nse-bhavcopy", SWING_SCAN_UNIVERSE="nifty500")
+    capture = _capture_env(tmp_path, log, receipt=receipt)
+    capture.update(SWING_SCAN_PROVIDER="nse-bhavcopy", SWING_SCAN_UNIVERSE="nifty500")
+    return (
+        repo / "scripts" / "daily_after_close_scan.sh",
+        root,
+        log,
+        doppler,
+        calls,
+        source,
+        capture,
+    )
+
+
+def test_bse_identity_advisory_runs_without_legacy_daily_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, _ = _ledger_stub_repo(tmp_path)
+    script = repo / "scripts/daily_after_close_scan.sh"
+    _, log, source, doppler, calls, root = _preflight_fixture(tmp_path)
+    identity = {"nifty500_source_sha256": "a" * 64}
+    receipt = _capture_receipt(provider="nse-bhavcopy", universe_name="nifty500")
+    for key in ("sessions", "adjusted"):
+        section = receipt[key]
+        assert isinstance(section, dict)
+        section["universe"] = identity
+    capture = _capture_env(tmp_path, log, receipt=receipt)
+    capture.update(SWING_SCAN_PROVIDER="nse-bhavcopy", SWING_SCAN_UNIVERSE="nifty500")
     (repo / "scripts/refresh_current_nifty200.py").write_text("print('ok')\n")
     fixture = repo / "src/swing_trading_ai_assistant/historical_evaluation"
     fixture.mkdir(parents=True)
@@ -1461,32 +1561,519 @@ def test_isolated_daily_report_consumes_one_capture(
     )
     worker = repo / "research/rotation_challenger/portfolio_research.py"
     worker.parent.mkdir(parents=True)
-    worker.write_text("import sys\nprint(sys.argv[1])\n")
+    called = tmp_path / "portfolio_research-called"
+    worker.write_text(
+        f"from pathlib import Path\nPath({str(called)!r}).write_text('x')\n"
+    )
     monkeypatch.setenv("SWING_BSE_IDENTITY", "1")
     worker.with_name("capture_bse_identity.py").write_text(
         "import sys\nfrom pathlib import Path\n"
         "Path(sys.argv[1], 'public_reference').write_text(sys.argv[2])\n"
         "raise SystemExit(1)\n"
     )
-    result = _run_full(script, root, log, doppler, calls, source, capture=original)
+    result = _run_full(script, root, log, doppler, calls, source, capture=capture)
     assert result.returncode == 0, result.stderr
     assert (root / "public_reference").read_text() == "2026-10-23"
     assert "BSE identity evidence unavailable" in result.stderr
+    assert not called.exists()
     assert len(_capture_calls(root)) == 1
     assert sum(" scan " in line for line in calls.read_text().splitlines()) == 1
-    report = log / "rank-first-evening-2026-10-23.json"
-    assert report.read_text().strip() == (
-        "--paper-evening-forward" if mode == "1" else "--paper-evening"
-    )
-    assert report.stat().st_mode & 0o077 == 0
+    assert not (log / "rank-first-evening-2026-10-23.json").exists()
+    assert not (log / "rank-first-morning-2026-10-23.json").exists()
+    assert not list(log.glob("rank-first-*"))
     assert not list(log.glob(".evening-*"))
     (repo / "scripts/refresh_current_nifty200.py").write_text("raise SystemExit(3)\n")
-    retry = _run_full(script, root, log, doppler, calls, source, capture=original)
+    retry = _run_full(script, root, log, doppler, calls, source, capture=capture)
     assert retry.returncode == 3
-    assert json.loads(report.read_text()) == {
-        "status": "BLOCKED",
-        "research_only": True,
-        "confirmed_paper_limits": [],
-    }
     assert len(_capture_calls(root)) == 1
+    assert not list(log.glob("rank-first-*"))
     assert not list(log.glob(".evening-*"))
+
+
+@pytest.mark.parametrize("mode", ["1", "watchlist"])
+def test_legacy_daily_paper_modes_are_rejected_before_capture(
+    tmp_path: Path, mode: str
+) -> None:
+    script = Path(__file__).parents[1] / "scripts" / "daily_after_close_scan.sh"
+    _schedule(tmp_path, closed=None)
+    log = tmp_path / "log"
+    log.mkdir()
+    legacy = log / "rank-first-evening-2026-10-23.json"
+    legacy.write_text('{"retained":true}\n')
+    legacy_bytes = legacy.read_bytes()
+    env = os.environ | {
+        "SWING_STORAGE_ROOT": str(tmp_path),
+        "SWING_LOG_DIR": str(log),
+        "SWING_DATE_OVERRIDE": "2026-10-23",
+        "SWING_ALLOW_OVERWRITE": "1",
+        "SWING_REPO": str(script.parents[1]),
+        "SWING_ENSURE_ENVIRONMENT": "0",
+        "SWING_DAILY_PAPER": mode,
+        "DOPPLER_BIN": str(tmp_path / "absent-doppler"),
+    }
+    result = subprocess.run(  # noqa: S603 - trusted repository test script
+        [str(script)], env=env, capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 78
+    assert legacy.read_bytes() == legacy_bytes
+    assert not list(log.glob("rank-first-simulation-*"))
+    assert not list(log.glob(".evening-*"))
+    assert "legacy_daily_paper_removed" in (log / "scan-2026-10-23.err").read_text()
+
+
+@pytest.mark.parametrize(
+    ("overrides", "reason"),
+    [
+        ({"SWING_OWNER_ATTESTATION": ""}, "owner_attestation_missing"),
+        (
+            {
+                "SWING_OWNER_ATTESTATION": "/private/a",
+                "SWING_SCAN_UNIVERSE": "nifty200",
+            },
+            "universe_provider",
+        ),
+        (
+            {
+                "SWING_OWNER_ATTESTATION": "/private/a",
+                "SWING_SCAN_UNIVERSE": "nifty500",
+                "SWING_SCAN_PROVIDER": "bharatstock",
+            },
+            "universe_provider",
+        ),
+    ],
+)
+def test_rotation4_review_config_is_validated_before_capture(
+    tmp_path: Path, overrides: dict[str, str], reason: str
+) -> None:
+    script = Path(__file__).parents[1] / "scripts" / "daily_after_close_scan.sh"
+    _schedule(tmp_path, closed=None)
+    log = tmp_path / "log"
+    log.mkdir()
+    files_before = sorted(path.name for path in tmp_path.iterdir())
+    env = os.environ | {
+        "SWING_STORAGE_ROOT": str(tmp_path),
+        "SWING_LOG_DIR": str(log),
+        "SWING_DATE_OVERRIDE": "2026-10-23",
+        "SWING_REPO": str(script.parents[1]),
+        "SWING_ENSURE_ENVIRONMENT": "0",
+        "SWING_ROTATION4_REVIEW": "1",
+        "DOPPLER_BIN": str(tmp_path / "absent-doppler"),
+        **overrides,
+    }
+    result = subprocess.run(  # noqa: S603 - trusted repository test script
+        [str(script)], env=env, capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 78
+    assert reason in (log / "scan-2026-10-23.err").read_text()
+    assert sorted(path.name for path in tmp_path.iterdir()) == files_before
+    assert not list(log.glob("rank-first-*"))
+
+
+def test_scheduled_review_seals_ranking_then_runs_readonly_owner_review(
+    tmp_path: Path,
+) -> None:
+    script, root, log, doppler, calls, source, capture = _nifty500_review_fixture(
+        tmp_path
+    )
+    call_log = tmp_path / "rotation4-calls.log"
+    owner = tmp_path / "private" / "owner-attestation.json"
+    ledger = root / "rotation4-readiness" / "ledger.json"
+    retained = log / "rank-first-evening-2026-10-23.json"
+    retained.write_text('{"retained":true}\n')
+    simulated = log / "rank-first-simulation-evening-2026-10-23.json"
+    simulated.write_text('{"retained":true}\n')
+    extra = {
+        "SWING_ROTATION4_REVIEW": "1",
+        "SWING_ROTATION4_ADMIT_RECOVERED_REFERENCE": "1",
+        "SWING_OWNER_ATTESTATION": str(owner),
+        "ROTATION4_CALL_LOG": str(call_log),
+    }
+    result = _run_full(
+        script, root, log, doppler, calls, source, capture=capture, extra=extra
+    )
+    assert result.returncode == 0, result.stderr
+    lines = call_log.read_text().splitlines()
+    assert [line.split()[0] for line in lines] == ["seal", "review", "check"]
+    assert lines[0] == ("seal --storage-root " + str(root) + " --session 2026-10-23")
+    review = lines[1]
+    assert review.startswith("review review --data-root " + str(root))
+    assert "--ledger " + str(ledger) in review
+    assert "--owner-attestation " + str(owner) in review
+    assert "--admit-recovered-reference" in review
+    for forbidden in (
+        "--record",
+        "--funds-evidence",
+        "--funds-statement",
+        "--rms-capture",
+        "--action-coverage",
+    ):
+        assert forbidden not in review
+    check = lines[2]
+    assert "--expected-session 2026-10-23" in check
+    assert "--seal-summary " + str(log / "rotation4-ranking-2026-10-23.json") in check
+    assert check.startswith("check --summary " + str(log))
+    dotted = calls.read_text()
+    assert "--project swing-trading --config dev" in next(
+        line for line in dotted.splitlines() if "rotation4_readiness review" in line
+    )
+    summary = log / "rotation4-review-2026-10-23.json"
+    assert summary.stat().st_mode & 0o777 == 0o600
+    assert json.loads(summary.read_text())["status"] == "OWNER_ATTESTED_REVIEW"
+    ranking = log / "rotation4-ranking-2026-10-23.json"
+    assert ranking.stat().st_mode & 0o777 == 0o600
+    assert json.loads(ranking.read_text())["status"] == "RANKING_SEALED"
+    assert retained.read_text() == '{"retained":true}\n'
+    assert simulated.read_text() == '{"retained":true}\n'
+    assert not list(log.glob(".rotation4-*"))
+
+
+def test_scheduled_review_omits_recovered_admission_when_unset(tmp_path: Path) -> None:
+    script, root, log, doppler, calls, source, capture = _nifty500_review_fixture(
+        tmp_path
+    )
+    call_log = tmp_path / "rotation4-calls.log"
+    extra = {
+        "SWING_ROTATION4_REVIEW": "1",
+        "SWING_OWNER_ATTESTATION": str(tmp_path / "private" / "owner.json"),
+        "ROTATION4_CALL_LOG": str(call_log),
+    }
+    result = _run_full(
+        script, root, log, doppler, calls, source, capture=capture, extra=extra
+    )
+    assert result.returncode == 0, result.stderr
+    review = next(
+        line for line in call_log.read_text().splitlines() if line.startswith("review ")
+    )
+    assert "--admit-recovered-reference" not in review
+
+
+def test_scheduled_review_failure_leaves_no_placeholder_and_no_summary(
+    tmp_path: Path,
+) -> None:
+    script, root, log, doppler, calls, source, capture = _nifty500_review_fixture(
+        tmp_path
+    )
+    call_log = tmp_path / "rotation4-calls.log"
+    retained = log / "rank-first-evening-2026-10-23.json"
+    retained.write_text('{"retained":true}\n')
+    extra = {
+        "SWING_ROTATION4_REVIEW": "1",
+        "SWING_OWNER_ATTESTATION": str(tmp_path / "private" / "owner.json"),
+        "ROTATION4_CALL_LOG": str(call_log),
+        "REVIEW_EXIT": "2",
+    }
+    result = _run_full(
+        script, root, log, doppler, calls, source, capture=capture, extra=extra
+    )
+    assert result.returncode == 2
+    assert [line.split()[0] for line in call_log.read_text().splitlines()] == [
+        "seal",
+        "review",
+    ]
+    assert retained.read_text() == '{"retained":true}\n'
+    assert not (log / "rotation4-review-2026-10-23.json").exists()
+    assert not list(log.glob(".rotation4-*"))
+    error = (log / "scan-2026-10-23.err").read_text()
+    assert "rotation4_review_exit=2" in error
+    assert not list(log.glob("rank-first-simulation-*"))
+
+
+def test_scheduled_review_checker_rejection_fails_pass_without_publishing(
+    tmp_path: Path,
+) -> None:
+    script, root, log, doppler, calls, source, capture = _nifty500_review_fixture(
+        tmp_path
+    )
+    call_log = tmp_path / "rotation4-calls.log"
+    extra = {
+        "SWING_ROTATION4_REVIEW": "1",
+        "SWING_OWNER_ATTESTATION": str(tmp_path / "private" / "owner.json"),
+        "ROTATION4_CALL_LOG": str(call_log),
+        "CHECK_EXIT": "3",
+    }
+    result = _run_full(
+        script, root, log, doppler, calls, source, capture=capture, extra=extra
+    )
+    assert result.returncode == 3
+    assert [line.split()[0] for line in call_log.read_text().splitlines()] == [
+        "seal",
+        "review",
+        "check",
+    ]
+    assert not (log / "rotation4-review-2026-10-23.json").exists()
+    assert not list(log.glob(".rotation4-*"))
+    error = (log / "scan-2026-10-23.err").read_text()
+    assert "rotation4_review_check_exit=3" in error
+    assert "TEST_CHECK_REJECTED" in error
+
+
+def test_scheduled_review_seal_failure_skips_review(tmp_path: Path) -> None:
+    script, root, log, doppler, calls, source, capture = _nifty500_review_fixture(
+        tmp_path
+    )
+    call_log = tmp_path / "rotation4-calls.log"
+    extra = {
+        "SWING_ROTATION4_REVIEW": "1",
+        "SWING_OWNER_ATTESTATION": str(tmp_path / "private" / "owner.json"),
+        "ROTATION4_CALL_LOG": str(call_log),
+        "SEAL_EXIT": "3",
+    }
+    result = _run_full(
+        script, root, log, doppler, calls, source, capture=capture, extra=extra
+    )
+    assert result.returncode == 3
+    assert [line.split()[0] for line in call_log.read_text().splitlines()] == ["seal"]
+    assert not (log / "rotation4-ranking-2026-10-23.json").exists()
+    assert not (log / "rotation4-review-2026-10-23.json").exists()
+    assert not list(log.glob(".rotation4-*"))
+    assert "rotation4_ranking_exit=3" in (log / "scan-2026-10-23.err").read_text()
+
+
+def test_daily_delivery_simulation_is_a_fail_closed_deprecated_stub(
+    tmp_path: Path,
+) -> None:
+    script = Path(__file__).parents[1] / "scripts" / "daily_delivery_simulation.sh"
+    root = tmp_path / "data"
+    root.mkdir(mode=0o700)
+    result = subprocess.run(  # noqa: S603 - trusted repository test script
+        [
+            "/bin/bash",
+            str(script),
+            str(root),
+            "2026-10-23",
+            "evening",
+            "project",
+            str(tmp_path),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 78
+    assert "legacy_daily_paper_removed" in result.stderr
+    assert not (root / "daily-scan").exists()
+
+
+def test_failed_retry_removes_stale_rotation4_pointers(tmp_path: Path) -> None:
+    script, root, log, doppler, calls, source, capture = _nifty500_review_fixture(
+        tmp_path
+    )
+    review_pointer = log / "rotation4-review-2026-10-23.json"
+    review_pointer.write_text('{"status":"OWNER_ATTESTED_REVIEW"}\n')
+    ranking_pointer = log / "rotation4-ranking-2026-10-23.json"
+    ranking_pointer.write_text('{"status":"RANKING_SEALED"}\n')
+    retained = log / "rank-first-evening-2026-10-23.json"
+    retained.write_text('{"retained":true}\n')
+    (script.parents[1] / "scripts" / "refresh_current_nifty200.py").write_text(
+        "raise SystemExit(3)\n"
+    )
+    extra = {
+        "SWING_ROTATION4_REVIEW": "1",
+        "SWING_OWNER_ATTESTATION": str(tmp_path / "private" / "owner.json"),
+        "ROTATION4_CALL_LOG": str(tmp_path / "rotation4-calls.log"),
+    }
+    result = _run_full(
+        script, root, log, doppler, calls, source, capture=capture, extra=extra
+    )
+    assert result.returncode == 3
+    assert not review_pointer.exists()
+    assert not ranking_pointer.exists()
+    assert retained.read_text() == '{"retained":true}\n'
+    assert not list(log.glob(".rotation4-*"))
+
+
+def test_scheduled_review_rejects_symlink_log_directory(tmp_path: Path) -> None:
+    script = Path(__file__).parents[1] / "scripts" / "daily_after_close_scan.sh"
+    _schedule(tmp_path, closed=None)
+    real_log = tmp_path / "real-log"
+    real_log.mkdir()
+    log_link = tmp_path / "log-link"
+    log_link.symlink_to(real_log, target_is_directory=True)
+    env = os.environ | {
+        "SWING_STORAGE_ROOT": str(tmp_path),
+        "SWING_LOG_DIR": str(log_link),
+        "SWING_DATE_OVERRIDE": "2026-10-23",
+        "SWING_REPO": str(script.parents[1]),
+        "SWING_ENSURE_ENVIRONMENT": "0",
+        "SWING_ROTATION4_REVIEW": "1",
+        "SWING_OWNER_ATTESTATION": str(tmp_path / "private" / "owner.json"),
+        "DOPPLER_BIN": str(tmp_path / "absent-doppler"),
+    }
+    result = subprocess.run(  # noqa: S603 - trusted repository test script
+        [str(script)], env=env, capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 75
+    assert "unsafe_log_directory" in result.stderr
+    assert not list(real_log.iterdir())
+
+
+def test_legacy_daily_paper_rejected_before_weekend_exit(tmp_path: Path) -> None:
+    script = Path(__file__).parents[1] / "scripts" / "daily_after_close_scan.sh"
+    log = tmp_path / "log"
+    log.mkdir()
+    log.chmod(0o700)
+    env = os.environ | {
+        "SWING_STORAGE_ROOT": str(tmp_path),
+        "SWING_LOG_DIR": str(log),
+        "SWING_DATE_OVERRIDE": "2026-10-24",
+        "SWING_REPO": str(script.parents[1]),
+        "SWING_ENSURE_ENVIRONMENT": "0",
+        "SWING_DAILY_PAPER": "watchlist",
+    }
+    result = subprocess.run(  # noqa: S603 - trusted repository test script
+        [str(script)], env=env, capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 78
+    assert "legacy_daily_paper_removed" in (log / "scan-2026-10-24.err").read_text()
+
+
+def test_rotation4_config_validated_before_weekend_exit(tmp_path: Path) -> None:
+    script = Path(__file__).parents[1] / "scripts" / "daily_after_close_scan.sh"
+    log = tmp_path / "log"
+    log.mkdir()
+    log.chmod(0o700)
+    env = os.environ | {
+        "SWING_STORAGE_ROOT": str(tmp_path),
+        "SWING_LOG_DIR": str(log),
+        "SWING_DATE_OVERRIDE": "2026-10-24",
+        "SWING_REPO": str(script.parents[1]),
+        "SWING_ENSURE_ENVIRONMENT": "0",
+        "SWING_ROTATION4_REVIEW": "1",
+    }
+    result = subprocess.run(  # noqa: S603 - trusted repository test script
+        [str(script)], env=env, capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 78
+    assert "owner_attestation_missing" in (log / "scan-2026-10-24.err").read_text()
+
+
+@pytest.mark.parametrize("kind", ["attestation", "ledger"])
+def test_rotation4_rejects_private_paths_inside_checkout(
+    tmp_path: Path, kind: str
+) -> None:
+    script = Path(__file__).parents[1] / "scripts" / "daily_after_close_scan.sh"
+    repo = script.parents[1]
+    _schedule(tmp_path, closed=None)
+    log = tmp_path / "log"
+    log.mkdir()
+    log.chmod(0o700)
+    owner = tmp_path / "private" / "owner-attestation.json"
+    ledger = tmp_path / "data" / "rotation4-readiness" / "ledger.json"
+    overrides: dict[str, str] = {
+        "SWING_OWNER_ATTESTATION": str(owner),
+        "SWING_ROTATION4_LEDGER": str(ledger),
+    }
+    if kind == "attestation":
+        overrides["SWING_OWNER_ATTESTATION"] = str(repo / "owner-attestation.json")
+    else:
+        overrides["SWING_ROTATION4_LEDGER"] = str(repo / "ledger.json")
+    env = os.environ | {
+        "SWING_STORAGE_ROOT": str(tmp_path),
+        "SWING_LOG_DIR": str(log),
+        "SWING_DATE_OVERRIDE": "2026-10-23",
+        "SWING_REPO": str(repo),
+        "SWING_ENSURE_ENVIRONMENT": "0",
+        "SWING_ROTATION4_REVIEW": "1",
+        "DOPPLER_BIN": str(tmp_path / "absent-doppler"),
+        **overrides,
+    }
+    result = subprocess.run(  # noqa: S603 - trusted repository test script
+        [str(script)], env=env, capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 78
+    assert "unsafe_private_path" in (log / "scan-2026-10-23.err").read_text()
+
+
+def test_scheduled_review_duplicate_page_requires_overwrite_and_clears_pointer(
+    tmp_path: Path,
+) -> None:
+    script = Path(__file__).parents[1] / "scripts" / "daily_after_close_scan.sh"
+    _schedule(tmp_path, closed=None)
+    log = tmp_path / "log"
+    log.mkdir()
+    log.chmod(0o700)
+    (log / "scan-2026-10-23.json").write_text("{}")
+    stale = log / "rotation4-review-2026-10-23.json"
+    stale.write_text('{"status":"OWNER_ATTESTED_REVIEW"}\n')
+    ranking = log / "rotation4-ranking-2026-10-23.json"
+    ranking.write_text('{"status":"RANKING_SEALED"}\n')
+    retained = log / "rank-first-evening-2026-10-23.json"
+    retained.write_text('{"retained":true}\n')
+    env = os.environ | {
+        "SWING_STORAGE_ROOT": str(tmp_path),
+        "SWING_LOG_DIR": str(log),
+        "SWING_DATE_OVERRIDE": "2026-10-23",
+        "SWING_REPO": str(script.parents[1]),
+        "SWING_ENSURE_ENVIRONMENT": "0",
+        "SWING_ROTATION4_REVIEW": "1",
+        "SWING_OWNER_ATTESTATION": str(tmp_path / "private" / "owner.json"),
+        "DOPPLER_BIN": str(tmp_path / "absent-doppler"),
+    }
+    result = subprocess.run(  # noqa: S603 - trusted repository test script
+        [str(script)], env=env, capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 75
+    assert not stale.exists()
+    assert not ranking.exists()
+    assert retained.read_text() == '{"retained":true}\n'
+    assert (
+        "duplicate_page_requires_overwrite" in (log / "scan-2026-10-23.err").read_text()
+    )
+
+
+def test_rotation4_dry_run_preserves_existing_pointers(tmp_path: Path) -> None:
+    script = Path(__file__).parents[1] / "scripts" / "daily_after_close_scan.sh"
+    _schedule(tmp_path, closed=None)
+    log = tmp_path / "log"
+    log.mkdir()
+    log.chmod(0o700)
+    review = log / "rotation4-review-2026-10-23.json"
+    review.write_text('{"status":"OWNER_ATTESTED_REVIEW"}\n')
+    ranking = log / "rotation4-ranking-2026-10-23.json"
+    ranking.write_text('{"status":"RANKING_SEALED"}\n')
+    env = os.environ | {
+        "SWING_STORAGE_ROOT": str(tmp_path),
+        "SWING_LOG_DIR": str(log),
+        "SWING_DATE_OVERRIDE": "2026-10-23",
+        "SWING_REPO": str(script.parents[1]),
+        "SWING_ENSURE_ENVIRONMENT": "0",
+        "SWING_ROTATION4_REVIEW": "1",
+        "SWING_OWNER_ATTESTATION": str(tmp_path / "private" / "owner.json"),
+        "SWING_DRY_RUN": "1",
+        "DOPPLER_BIN": str(tmp_path / "absent-doppler"),
+    }
+    result = subprocess.run(  # noqa: S603 - trusted repository test script
+        [str(script)], env=env, capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "WOULD_SCAN 2026-10-23"
+    assert review.read_text() == '{"status":"OWNER_ATTESTED_REVIEW"}\n'
+    assert ranking.read_text() == '{"status":"RANKING_SEALED"}\n'
+
+
+def test_rotation4_invalid_config_removes_stale_pointers(tmp_path: Path) -> None:
+    script = Path(__file__).parents[1] / "scripts" / "daily_after_close_scan.sh"
+    _schedule(tmp_path, closed=None)
+    log = tmp_path / "log"
+    log.mkdir()
+    log.chmod(0o700)
+    review = log / "rotation4-review-2026-10-23.json"
+    review.write_text('{"status":"OWNER_ATTESTED_REVIEW"}\n')
+    ranking = log / "rotation4-ranking-2026-10-23.json"
+    ranking.write_text('{"status":"RANKING_SEALED"}\n')
+    env = os.environ | {
+        "SWING_STORAGE_ROOT": str(tmp_path),
+        "SWING_LOG_DIR": str(log),
+        "SWING_DATE_OVERRIDE": "2026-10-23",
+        "SWING_REPO": str(script.parents[1]),
+        "SWING_ENSURE_ENVIRONMENT": "0",
+        "SWING_ROTATION4_REVIEW": "1",
+        "DOPPLER_BIN": str(tmp_path / "absent-doppler"),
+    }
+    result = subprocess.run(  # noqa: S603 - trusted repository test script
+        [str(script)], env=env, capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 78
+    assert not review.exists()
+    assert not ranking.exists()
+    assert "owner_attestation_missing" in (log / "scan-2026-10-23.err").read_text()

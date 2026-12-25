@@ -14,6 +14,8 @@
 #
 # Usage:
 #   scripts/install_research_schedule.sh            # install and enable all
+#   scripts/install_research_schedule.sh --refresh  # atomically update units;
+#                                                   # daemon-reload only, no enable/start
 #   scripts/install_research_schedule.sh --status   # show current state
 #   scripts/install_research_schedule.sh --uninstall
 #   scripts/install_research_schedule.sh --check    # required units installed
@@ -21,7 +23,7 @@
 # Environment overrides:
 #   SWING_STORAGE_ROOT, SWING_RESEARCH_CONFIG_DIR, SWING_DOPPLER_PROJECT,
 #   SWING_DOPPLER_CONFIG, SWING_BACKUP_DOPPLER_CONFIG, SWING_LEDGER_ROOT,
-#   SWING_SYNC_LOG_DIR, SWING_RCLONE_BIN
+#   SWING_SYNC_LOG_DIR, SWING_RCLONE_BIN, SWING_OWNER_ATTESTATION
 set -eu
 
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -35,6 +37,7 @@ RCLONE=${SWING_RCLONE_BIN:-$(command -v rclone || true)}
 PROJECT=${SWING_DOPPLER_PROJECT:-swing-trading}
 CONFIG=${SWING_DOPPLER_CONFIG:-dev}
 BACKUP_CONFIG=${SWING_BACKUP_DOPPLER_CONFIG:-dev_backup}
+OWNER_ATTESTATION=${SWING_OWNER_ATTESTATION:-${XDG_CACHE_HOME:-$HOME/.cache}/swing-trading-ai-assistant/tmp/private/rotation4-owner-attestation.json}
 
 CALENDAR_SERVICE=swing-calendar-preopen.service
 CALENDAR_TIMER=swing-calendar-preopen.timer
@@ -74,6 +77,47 @@ require_rclone() {
   esac
 }
 
+require_owner_attestation() {
+  case "$OWNER_ATTESTATION" in
+    /*) ;;
+    *)
+      echo "install_failed: owner attestation path must be absolute" >&2
+      exit 3
+      ;;
+  esac
+  # Rendered into Environment= by the same sed pass as the unit paths. Require
+  # a strict positive allowlist so shell/sed/systemd metacharacters or nested
+  # placeholders cannot corrupt the unit.
+  case "$OWNER_ATTESTATION" in
+    *[!A-Za-z0-9._/-]*)
+      echo "install_failed: owner attestation path contains unsupported characters" >&2
+      exit 3
+      ;;
+  esac
+  if ! python3 - "$REPO" "$OWNER_ATTESTATION" <<'PY'
+import os
+import sys
+
+repo = os.path.realpath(sys.argv[1])
+resolved = os.path.realpath(sys.argv[2])
+if resolved == repo or resolved.startswith(repo + os.sep):
+    raise SystemExit(1)
+current = os.path.abspath(sys.argv[2])
+while True:
+    if os.path.lexists(os.path.join(current, ".git")):
+        raise SystemExit(1)
+    parent = os.path.dirname(current)
+    if parent == current:
+        break
+    current = parent
+raise SystemExit(0)
+PY
+  then
+    echo "install_failed: owner attestation path must be outside the Git checkout" >&2
+    exit 3
+  fi
+}
+
 render() {
   sed -e "s|@REPO@|$REPO|g" \
       -e "s|@STORE@|$STORE|g" \
@@ -84,7 +128,30 @@ render() {
       -e "s|@LEDGER@|$LEDGER|g" \
       -e "s|@LOGDIR@|$LOGDIR|g" \
       -e "s|@RCLONE@|$RCLONE|g" \
+      -e "s|@OWNER_ATTESTATION@|$OWNER_ATTESTATION|g" \
       "$1"
+}
+
+install_unit() {
+  local unit=$1 tmp
+  tmp=$(mktemp "$UNIT_DST/.$unit.XXXXXXXX") || {
+    echo "install_failed: cannot stage unit $unit" >&2
+    return 3
+  }
+  if ! render "$UNIT_SRC/$unit" > "$tmp" || ! chmod 644 "$tmp" || ! mv -fT -- "$tmp" "$UNIT_DST/$unit"; then
+    rm -f -- "$tmp"
+    echo "install_failed: cannot install unit $unit" >&2
+    return 3
+  fi
+}
+
+install_all_units() {
+  local unit
+  for unit in "$CALENDAR_SERVICE" "$CALENDAR_TIMER" "$PREMARKET_SERVICE" \
+      "$PREMARKET_TIMER" "$SCAN_SERVICE" "$SCAN_TIMER" "$SYNC_SERVICE" \
+      "$SYNC_TIMER" "$BACKUP_SERVICE" "$BACKUP_TIMER"; do
+    install_unit "$unit" || return 3
+  done
 }
 
 verify() {
@@ -123,8 +190,18 @@ case "${1:-}" in
     ;;
   --check)
     require_rclone
+    require_owner_attestation
     verify
     exit $?
+    ;;
+  --refresh)
+    require_rclone
+    require_owner_attestation
+    mkdir -p "$UNIT_DST" "$LOGDIR"
+    install_all_units || exit $?
+    systemctl --user daemon-reload
+    status
+    exit 0
     ;;
   --uninstall)
     for unit in "$CALENDAR_TIMER" "$PREMARKET_TIMER" "$SCAN_TIMER" "$SYNC_TIMER" "$BACKUP_TIMER"; do
@@ -148,26 +225,13 @@ case "${1:-}" in
 esac
 
 require_rclone
+require_owner_attestation
 mkdir -p "$UNIT_DST" "$LOGDIR"
 "$REPO/scripts/ensure_local_environment.sh" --quiet || {
   echo "install_failed: the checkout-local Python environment could not be prepared" >&2
   exit 3
 }
-render "$UNIT_SRC/$CALENDAR_SERVICE" > "$UNIT_DST/$CALENDAR_SERVICE"
-render "$UNIT_SRC/$CALENDAR_TIMER" > "$UNIT_DST/$CALENDAR_TIMER"
-chmod 644 "$UNIT_DST/$CALENDAR_SERVICE" "$UNIT_DST/$CALENDAR_TIMER"
-render "$UNIT_SRC/$PREMARKET_SERVICE" > "$UNIT_DST/$PREMARKET_SERVICE"
-render "$UNIT_SRC/$PREMARKET_TIMER" > "$UNIT_DST/$PREMARKET_TIMER"
-render "$UNIT_SRC/$SCAN_SERVICE" > "$UNIT_DST/$SCAN_SERVICE"
-render "$UNIT_SRC/$SCAN_TIMER" > "$UNIT_DST/$SCAN_TIMER"
-render "$UNIT_SRC/$SYNC_SERVICE" > "$UNIT_DST/$SYNC_SERVICE"
-render "$UNIT_SRC/$SYNC_TIMER" > "$UNIT_DST/$SYNC_TIMER"
-render "$UNIT_SRC/$BACKUP_SERVICE" > "$UNIT_DST/$BACKUP_SERVICE"
-render "$UNIT_SRC/$BACKUP_TIMER" > "$UNIT_DST/$BACKUP_TIMER"
-chmod 644 "$UNIT_DST/$PREMARKET_SERVICE" "$UNIT_DST/$PREMARKET_TIMER"
-chmod 644 "$UNIT_DST/$SCAN_SERVICE" "$UNIT_DST/$SCAN_TIMER"
-chmod 644 "$UNIT_DST/$SYNC_SERVICE" "$UNIT_DST/$SYNC_TIMER"
-chmod 644 "$UNIT_DST/$BACKUP_SERVICE" "$UNIT_DST/$BACKUP_TIMER"
+install_all_units || exit $?
 systemctl --user daemon-reload
 systemctl --user enable --now "$CALENDAR_TIMER"
 systemctl --user enable --now "$PREMARKET_TIMER"

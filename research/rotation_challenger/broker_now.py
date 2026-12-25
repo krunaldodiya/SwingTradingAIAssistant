@@ -1,4 +1,11 @@
-"""Current private research snapshot. Never project a future session from a close."""
+"""Quarantined legacy private research snapshot over retained historical projections.
+
+No scheduled writer produces the legacy evening projection since 25 December 2026;
+missing projections fail closed. New-session quantities come only from the
+Rotation-4 readiness review.
+
+Never project a future session from a close.
+"""
 
 import re
 from datetime import UTC, datetime, timedelta
@@ -47,7 +54,6 @@ def latest(root, now):
         for path in (
             root / "daily-scan" / f"scan-{day}.json",
             directory / f"paper-rank-first-{day}.json",
-            root / "daily-scan" / f"rank-first-evening-{day}.json",
         ):
             if path.exists() or path.is_symlink():
                 raise ValueError("newer ranking without a verified close")

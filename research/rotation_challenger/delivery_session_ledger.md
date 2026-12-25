@@ -24,9 +24,24 @@ The isolated closing planner now shares one dated input snapshot between histori
 
 ## Opt-in simulation companion
 
-The existing watchlist jobs invoke the [paper companion](delivery_session_runner.py) only when the dedicated root contains the separate private directory rank-first-delivery-simulation-v1. It requires an explicit verified simulation origin. No timer initializes it or accesses a broker. The same-day ranking is independently checked against its archive without another market capture. The morning uses the saved decision and projects company changes across all four allocations. Before planning the next evening, the companion settles the preceding open against verified observations. Missing decisions and unsupported events cannot advance custody.
+The [paper companion](delivery_session_runner.py) remains manual research code
+for replay and tests only. It is not invoked by any scheduled unit or wrapper.
+No timer initializes it or accesses a broker. The same-day ranking is
+independently checked against its archive without another market capture. The
+morning uses the saved decision and projects company changes across all four
+allocations. Before planning the next evening, the companion settles the
+preceding open against verified observations. Missing decisions and unsupported
+events cannot advance custody.
 
-The [wrapper](../../scripts/daily_delivery_simulation.sh) writes private rank-first-simulation evening or morning projections alongside the public-data reports. An attempted retry invalidates the previous projection, including when a subsequent calculation fails. An unassessed close leaves purchase counts unset. Synthetic clearance tests demonstrate two simulated buys, not actual approval. No production origin or historical decision was created. Actual end-to-end scheduled confirmation remains open.
+**Retired 25 December 2026 IST:** the
+[wrapper](../../scripts/daily_delivery_simulation.sh) is a fail-closed
+deprecation stub (exit `78`, writes nothing). Scheduled jobs no longer write
+`rank-first-simulation-*` or legacy `rank-first-evening`/`rank-first-morning`
+projections; the after-close scheduled quantity source is the read-only
+owner-attested Rotation-4 readiness review of the verified private ledger.
+Existing retained simulation files and receipts remain read-only history and
+are not read or migrated by the new schedule. Synthetic clearance tests
+demonstrate two simulated buys, not actual approval.
 
 ## Prospective isolated pilot
 

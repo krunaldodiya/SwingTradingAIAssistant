@@ -5,8 +5,11 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-# Rank-First Daily is the research report. The V3 scan remains a control.
-Environment=SWING_DAILY_PAPER=watchlist
+# Scheduled quantities come only from the read-only owner-attested Rotation-4
+# review of the verified private ledger. Legacy daily paper is retired.
+Environment=SWING_ROTATION4_REVIEW=1
+Environment=SWING_ROTATION4_ADMIT_RECOVERED_REFERENCE=1
+Environment=SWING_OWNER_ATTESTATION=@OWNER_ATTESTATION@
 Environment=SWING_BSE_IDENTITY=1
 Type=oneshot
 WorkingDirectory=@REPO@

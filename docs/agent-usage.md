@@ -184,6 +184,19 @@ PYTHONPATH=".:research/rotation_challenger:src" .venv/bin/python -m research.rot
   id, blockers and market/ranking state, never private holdings, balances,
   counts, identifiers or raw error details; `statement-review` without
   `--output` prints its explicit stale-result JSON.
+- **Scheduled after-close review:** `swing-daily-scan.service` runs the verified
+  Rotation-4 review read-only after the scan/ledger pass with
+  `SWING_ROTATION4_REVIEW=1`, `--owner-attestation` rendered from
+  `SWING_OWNER_ATTESTATION` (default private cache path
+  `~/.cache/swing-trading-ai-assistant/tmp/private/rotation4-owner-attestation.json`),
+  optional `SWING_ROTATION4_ADMIT_RECOVERED_REFERENCE=1`, and
+  `--ledger DATA_ROOT/rotation4-readiness/ledger.json`; it never passes
+  `--record`. The runner seals only the ranked watchlist, runs
+  `scripts/check_rotation4_daily_review.py` before publishing the sanitized
+  `daily-scan/rotation4-review-<date>.json` pointer, and keeps the private
+  report in the readiness cache. The retired `SWING_DAILY_PAPER` mode and
+  `daily_delivery_simulation.sh` fail closed (`78`); the premarket wrapper is
+  factual only. See [the scheduled review PRD](prd/2026-12-25-daily-scan-rotation4-review.md).
 - Optional `--funds-evidence PRIVATE_JSON` (owner-private mode `0600`, data root
   and cache rules) supplies the same-account dated broker record within seven
   days of the observation. The adapter now parses every documented SmartAPI

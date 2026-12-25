@@ -1,4 +1,8 @@
-"""Compare scheduled watchlist-only projections with sealed inputs, offline."""
+"""Offline historical replay of retained legacy watchlist-only projections.
+
+Scheduled writers retired the legacy projections on 25 December 2026; retained
+files remain read-only history and no new scheduled quantity source is claimed.
+"""
 
 import argparse
 import json

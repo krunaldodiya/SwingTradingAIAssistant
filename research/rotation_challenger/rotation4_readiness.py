@@ -16545,17 +16545,20 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
                 )
             json_path = output_dir / "rotation4_review.json"
             text_path = output_dir / "rotation4_review.txt"
-            _write_private_file(
-                json_path,
-                json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n",
+            json_text = (
+                json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n"
             )
-            _write_private_file(text_path, render_report_text(report))
+            text_text = render_report_text(report)
+            _write_private_file(json_path, json_text)
+            _write_private_file(text_path, text_text)
             summary = {
                 **_private_review_summary(report),
                 "ledger_loaded": result["ledger_loaded"],
                 "record_status": result.get("record_status"),
                 "json": str(json_path),
                 "text": str(text_path),
+                "json_sha256": hashlib.sha256(json_text.encode("utf-8")).hexdigest(),
+                "text_sha256": hashlib.sha256(text_text.encode("utf-8")).hexdigest(),
             }
             print(json.dumps(summary, indent=2, sort_keys=True))
             return 0

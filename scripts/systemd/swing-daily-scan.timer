@@ -1,5 +1,5 @@
 [Unit]
-Description=Run the daily after-close Nifty 200 research pass at 16:45 IST
+Description=Run the daily after-close Nifty 500 research pass at 16:45 IST
 Documentation=file://@REPO@/docs/workflows/automated-nifty100-scan.md
 
 [Timer]

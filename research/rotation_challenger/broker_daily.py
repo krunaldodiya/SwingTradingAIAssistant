@@ -1,4 +1,10 @@
-"""Private, interactive read-only overlay for the scheduled Rank-First reports."""
+"""Quarantined legacy interactive read-only overlay for retained historical
+Rank-First projections.
+
+No scheduled writer produces the legacy morning/evening projections since
+25 December 2026; missing projections fail closed. New-session quantities come
+only from the Rotation-4 readiness review.
+"""
 
 import json
 import os
