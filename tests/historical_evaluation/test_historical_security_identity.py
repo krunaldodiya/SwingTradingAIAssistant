@@ -877,6 +877,121 @@ def test_bhavcopy_blank_and_invalid_isin_become_unavailable(
     assert "BLANKISIN" not in joined or "UNAVAILABLE" in joined
 
 
+def test_udiff_mixed_blank_and_invalid_isin_with_valid_evidence_is_stable(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path / "data"
+    root.mkdir()
+    _bhavcopy_session(
+        root,
+        "udiff",
+        "2024-01-01",
+        _udiff_csv(
+            [
+                ("MIXCO", "EQ", _isin(90), "Mix Co Limited"),
+                ("MIXCO", "BE", "", "Mix Co Limited"),
+                ("MIXCO", "EQ", "BADISIN", "Mix Co Limited"),
+                ("MIXA", "EQ", _isin(91), "Mix Co Limited"),
+            ],
+            session="2024-01-01",
+        ),
+    )
+    rows = [
+        [
+            "nifty500",
+            "2011-01-04",
+            "2011-01-11",
+            "add",
+            "",
+            "Mix Co Ltd",
+            NOTICE_SOURCE,
+            "1",
+            "UNRESOLVED_SYMBOL",
+        ]
+    ]
+    v2, pre = _write_notices(tmp_path, pre_rows=rows)
+    code, _stdout, stderr = _run(_args(root, v2, pre, tmp_path / "out"), capsys)
+    assert code == 0, stderr
+    summary = _read_json(tmp_path / "out" / "summary.json")
+    observations = summary["observations"]
+    assert observations["total"] == 4
+    assert observations["isin_blank"] == 1
+    assert observations["isin_invalid"] == 1
+    assert observations["isin_unavailable"] == 2
+    assert observations["unique_isins"] == 2
+    gaps = _read_json(tmp_path / "out" / "gaps.json")
+    assert gaps["gap_reasons"]["ISIN_UNAVAILABLE"] == 2
+    transitions = _read_csv(tmp_path / "out" / "transitions.csv")
+    assert transitions
+    for row in transitions:
+        assert all(value != "None" for value in row.values())
+    name_symbol_rows = [
+        row
+        for row in transitions
+        if row["transition_type"] == "NAME_MULTIPLE_SYMBOLS"
+        and row["normalized_name"] == "mix co"
+    ]
+    assert len(name_symbol_rows) == 1
+    assert {name_symbol_rows[0]["isin"], name_symbol_rows[0]["related_isin"]} == {
+        _isin(90),
+        _isin(91),
+    }
+    name_isin_rows = [
+        row
+        for row in transitions
+        if row["transition_type"] == "NAME_MULTIPLE_ISINS"
+        and row["normalized_name"] == "mix co"
+    ]
+    assert len(name_isin_rows) == 1
+    assert {name_isin_rows[0]["isin"], name_isin_rows[0]["related_isin"]} == {
+        _isin(90),
+        _isin(91),
+    }
+    resolution = _read_csv(tmp_path / "out" / "resolutions.csv")[0]
+    assert resolution["resolution_status"] == "AMBIGUOUS_NAME_MATCH"
+    assert resolution["resolution_reason"] == "MULTIPLE_OFFICIAL_NAME_MATCHES"
+
+
+@pytest.mark.parametrize(
+    ("isin_value", "blank", "invalid"),
+    [("", 1, 0), ("BADISIN", 0, 1)],
+)
+def test_udiff_blank_or_invalid_isin_alongside_valid_isin_does_not_crash(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    isin_value: str,
+    blank: int,
+    invalid: int,
+) -> None:
+    root = tmp_path / "data"
+    root.mkdir()
+    _bhavcopy_session(
+        root,
+        "udiff",
+        "2024-01-01",
+        _udiff_csv(
+            [
+                ("SAME", "EQ", _isin(92), "Same Name Limited"),
+                ("SAME", "BE", isin_value, "Same Name Limited"),
+            ],
+            session="2024-01-01",
+        ),
+    )
+    v2, pre = _write_notices(tmp_path)
+    code, _stdout, stderr = _run(_args(root, v2, pre, tmp_path / "out"), capsys)
+    assert code == 0, stderr
+    summary = _read_json(tmp_path / "out" / "summary.json")
+    assert summary["observations"]["isin_blank"] == blank
+    assert summary["observations"]["isin_invalid"] == invalid
+    assert summary["observations"]["isin_unavailable"] == 1
+    assert summary["observations"]["unique_isins"] == 1
+    transitions = _read_csv(tmp_path / "out" / "transitions.csv")
+    for row in transitions:
+        assert all(value != "None" for value in row.values())
+    gaps = _read_json(tmp_path / "out" / "gaps.json")
+    assert gaps["gap_reasons"]["ISIN_UNAVAILABLE"] == 1
+
+
 @pytest.mark.parametrize(
     ("field", "value"),
     [
@@ -2386,9 +2501,158 @@ def test_dixon_evidence_uses_bounded_pdftotext_layout_when_not_injected(
     _assert_no_private_path(stderr, root, tmp_path)
 
 
+def test_dixon_explicit_succession_marks_name_transition_and_uses_roster_legal_name(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path / "data"
+    root.mkdir()
+    _bhavcopy_session(
+        root,
+        "legacy",
+        "2021-03-17",
+        _legacy_csv([("DIXON", "EQ", "INE935N01012")], session="2021-03-17"),
+    )
+    _bhavcopy_session(
+        root,
+        "legacy",
+        "2021-03-18",
+        _legacy_csv([("DIXON", "EQ", "INE935N01020")], session="2021-03-18"),
+    )
+    _bhavcopy_session(
+        root,
+        "udiff",
+        "2024-01-01",
+        _udiff_csv(
+            [("DIXON", "EQ", "INE935N01020", "DIXON TECHNO (INDIA) LTD")],
+            session="2024-01-01",
+        ),
+    )
+    _v2_capture(
+        root,
+        rows=[
+            (
+                "Dixon Technologies (India) Ltd.",
+                "Capital Goods",
+                "DIXON",
+                "EQ",
+                "INE935N01012",
+            )
+        ],
+        captured_at=datetime(2019, 2, 1, 12, 0, 0, tzinfo=IST),
+    )
+    _v2_capture(
+        root,
+        rows=[
+            (
+                "Dixon Technologies (India) Ltd.",
+                "Capital Goods",
+                "DIXON",
+                "EQ",
+                "INE935N01020",
+            )
+        ],
+        captured_at=datetime(2024, 2, 8, 12, 0, 0, tzinfo=IST),
+    )
+    texts, _receipts = _dixon_evidence(root)
+    v2, pre = _write_notices(tmp_path)
+    code, _stdout, stderr = _run(
+        _args(root, v2, pre, tmp_path / "out"),
+        capsys,
+        text_extractor=_extractor_for(texts),
+    )
+    assert code == 0, stderr
+    summary = _read_json(tmp_path / "out" / "summary.json")
+    assert summary["observations"]["evidence_label"] == "OBSERVED_OFFICIAL_IDENTITY"
+    assert summary["transitions"]["row_count"] == 3
+    assert summary["transitions"]["by_succession_status"] == {
+        "EXPLICIT_OFFICIAL_SUCCESSION": 3
+    }
+    assert summary["transitions"]["by_evidence_label"] == {
+        "EXPLICIT_OFFICIAL_SUCCESSION": 1,
+        "OBSERVED_OFFICIAL_IDENTITY": 2,
+    }
+    link = summary["succession_links"][0]
+    assert link["evidence_status"] == "EXPLICIT_OFFICIAL_SUCCESSION"
+    expected_evidence_dates = ";".join(
+        f"{key}={value}"
+        for key, value in sorted(
+            {
+                "circular_date": link["exchange_circular_date"],
+                "effective_date": link["effective_date"],
+                "ex_date": link["ex_date"],
+                "issuer_filing_date": link["issuer_filing_date"],
+                "record_date": link["record_date"],
+            }.items()
+        )
+    )
+    header = _csv_header(tmp_path / "out" / "transitions.csv")
+    assert "evidence_label" in header
+    rows = _read_csv(tmp_path / "out" / "transitions.csv")
+    dedicated = [
+        row for row in rows if row["transition_type"] == "EXPLICIT_OFFICIAL_SUCCESSION"
+    ]
+    assert len(dedicated) == 1
+    assert dedicated[0]["evidence_label"] == "EXPLICIT_OFFICIAL_SUCCESSION"
+    assert dedicated[0]["succession_status"] == "EXPLICIT_OFFICIAL_SUCCESSION"
+    assert dedicated[0]["company_name"] == "Dixon Technologies (India) Ltd."
+    symbol_rows = [
+        row for row in rows if row["transition_type"] == "SYMBOL_MULTIPLE_ISINS"
+    ]
+    assert len(symbol_rows) == 1
+    assert symbol_rows[0]["evidence_label"] == "OBSERVED_OFFICIAL_IDENTITY"
+    assert symbol_rows[0]["succession_status"] == "EXPLICIT_OFFICIAL_SUCCESSION"
+    assert symbol_rows[0]["evidence_dates"] == expected_evidence_dates
+    assert symbol_rows[0]["reason"] == "FACE_VALUE_SPLIT_1_TO_5"
+    assert symbol_rows[0]["company_name"] == "Dixon Technologies (India) Ltd."
+    assert "DIXON TECHNO" not in symbol_rows[0]["company_name"]
+    name_rows = [row for row in rows if row["transition_type"] == "NAME_MULTIPLE_ISINS"]
+    assert len(name_rows) == 1
+    assert name_rows[0]["symbol"] == "DIXON"
+    assert name_rows[0]["related_symbol"] == "DIXON"
+    assert name_rows[0]["isin"] == "INE935N01012"
+    assert name_rows[0]["related_isin"] == "INE935N01020"
+    assert name_rows[0]["evidence_label"] == "OBSERVED_OFFICIAL_IDENTITY"
+    assert name_rows[0]["succession_status"] == "EXPLICIT_OFFICIAL_SUCCESSION"
+    assert name_rows[0]["evidence_dates"] == expected_evidence_dates
+    assert name_rows[0]["reason"] == "FACE_VALUE_SPLIT_1_TO_5"
+    assert name_rows[0]["company_name"] == "Dixon Technologies (India) Ltd."
+
+
 # ---------------------------------------------------------------------------
 # Identity transitions, conflicts, precedence and unresolved succession
 # ---------------------------------------------------------------------------
+
+
+def test_artifacts_emit_observed_official_identity_label(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path / "data"
+    root.mkdir()
+    _bhavcopy_session(
+        root,
+        "legacy",
+        "2011-06-22",
+        _legacy_csv([("OLDSYM", "EQ", _isin(70))], session="2011-06-22"),
+    )
+    _bhavcopy_session(
+        root,
+        "legacy",
+        "2011-06-23",
+        _legacy_csv([("NEWSYM", "EQ", _isin(70))], session="2011-06-23"),
+    )
+    v2, pre = _write_notices(tmp_path)
+    code, _stdout, stderr = _run(_args(root, v2, pre, tmp_path / "out"), capsys)
+    assert code == 0, stderr
+    summary = _read_json(tmp_path / "out" / "summary.json")
+    assert summary["observations"]["evidence_label"] == "OBSERVED_OFFICIAL_IDENTITY"
+    assert summary["transitions"]["by_evidence_label"] == {
+        "OBSERVED_OFFICIAL_IDENTITY": 1
+    }
+    header = _csv_header(tmp_path / "out" / "transitions.csv")
+    assert "evidence_label" in header
+    rows = _read_csv(tmp_path / "out" / "transitions.csv")
+    assert len(rows) == 1
+    assert rows[0]["evidence_label"] == "OBSERVED_OFFICIAL_IDENTITY"
 
 
 def test_isin_to_multiple_symbols_transition_is_succession_unresolved(
@@ -2625,6 +2889,109 @@ def test_company_name_conflict_at_same_date_is_reported(
     assert len(matches) == 1
     assert "totally different name" in matches[0]["normalized_name"]
     assert "alpha industries" in matches[0]["normalized_name"]
+    assert matches[0]["company_name"] == (
+        "Alpha Industries Limited|Totally Different Name Ltd"
+    )
+
+
+def test_isin_symbol_conflict_row_preserves_original_company_names(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path / "data"
+    root.mkdir()
+    _bhavcopy_session(
+        root,
+        "udiff",
+        "2024-01-01",
+        _udiff_csv(
+            [("DCBBANK", "EQ", _isin(95), "DCB Bank Limited")],
+            session="2024-01-01",
+        ),
+    )
+    _v2_capture(
+        root,
+        rows=[
+            (
+                "Development Credit Bank Ltd.",
+                "Financial Services",
+                "DCB",
+                "EQ",
+                _isin(95),
+            )
+        ],
+        captured_at=datetime(2024, 1, 1, 12, 0, 0, tzinfo=IST),
+    )
+    v2, pre = _write_notices(tmp_path)
+    code, _stdout, stderr = _run(_args(root, v2, pre, tmp_path / "out"), capsys)
+    assert code == 0, stderr
+    rows = _read_csv(tmp_path / "out" / "transitions.csv")
+    conflict = next(
+        row for row in rows if row["transition_type"] == "ISIN_SYMBOL_CONFLICT"
+    )
+    assert conflict["company_name"] == ("DCB Bank Limited|Development Credit Bank Ltd.")
+    assert conflict["succession_status"] == "SUCCESSION_UNRESOLVED"
+
+
+def test_pair_display_name_prefers_official_roster_and_joins_originals(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path / "data"
+    root.mkdir()
+    _bhavcopy_session(
+        root,
+        "legacy",
+        "2011-06-22",
+        _legacy_csv(
+            [
+                ("PREC", "EQ", _isin(700)),
+                ("UDONLY", "EQ", _isin(702)),
+            ],
+            session="2011-06-22",
+        ),
+    )
+    _bhavcopy_session(
+        root,
+        "udiff",
+        "2024-01-01",
+        _udiff_csv(
+            [
+                ("PREC", "EQ", _isin(701), "PREC UDIIFF SHORT"),
+                ("UDONLY", "EQ", _isin(703), "Udon Only Ltd."),
+            ],
+            session="2024-01-01",
+        ),
+    )
+    for captured_at, company in (
+        (datetime(2024, 1, 1, 12, 0, 0, tzinfo=IST), "Prec Official Alpha Ltd."),
+        (datetime(2024, 2, 8, 12, 0, 0, tzinfo=IST), "Prec Official Beta Ltd."),
+    ):
+        _v2_capture(
+            root,
+            rows=[(company, "Capital Goods", "PREC", "EQ", _isin(701))],
+            captured_at=captured_at,
+        )
+    v2, pre = _write_notices(tmp_path)
+    code, _stdout, stderr = _run(_args(root, v2, pre, tmp_path / "out"), capsys)
+    assert code == 0, stderr
+    rows = _read_csv(tmp_path / "out" / "transitions.csv")
+    prec_rows = [
+        row
+        for row in rows
+        if row["transition_type"] == "SYMBOL_MULTIPLE_ISINS" and row["symbol"] == "PREC"
+    ]
+    assert len(prec_rows) == 1
+    assert prec_rows[0]["company_name"] == (
+        "Prec Official Alpha Ltd.|Prec Official Beta Ltd."
+    )
+    assert "PREC UDIIFF SHORT" not in prec_rows[0]["company_name"]
+    udonly_rows = [
+        row
+        for row in rows
+        if row["transition_type"] == "SYMBOL_MULTIPLE_ISINS"
+        and row["symbol"] == "UDONLY"
+    ]
+    assert len(udonly_rows) == 1
+    assert udonly_rows[0]["company_name"] == "Udon Only Ltd."
 
 
 def test_name_to_multiple_symbols_and_isins_only_from_official_names(
