@@ -466,8 +466,8 @@ def _validate_notice_row(
     effective = _strict_date(effective_raw, "membership notice")
     if (
         index not in INDEXES
-        or published >= effective
         or state_change not in NOTICE_CHANGES
+        or (published >= effective and not state_change.startswith("cancel_"))
         or _NOTICE_SYMBOL.fullmatch(symbol) is None
         or _NOTICE_SOURCE.fullmatch(source) is None
         or (source_line != "" and re.fullmatch(r"[0-9]+", source_line) is None)

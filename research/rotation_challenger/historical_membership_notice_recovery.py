@@ -67,6 +67,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Final
 from urllib.parse import urljoin, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 SCHEMA: Final = "official-membership-notice-recovery@v1"
 SUMMARY_SCHEMA: Final = SCHEMA
@@ -147,6 +148,8 @@ DEFAULT_USER_AGENT: Final = "SwingTradingAIAssistant/0.1"
 DEFAULT_EXISTING_LEDGER: Final = (
     "research/rotation_challenger/historical_membership_notices.csv"
 )
+NULLIFICATION_DEPENDENCY_UNAVAILABLE: Final = "NULLIFICATION_DEPENDENCY_UNAVAILABLE"
+REVOCATION_DEPENDENCY_UNAVAILABLE: Final = "REVOCATION_DEPENDENCY_UNAVAILABLE"
 IST: Final = timezone(timedelta(hours=5, minutes=30))
 
 _ISO_DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\Z")
@@ -269,8 +272,16 @@ _PLAIN_INDEX_HEADING_RE = re.compile(
 )
 _GROUP_HASH_HEADING_RE = re.compile(r"^\s*#{1,3}\s+\S.*$")
 _CHANGE_PHRASE_RE = re.compile(
-    r"\bthe\s+following\s+(?:compan(?:y|ies)|securit(?:y|ies)|stock(?:s)?|"
+    r"\b(?:(?:the)\s+)?following\s+(?:compan(?:y|ies)|securit(?:y|ies)|stock(?:s)?|"
     r"scrip(?:s)?)\s+(?:is|are)\s+being\s+(excluded|included)\b",
+    re.IGNORECASE,
+)
+_ROW_SUFFIX_ONLY_RE = re.compile(
+    r"(?:Ltd\.?|Limited|Pvt\.?\s+Ltd\.?|Private\s+Limited)\Z",
+    re.IGNORECASE,
+)
+_ALIAS_PARENTHETICAL_RE = re.compile(
+    r"\s*\((?:formerly|previously|erstwhile|earlier)\b[^)]*\)\s*\Z",
     re.IGNORECASE,
 )
 _ALT_CHANGE_LINE_RE = re.compile(
@@ -417,10 +428,36 @@ class ResolvedNoticeRow:
 
 
 @dataclass(frozen=True, slots=True)
+class _NullificationDirective:
+    effective: date
+    reference_dates: tuple[date, ...]
+    source_text_line: int
+
+
+@dataclass(frozen=True, slots=True)
+class _RevocationEntry:
+    company_name: str
+    symbol: str
+    target_indexes: tuple[str, ...]
+    source_text_line: int
+
+
+@dataclass(frozen=True, slots=True)
+class _RevocationDirective:
+    reference_date: date
+    effective: date | None
+    action: str
+    entries: tuple[_RevocationEntry, ...]
+    source_text_line: int
+
+
+@dataclass(frozen=True, slots=True)
 class ReleaseParseResult:
     status: str
     rows: tuple[ParsedRowDraft, ...]
     failures: tuple[str, ...]
+    nullifications: tuple[_NullificationDirective, ...] = ()
+    revocations: tuple[_RevocationDirective, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -1189,6 +1226,35 @@ def _lettered_group_region(
     return start, later[0] if later else len(lines)
 
 
+def _effective_dates_are_historical_references(text: str, dates: set[date]) -> bool:
+    occurrences = _effective_occurrences(text)
+    for target_date in dates:
+        dated = [item for item in occurrences if item[0] == target_date]
+        if not dated:
+            return False
+        for _date, start, end in dated:
+            context = text[max(0, start - 180) : min(len(text), end + 180)].casefold()
+            if (
+                re.search(
+                    r"\b(?:was|were|had\s+been|earlier|previously|prior|"
+                    r"instead\s+of)\b",
+                    context,
+                )
+                is None
+            ):
+                return False
+            if (
+                re.search(
+                    r"\b(?:shall|will|would|is\s+to\s+be|are\s+to|"
+                    r"come\s+into\s+effect|become\s+effective)\b",
+                    context,
+                )
+                is not None
+            ):
+                return False
+    return True
+
+
 def _resolve_section_context_dates(  # noqa: C901
     *,
     lines: list[str],
@@ -1203,6 +1269,11 @@ def _resolve_section_context_dates(  # noqa: C901
     revision: _RevisionPlan | None,
 ) -> set[date]:
     if len(section_dates) == 1:
+        section_text = _flatten_lines(lines[heading_index + 1 : section_end])
+        if len(preamble_dates) == 1 and _effective_dates_are_historical_references(
+            section_text, section_dates
+        ):
+            return preamble_dates
         return section_dates
     if len(section_dates) > 1:
         mapped = _target_specific_effective_dates(
@@ -1274,6 +1345,7 @@ def _resolve_section_context_dates(  # noqa: C901
 def _clean_company_name(name: str) -> str:
     cleaned = _normalize_space(name).strip(" ,;")
     cleaned = re.sub(r"[*#]+\s*$", "", cleaned).strip()
+    cleaned = _ALIAS_PARENTHETICAL_RE.sub("", cleaned).strip()
     return cleaned
 
 
@@ -1379,13 +1451,21 @@ def _row_fields(
         marker_match = re.search(r"([*#])\s*$", company_raw)
         footnote_marker = marker_match.group(1) if marker_match else ""
         company = _clean_company_name(company_raw)
-        if not company or re.search(r"[A-Za-z]", company) is None:
+        if (
+            not company
+            or re.search(r"[A-Za-z]", company) is None
+            or _ROW_SUFFIX_ONLY_RE.fullmatch(company) is not None
+        ):
             raise _ParseFailure("malformed_target_row")
         return company, symbol, row_date, footnote_marker
     marker_match = re.search(r"([*#])\s*$", remaining)
     footnote_marker = marker_match.group(1) if marker_match else ""
     company = _clean_company_name(remaining)
-    if not company or re.search(r"[A-Za-z]", company) is None:
+    if (
+        not company
+        or re.search(r"[A-Za-z]", company) is None
+        or _ROW_SUFFIX_ONLY_RE.fullmatch(company) is not None
+    ):
         raise _ParseFailure("malformed_target_row")
     return company, None, row_date, footnote_marker
 
@@ -1465,7 +1545,18 @@ def _next_row_is_symbol_only(lines: list[str], position: int, end: int) -> bool:
         row_match = _ROW_START_RE.match(line)
         if row_match is not None:
             rest = row_match.group(2).strip()
-            return bool(rest) and _SYMBOL_RE.fullmatch(rest) is not None
+            if not rest:
+                return False
+            if _SYMBOL_RE.fullmatch(rest) is not None:
+                return True
+            parts = rest.rsplit(None, 1)
+            if len(parts) != 2:
+                return False
+            suffix, symbol = parts[0].strip(), parts[1].strip()
+            return bool(
+                _SYMBOL_RE.fullmatch(symbol) is not None
+                and _ROW_SUFFIX_ONLY_RE.fullmatch(suffix) is not None
+            )
         indent = len(line) - len(line.lstrip())
         if indent >= 2:
             scan += 1
@@ -1700,6 +1791,109 @@ def _parse_prose_only_standard(
         release_dates=release_dates,
         context_dates=context_dates,
     )
+
+
+_PROSE_CONSEQUENCE_RE = re.compile(
+    r"(?:^|[.;:,\s])(?P<company>[A-Z][A-Za-z0-9&.'’()\-]*(?:\s+[A-Za-z0-9&.'’()\-]+){0,10}?\s+"
+    r"(?:Ltd\.?|Limited|Pvt\.?\s+Ltd\.?|Private\s+Limited))\s+"
+    r"(?i:will\s+(?:also\s+)?be\s+(?P<verb>included|excluded|added|removed)\s+in)\s+"
+    r"((?i:(?P<index>(?:(?:S&P\s+)?CNX|NIFTY)\s+(?:500|200))))\b"
+)
+
+
+def _release_company_symbol(  # noqa: C901
+    lines: list[str], company_name: str
+) -> str | None:
+    normalized = normalize_company_name(company_name)
+    candidates: set[str] = set()
+    for raw in lines:
+        stripped = raw.strip()
+        if not stripped:
+            continue
+        row_match = _ROW_START_RE.match(raw)
+        rest = row_match.group(2).strip() if row_match is not None else stripped
+        divided = rest.rsplit(None, 1)
+        if len(divided) != 2:
+            continue
+        company_raw, symbol = divided
+        symbol = symbol.strip("*#.,;:")
+        if _SYMBOL_RE.fullmatch(symbol) is None:
+            continue
+        company_candidate = _clean_company_name(company_raw)
+        if not company_candidate:
+            continue
+        if normalize_company_name(company_candidate) == normalized:
+            candidates.add(symbol)
+    if len(candidates) == 1:
+        return next(iter(candidates))
+    inline = re.compile(
+        rf"{re.escape(company_name)}\s*\(\s*(?:Symbol\s*:\s*)?"
+        r"(?P<symbol>[A-Z][A-Z0-9&-]{0,31})\s*\)"
+    )
+    inline_candidates: set[str] = set()
+    for raw in lines:
+        for match in inline.finditer(raw):
+            symbol = match.group("symbol")
+            if _SYMBOL_RE.fullmatch(symbol) is not None:
+                inline_candidates.add(symbol)
+    if len(inline_candidates) == 1:
+        return next(iter(inline_candidates))
+    return None
+
+
+def _parse_target_prose_consequences(
+    lines: list[str],
+    start: int,
+    end: int,
+    *,
+    index: str,
+    published: date,
+    source_url: str,
+    revision: _RevisionPlan | None,
+    release_dates: set[date],
+    context_dates: set[date],
+) -> list[ParsedRowDraft]:
+    text = _flatten_lines(lines[start:end])
+    rows: list[ParsedRowDraft] = []
+    for match in _PROSE_CONSEQUENCE_RE.finditer(text):
+        mentioned = _parse_exact_index_cell(match.group("index"))
+        if mentioned != index:
+            continue
+        company = _clean_company_name(match.group("company"))
+        symbol = _release_company_symbol(lines[start:end], company)
+        if symbol is None:
+            symbol = _release_company_symbol(lines, company)
+        if symbol is None:
+            raise _ParseFailure("prose_change_unparseable")
+        verb = match.group("verb").casefold()
+        action = "add" if verb.startswith(("includ", "add")) else "remove"
+        effective = _resolve_effective(
+            row_date=None,
+            context_dates=context_dates,
+            release_dates=release_dates,
+            revision=revision,
+            published=published,
+        )
+        first_token = company.split()[0]
+        source_line = start + 1
+        for position in range(start, end):
+            normalized = _normalize_space(lines[position])
+            if "will be" in normalized.casefold() and first_token in normalized:
+                source_line = position + 1
+                break
+        rows.append(
+            ParsedRowDraft(
+                index=index,
+                published=published,
+                effective=effective,
+                state_change=action,
+                symbol=symbol,
+                company_name=company,
+                source=source_url,
+                source_text_line=source_line,
+            )
+        )
+    return rows
 
 
 def _parse_exact_index_cell(text: str) -> str | None:
@@ -2013,10 +2207,57 @@ def _parse_dummy_inclusion_subject(
     raise _ParseFailure("prose_change_unparseable")
 
 
+def _bounded_symbol_adjacent_company_name(  # noqa: C901
+    lines: list[str], symbol: str
+) -> str | None:
+    symbol_pattern = re.compile(
+        rf"\(\s*(?:Symbol\s*:\s*)?{re.escape(symbol)}\s*\)", re.IGNORECASE
+    )
+    sentence_break = re.compile(r"(?<=[.!?])[)»”\"’']?\s+(?=[A-Z])")
+    boundary_re = re.compile(
+        r"(?:[,;:]|\b(?:excludes?|excluded|excluding|includes?|included|including|"
+        r"inclusion\s+of|exclusion\s+of|into|namely)\b)\s+",
+        re.IGNORECASE,
+    )
+    company_re = re.compile(
+        r"(?P<name>[A-Z][A-Za-z0-9&.'’()\-]*(?:\s+[A-Za-z0-9&.'’()\-]+){0,10}?"
+        r"\s+(?:Ltd\.?|Limited|Pvt\.?\s+Ltd\.?|Private\s+Limited))\Z"
+    )
+    full_text = _flatten_lines(lines)
+    if symbol_pattern.search(full_text) is None:
+        return None
+    for sentence in sentence_break.split(full_text):
+        if symbol_pattern.search(sentence) is None:
+            continue
+        for match in symbol_pattern.finditer(sentence):
+            prefix = sentence[: match.start()].strip(" ,;:-")
+            if not prefix or len(prefix) > 220:
+                continue
+            boundaries = list(boundary_re.finditer(prefix))
+            if boundaries:
+                prefix = prefix[boundaries[-1].end() :].strip()
+            if not prefix or len(prefix) > 160:
+                continue
+            if re.search(r"[;:!?]", prefix) is not None:
+                continue
+            company_match = company_re.fullmatch(prefix)
+            if company_match is None:
+                continue
+            company = _clean_company_name(company_match.group("name"))
+            if (
+                company
+                and re.search(r"[A-Za-z]", company) is not None
+                and _ROW_SUFFIX_ONLY_RE.fullmatch(company) is None
+            ):
+                return company
+    return None
+
+
 def _parse_subject_entries(  # noqa: C901
     subject: str,
     context_text: str,
     full_text: str,
+    lines: list[str],
 ) -> list[tuple[str, str]]:
     stripped = _normalize_space(subject).strip(" ,;")
     pairs = _parse_parenthesized_pairs(stripped)
@@ -2024,17 +2265,12 @@ def _parse_subject_entries(  # noqa: C901
         return pairs
     if _SYMBOL_RE.fullmatch(stripped):
         symbol = stripped
-        name_match = re.search(
-            rf"(?P<name>[A-Z][A-Za-z0-9&.,'’()\- ]*?"
-            rf"(?:Ltd\.?|Limited|Pvt\.?\s+Ltd\.?))\s*"
-            rf"\(\s*(?:Symbol\s*:\s*)?{re.escape(symbol)}\s*\)",
-            full_text,
-        )
-        if name_match is not None:
-            return [(_clean_company_name(name_match.group("name")), symbol)]
         title_name = _extract_company_name_from_context(context_text, full_text)
         if title_name is not None:
-            return [(title_name, symbol)]
+            return [(_clean_company_name(title_name), symbol)]
+        bounded_name = _bounded_symbol_adjacent_company_name(lines, symbol)
+        if bounded_name is not None:
+            return [(bounded_name, symbol)]
         raise _ParseFailure("prose_change_unparseable")
     if stripped.casefold() in {"the company", "the companies", "these companies"}:
         title_name = _extract_company_name_from_context(context_text, full_text)
@@ -2074,7 +2310,7 @@ def _verb_to_action(verb: str) -> str:
 
 
 def _parse_index_list_decision(  # noqa: C901
-    context_text: str, full_text: str
+    context_text: str, full_text: str, lines: list[str]
 ) -> tuple[str, list[tuple[str, str]], date]:
     matches = _find_decision_matches(context_text)
     if not matches:
@@ -2083,7 +2319,7 @@ def _parse_index_list_decision(  # noqa: C901
     if kind in {"decided", "decided_include", "shall_excluded"}:
         action = _verb_to_action(match.group("verb"))
         entries = _parse_subject_entries(
-            match.group("subject"), context_text, full_text
+            match.group("subject"), context_text, full_text, lines
         )
     elif kind == "spun_off":
         action = _verb_to_action(match.group("verb"))
@@ -2161,7 +2397,9 @@ def _parse_index_list_tables(  # noqa: C901
             continue
         context_start = _block_start(headings, header_index)
         context_text = _flatten_lines(lines[context_start:header_index])
-        action, entries, effective = _parse_index_list_decision(context_text, full_text)
+        action, entries, effective = _parse_index_list_decision(
+            context_text, full_text, lines
+        )
         if published >= effective:
             raise _ParseFailure("effective_not_after_published")
         for target_index, line_number in target_rows:
@@ -2389,6 +2627,10 @@ def _parse_combined_tables(  # noqa: C901
             )
         grouped_lines: dict[int, list[tuple[int, str]]] = defaultdict(list)
         grouped_actions: dict[int, list[dict[str, Any]]] = defaultdict(list)
+        all_table_lines = [
+            (line_position, raw)
+            for line_position, (_line_index, raw) in enumerate(included)
+        ]
         for line_position, (_line_index, raw) in enumerate(included):
             grouped_lines[nearest_anchor[line_position]].append((line_position, raw))
         for action in actions:
@@ -2428,7 +2670,7 @@ def _parse_combined_tables(  # noqa: C901
                     company = _clean_company_name(prefix)
                 else:
                     company = _combined_company_from_wraps(
-                        group_lines, action["position"], action_positions
+                        all_table_lines, action["position"], action_positions
                     )
                 if not company:
                     raise _ParseFailure("malformed_combined_table")
@@ -2602,6 +2844,340 @@ def _detect_revision(  # noqa: C901
     )
 
 
+def _parse_shared_year_dates(text: str) -> list[date] | None:
+    pattern = re.compile(
+        rf"(?P<month>{_MONTH_PATTERN})\.?\s+(?P<day>[0-9]{{1,2}})"
+        r"(?:st|nd|rd|th)?(?:\s*,\s*(?P<year>[0-9]{4}))?",
+        re.IGNORECASE,
+    )
+    matches = list(pattern.finditer(text))
+    if not matches:
+        return None
+    leftover: list[str] = []
+    cursor = 0
+    for match in matches:
+        leftover.append(text[cursor : match.start()])
+        cursor = match.end()
+    leftover.append(text[cursor:])
+    if (
+        re.fullmatch(
+            r"[\s,;&]*(?:(?:and|respectively)[\s,;&]*)*",
+            "".join(leftover),
+            re.IGNORECASE,
+        )
+        is None
+    ):
+        return None
+    explicit_years = [
+        int(match.group("year")) for match in matches if match.group("year")
+    ]
+    if not explicit_years:
+        return None
+    if len(set(explicit_years)) > 1 and any(
+        match.group("year") is None for match in matches
+    ):
+        return None
+    default_year = explicit_years[-1]
+    dates: list[date] = []
+    for match in matches:
+        year = int(match.group("year")) if match.group("year") else default_year
+        parsed = _parse_date_token(
+            f"{match.group('month')} {int(match.group('day'))}, {year}"
+        )
+        if parsed is None or parsed in dates:
+            return None
+        dates.append(parsed)
+    return dates
+
+
+_NULL_VOID_TRIGGER_RE = re.compile(
+    r"\b(?:shall|will)\s+stand\s+null\s+and\s+void\b|"
+    r"\bstands?\s+null\s+and\s+void\b",
+    re.IGNORECASE,
+)
+
+
+def _detect_nullifications(  # noqa: C901
+    lines: list[str], published: date
+) -> tuple[_NullificationDirective, ...]:
+    full_text = _flatten_lines(lines)
+    if re.search(r"\bnull\s+and\s+void\b", full_text, re.IGNORECASE) is None:
+        return ()
+    triggers = list(_NULL_VOID_TRIGGER_RE.finditer(full_text))
+    if not triggers:
+        raise _ParseFailure("malformed_nullification")
+    directives: list[_NullificationDirective] = []
+    for trigger in triggers:
+        window = full_text[max(0, trigger.start() - 700) : trigger.end()]
+        starts = list(re.finditer(r"\breplacements?\b", window, re.IGNORECASE))
+        if not starts:
+            starts = list(re.finditer(r"\bchanges?\b", window, re.IGNORECASE))
+        announced = [
+            match
+            for match in starts
+            if re.search(
+                r"\bannounced\b.{0,160}?\bdated\b",
+                window[match.start() :],
+                re.IGNORECASE,
+            )
+            is not None
+        ]
+        selected = announced or starts
+        if not selected:
+            raise _ParseFailure("malformed_nullification")
+        body = window[selected[-1].start() :]
+        without_parentheticals = re.sub(r"\([^)]*\)", " ", body)
+        effective_matches = list(
+            re.finditer(
+                rf"\beffective\s+(?P<date>{_DATE_TOKEN_PATTERN})",
+                without_parentheticals,
+                re.IGNORECASE,
+            )
+        )
+        if len(effective_matches) != 1:
+            raise _ParseFailure("malformed_nullification")
+        effective = _parse_date_token(effective_matches[0].group("date"))
+        if effective is None:
+            raise _ParseFailure("malformed_nullification")
+        refs_match = re.search(
+            r"\bdated\s+(?P<refs>.+?)\s*(?:shall|will)\s+stand\s+null\s+and\s+void\b",
+            without_parentheticals,
+            re.IGNORECASE,
+        )
+        if refs_match is None:
+            raise _ParseFailure("malformed_nullification")
+        reference_dates = _parse_shared_year_dates(refs_match.group("refs"))
+        if not reference_dates or any(item >= published for item in reference_dates):
+            raise _ParseFailure("malformed_nullification")
+        source_line = 1
+        for position, line in enumerate(lines):
+            if re.search(r"\bnull\s+and\s+void\b", line, re.IGNORECASE):
+                source_line = position + 1
+                break
+        directives.append(
+            _NullificationDirective(
+                effective=effective,
+                reference_dates=tuple(sorted(set(reference_dates))),
+                source_text_line=source_line,
+            )
+        )
+    return tuple(directives)
+
+
+def _is_revocation_table_header(line: str) -> bool:
+    lowered = _normalize_space(line).casefold()
+    return (
+        "company name" in lowered
+        and "symbol" in lowered
+        and "index" in lowered
+        and "remarks" not in lowered
+        and "index name" not in lowered
+    )
+
+
+def _revocation_target_indexes(text: str) -> tuple[str, ...]:
+    normalized = _normalize_space(text)
+    targets: set[str] = set()
+    for part in re.split(r",|\band\b", normalized, flags=re.IGNORECASE):
+        token = _normalize_space(part).strip(" .:")
+        token = re.sub(r"\s+index$", "", token, flags=re.IGNORECASE)
+        target = _parse_exact_index_cell(token)
+        if target is not None:
+            targets.add(target)
+    return tuple(sorted(targets))
+
+
+def _parse_revocation_table(  # noqa: C901
+    lines: list[str], header_index: int
+) -> list[_RevocationEntry]:
+    region: list[tuple[int, str]] = []
+    position = header_index + 1
+    while position < len(lines):
+        raw = lines[position]
+        stripped = raw.strip()
+        if not stripped:
+            if region:
+                break
+            position += 1
+            continue
+        if re.fullmatch(r"(?:Sr\.?\s*)?No\.?", stripped, re.IGNORECASE):
+            position += 1
+            continue
+        if _is_revocation_table_header(raw):
+            position += 1
+            continue
+        if _is_boilerplate(raw) or _is_repeated_standard_header(raw):
+            position += 1
+            continue
+        if (
+            _parse_index_heading(raw) is not None
+            or _parse_generic_heading(raw) is not None
+            or _is_table_stop_line(raw)
+            or re.match(
+                r"^(?:On\s+account|The\s+earlier|The\s+above|Accordingly\b|"
+                r"Note:|Place:|Date:|\*)",
+                stripped,
+                re.IGNORECASE,
+            )
+        ):
+            break
+        region.append((position, raw))
+        position += 1
+    serial_lines = [
+        (line_index, raw)
+        for line_index, raw in region
+        if re.match(r"^\s*\d{1,3}\s+", raw) is not None
+    ]
+    if not serial_lines:
+        raise _ParseFailure("malformed_revocation_table")
+    counts: Counter[int] = Counter()
+    for _line_index, raw in serial_lines:
+        for match in re.finditer(r"(?<!\S)([A-Z][A-Z0-9&-]{0,31})(?!\S)", raw):
+            if match.start() >= 10:
+                counts[match.start()] += 1
+    if not counts:
+        raise _ParseFailure("malformed_revocation_table")
+    symbol_column = max(counts, key=lambda index: (counts[index], index))
+    anchors: list[tuple[int, int, str, int]] = []
+    for region_index, (line_index, raw) in enumerate(region):
+        if len(raw) <= symbol_column:
+            continue
+        match = re.match(
+            r"(?P<symbol>[A-Z][A-Z0-9&-]{0,31})(?=\s|$)", raw[symbol_column:]
+        )
+        if match is None:
+            continue
+        symbol = match.group("symbol")
+        if _SYMBOL_RE.fullmatch(symbol) is None:
+            continue
+        anchors.append((region_index, line_index, symbol, symbol_column + match.end()))
+    if not anchors:
+        raise _ParseFailure("malformed_revocation_table")
+    max_symbol_length = max(len(item[2]) for item in anchors)
+    index_positions: list[int] = []
+    for _region_index, line_index, _symbol, symbol_end in anchors:
+        tail = lines[line_index][symbol_end:]
+        match = re.search(r"\S", tail)
+        if match is not None:
+            index_positions.append(symbol_end + match.start())
+    for _line_index, raw in region:
+        start = symbol_column + max_symbol_length
+        if len(raw) <= start:
+            continue
+        match = re.search(r"\S", raw[start:])
+        if match is not None:
+            index_positions.append(start + match.start())
+    if not index_positions:
+        raise _ParseFailure("malformed_revocation_table")
+    index_column = min(index_positions)
+    company_starts: list[int] = []
+    for _line_index, raw in region:
+        serial = re.match(r"^\s*\d{1,3}\s+", raw)
+        if serial is not None:
+            tail = raw[serial.end() :]
+            match = re.search(r"\S", tail)
+            if match is not None and serial.end() + match.start() < symbol_column:
+                company_starts.append(serial.end() + match.start())
+        else:
+            match = re.search(r"\S", raw)
+            if match is not None and match.start() < symbol_column:
+                company_starts.append(match.start())
+    company_column = min(company_starts) if company_starts else 0
+    anchor_positions = [item[0] for item in anchors]
+    grouped: dict[int, list[tuple[int, str]]] = defaultdict(list)
+    for region_index, (line_index, raw) in enumerate(region):
+        nearest = min(
+            anchor_positions,
+            key=lambda value: (abs(region_index - value), value),
+        )
+        grouped[nearest].append((line_index, raw))
+    entries: list[_RevocationEntry] = []
+    for anchor_region, line_index, symbol, _symbol_end in anchors:
+        company_pieces: list[str] = []
+        index_pieces: list[str] = []
+        for _group_line, raw in sorted(grouped[anchor_region]):
+            if len(raw) > company_column:
+                piece = raw[company_column:symbol_column].strip()
+                if piece:
+                    company_pieces.append(piece)
+            if len(raw) > index_column:
+                piece = raw[index_column:].strip()
+                if piece:
+                    index_pieces.append(piece)
+        company = _clean_company_name(" ".join(company_pieces))
+        if (
+            not company
+            or re.search(r"[A-Za-z]", company) is None
+            or _ROW_SUFFIX_ONLY_RE.fullmatch(company) is not None
+        ):
+            raise _ParseFailure("malformed_revocation_table")
+        entries.append(
+            _RevocationEntry(
+                company_name=company,
+                symbol=symbol,
+                target_indexes=_revocation_target_indexes(" ".join(index_pieces)),
+                source_text_line=line_index + 1,
+            )
+        )
+    if not entries:
+        raise _ParseFailure("malformed_revocation_table")
+    return entries
+
+
+_REVOCATION_SENTENCE_RE = re.compile(
+    r"\b(?P<kind>inclusion|exclusion)\s+of\s+following\s+securities\b"
+    r".{0,500}?\bannounced\s+on\s+(?P<date>"
+    + _DATE_TOKEN_PATTERN
+    + r")\b.{0,120}?\bstands?\s+revoked\b",
+    re.IGNORECASE,
+)
+
+
+def _detect_revocations(
+    lines: list[str], published: date, release_dates: set[date]
+) -> tuple[_RevocationDirective, ...]:
+    full_text = _flatten_lines(lines)
+    if re.search(r"\bstands?\s+revoked\b", full_text, re.IGNORECASE) is None:
+        return ()
+    directives: list[_RevocationDirective] = []
+    for match in _REVOCATION_SENTENCE_RE.finditer(full_text):
+        reference_date = _parse_date_token(match.group("date"))
+        if reference_date is None or reference_date >= published:
+            raise _ParseFailure("malformed_revocation")
+        action = (
+            "add"
+            if match.group("kind").casefold().startswith("inclusion")
+            else "remove"
+        )
+        trigger_line = 0
+        for position, line in enumerate(lines):
+            if re.search(r"\bstands?\s+revoked\b", line, re.IGNORECASE):
+                trigger_line = position
+                break
+        header_index: int | None = None
+        for position in range(trigger_line + 1, min(len(lines), trigger_line + 40)):
+            if _is_revocation_table_header(lines[position]):
+                header_index = position
+                break
+        if header_index is None:
+            raise _ParseFailure("malformed_revocation_table")
+        entries = _parse_revocation_table(lines, header_index)
+        target_entries = tuple(entry for entry in entries if entry.target_indexes)
+        effective = next(iter(release_dates)) if len(release_dates) == 1 else None
+        directives.append(
+            _RevocationDirective(
+                reference_date=reference_date,
+                effective=effective,
+                action=action,
+                entries=target_entries,
+                source_text_line=trigger_line + 1,
+            )
+        )
+    if not directives:
+        raise _ParseFailure("malformed_revocation")
+    return tuple(directives)
+
+
 def _validate_parsed_rows(
     rows: list[ParsedRowDraft], published: date
 ) -> list[ParsedRowDraft]:
@@ -2613,7 +3189,9 @@ def _validate_parsed_rows(
             raise _ParseFailure("malformed_target_row")
         if row.source_text_line <= 0:
             raise _ParseFailure("malformed_target_row")
-        if row.published >= row.effective:
+        if row.published >= row.effective and not row.state_change.startswith(
+            "cancel_"
+        ):
             raise _ParseFailure("effective_not_after_published")
         if row.symbol is not None and _SYMBOL_RE.fullmatch(row.symbol) is None:
             raise _ParseFailure("malformed_target_row")
@@ -2645,13 +3223,16 @@ def _validate_parsed_rows(
     return result
 
 
-def parse_release_text(  # noqa: C901
+def _parse_release_text_internal(  # noqa: C901
     text: str,
     *,
     published: date,
     source_url: str,
-) -> ReleaseParseResult:
-    """Deterministically parse one officially dated release text."""
+) -> tuple[
+    ReleaseParseResult,
+    tuple[_NullificationDirective, ...],
+    tuple[_RevocationDirective, ...],
+]:
     if not isinstance(text, str) or not isinstance(published, date):
         _fail("release parse input invalid")
     if not isinstance(source_url, str) or normalize_notice_url(source_url) is None:
@@ -2693,8 +3274,19 @@ def parse_release_text(  # noqa: C901
                 primary_dates=primary_dates,
                 revision=revision,
             )
-            rows.extend(
-                _parse_standard_tables_range(
+            section_rows = _parse_standard_tables_range(
+                lines,
+                heading_index + 1,
+                section_end,
+                index=target,
+                published=published,
+                source_url=source_url,
+                revision=revision,
+                release_dates=release_dates,
+                context_dates=context_dates,
+            )
+            if not section_rows:
+                section_rows = _parse_target_prose_consequences(
                     lines,
                     heading_index + 1,
                     section_end,
@@ -2705,7 +3297,7 @@ def parse_release_text(  # noqa: C901
                     release_dates=release_dates,
                     context_dates=context_dates,
                 )
-            )
+            rows.extend(section_rows)
         if not has_headings:
             rows.extend(
                 _parse_prose_only_standard(
@@ -2778,11 +3370,46 @@ def parse_release_text(  # noqa: C901
                     )
                 rows.extend(cancellations)
         rows = _validate_parsed_rows(rows, published)
+        nullifications = _detect_nullifications(lines, published)
+        revocations = _detect_revocations(lines, published, release_dates)
         if not rows:
-            return ReleaseParseResult("non_target", (), ())
-        return ReleaseParseResult("target", tuple(rows), ())
+            return (
+                ReleaseParseResult("non_target", (), ()),
+                nullifications,
+                revocations,
+            )
+        return (
+            ReleaseParseResult("target", tuple(rows), ()),
+            nullifications,
+            revocations,
+        )
     except _ParseFailure as error:
-        return ReleaseParseResult("failed", (), (error.reason,))
+        return ReleaseParseResult("failed", (), (error.reason,)), (), ()
+
+
+def parse_release_text(
+    text: str,
+    *,
+    published: date,
+    source_url: str,
+) -> ReleaseParseResult:
+    """Deterministically parse one officially dated release text.
+
+    Releases with unresolved nullification/revocation dependencies fail closed
+    when parsed in isolation; retained-corpus parsing resolves them against
+    verified prior releases.
+    """
+    result, nullifications, revocations = _parse_release_text_internal(
+        text, published=published, source_url=source_url
+    )
+    if nullifications or revocations:
+        reasons: list[str] = []
+        if nullifications:
+            reasons.append(NULLIFICATION_DEPENDENCY_UNAVAILABLE)
+        if revocations:
+            reasons.append(REVOCATION_DEPENDENCY_UNAVAILABLE)
+        return ReleaseParseResult("failed", (), tuple(reasons))
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -3598,6 +4225,20 @@ def _commit_releases(root: Path, pending: list[_ValidatedRelease]) -> int:  # no
     return len(pending)
 
 
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(
+        self,
+        req: Request,
+        fp: object,
+        code: int,
+        msg: str,
+        headers: object,
+        newurl: str,
+    ) -> Request | None:
+        del req, fp, code, msg, headers, newurl
+        return None
+
+
 class _Client:
     """Approved transport wrapper with request budget and sanitized failures."""
 
@@ -3616,6 +4257,7 @@ class _Client:
             transport = UrllibHttpTransport(
                 timeout_seconds=REQUEST_TIMEOUT_SECONDS,
                 max_body_bytes=MAX_HTML_BYTES,
+                opener=build_opener(_NoRedirect()).open,
             )
         self._transport = transport
         self._max_requests = max_requests
@@ -3657,8 +4299,8 @@ def _validate_ledger_row(row: list[str], context: str) -> tuple[str, ...]:
     effective = _require_date(effective_raw, context)
     if (
         index not in INDEXES
-        or published >= effective
         or state_change not in STATE_CHANGES
+        or (published >= effective and not state_change.startswith("cancel_"))
         or _SYMBOL_RE.fullmatch(symbol) is None
         or _NOTICE_SOURCE_RE.fullmatch(source) is None
         or (line != "" and re.fullmatch(r"[0-9]+", line) is None)
@@ -3701,8 +4343,8 @@ def _validate_pre2015_row(row: tuple[str, ...]) -> None:
     effective = _require_date(effective_raw, "pre-2015 extraction")
     if (
         index not in INDEXES
-        or published >= effective
         or state_change not in STATE_CHANGES
+        or (published >= effective and not state_change.startswith("cancel_"))
         or _NOTICE_SOURCE_RE.fullmatch(source) is None
         or (line != "" and re.fullmatch(r"[0-9]+", line) is None)
         or not company
@@ -3860,7 +4502,7 @@ def _validate_invocation(  # noqa: C901
     date,
     int,
     str,
-    Path | None,
+    Path,
     Path,
     Path | None,
     Path | None,
@@ -3901,19 +4543,17 @@ def _validate_invocation(  # noqa: C901
         or any(ord(character) < 32 or ord(character) > 126 for character in user_agent)
     ):
         _fail("user agent invalid")
-    existing_path: Path | None = None
-    if args.output_ledger is not None:
-        candidate_existing = Path(
-            args.existing_ledger
-            if args.existing_ledger is not None
-            else DEFAULT_EXISTING_LEDGER
-        )
-        if candidate_existing.is_symlink() or not candidate_existing.is_file():
-            _fail("existing ledger unavailable")
-        existing_resolved = candidate_existing.resolve()
-        if existing_resolved == root or existing_resolved.is_relative_to(root):
-            _fail("input path not permitted")
-        existing_path = existing_resolved
+    candidate_existing = Path(
+        args.existing_ledger
+        if args.existing_ledger is not None
+        else DEFAULT_EXISTING_LEDGER
+    )
+    if candidate_existing.is_symlink() or not candidate_existing.is_file():
+        _fail("existing ledger unavailable")
+    existing_resolved = candidate_existing.resolve()
+    if existing_resolved == root or existing_resolved.is_relative_to(root):
+        _fail("input path not permitted")
+    existing_path = existing_resolved
     output_json = Path(args.output_json)
     output_ledger = Path(args.output_ledger) if args.output_ledger is not None else None
     output_pre2015 = (
@@ -3934,12 +4574,24 @@ def _validate_invocation(  # noqa: C901
         resolved = candidate.resolve(strict=False)
         if resolved == root or resolved.is_relative_to(root):
             _fail("output path not permitted")
-        if existing_path is not None and resolved == existing_path:
+        if resolved == existing_path:
             _fail("output path overwrites input")
+        if candidate.exists():
+            try:
+                if candidate.samefile(existing_path):
+                    _fail("output path overwrites input")
+            except OSError:
+                _fail("output path invalid")
         for prior_label, prior_path in resolved_outputs.items():
             if resolved == prior_path:
                 del prior_label
                 _fail("output paths conflict")
+            if candidate.exists() and prior_path.exists():
+                try:
+                    if candidate.samefile(prior_path):
+                        _fail("output paths conflict")
+                except OSError:
+                    _fail("output path invalid")
         resolved_outputs[label] = resolved
     return (
         root,
@@ -3994,6 +4646,150 @@ def _selection_digest(entries: tuple[PressReleaseEntry, ...]) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
+def _resolve_release_dependencies(  # noqa: C901
+    parsed_releases: list[
+        tuple[
+            _StoredRelease,
+            ReleaseParseResult,
+            tuple[_NullificationDirective, ...],
+            tuple[_RevocationDirective, ...],
+        ]
+    ],
+    outcomes_by_date: dict[date, list[str]],
+) -> list[tuple[_StoredRelease, list[ParsedRowDraft], set[str]]]:
+    resolved_by_date: dict[date, list[tuple[_StoredRelease, list[ParsedRowDraft]]]] = (
+        defaultdict(list)
+    )
+    finalized: list[tuple[_StoredRelease, list[ParsedRowDraft], set[str]]] = []
+    for release, result, nullifications, revocations in sorted(
+        parsed_releases,
+        key=lambda item: (item[0].published, item[0].source_url),
+    ):
+        rows = list(result.rows)
+        failures: set[str] = set()
+        for directive in nullifications:
+            base_rows: list[ParsedRowDraft] = []
+            for reference_date in directive.reference_dates:
+                statuses = outcomes_by_date.get(reference_date, [])
+                if (
+                    not statuses
+                    or any(status != "parsed" for status in statuses)
+                    or reference_date >= release.published
+                ):
+                    failures.add(NULLIFICATION_DEPENDENCY_UNAVAILABLE)
+                    continue
+                for _base_release, base_release_rows in resolved_by_date.get(
+                    reference_date, []
+                ):
+                    for row in base_release_rows:
+                        if row.effective != directive.effective:
+                            continue
+                        if row.state_change not in {"add", "remove"}:
+                            continue
+                        if row.symbol is None:
+                            failures.add(NULLIFICATION_DEPENDENCY_UNAVAILABLE)
+                            continue
+                        base_rows.append(row)
+            keyed: dict[tuple[str, str, date, str], ParsedRowDraft] = {}
+            for row in base_rows:
+                if row.symbol is None:
+                    continue
+                key = (row.index, row.symbol, row.effective, row.state_change)
+                prior = keyed.get(key)
+                if prior is None or (
+                    row.published,
+                    row.source,
+                    row.source_text_line,
+                    row.company_name,
+                ) > (
+                    prior.published,
+                    prior.source,
+                    prior.source_text_line,
+                    prior.company_name,
+                ):
+                    keyed[key] = row
+            for key in sorted(keyed):
+                base = keyed[key]
+                if base.symbol is None:
+                    continue
+                rows.append(
+                    ParsedRowDraft(
+                        index=base.index,
+                        published=release.published,
+                        effective=base.effective,
+                        state_change=f"cancel_{base.state_change}",
+                        symbol=base.symbol,
+                        company_name=base.company_name,
+                        source=release.source_url,
+                        source_text_line=directive.source_text_line,
+                    )
+                )
+        for directive in revocations:
+            reference_date = directive.reference_date
+            statuses = outcomes_by_date.get(reference_date, [])
+            if (
+                not statuses
+                or any(status != "parsed" for status in statuses)
+                or reference_date >= release.published
+            ):
+                failures.add(REVOCATION_DEPENDENCY_UNAVAILABLE)
+                continue
+            base_release_rows = [
+                row
+                for _base_release, release_rows in resolved_by_date.get(
+                    reference_date, []
+                )
+                for row in release_rows
+            ]
+            for entry in directive.entries:
+                for target_index in entry.target_indexes:
+                    matches = [
+                        row
+                        for row in base_release_rows
+                        if row.index == target_index
+                        and row.symbol == entry.symbol
+                        and row.state_change == directive.action
+                        and row.published < release.published
+                    ]
+                    if not matches:
+                        failures.add(REVOCATION_DEPENDENCY_UNAVAILABLE)
+                        continue
+                    by_effective: dict[date, list[ParsedRowDraft]] = defaultdict(list)
+                    for row in matches:
+                        by_effective[row.effective].append(row)
+                    for effective in sorted(by_effective):
+                        candidates = sorted(
+                            by_effective[effective],
+                            key=lambda row: (
+                                row.published,
+                                row.source,
+                                row.source_text_line,
+                                row.company_name,
+                            ),
+                        )
+                        base = candidates[-1]
+                        rows.append(
+                            ParsedRowDraft(
+                                index=target_index,
+                                published=release.published,
+                                effective=effective,
+                                state_change=f"cancel_{directive.action}",
+                                symbol=entry.symbol,
+                                company_name=base.company_name,
+                                source=release.source_url,
+                                source_text_line=entry.source_text_line,
+                            )
+                        )
+        try:
+            rows = _validate_parsed_rows(rows, release.published)
+        except _ParseFailure as error:
+            failures.add(error.reason)
+            rows = []
+        finalized.append((release, rows, failures))
+        resolved_by_date[release.published].append((release, rows))
+    return finalized
+
+
 def _parse_retained_releases(  # noqa: C901
     root: Path,
     store: dict[tuple[date, str], _StoredRelease],
@@ -4012,7 +4808,15 @@ def _parse_retained_releases(  # noqa: C901
         ),
         key=lambda release: (release.published, release.source_url),
     )
-    parsed_releases: list[tuple[_StoredRelease, ReleaseParseResult]] = []
+    parsed_releases: list[
+        tuple[
+            _StoredRelease,
+            ReleaseParseResult,
+            tuple[_NullificationDirective, ...],
+            tuple[_RevocationDirective, ...],
+        ]
+    ] = []
+    outcomes_by_date: dict[date, list[str]] = defaultdict(list)
     for release in selected_retained:
         state.retained_release_keys.add((release.published, release.source_url))
         raw_bytes = _read_bounded_regular(
@@ -4034,8 +4838,9 @@ def _parse_retained_releases(  # noqa: C901
         if not isinstance(extracted, str) or not extracted.strip():
             state.text_unavailable[release.published.year] += 1
             state.failed_release_keys.add((release.published, release.source_url))
+            outcomes_by_date[release.published].append("text_unavailable")
             continue
-        result = parse_release_text(
+        result, nullifications, revocations = _parse_release_text_internal(
             extracted,
             published=release.published,
             source_url=release.source_url,
@@ -4043,33 +4848,44 @@ def _parse_retained_releases(  # noqa: C901
         if result.status == "failed":
             state.parse_failures[release.published.year].update(result.failures)
             state.failed_release_keys.add((release.published, release.source_url))
+            outcomes_by_date[release.published].append("failed")
             continue
-        if result.status == "target":
+        outcomes_by_date[release.published].append("parsed")
+        parsed_releases.append((release, result, nullifications, revocations))
+
+    finalized_releases = _resolve_release_dependencies(
+        parsed_releases, outcomes_by_date
+    )
+    for release, rows, dependency_failures in finalized_releases:
+        if dependency_failures:
+            for reason in sorted(dependency_failures):
+                state.parse_failures[release.published.year][reason] += 1
+            state.failed_release_keys.add((release.published, release.source_url))
+        if rows:
             year_text = str(release.published.year)
             year_entry = state.target_releases.setdefault(
                 year_text, {"nifty200": 0, "nifty500": 0}
             )
             for index in INDEXES:
-                if any(row.index == index for row in result.rows):
+                if any(row.index == index for row in rows):
                     year_entry[index] += 1
-        parsed_releases.append((release, result))
 
     notice_symbols: dict[tuple[str, date], set[str]] = defaultdict(set)
-    for _release, result in parsed_releases:
-        if result.status != "target":
+    for _release, rows, _failures in finalized_releases:
+        if not rows:
             continue
-        for row in result.rows:
+        for row in rows:
             if row.symbol is not None:
                 notice_symbols[
                     (normalize_company_name(row.company_name), row.effective)
                 ].add(row.symbol)
 
     roster_lookup = load_official_roster_lookup(root)
-    for release, result in parsed_releases:
-        if result.status != "target":
+    for release, rows, _failures in finalized_releases:
+        if not rows:
             continue
         resolved_for_release: list[ResolvedNoticeRow] = []
-        for row in result.rows:
+        for row in rows:
             resolution = "STATED"
             symbol = row.symbol
             if symbol is None:
@@ -4338,7 +5154,7 @@ def _run_recover(  # noqa: C901
     ) = _validate_invocation(args)
     existing_bytes: bytes | None = None
     existing_rows: list[tuple[str, ...]] = []
-    if existing_path is not None:
+    if output_ledger is not None:
         existing_bytes, existing_rows = _load_existing_ledger(existing_path)
     store = _load_notice_store(root)
     client = _Client(

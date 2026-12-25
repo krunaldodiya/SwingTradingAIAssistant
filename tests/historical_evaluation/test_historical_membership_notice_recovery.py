@@ -8,11 +8,15 @@ import hashlib
 import io
 import json
 import os
+import socket
 import sys
+import threading
 from datetime import UTC, date, datetime, timedelta, timezone
 from email.utils import format_datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.request import Request
 
 import pytest
 
@@ -699,6 +703,184 @@ def test_recover_sanitizes_pdf_failures_and_stores_only_valid_releases(
     assert "evil.example" not in validation_output
 
 
+def test_recovery_no_redirect_handler_rejects_redirect_targets() -> None:
+    recovery = _module()
+    handler = recovery._NoRedirect()
+    request = Request("https://www.niftyindices.com/press-release")
+    for code, location in (
+        (301, "http://www.niftyindices.com/press-release"),
+        (302, "https://evil.example/press-release"),
+        (307, "http://127.0.0.1:9/press-release"),
+    ):
+        assert (
+            handler.redirect_request(request, None, code, "redirect", {}, location)
+            is None
+        )
+
+
+@pytest.mark.parametrize(
+    "location_template",
+    [
+        "http://127.0.0.1:{port}/redirected",
+        "https://127.0.0.1:{port}/redirected",
+    ],
+    ids=["non_allowlisted_host", "cross_scheme"],
+)
+def test_default_client_never_follows_redirects_and_counts_one_request(
+    location_template: str,
+) -> None:
+    recovery = _module()
+    target_connections: list[bytes] = []
+    stop = threading.Event()
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(1)
+    listener.settimeout(0.05)
+    target_port = listener.getsockname()[1]
+
+    def accept_target() -> None:
+        while not stop.is_set():
+            try:
+                connection, _address = listener.accept()
+            except TimeoutError:
+                continue
+            except OSError:
+                break
+            with connection:
+                connection.settimeout(0.2)
+                try:
+                    target_connections.append(connection.recv(4096))
+                except OSError:
+                    target_connections.append(b"")
+            break
+
+    target_thread = threading.Thread(target=accept_target, daemon=True)
+    target_thread.start()
+    location = location_template.format(port=target_port)
+
+    class RedirectHandler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(302)
+            self.send_header("Location", location)
+            self.end_headers()
+
+        def log_message(self, *_: object) -> None:
+            return None
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), RedirectHandler)
+    server_thread = threading.Thread(
+        target=server.serve_forever,
+        kwargs={"poll_interval": 0.05},
+        daemon=True,
+    )
+    server_thread.start()
+    source_url = f"http://127.0.0.1:{server.server_port}/press-release"
+    try:
+        client = recovery._Client(None, max_requests=1, user_agent="TestAgent/1.0")
+        response = client.get(source_url, "text/html")
+        assert response.status_code == 302
+        assert response.request_url == source_url
+        assert response.response_url == source_url
+        with pytest.raises(recovery._ClientFailure) as exc_info:
+            client.get(source_url, "text/html")
+        assert exc_info.value.code == "request_budget_exhausted"
+        assert target_connections == []
+    finally:
+        stop.set()
+        server.shutdown()
+        server.server_close()
+        server_thread.join(timeout=2)
+        listener.close()
+        target_thread.join(timeout=2)
+
+
+@pytest.mark.parametrize(
+    "location",
+    [
+        "https://evil.example/redirected.pdf",
+        "http://127.0.0.1:9/redirected.pdf",
+    ],
+    ids=["non_allowlisted_host", "cross_scheme"],
+)
+def test_discovery_3xx_is_sanitized_failure_and_location_not_requested(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], location: str
+) -> None:
+    root = _data_root(tmp_path)
+    output_json = tmp_path / "summary.json"
+    transport = FakeTransport(
+        lambda url, _headers: _response(
+            302, b"", url=url, headers=[("Location", location)]
+        )
+    )
+    args = _args(
+        root,
+        output_json,
+        as_of="2020-12-31",
+        from_date="2020-01-01",
+        to_date="2020-12-31",
+    )
+    code, stdout, stderr = _run(args, capsys, transport=transport)
+    assert code == 2
+    assert stdout == ""
+    assert stderr == "error: discovery request failed\n"
+    assert [request[0] for request in transport.requests] == [DISCOVERY_URL]
+    assert location not in stdout
+    assert location not in stderr
+    assert not output_json.exists()
+
+
+@pytest.mark.parametrize(
+    "location",
+    [
+        "https://evil.example/redirected.pdf",
+        "http://127.0.0.1:9/redirected.pdf",
+    ],
+    ids=["non_allowlisted_host", "cross_scheme"],
+)
+def test_pdf_3xx_is_sanitized_failure_and_location_not_requested(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], location: str
+) -> None:
+    root = _data_root(tmp_path)
+    entry, url, _payload, _text = _release(
+        date(2020, 7, 1), "ind_prs01072020.pdf", "methodology"
+    )
+    transport = FakeTransport(
+        _site_handler(
+            [entry],
+            {},
+            overrides={
+                url: _response(
+                    302,
+                    b"%PDF-1.4\nredirect body\n",
+                    url=url,
+                    headers=[("Location", location)],
+                )
+            },
+        )
+    )
+    output_json = tmp_path / "summary.json"
+    args = _args(
+        root,
+        output_json,
+        as_of="2020-12-31",
+        from_date="2020-07-01",
+        to_date="2020-07-31",
+        max_downloads=1,
+    )
+    code, stdout, stderr = _run(args, capsys, transport=transport)
+    assert code == 0 and stderr == ""
+    summary = json.loads(stdout)
+    assert summary["selected"] == 1
+    assert summary["fetched"] == 0
+    assert summary["failed_total"] == 1
+    assert summary["failed_by_reason"] == {"http_status": 1}
+    assert [request[0] for request in transport.requests] == [DISCOVERY_URL, url]
+    output_text = stdout + output_json.read_text(encoding="utf-8")
+    assert location not in output_text
+    assert not root.joinpath(*STORE_PARTS).exists()
+
+
 def test_recover_batches_downloads_and_is_idempotent(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -948,6 +1130,151 @@ def test_recover_rejects_output_containment_and_input_overwrites(
     assert transport.requests == []
     assert not output_json.exists()
     assert existing.read_bytes() == existing_bytes
+
+
+@pytest.mark.parametrize(
+    "output_name",
+    ["output_json", "output_pre2015", "output_ledger"],
+)
+@pytest.mark.parametrize("ledger_kind", ["default", "explicit"])
+def test_recover_rejects_all_outputs_colliding_with_protected_ledger(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    output_name: str,
+    ledger_kind: str,
+) -> None:
+    recovery = _module()
+    root = _data_root(tmp_path)
+    explicit_existing = (
+        _existing_ledger(tmp_path / "existing.csv")
+        if ledger_kind == "explicit"
+        else None
+    )
+    if explicit_existing is not None:
+        protected = explicit_existing
+    else:
+        protected = Path(recovery.DEFAULT_EXISTING_LEDGER)
+        assert protected.is_file()
+    protected_before = protected.read_bytes()
+    other_output = tmp_path / "other-output.json"
+    output_json = other_output
+    output_pre2015: Path | None = None
+    output_ledger: Path | None = None
+    if output_name == "output_json":
+        output_json = protected
+    elif output_name == "output_pre2015":
+        output_pre2015 = protected
+    else:
+        output_ledger = protected
+    args = _args(
+        root,
+        output_json,
+        as_of="2020-12-31",
+        from_date="2020-01-01",
+        to_date="2020-12-31",
+        output_ledger=output_ledger,
+        output_pre2015=output_pre2015,
+        existing_ledger=explicit_existing,
+    )
+    transport = FakeTransport(lambda _url, _headers: AssertionError("network called"))
+    code, stdout, stderr = _run(args, capsys, transport=transport)
+    assert code == 2
+    assert stdout == ""
+    assert stderr == "error: output path overwrites input\n"
+    assert transport.requests == []
+    assert protected.read_bytes() == protected_before
+    if output_json != protected:
+        assert not output_json.exists()
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "existing_hardlink_json_omitted",
+        "existing_hardlink_pre2015",
+        "existing_hardlink_ledger",
+        "existing_parent_symlink_json_omitted",
+        "output_symlink_existing",
+        "output_symlink_default",
+        "outputs_hardlink",
+    ],
+)
+def test_recover_rejects_symlink_and_hardlink_output_collisions(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], case: str
+) -> None:
+    recovery = _module()
+    root = _data_root(tmp_path)
+    existing = _existing_ledger(tmp_path / "existing.csv")
+    existing_before = existing.read_bytes()
+    default_path = Path(recovery.DEFAULT_EXISTING_LEDGER)
+    assert default_path.is_file()
+    default_before = default_path.read_bytes()
+    output_json = tmp_path / "summary.json"
+    output_pre2015: Path | None = None
+    output_ledger: Path | None = None
+    existing_arg: Path | None = existing
+    expected_error = "output path overwrites input"
+    first_hardlink: Path | None = None
+    if case == "existing_hardlink_json_omitted":
+        alias = tmp_path / "existing-hardlink.csv"
+        os.link(existing, alias)
+        output_json = alias
+    elif case == "existing_hardlink_pre2015":
+        alias = tmp_path / "existing-hardlink.csv"
+        os.link(existing, alias)
+        output_pre2015 = alias
+        output_ledger = tmp_path / "combined.csv"
+    elif case == "existing_hardlink_ledger":
+        alias = tmp_path / "existing-hardlink.csv"
+        os.link(existing, alias)
+        output_ledger = alias
+    elif case == "existing_parent_symlink_json_omitted":
+        link_dir = tmp_path / "data-link"
+        link_dir.symlink_to(tmp_path)
+        output_json = link_dir / "existing.csv"
+    elif case == "output_symlink_existing":
+        link = tmp_path / "existing-link.csv"
+        link.symlink_to(existing)
+        output_pre2015 = link
+        output_ledger = tmp_path / "combined.csv"
+        expected_error = "output path invalid"
+    elif case == "output_symlink_default":
+        link = tmp_path / "default-link.csv"
+        link.symlink_to(default_path)
+        output_json = link
+        existing_arg = None
+        expected_error = "output path invalid"
+    elif case == "outputs_hardlink":
+        first_hardlink = tmp_path / "first.csv"
+        first_hardlink.write_bytes(b"first unchanged\n")
+        second_hardlink = tmp_path / "second.csv"
+        os.link(first_hardlink, second_hardlink)
+        output_ledger = first_hardlink
+        output_pre2015 = second_hardlink
+        expected_error = "output paths conflict"
+    args = _args(
+        root,
+        output_json,
+        as_of="2020-12-31",
+        from_date="2020-01-01",
+        to_date="2020-12-31",
+        output_ledger=output_ledger,
+        output_pre2015=output_pre2015,
+        existing_ledger=existing_arg,
+    )
+    transport = FakeTransport(lambda _url, _headers: AssertionError("network called"))
+    code, stdout, stderr = _run(args, capsys, transport=transport)
+    assert code == 2
+    assert stdout == ""
+    assert stderr == f"error: {expected_error}\n"
+    assert transport.requests == []
+    assert existing.read_bytes() == existing_before
+    assert default_path.read_bytes() == default_before
+    if output_json == tmp_path / "summary.json":
+        assert not output_json.exists()
+    if first_hardlink is not None:
+        assert first_hardlink.read_bytes() == b"first unchanged\n"
+        assert first_hardlink.read_bytes() == second_hardlink.read_bytes()
 
 
 @pytest.mark.parametrize(
@@ -2505,6 +2832,789 @@ List of Nifty Fixed Income PRC Indices:
     assert result.status == "non_target", result
     assert result.rows == ()
     assert result.failures == ()
+
+
+def test_parser_following_company_prose_and_target_prose_consequence_20200319() -> None:
+    recovery = _module()
+    text = """Press Release
+March 19, 2020
+
+Replacement in indices
+
+The Index Maintenance Sub-Committee (IMSC) has decided to make the following
+changes in NIFTY Midcap 100 w.e.f. March 27, 2020 and consequent changes in other
+Nifty indices.
+
+The changes shall become effective from March 27, 2020 (close of March 26, 2020).
+
+1) NIFTY 500
+
+On February 18, 2020, inclusion of Sterling And Wilson Solar Ltd. was announced in NIFTY
+500 index. The company was included in NIFTY 500 w.e.f. March 19, 2020 (instead of March
+27, 2020 as announced earlier) as a replacement to Yes Bank Ltd. from NIFTY 500.
+
+Following company is being included in NIFTY 500 index in place of vacancy created in
+NIFTY 500 by removing Yes Bank:
+
+     Sr. No.               Company Name                            Symbol
+       1     Alkyl Amines Chemicals Ltd.                       ALKYLAMINE
+
+2) NIFTY Midcap 100
+
+The following company is being included:
+
+     Sr. No.                   Company Name                           Symbol
+       1     PVR Ltd.                                   PVR
+
+8) NIFTY 200
+
+NIFTY 200, being a super-set of NIFTY 100 and NIFTY Midcap 100, PVR Limited will be
+included in NIFTY 200 index upon its proposed inclusion in NIFTY Midcap 100 index.
+"""
+    result = recovery.parse_release_text(
+        text, published=date(2020, 3, 19), source_url=_official("ind_prs19032020.pdf")
+    )
+    assert result.status == "target", result
+    assert result.failures == ()
+    assert [
+        (row.index, row.state_change, row.symbol, row.company_name, row.effective)
+        for row in result.rows
+    ] == [
+        (
+            "nifty500",
+            "add",
+            "ALKYLAMINE",
+            "Alkyl Amines Chemicals Ltd.",
+            date(2020, 3, 27),
+        ),
+        ("nifty200", "add", "PVR", "PVR Limited", date(2020, 3, 27)),
+    ]
+
+
+def test_parser_standard_table_joins_wrapped_suffix_symbol_rows() -> None:
+    recovery = _module()
+    text = """NIFTY 500 Index
+
+The changes shall become effective from April 01, 2016.
+
+The following companies are being excluded:
+
+ Sr. No. Company Name                              Symbol
+   1   Gujarat Industries Power Co. Ltd.           GIPCL
+       Gujarat Narmada Valley Fertilizers and Chemicals
+   2   Ltd.                                        GNFC
+   3   Gulf Oil Lubricants India Ltd.              GULFOILLUB
+   4   Jaiprakash Power Ventures Ltd.              JPPOWER
+       Johnson Controls - Hitachi Air Conditioning India
+  15   Ltd.                                        JCHAC
+  16   Manpasand Beverages Ltd.                    MANPASAND
+"""
+    result = recovery.parse_release_text(
+        text, published=date(2016, 2, 22), source_url=_official("ind_prs22022016_2.pdf")
+    )
+    assert result.status == "target", result
+    assert result.failures == ()
+    assert [(row.symbol, row.company_name) for row in result.rows] == [
+        ("GIPCL", "Gujarat Industries Power Co. Ltd."),
+        (
+            "GNFC",
+            "Gujarat Narmada Valley Fertilizers and Chemicals Ltd.",
+        ),
+        ("GULFOILLUB", "Gulf Oil Lubricants India Ltd."),
+        ("JPPOWER", "Jaiprakash Power Ventures Ltd."),
+        (
+            "JCHAC",
+            "Johnson Controls - Hitachi Air Conditioning India Ltd.",
+        ),
+        ("MANPASAND", "Manpasand Beverages Ltd."),
+    ]
+
+    malformed = """NIFTY 500 Index
+
+The changes shall become effective from April 01, 2016.
+
+The following companies are being excluded:
+
+ Sr. No. Company Name                              Symbol
+   1   Ltd.                                        GNFC
+"""
+    failed = recovery.parse_release_text(
+        malformed,
+        published=date(2016, 2, 22),
+        source_url=_official("ind_prs22022016_2.pdf"),
+    )
+    assert failed.status == "failed"
+    assert failed.rows == ()
+    assert "malformed_target_row" in failed.failures
+
+
+def test_parser_combined_revocation_wrapped_nifty200_company_name_20240319() -> None:
+    recovery = _module()
+    text = """PRESS RELEASE
+Mumbai, March 19, 2024
+
+                                   Replacements in indices
+
+     The Index Maintenance Sub-Committee (Equity) of NSE Indices Limited has decided to make changes
+     in various indices as listed hereunder. These changes shall become effective from March 28, 2024 (close
+     of March 27, 2024).
+
+     A. Replacement on account of non-compliance of SEBI Portfolio Concentration Norms:
+
+     On February 28, 2024, as part of periodic review of various indices, the Index Maintenance Sub-
+     Committee (Equity) of NSE Indices Limited had announced inclusion of Indian Renewable Energy
+     Development Agency Ltd. (IREDA) in Nifty 500, Nifty Midcap 150, Nifty Midcap 100, Nifty 200,
+     Nifty LargeMidcap 250, Nifty MidSmallcap 400, Nifty Total Market and Nifty500 Multicap 50:25:25
+     indices with effect from March 28, 2024.
+
+     As IREDA breached one of the requirements of SEBI Portfolio Concentration Norms for Equity
+     Exchange Traded Funds (ETFs) and Index Funds related to impact cost, the Committee has decided to
+     revoke its earlier decision to include IREDA announced on February 28, 2024.
+
+     Following changes shall be made in various indices as a result of revocation of IREDA’s inclusion in
+     various indices:
+
+      Sr.
+          Index Name              Security Name                     Symbol            Remarks
+      No.
+                               Indian Renewable Energy Dev.
+                                                                    IREDA             Inclusion revoked
+       1    Nifty 500          Agency Ltd.
+                               V-Guard Industries Ltd.              VGUARD            Exclusion revoked
+                               Indian Renewable Energy Dev.
+                                                                    IREDA             Inclusion revoked
+       2    Nifty Midcap 150   Agency Ltd.
+                               BSE Ltd.                             BSE               Inclusion
+                               BSE Ltd.*                            BSE               Exclusion
+       3    Nifty Smallcap 250
+                               V-Guard Industries Ltd.              VGUARD            Exclusion revoked
+                               Indian Renewable Energy Dev.
+                                                                    IREDA             Inclusion revoked
+       4    Nifty Midcap 100   Agency Ltd.
+                               BSE Ltd.                             BSE               Inclusion
+ Sr.
+     Index Name               Security Name                    Symbol             Remarks
+ No.
+                            Indian Renewable Energy Dev.
+                                                               IREDA              Inclusion revoked
+     5   Nifty 200          Agency Ltd.
+                            BSE Ltd.                           BSE                Inclusion
+"""
+    result = recovery.parse_release_text(
+        text, published=date(2024, 3, 19), source_url=_official("ind_prs19032024.pdf")
+    )
+    assert result.status == "target", result
+    assert result.failures == ()
+    projected = [
+        (row.index, row.state_change, row.symbol, row.company_name)
+        for row in result.rows
+    ]
+    assert projected == [
+        (
+            "nifty500",
+            "cancel_add",
+            "IREDA",
+            "Indian Renewable Energy Dev. Agency Ltd.",
+        ),
+        ("nifty500", "cancel_remove", "VGUARD", "V-Guard Industries Ltd."),
+        (
+            "nifty200",
+            "cancel_add",
+            "IREDA",
+            "Indian Renewable Energy Dev. Agency Ltd.",
+        ),
+        ("nifty200", "add", "BSE", "BSE Ltd."),
+    ]
+    assert all(row.effective == date(2024, 3, 28) for row in result.rows)
+
+
+def test_parser_index_list_symbol_only_prose_company_names_are_bounded() -> None:
+    recovery = _module()
+    cases = [
+        (
+            """PRESS RELEASE
+Mumbai, November 13, 2025
+
+       Exclusion of Tata Motors Ltd. (formerly known as TML Commercial
+                         Vehicles Ltd.) from Nifty indices
+
+     NSE Indices Limited vide its press release dated October 07, 2025 had announced inclusion of Tata
+     Motors Ltd. (formerly known as TML Commercial Vehicles Ltd.) with a dummy symbol
+     “DUMMYTATAM” on account of demerger of company’s commercial vehicles business from Tata
+     Motors Passenger Vehicles Ltd.’s (formerly known as Tata Motors Ltd.) in various indices effective
+     from October 14, 2025 (close of October 13, 2025). After the demerger, Tata Motors Ltd. (TMCV)
+     was listed on November 12, 2025 at the National Stock Exchange of India Ltd. (NSE).
+
+     In accordance with the index methodology, as TMCV has not hit the price band on two consecutive
+     trading days on November 12, 2025 and November 13, 2025 at NSE, the Index Maintenance Sub-
+     Committee (Equity) of NSE Indices Ltd. has decided to exclude TMCV from various indices as listed
+     hereunder effective from November 17, 2025 (close of November 14, 2025).
+
+       Sr. No.                          Index Name
+          1      Nifty 50
+          2      Nifty 500
+          3      Nifty 100
+          4      Nifty 200
+""",
+            date(2025, 11, 13),
+            "ind_prs13112025.pdf",
+            [
+                ("nifty500", "remove", "TMCV", "Tata Motors Ltd.", date(2025, 11, 17)),
+                ("nifty200", "remove", "TMCV", "Tata Motors Ltd.", date(2025, 11, 17)),
+            ],
+        ),
+        (
+            """PRESS RELEASE
+Mumbai, December 03, 2026
+
+       Exclusion of HEG Ltd. (formerly known as HEG Graphite Ltd.) from
+                                  Nifty indices
+
+     NSE Indices Limited vide its press release dated September 03, 2026 had announced inclusion of HEG
+     Ltd. (formerly known as HEG Graphite Ltd.) with a dummy symbol “DUMMYHEG” on account of
+     demerger of company’s Graphite business from HEG Advanced Materials Ltd.’s (formerly known as
+     HEG Ltd.) in various indices effective from September 07, 2026 (close of September 04, 2026). After
+     the demerger, HEG Ltd. (HEGRAPHITE) was listed on November 27, 2026 at the National Stock
+     Exchange of India Ltd. (NSE).
+
+     In accordance with the index methodology, as HEGRAPHITE has not hit the lower price band on two
+     consecutive trading days on December 02, 2026 and December 03, 2026 at NSE, the Index Maintenance
+     Sub-Committee (Equity) of NSE Indices Ltd. has decided to exclude HEGRAPHITE from various
+     indices as listed hereunder effective from December 07, 2026 (close of December 04, 2026).
+
+       Sr. No.                           Index Name
+          1      Nifty 500
+          2      Nifty Smallcap 250
+          3      Nifty MidSmallcap 400
+""",
+            date(2026, 12, 3),
+            "ind_prs03122026.pdf",
+            [
+                ("nifty500", "remove", "HEGRAPHITE", "HEG Ltd.", date(2026, 12, 7)),
+            ],
+        ),
+    ]
+    for text, published, name, expected in cases:
+        result = recovery.parse_release_text(
+            text, published=published, source_url=_official(name)
+        )
+        assert result.status == "target", result
+        assert result.failures == ()
+        assert [
+            (row.index, row.state_change, row.symbol, row.company_name, row.effective)
+            for row in result.rows
+        ] == expected
+
+    bounded = """PRESS RELEASE
+Mumbai, June 17, 2026
+
+Corporate action update
+
+Earlier updates referenced Bar Industries Ltd. in a separate review. After the scheme, Foo
+Industries Ltd. (FOO) was listed on June 16, 2026 at NSE.
+
+The Index Maintenance Sub-Committee has decided to exclude FOO from various indices as
+listed hereunder effective from June 19, 2026.
+
+       Sr. No.                           Index Name
+          1      Nifty 500
+"""
+    result = recovery.parse_release_text(
+        bounded,
+        published=date(2026, 6, 17),
+        source_url=_official("ind_prs17062026.pdf"),
+    )
+    assert result.status == "target", result
+    assert [(row.symbol, row.company_name) for row in result.rows] == [
+        ("FOO", "Foo Industries Ltd.")
+    ]
+    assert "Earlier updates" not in result.rows[0].company_name
+
+
+def _revocation_release_text() -> str:
+    return """PRESS RELEASE
+Mumbai, September 15, 2021
+
+                     Replacements in indices and revision in criteria
+The Index Maintenance Sub-Committee - Equity (IMSC) of NSE Indices Limited has decided to make
+the following changes in various indices as given hereunder.
+
+These changes shall become effective from September 30, 2021 (close of September 29, 2021).
+
+C. Decision regarding inclusion of REITs/InvITs in NIFTY indices:
+
+NSE Indices Limited vide press release dated August 23, 2021 announced revision in the eligibility
+criteria for inclusion of stocks in NIFTY indices and replacement of stocks in various equity indices
+as part of periodic review scheduled to come into effect from September 30, 2021 (close of September
+29, 2021).
+
+Accordingly, the inclusion of following securities (REITs and InvITs) in various equity indices which
+was announced on August 23, 2021 stands revoked:
+
+     Sr.       Company Name        Symbol                              Index
+     No.
+                                                 NIFTY 500, NIFTY Smallcap 250, NIFTY
+            Brookfield India
+     1                          BIRET            MidSmallcap 400, NIFTY500 Multicap 50:25:25
+            Real Estate Trust
+                                                 and NIFTY Realty
+                                                 NIFTY 500, NIFTY Midcap 150, NIFTY
+            Embassy Office
+     2                          EMBASSY          LargeMidcap 250, NIFTY MidSmallcap 400,
+            Parks REIT
+                                                 NIFTY500 Multicap 50:25:25 and NIFTY Realty
+            Mindspace                            NIFTY 500, NIFTY Midcap 150, NIFTY
+     3      Business Parks      MINDSPACE        LargeMidcap 250, NIFTY MidSmallcap 400,
+            REIT                                 NIFTY500 Multicap 50:25:25 and NIFTY Realty
+     4      IRB InvIT Fund      IRBINVIT         NIFTY Microcap 250
+
+1)         NIFTY 500
+
+The following companies are being excluded:
+
+     Sr. No.                   Company Name                            Symbol
+       1        Akzo Nobel India Ltd.                             AKZOINDIA
+
+The following companies are being included:
+
+     Sr. No.                    Company Name                     Symbol
+     1       Anupam Rasayan India Ltd.                    ANURAS
+"""
+
+
+def _nullification_release_text() -> str:
+    return """PRESS RELEASE
+May 13, 2020
+
+Index reconstitution and revision in eligibility criteria
+
+A. Replacement in indices:
+
+The Index Maintenance Sub-Committee has decided the following:
+   1. Replacements in various indices effective March 27, 2020 announced vide press
+       release dated February 18 and March 12, 2020 (except replacements in NIFTY 50
+       and NIFTY Bank index as they had been rebalanced effective March 19, 2020) shall
+       stand null and void
+   2. Review of all indices (except NIFTY 50 and NIFTY Bank index) announced earlier
+       on February 18 and March 19, 2020 will be reinitiated with data cutoff May 31, 2020.
+"""
+
+
+def test_dependency_nullification_resolves_prior_actions_and_cancels_20200513(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _data_root(tmp_path)
+    existing = _existing_ledger(tmp_path / "existing.csv")
+    releases = [
+        _release(
+            date(2020, 2, 18),
+            "ind_prs18022020.pdf",
+            """NIFTY 500
+
+The changes shall become effective from March 27, 2020.
+
+The following company is being excluded:
+
+  Sr. No. Company Name          Symbol
+  1      Shilpa Medicare Ltd.   SHILPAMED
+
+The following company is being included:
+
+  Sr. No. Company Name          Symbol
+  1      New Corp Ltd.          NEWCO
+
+NIFTY 200
+
+The changes shall become effective from March 27, 2020.
+
+The following company is being excluded:
+
+  Sr. No. Company Name           Symbol
+  1      Old Two Hundred Ltd.    OLD200
+
+The following company is being included:
+
+  Sr. No. Company Name           Symbol
+  1      New Two Hundred Ltd.    NEW200
+""",
+        ),
+        _release(
+            date(2020, 3, 12),
+            "ind_prs12032020.pdf",
+            """NIFTY 500
+
+The changes shall become effective from March 27, 2020.
+
+The following company is being excluded:
+
+  Sr. No. Company Name              Symbol
+  1      Gayatri Projects Ltd.      GAYAPROJ
+
+The following company is being included:
+
+  Sr. No. Company Name                  Symbol
+  1      Shilpa Medicare Ltd.*          SHILPAMED
+*Earlier announcement (dated February 18, 2020) on exclusion of a company is reversed.
+""",
+        ),
+        _release(
+            date(2020, 5, 13), "ind_prs13052020.pdf", _nullification_release_text()
+        ),
+    ]
+    entries = [item[0] for item in releases]
+    pdfs = {item[1]: item[2] for item in releases}
+    extractor = _extractor_for(
+        [(url, payload, text) for _, url, payload, text in releases]
+    )
+    ledger_out = tmp_path / "combined.csv"
+    args = _args(
+        root,
+        tmp_path / "summary.json",
+        as_of="2020-12-31",
+        from_date="2020-01-01",
+        to_date="2020-12-31",
+        output_ledger=ledger_out,
+        existing_ledger=existing,
+    )
+    transport = FakeTransport(_site_handler(entries, pdfs))
+    code, stdout, stderr = _run(args, capsys, transport=transport, extractor=extractor)
+    assert code == 0, stderr
+    summary = json.loads(stdout)
+    assert summary["failures"]["parse_failures_by_year"] == {}
+    rows = list(csv.DictReader(ledger_out.open(encoding="utf-8", newline="")))
+    projected = [
+        (
+            row["published"],
+            row["effective"],
+            row["index"],
+            row["state_change"],
+            row["symbol"],
+            row["source"],
+        )
+        for row in rows
+    ]
+    nullification_url = _official("ind_prs13052020.pdf")
+    assert [row for row in projected if row[0] == "2020-05-13"] == [
+        (
+            "2020-05-13",
+            "2020-03-27",
+            "nifty200",
+            "cancel_add",
+            "NEW200",
+            nullification_url,
+        ),
+        (
+            "2020-05-13",
+            "2020-03-27",
+            "nifty200",
+            "cancel_remove",
+            "OLD200",
+            nullification_url,
+        ),
+        (
+            "2020-05-13",
+            "2020-03-27",
+            "nifty500",
+            "cancel_add",
+            "NEWCO",
+            nullification_url,
+        ),
+        (
+            "2020-05-13",
+            "2020-03-27",
+            "nifty500",
+            "cancel_remove",
+            "GAYAPROJ",
+            nullification_url,
+        ),
+        (
+            "2020-05-13",
+            "2020-03-27",
+            "nifty500",
+            "cancel_remove",
+            "SHILPAMED",
+            nullification_url,
+        ),
+    ]
+    assert len(rows) == 11
+    loaded = _ledger_module().load_notice_ledger(ledger_out)
+    assert loaded.raw_rows == 11
+    assert loaded.active_by_index == {"nifty200": [], "nifty500": []}
+    assert loaded.cancelled_count == 5
+
+    # Repeated processing of unchanged retained evidence stays byte-identical.
+    first_bytes = ledger_out.read_bytes()
+    code2, _stdout2, stderr2 = _run(
+        args,
+        capsys,
+        transport=FakeTransport(_site_handler(entries, pdfs)),
+        extractor=extractor,
+    )
+    assert code2 == 0 and stderr2 == ""
+    assert ledger_out.read_bytes() == first_bytes
+
+
+@pytest.mark.parametrize(
+    "dependency_state", ["missing", "text_unavailable", "parse_failed"]
+)
+def test_dependency_nullification_missing_or_unavailable_gap_is_visible(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    dependency_state: str,
+) -> None:
+    root = _data_root(tmp_path)
+    existing = _existing_ledger(tmp_path / "existing.csv")
+    base = _release(
+        date(2020, 2, 18),
+        "ind_prs18022020.pdf",
+        """NIFTY 500
+
+The changes shall become effective from March 27, 2020.
+
+The following company is being excluded:
+
+  Sr. No. Company Name          Symbol
+  1      Shilpa Medicare Ltd.   SHILPAMED
+""",
+    )
+    nullification = _release(
+        date(2020, 5, 13), "ind_prs13052020.pdf", _nullification_release_text()
+    )
+    if dependency_state == "missing":
+        releases = [nullification]
+        extractor = _extractor_for(
+            [(nullification[1], nullification[2], nullification[3])]
+        )
+    else:
+        base_text = (
+            "NIFTY 500\n\nThe changes shall become effective from March 27, 2020.\n\n"
+            "The following company is being excluded:\n\n"
+            " Sr. No. Company Name Symbol\n  1 invalid row\n"
+            if dependency_state == "parse_failed"
+            else base[3]
+        )
+        releases = [
+            (base[0], base[1], base[2], base_text),
+            nullification,
+        ]
+        base_sha = hashlib.sha256(base[2]).hexdigest()
+        null_sha = hashlib.sha256(nullification[2]).hexdigest()
+
+        def extractor(path: Path) -> str | None:
+            if path.name == f"{base_sha}.pdf":
+                return None if dependency_state == "text_unavailable" else base_text
+            if path.name == f"{null_sha}.pdf":
+                return nullification[3]
+            return None
+
+    entries = [item[0] for item in releases]
+    pdfs = {item[1]: item[2] for item in releases}
+    ledger_out = tmp_path / "combined.csv"
+    args = _args(
+        root,
+        tmp_path / "summary.json",
+        as_of="2020-12-31",
+        from_date="2020-01-01",
+        to_date="2020-12-31",
+        output_ledger=ledger_out,
+        existing_ledger=existing,
+    )
+    code, stdout, stderr = _run(
+        args,
+        capsys,
+        transport=FakeTransport(_site_handler(entries, pdfs)),
+        extractor=extractor,
+    )
+    assert code == 0, stderr
+    summary = json.loads(stdout)
+    failures = summary["failures"]["parse_failures_by_year"]
+    assert failures["2020"]["NULLIFICATION_DEPENDENCY_UNAVAILABLE"] == 1
+    assert ledger_out.read_text(encoding="utf-8") == ",".join(NOTICE_HEADER) + "\n"
+    assert "SHILPAMED" not in ledger_out.read_text(encoding="utf-8")
+    assert summary["2015_plus_complete"] is False
+
+
+def test_dependency_nullification_resolution_is_deterministic(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    outputs: list[tuple[str, bytes]] = []
+    for name in ("first", "second"):
+        root = _data_root(tmp_path / name)
+        existing = _existing_ledger(tmp_path / name / "existing.csv")
+        releases = [
+            _release(
+                date(2020, 2, 18),
+                "ind_prs18022020.pdf",
+                """NIFTY 500
+
+The changes shall become effective from March 27, 2020.
+
+The following company is being excluded:
+
+  Sr. No. Company Name          Symbol
+  1      Alpha Ltd.             ALPHA
+
+The following company is being included:
+
+  Sr. No. Company Name          Symbol
+  1      Beta Ltd.              BETA
+""",
+            ),
+            _release(
+                date(2020, 5, 13), "ind_prs13052020.pdf", _nullification_release_text()
+            ),
+        ]
+        entries = sorted(item[0] for item in releases)
+        pdfs = {item[1]: item[2] for item in releases}
+        extractor = _extractor_for(
+            [(url, payload, text) for _, url, payload, text in releases]
+        )
+        ledger_out = tmp_path / name / "combined.csv"
+        args = _args(
+            root,
+            tmp_path / name / "summary.json",
+            as_of="2020-12-31",
+            from_date="2020-01-01",
+            to_date="2020-12-31",
+            output_ledger=ledger_out,
+            existing_ledger=existing,
+        )
+        code, stdout, stderr = _run(
+            args,
+            capsys,
+            transport=FakeTransport(_site_handler(entries, pdfs)),
+            extractor=extractor,
+        )
+        assert code == 0, stderr
+        outputs.append((stdout, ledger_out.read_bytes()))
+    assert outputs[0] == outputs[1]
+
+
+def test_dependency_revocation_real_fixture_records_unavailable_base_gap(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _data_root(tmp_path)
+    existing = _existing_ledger(tmp_path / "existing.csv")
+    release = _release(
+        date(2021, 9, 15), "ind_prs15092021.pdf", _revocation_release_text()
+    )
+    ledger_out = tmp_path / "combined.csv"
+    args = _args(
+        root,
+        tmp_path / "summary.json",
+        as_of="2021-12-31",
+        from_date="2021-01-01",
+        to_date="2021-12-31",
+        output_ledger=ledger_out,
+        existing_ledger=existing,
+    )
+    code, stdout, stderr = _run(
+        args,
+        capsys,
+        transport=FakeTransport(_site_handler([release[0]], {release[1]: release[2]})),
+        extractor=_extractor_for([(release[1], release[2], release[3])]),
+    )
+    assert code == 0, stderr
+    summary = json.loads(stdout)
+    assert summary["failures"]["parse_failures_by_year"] == {
+        "2021": {"REVOCATION_DEPENDENCY_UNAVAILABLE": 1}
+    }
+    rows = list(csv.DictReader(ledger_out.open(encoding="utf-8", newline="")))
+    assert [(row["index"], row["state_change"], row["symbol"]) for row in rows] == [
+        ("nifty500", "add", "ANURAS"),
+        ("nifty500", "remove", "AKZOINDIA"),
+    ]
+    ledger_text = ledger_out.read_text(encoding="utf-8")
+    for symbol in ("BIRET", "EMBASSY", "MINDSPACE", "IRBINVIT"):
+        assert symbol not in ledger_text
+    assert summary["2015_plus_complete"] is False
+
+
+def test_dependency_revocation_emits_cancels_only_for_verified_base_actions(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _data_root(tmp_path)
+    existing = _existing_ledger(tmp_path / "existing.csv")
+    base = _release(
+        date(2021, 8, 23),
+        "ind_prs23082021.pdf",
+        """PRESS RELEASE
+Mumbai, August 23, 2021
+
+NIFTY 500
+
+The changes shall become effective from September 30, 2021 (close of September 29, 2021).
+
+The following companies are being included:
+
+     Sr. No.                   Company Name                          Symbol
+       1        Brookfield India Real Estate Trust                  BIRET
+       2        Embassy Office Parks REIT                           EMBASSY
+       3        Mindspace Business Parks REIT                       MINDSPACE
+""",
+    )
+    revocation = _release(
+        date(2021, 9, 15), "ind_prs15092021.pdf", _revocation_release_text()
+    )
+    releases = [base, revocation]
+    entries = [item[0] for item in releases]
+    pdfs = {item[1]: item[2] for item in releases}
+    extractor = _extractor_for(
+        [(url, payload, text) for _, url, payload, text in releases]
+    )
+    ledger_out = tmp_path / "combined.csv"
+    args = _args(
+        root,
+        tmp_path / "summary.json",
+        as_of="2021-12-31",
+        from_date="2021-01-01",
+        to_date="2021-12-31",
+        output_ledger=ledger_out,
+        existing_ledger=existing,
+    )
+    code, stdout, stderr = _run(
+        args,
+        capsys,
+        transport=FakeTransport(_site_handler(entries, pdfs)),
+        extractor=extractor,
+    )
+    assert code == 0, stderr
+    summary = json.loads(stdout)
+    assert summary["failures"]["parse_failures_by_year"] == {}
+    rows = list(csv.DictReader(ledger_out.open(encoding="utf-8", newline="")))
+    projected = [
+        (
+            row["published"],
+            row["effective"],
+            row["index"],
+            row["state_change"],
+            row["symbol"],
+        )
+        for row in rows
+    ]
+    revocation_url = _official("ind_prs15092021.pdf")
+    expected_cancels = [
+        ("2021-09-15", "2021-09-30", "nifty500", "cancel_add", "BIRET"),
+        ("2021-09-15", "2021-09-30", "nifty500", "cancel_add", "EMBASSY"),
+        ("2021-09-15", "2021-09-30", "nifty500", "cancel_add", "MINDSPACE"),
+    ]
+    assert [
+        row
+        for row in projected
+        if row[0] == "2021-09-15" and row[3].startswith("cancel_")
+    ] == expected_cancels
+    assert not any(row["symbol"] == "IRBINVIT" for row in rows)
+    cancel_rows = [row for row in rows if row["state_change"].startswith("cancel_")]
+    assert all(row["source"] == revocation_url for row in cancel_rows)
+    assert ("2021-09-15", "2021-09-30", "nifty500", "remove", "AKZOINDIA") in projected
+    assert ("2021-09-15", "2021-09-30", "nifty500", "add", "ANURAS") in projected
+    loaded = _ledger_module().load_notice_ledger(ledger_out)
+    assert loaded.cancelled_count == 3
+    assert loaded.raw_rows == 8
+    assert {row.symbol for row in loaded.active_by_index["nifty500"]} == {
+        "AKZOINDIA",
+        "ANURAS",
+    }
 
 
 # ---------------------------------------------------------------------------
