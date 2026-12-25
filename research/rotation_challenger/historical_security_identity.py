@@ -53,6 +53,8 @@ from urllib.parse import urlsplit
 SCHEMA: Final = "historical-security-identity@v1"
 GAPS_SCHEMA: Final = "historical-security-identity-gaps@v1"
 SUMMARY_VERSION: Final = 1
+OBSERVED_EVIDENCE_LABEL: Final = "OBSERVED_OFFICIAL_IDENTITY"
+EXPLICIT_SUCCESSION_EVIDENCE_LABEL: Final = "EXPLICIT_OFFICIAL_SUCCESSION"
 
 BHAVCOPY_SIDECAR_SCHEMA: Final = "nse-bhavcopy-raw@v1"
 BHAVCOPY_PARSERS: Final = frozenset(
@@ -149,6 +151,7 @@ TRANSITIONS_CSV_HEADER: Final = [
     "decision_time_proven",
     "evidence_dates",
     "reason",
+    "evidence_label",
 ]
 ROSTER_HEADER: Final = (
     "Company Name",
@@ -2039,7 +2042,7 @@ class _IdentityBuilder:
         self.pair_agg: dict[tuple[str, str], _Agg] = {}
         self.name_identity_agg: dict[tuple[str, str, str | None], _Agg] = {}
         self.name_originals: dict[str, set[str]] = defaultdict(set)
-        self.pair_display_names: dict[tuple[str, str], str] = {}
+        self.pair_names_by_source: dict[tuple[str, str], dict[str, set[str]]] = {}
         self.norm_cache: dict[str, str] = {}
         self.symbols_with_null_isin: set[str] = set()
         self.conflict_records: list[dict[str, Any]] = []
@@ -2078,9 +2081,8 @@ class _IdentityBuilder:
                 else:
                     agg.update(day, digest, kind)
                 if name:
-                    existing = self.pair_display_names.get(key)
-                    if existing is None or name < existing:
-                        self.pair_display_names[key] = name
+                    by_source = self.pair_names_by_source.setdefault(key, {})
+                    by_source.setdefault(kind, set()).add(name)
             else:
                 self.symbols_with_null_isin.add(symbol)
             if kind in {"official_roster", "bhavcopy_udiff"} and name and norm:
@@ -2091,6 +2093,16 @@ class _IdentityBuilder:
                 else:
                     agg.update(day, digest, kind)
                 self.name_originals[norm].add(name)
+
+    def pair_display_name(self, isin: str, symbol: str) -> str:
+        by_source = self.pair_names_by_source.get((isin, symbol))
+        if not by_source:
+            return ""
+        for kind in ("official_roster", "bhavcopy_udiff"):
+            names = by_source.get(kind)
+            if names:
+                return "|".join(sorted(names))
+        return ""
 
     def process_day(  # noqa: C901
         self,
@@ -2211,6 +2223,7 @@ class _IdentityBuilder:
     ) -> None:
         kinds = sorted({obs[2] for obs in evidence})
         digests = sorted({obs[9] for obs in evidence})
+        original_names = sorted({obs[5] for obs in evidence if obs[5]})
         self.conflict_records.append(
             {
                 "conflict_type": conflict_type,
@@ -2218,6 +2231,7 @@ class _IdentityBuilder:
                 "symbols": symbols,
                 "isins": isins,
                 "normalized_names": normalized_names,
+                "original_names": original_names,
                 "source_kinds": kinds,
                 "source_digests": digests,
                 "observation_count": len(evidence),
@@ -2226,7 +2240,9 @@ class _IdentityBuilder:
 
 
 def _transition_row(**values: str) -> dict[str, str]:
-    return {column: values.get(column, "") for column in TRANSITIONS_CSV_HEADER}
+    row = {column: values.get(column, "") for column in TRANSITIONS_CSV_HEADER}
+    row["evidence_label"] = values.get("evidence_label", OBSERVED_EVIDENCE_LABEL)
+    return row
 
 
 def _bool_text(value: bool) -> str:
@@ -2272,7 +2288,7 @@ def _build_identity_artifacts(  # noqa: C901
             right_symbol, right = participants[index + 1]
             overlap = _intervals_overlap(left, right) or left.conflict or right.conflict
             names = [
-                builder.pair_display_names.get((isin, symbol), "")
+                builder.pair_display_name(isin, symbol)
                 for symbol in (left_symbol, right_symbol)
             ]
             company_name = "|".join(sorted({name for name in names if name}))
@@ -2318,7 +2334,7 @@ def _build_identity_artifacts(  # noqa: C901
             right_isin, right = participants[index + 1]
             overlap = _intervals_overlap(left, right) or left.conflict or right.conflict
             names = [
-                builder.pair_display_names.get((isin, symbol), "")
+                builder.pair_display_name(isin, symbol)
                 for isin in (left_isin, right_isin)
             ]
             company_name = "|".join(sorted({name for name in names if name}))
@@ -2376,7 +2392,8 @@ def _build_identity_artifacts(  # noqa: C901
     rep_isin_by_name_symbol: dict[tuple[str, str], str] = {}
     rep_symbol_by_name_isin: dict[tuple[str, str], str] = {}
     for (norm, symbol, isin), agg in sorted(
-        builder.name_identity_agg.items(), key=lambda item: item[0]
+        builder.name_identity_agg.items(),
+        key=lambda item: (item[0][0], item[0][1], item[0][2] or ""),
     ):
         name_by_symbol[norm][symbol].append(agg)
         if isin is not None:
@@ -2451,14 +2468,21 @@ def _build_identity_artifacts(  # noqa: C901
             for index in range(len(isin_parts) - 1):
                 left_isin, left = isin_parts[index]
                 right_isin, right = isin_parts[index + 1]
+                left_symbol = rep_symbol_by_name_isin.get((norm, left_isin), "")
+                right_symbol = rep_symbol_by_name_isin.get((norm, right_isin), "")
                 overlap = _intervals_overlap(left, right)
+                explicit = bool(
+                    link is not None
+                    and left_symbol == link["symbol"]
+                    and right_symbol == link["symbol"]
+                    and left_isin == link["predecessor_isin"]
+                    and right_isin == link["successor_isin"]
+                )
                 rows.append(
                     _transition_row(
                         transition_type="NAME_MULTIPLE_ISINS",
-                        symbol=rep_symbol_by_name_isin.get((norm, left_isin), ""),
-                        related_symbol=rep_symbol_by_name_isin.get(
-                            (norm, right_isin), ""
-                        ),
+                        symbol=left_symbol,
+                        related_symbol=right_symbol,
                         isin=left_isin,
                         related_isin=right_isin,
                         company_name=originals,
@@ -2475,9 +2499,20 @@ def _build_identity_artifacts(  # noqa: C901
                         related_source_digests=_agg_digests(right),
                         conflict_flag="true",
                         overlap_conflict=_bool_text(overlap),
-                        succession_status="SUCCESSION_UNRESOLVED",
+                        succession_status=(
+                            EXPLICIT_SUCCESSION_EVIDENCE_LABEL
+                            if explicit
+                            else "SUCCESSION_UNRESOLVED"
+                        ),
                         decision_time_proven="false",
-                        reason="AMBIGUOUS_OFFICIAL_NAME_MULTIPLE_ISINS",
+                        evidence_dates=(
+                            _link_evidence_dates(link) if explicit and link else ""
+                        ),
+                        reason=(
+                            link["reason"]
+                            if explicit and link
+                            else "AMBIGUOUS_OFFICIAL_NAME_MULTIPLE_ISINS"
+                        ),
                     )
                 )
     rows.extend(
@@ -2487,7 +2522,7 @@ def _build_identity_artifacts(  # noqa: C901
             related_symbol="",
             isin="|".join(sorted(conflict["isins"])),
             related_isin="",
-            company_name="",
+            company_name="|".join(conflict["original_names"]),
             normalized_name="|".join(sorted(conflict["normalized_names"])),
             first_date=conflict["date"],
             last_date=conflict["date"],
@@ -2541,6 +2576,7 @@ def _build_identity_artifacts(  # noqa: C901
                 decision_time_proven="false",
                 evidence_dates=_link_evidence_dates(link),
                 reason=link["reason"],
+                evidence_label=EXPLICIT_SUCCESSION_EVIDENCE_LABEL,
             )
         )
     rows.sort(
@@ -2563,6 +2599,9 @@ def _build_identity_artifacts(  # noqa: C901
         ),
         "by_succession_status": dict(
             sorted(Counter(row["succession_status"] for row in rows).items())
+        ),
+        "by_evidence_label": dict(
+            sorted(Counter(row["evidence_label"] for row in rows).items())
         ),
         "isin_to_multiple_symbols": isin_clusters,
         "symbol_to_multiple_isins": symbol_clusters,
@@ -3172,6 +3211,7 @@ def _run_build(args: argparse.Namespace, *, text_extractor: Any = None) -> int: 
             },
         },
         "observations": {
+            "evidence_label": OBSERVED_EVIDENCE_LABEL,
             "total": observation_total,
             "by_source_kind": {
                 kind: by_kind[kind]
