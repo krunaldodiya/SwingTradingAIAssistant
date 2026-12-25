@@ -32,7 +32,7 @@ from urllib.parse import urlsplit
 
 import historical_membership_recovery as recovery
 
-SCHEMA: Final = "historical-membership-ledger@v2"
+SCHEMA: Final = "historical-membership-ledger@v3"
 IST: Final = timezone(timedelta(hours=5, minutes=30))
 SESSION_OPEN: Final = time(9, 15)
 CUTOFF: Final = time(15, 30)
@@ -51,6 +51,7 @@ THIRD_PARTY: Final = "THIRD_PARTY_ONLY"
 UNKNOWN: Final = "UNKNOWN"
 DIRECT_REASON: Final = "SAME_SESSION_OFFICIAL_CAPTURE_BY_CUTOFF"
 PRE_OPEN_REASON: Final = "PRE_OPEN_SESSION_CAPTURE_AMBIGUOUS"
+CONTRADICTION_REASON: Final = "CAPTURE_CONTRADICTS_EFFECTIVE_NOTICE"
 CHAIN_REASON: Final = "OFFICIAL_ANCHOR_RECONCILED_NOTICE_CHAIN"
 AFTER_REASON: Final = "OFFICIAL_SAME_SESSION_CAPTURE_AFTER_CUTOFF"
 MONTHLY_REASON: Final = "OFFICIAL_MONTHLY_REPORT_RETROSPECTIVE"
@@ -465,8 +466,8 @@ def _validate_notice_row(
     effective = _strict_date(effective_raw, "membership notice")
     if (
         index not in INDEXES
-        or published >= effective
         or state_change not in NOTICE_CHANGES
+        or (published >= effective and not state_change.startswith("cancel_"))
         or _NOTICE_SYMBOL.fullmatch(symbol) is None
         or _NOTICE_SOURCE.fullmatch(source) is None
         or (source_line != "" and re.fullmatch(r"[0-9]+", source_line) is None)
@@ -1806,6 +1807,7 @@ def _capture_counts_by_index(
     admissible_captures: list[OfficialCapture],
     pre_open_captures: list[OfficialCapture],
     pre_baseline_captures: list[OfficialCapture],
+    contradiction_captures: list[OfficialCapture],
     proof_by_index: dict[str, dict[str, Any]],
 ) -> dict[str, dict[str, int]]:
     validated_by_index: dict[str, list[OfficialCapture]] = {
@@ -1823,6 +1825,9 @@ def _capture_counts_by_index(
             ),
             "archived_receipts_validated": sum(
                 1 for capture in validated if capture.kind == "archived"
+            ),
+            "contradiction_excluded_captures": sum(
+                1 for capture in contradiction_captures if capture.index == index
             ),
             "direct_same_session_cutoff_captures": proof_by_index[index][
                 "direct_capture_count"
@@ -1889,23 +1894,10 @@ def _build_ledger_output(  # noqa: C901
         for capture in captures
         if capture.local_date < MIN_ADMISSIBLE_DATE and not _pre_open(capture)
     ]
-    admissible_captures = [
+    baseline_admissible_captures = [
         capture
         for capture in captures
         if capture.local_date >= MIN_ADMISSIBLE_DATE and not _pre_open(capture)
-    ]
-    excluded_capture_evidence = [
-        {
-            "index": capture.index,
-            "path": capture.path,
-            "content_digest": capture.content_digest,
-            "captured_at_utc": capture.captured_at_utc.isoformat(),
-            "reason": PRE_OPEN_REASON,
-        }
-        for capture in sorted(
-            pre_open_captures,
-            key=lambda item: (item.captured_at_utc, item.path),
-        )
     ]
     admissible_reports = {
         report_date: report
@@ -1918,18 +1910,62 @@ def _build_ledger_output(  # noqa: C901
         for notice in notices.active_by_index[index]:
             by_effective[notice.effective].append(notice)
         notices_by_effective_by_index[index] = by_effective
-    for capture in admissible_captures:
+    contradiction_excluded: list[tuple[OfficialCapture, int, int]] = []
+    admissible_captures: list[OfficialCapture] = []
+    for capture in baseline_admissible_captures:
+        missing_add_count = 0
+        present_remove_count = 0
         for notice in notices_by_effective_by_index[capture.index].get(
             capture.local_date, ()
         ):
             if notice.action == "add":
                 if notice.symbol not in capture.symbols:
-                    _fail("capture contradicts effective membership notice")
+                    missing_add_count += 1
             elif notice.action == "remove":
                 if notice.symbol in capture.symbols:
-                    _fail("capture contradicts effective membership notice")
+                    present_remove_count += 1
             else:
                 _fail("capture contradicts effective membership notice")
+        if missing_add_count or present_remove_count:
+            contradiction_excluded.append(
+                (capture, missing_add_count, present_remove_count)
+            )
+        else:
+            admissible_captures.append(capture)
+    pre_open_exclusion_evidence = [
+        {
+            "index": capture.index,
+            "path": capture.path,
+            "content_digest": capture.content_digest,
+            "captured_at_utc": capture.captured_at_utc.isoformat(),
+            "reason": PRE_OPEN_REASON,
+        }
+        for capture in sorted(
+            pre_open_captures,
+            key=lambda item: (item.captured_at_utc, item.path),
+        )
+    ]
+    contradiction_exclusion_evidence = [
+        {
+            "index": capture.index,
+            "path": capture.path,
+            "content_digest": capture.content_digest,
+            "captured_at_utc": capture.captured_at_utc.isoformat(),
+            "reason": CONTRADICTION_REASON,
+            "missing_add_count": missing_add_count,
+            "present_remove_count": present_remove_count,
+        }
+        for capture, missing_add_count, present_remove_count in sorted(
+            contradiction_excluded,
+            key=lambda item: (item[0].captured_at_utc, item[0].path),
+        )
+    ]
+    excluded_capture_evidence = (
+        pre_open_exclusion_evidence + contradiction_exclusion_evidence
+    )
+    contradiction_excluded_captures = [
+        capture for capture, _missing, _present in contradiction_excluded
+    ]
     proof_by_index = {
         index: _proof_for_index(
             index,
@@ -2091,6 +2127,7 @@ def _build_ledger_output(  # noqa: C901
         admissible_captures=admissible_captures,
         pre_open_captures=pre_open_captures,
         pre_baseline_captures=pre_baseline_captures,
+        contradiction_captures=contradiction_excluded_captures,
         proof_by_index=proof_by_index,
     )
     recovery_entries = sorted(
@@ -2159,6 +2196,7 @@ def _build_ledger_output(  # noqa: C901
             "admissible_captures": len(admissible_captures),
             "archived_receipts_validated": len(archived),
             "by_index": capture_counts_by_index,
+            "contradiction_excluded_captures": len(contradiction_excluded_captures),
             "direct_same_session_cutoff_captures": sum(
                 proof_by_index[index]["direct_capture_count"]
                 for index in sorted(INDEXES)

@@ -1,0 +1,555 @@
+index,published,effective,state_change,symbol,company_name,source,source_text_line,resolution
+nifty500,2010-02-19,2010-02-24,add,,Peninsula Land Ltd.,https://www.niftyindices.com/Press_Release/ind_prs19022010.pdf,27,UNRESOLVED_SYMBOL
+nifty500,2010-02-19,2010-02-24,remove,ASIANHOTEL,Asian Hotels Ltd.,https://www.niftyindices.com/Press_Release/ind_prs19022010.pdf,22,ROSTER_UNIQUE
+nifty500,2010-02-24,2010-04-08,add,,Banco Products (India) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs24022010.pdf,123,UNRESOLVED_SYMBOL
+nifty500,2010-02-24,2010-04-08,add,,Binani Cement Ltd.,https://www.niftyindices.com/Press_Release/ind_prs24022010.pdf,122,UNRESOLVED_SYMBOL
+nifty500,2010-02-24,2010-04-08,add,,Gammon Infrastructure Projects Ltd.,https://www.niftyindices.com/Press_Release/ind_prs24022010.pdf,119,UNRESOLVED_SYMBOL
+nifty500,2010-02-24,2010-04-08,add,,Jindal SouthWest Hold Ltd.,https://www.niftyindices.com/Press_Release/ind_prs24022010.pdf,121,UNRESOLVED_SYMBOL
+nifty500,2010-02-24,2010-04-08,add,,Karuturi Global Ltd.,https://www.niftyindices.com/Press_Release/ind_prs24022010.pdf,120,UNRESOLVED_SYMBOL
+nifty500,2010-02-24,2010-04-08,remove,CONSOFINVT,Consolidated Finvest & Holdings Ltd.,https://www.niftyindices.com/Press_Release/ind_prs24022010.pdf,113,ROSTER_UNIQUE
+nifty500,2010-02-24,2010-04-08,remove,DONEAR,Donear Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs24022010.pdf,111,ROSTER_UNIQUE
+nifty500,2010-02-24,2010-04-08,remove,MUKTAARTS,Mukta Arts Ltd.,https://www.niftyindices.com/Press_Release/ind_prs24022010.pdf,110,ROSTER_UNIQUE
+nifty500,2010-02-24,2010-04-08,remove,SIRPAPER,Sirpur Paper Mills Ltd.,https://www.niftyindices.com/Press_Release/ind_prs24022010.pdf,112,ROSTER_UNIQUE
+nifty500,2010-02-24,2010-04-08,remove,SMARTLINK,Smartlink Network Systems Ltd.,https://www.niftyindices.com/Press_Release/ind_prs24022010.pdf,114,ROSTER_UNIQUE
+nifty500,2010-03-04,2010-03-09,add,,Brigade Enterprises Ltd.,https://www.niftyindices.com/Press_Release/ind_prs04032010.pdf,27,UNRESOLVED_SYMBOL
+nifty500,2010-03-04,2010-03-09,remove,KBL,Kirloskar Brothers Limited,https://www.niftyindices.com/Press_Release/ind_prs04032010.pdf,22,ROSTER_UNIQUE
+nifty500,2010-04-05,2010-04-06,add,,NHPC Limited,https://www.niftyindices.com/Press_Release/ind_prs05042010.pdf,28,UNRESOLVED_SYMBOL
+nifty500,2010-04-05,2010-04-06,remove,MICRO,Micro Inks Limited,https://www.niftyindices.com/Press_Release/ind_prs05042010.pdf,23,ROSTER_UNIQUE
+nifty500,2010-04-12,2010-04-15,add,ADANIPOWER,Adani Power Limited,https://www.niftyindices.com/Press_Release/ind_prs12042010.pdf,29,STATED
+nifty500,2010-04-12,2010-04-15,add,OIL,Oil India Limited,https://www.niftyindices.com/Press_Release/ind_prs12042010.pdf,30,STATED
+nifty500,2010-04-12,2010-04-15,remove,KIRLOSOIL,Kirloskar Oil Engines Limited,https://www.niftyindices.com/Press_Release/ind_prs12042010.pdf,24,STATED
+nifty500,2010-04-12,2010-04-15,remove,ZEENEWS,Zee News Limited,https://www.niftyindices.com/Press_Release/ind_prs12042010.pdf,23,STATED
+nifty500,2010-05-20,2010-05-26,add,JSWENERGY,JSW Energy Limited,https://www.niftyindices.com/Press_Release/ind_prs20052010.pdf,25,STATED
+nifty500,2010-05-20,2010-05-26,remove,GRASIM,Grasim Industries Limited,https://www.niftyindices.com/Press_Release/ind_prs20052010.pdf,20,STATED
+nifty500,2010-07-07,2010-07-08,add,TINPLATE,Tinplate Company of India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs07072010.pdf,29,STATED
+nifty500,2010-07-07,2010-07-08,remove,HINVDIR,HSBC Invest Direct (India) Limited,https://www.niftyindices.com/Press_Release/ind_prs07072010.pdf,24,STATED
+nifty500,2010-08-27,2010-08-31,add,GRASIM,Grasim Industries Limited,https://www.niftyindices.com/Press_Release/ind_prs27082010.pdf,30,STATED
+nifty500,2010-08-27,2010-08-31,remove,HARRMALAYA,Harrisons Malayalam Limited,https://www.niftyindices.com/Press_Release/ind_prs27082010.pdf,25,STATED
+nifty500,2010-09-16,2010-09-17,add,JPINFRATEC,Jaypee Infratech Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16092010.pdf,23,STATED
+nifty500,2010-09-16,2010-09-17,remove,PANTALOONR,Pantaloon Retail (India) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16092010.pdf,18,STATED
+nifty500,2010-09-22,2010-09-24,add,DBREALTY,D B Realty Ltd.,https://www.niftyindices.com/Press_Release/ind_prs22092010.pdf,23,STATED
+nifty500,2010-09-22,2010-09-24,remove,DALMIACEM,Dalmia Cement (Bharat) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs22092010.pdf,18,STATED
+nifty500,2010-10-01,2010-10-07,add,JPPOWER,Jaiprakash Power Ventures Ltd.,https://www.niftyindices.com/Press_Release/ind_prs01102010.pdf,71,STATED
+nifty500,2010-10-01,2010-10-07,add,JUBLFOOD,Jubilant Foodworks Ltd.,https://www.niftyindices.com/Press_Release/ind_prs01102010.pdf,70,STATED
+nifty500,2010-10-01,2010-10-07,remove,RNRL,Reliance Natural Resources Ltd.,https://www.niftyindices.com/Press_Release/ind_prs01102010.pdf,65,STATED
+nifty500,2010-10-01,2010-10-07,remove,ZEEL,Zee Entertainment Enterprises Ltd.,https://www.niftyindices.com/Press_Release/ind_prs01102010.pdf,64,STATED
+nifty500,2010-11-22,2010-11-25,add,SUNTECK,Sunteck Realty Ltd.,https://www.niftyindices.com/Press_Release/ind_prs22112010.pdf,29,STATED
+nifty500,2010-11-22,2010-11-25,remove,JUBILANT,Jubilant Life Sciences Ltd.,https://www.niftyindices.com/Press_Release/ind_prs22112010.pdf,24,STATED
+nifty500,2011-01-18,2011-01-20,add,HATHWAY,Hathway Cable & Datacom Ltd.,https://www.niftyindices.com/Press_Release/ind_prs18012011.pdf,28,STATED
+nifty500,2011-01-18,2011-01-20,add,SHREEASHTA,Shree Ashtavinayak Cine Vision Ltd.,https://www.niftyindices.com/Press_Release/ind_prs18012011.pdf,27,STATED
+nifty500,2011-01-18,2011-01-20,remove,HINDMOTOR,Hindustan Motors Ltd.,https://www.niftyindices.com/Press_Release/ind_prs18012011.pdf,21,STATED
+nifty500,2011-01-18,2011-01-20,remove,MID-DAY,Mid-Day Multimedia Ltd.,https://www.niftyindices.com/Press_Release/ind_prs18012011.pdf,20,STATED
+nifty500,2011-02-04,2011-02-08,add,RELMEDIA,Reliance MediaWorks Ltd.,https://www.niftyindices.com/Press_Release/ind_prs04022011.pdf,30,STATED
+nifty500,2011-02-04,2011-02-08,remove,HIMACHLFUT,Himachal Futuristic Communications Ltd.,https://www.niftyindices.com/Press_Release/ind_prs04022011.pdf,24,STATED
+nifty500,2011-02-10,2011-03-25,add,,Allied Digital Services Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,81,UNRESOLVED_SYMBOL
+nifty500,2011-02-10,2011-03-25,add,,BGR Energy Systems Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,83,UNRESOLVED_SYMBOL
+nifty500,2011-02-10,2011-03-25,add,,Bajaj Electricals Ltd,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,82,UNRESOLVED_SYMBOL
+nifty500,2011-02-10,2011-03-25,add,,Core Projects & Technologies Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,84,UNRESOLVED_SYMBOL
+nifty500,2011-02-10,2011-03-25,add,,Cox & Kings Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,85,UNRESOLVED_SYMBOL
+nifty500,2011-02-10,2011-03-25,add,,Delta Corp Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,86,UNRESOLVED_SYMBOL
+nifty500,2011-02-10,2011-03-25,add,,Emami Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,87,UNRESOLVED_SYMBOL
+nifty500,2011-02-10,2011-03-25,add,,JK Tyre & Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,88,UNRESOLVED_SYMBOL
+nifty500,2011-02-10,2011-03-25,add,,Kemrock Industries and Exports Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,89,UNRESOLVED_SYMBOL
+nifty500,2011-02-10,2011-03-25,add,,Opto Circuits (I) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,90,UNRESOLVED_SYMBOL
+nifty500,2011-02-10,2011-03-25,add,,Orissa Mineral Development Co. Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,91,UNRESOLVED_SYMBOL
+nifty500,2011-02-10,2011-03-25,add,,Pipavav Shipyard Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,93,UNRESOLVED_SYMBOL
+nifty500,2011-02-10,2011-03-25,add,,Sadbhav Engineering Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,94,UNRESOLVED_SYMBOL
+nifty500,2011-02-10,2011-03-25,add,,Whirlpool of India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,95,UNRESOLVED_SYMBOL
+nifty500,2011-02-10,2011-03-25,add,,Zydus Wellness Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,99,UNRESOLVED_SYMBOL
+nifty500,2011-02-10,2011-03-25,add,PANTALOONR,Pantaloon Retail (India) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,92,ROSTER_UNIQUE
+nifty500,2011-02-10,2011-03-25,add,ZEEL,Zee Entertainment Enterprises Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,98,ROSTER_UNIQUE
+nifty500,2011-02-10,2011-03-25,remove,,AGC Networks Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,60,UNRESOLVED_SYMBOL
+nifty500,2011-02-10,2011-03-25,remove,AJANTPHARM,Ajanta Pharmaceuticals Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,61,ROSTER_UNIQUE
+nifty500,2011-02-10,2011-03-25,remove,ASIANELEC,Asian Electronics Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,62,ROSTER_UNIQUE
+nifty500,2011-02-10,2011-03-25,remove,BPL,BPL Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,63,ROSTER_UNIQUE
+nifty500,2011-02-10,2011-03-25,remove,DWARKESH,Dwarikesh Sugar Industrial Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,64,ROSTER_UNIQUE
+nifty500,2011-02-10,2011-03-25,remove,GOKEX,Gokaldas Exports Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,65,ROSTER_UNIQUE
+nifty500,2011-02-10,2011-03-25,remove,HMT,HMT Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,66,ROSTER_UNIQUE
+nifty500,2011-02-10,2011-03-25,remove,HOPFL,House of Pearl Fashions Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,67,ROSTER_UNIQUE
+nifty500,2011-02-10,2011-03-25,remove,KOHINOOR,Kohinoor Foods Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,68,ROSTER_UNIQUE
+nifty500,2011-02-10,2011-03-25,remove,MAHINDUGIN,Mahindra Ugine Steel Co. Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,69,ROSTER_UNIQUE
+nifty500,2011-02-10,2011-03-25,remove,MIRZAINT,Mirza International Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,70,ROSTER_UNIQUE
+nifty500,2011-02-10,2011-03-25,remove,MUNJALSHOW,Munjal Showa Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,71,ROSTER_UNIQUE
+nifty500,2011-02-10,2011-03-25,remove,OMAXAUTO,Omax Autos Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,72,ROSTER_UNIQUE
+nifty500,2011-02-10,2011-03-25,remove,PVP,PVP Ventures Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,73,ROSTER_UNIQUE
+nifty500,2011-02-10,2011-03-25,remove,RAMCOSYS,Ramco Systems Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,74,ROSTER_UNIQUE
+nifty500,2011-02-10,2011-03-25,remove,SAREGAMA,Saregama India Ltd,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,75,ROSTER_UNIQUE
+nifty500,2011-02-10,2011-03-25,remove,VISHALRET,Vishal Retail Ltd.,https://www.niftyindices.com/Press_Release/ind_prs10022011.pdf,76,ROSTER_UNIQUE
+nifty500,2011-03-17,2011-03-24,add,ORBITCORP,Orbit Corporation Ltd.,https://www.niftyindices.com/Press_Release/ind_prs17032011.pdf,27,STATED
+nifty500,2011-03-17,2011-03-24,remove,NIRMA,Nirma Ltd.,https://www.niftyindices.com/Press_Release/ind_prs17032011.pdf,21,STATED
+nifty500,2011-03-23,2011-03-25,add,GODREJPROP,Godrej Properties Limited,https://www.niftyindices.com/Press_Release/ind_prs23032011.pdf,27,STATED
+nifty500,2011-03-23,2011-03-25,remove,VTL,Vardhman Textiles Limited,https://www.niftyindices.com/Press_Release/ind_prs23032011.pdf,21,STATED
+nifty500,2011-04-06,2011-04-11,add,COALINDIA,Coal India Limited,https://www.niftyindices.com/Press_Release/ind_prs06042011.pdf,26,STATED
+nifty500,2011-04-06,2011-04-11,remove,ALEMBICLTD,Alembic Limited,https://www.niftyindices.com/Press_Release/ind_prs06042011.pdf,20,STATED
+nifty500,2011-04-19,2011-04-21,add,OBEROIRLTY,Oberoi Realty Limited,https://www.niftyindices.com/Press_Release/ind_prs19042011.pdf,55,STATED
+nifty500,2011-04-19,2011-04-21,remove,IBREALEST,Indiabulls Real Estate Limited,https://www.niftyindices.com/Press_Release/ind_prs19042011.pdf,49,STATED
+nifty500,2011-04-27,2011-05-03,add,PRESTIGE,Prestige Estates Projects Limited,https://www.niftyindices.com/Press_Release/ind_prs27042011.pdf,28,STATED
+nifty500,2011-04-27,2011-05-03,remove,TRIVENI,Triveni Engineering & Industries Limited,https://www.niftyindices.com/Press_Release/ind_prs27042011.pdf,22,STATED
+nifty500,2011-05-12,2011-05-18,add,ARSSINFRA,ARSS Infrastructure Projects Limited,https://www.niftyindices.com/Press_Release/ind_prs12052011.pdf,29,STATED
+nifty500,2011-05-12,2011-05-18,remove,ESSARSHIP,Essar Shipping Ports & Logistics Limited,https://www.niftyindices.com/Press_Release/ind_prs12052011.pdf,23,STATED
+nifty500,2011-05-16,2011-05-18,add,IL&FSENGG,IL&FS Engineering and Construction Company Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16052011.pdf,28,STATED
+nifty500,2011-05-16,2011-05-18,remove,BINANICEM,Binani Cement Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16052011.pdf,22,STATED
+nifty500,2011-06-16,2011-06-21,add,IBREALEST,Indiabulls Real Estate Limited,https://www.niftyindices.com/Press_Release/ind_prs16062011.pdf,29,STATED
+nifty500,2011-06-16,2011-06-21,remove,TV-18,Television Eighteen India Limited,https://www.niftyindices.com/Press_Release/ind_prs16062011.pdf,23,STATED
+nifty500,2011-08-19,2011-08-29,add,DISHTV,Dish TV India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs19082011.pdf,31,STATED
+nifty500,2011-08-19,2011-08-29,remove,NAGARFERT,Nagarjuna Fertilizers & Chemicals Ltd.,https://www.niftyindices.com/Press_Release/ind_prs19082011.pdf,24,STATED
+nifty500,2011-08-25,2011-10-10,add,AIAENG,AIA Engineering Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,85,STATED
+nifty500,2011-08-25,2011-10-10,add,BFUTILITIE,BF Utilities Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,86,STATED
+nifty500,2011-08-25,2011-10-10,add,CENTRALBK,Central Bank of India,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,87,STATED
+nifty500,2011-08-25,2011-10-10,add,DCB,Development Credit Bank Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,88,STATED
+nifty500,2011-08-25,2011-10-10,add,DEWANHOUS,Dewan Housing Finance Corporation Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,89,STATED
+nifty500,2011-08-25,2011-10-10,add,DHANBANK,Dhanlaxmi Bank Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,90,STATED
+nifty500,2011-08-25,2011-10-10,add,ECLERX,eClerx Services Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,91,STATED
+nifty500,2011-08-25,2011-10-10,add,GPPL,Gujarat Pipavav Port Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,92,STATED
+nifty500,2011-08-25,2011-10-10,add,HFCL,Himachal Futuristic Communications Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,93,STATED
+nifty500,2011-08-25,2011-10-10,add,IBPOW,Indiabulls Power Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,94,STATED
+nifty500,2011-08-25,2011-10-10,add,INDIANB,Indian Bank,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,95,STATED
+nifty500,2011-08-25,2011-10-10,add,JUBILANT,Jubilant Life Sciences Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,96,STATED
+nifty500,2011-08-25,2011-10-10,add,KSK,KSK Energy Ventures Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,99,STATED
+nifty500,2011-08-25,2011-10-10,add,NETWORK18,Network18 Media & Investments Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,100,STATED
+nifty500,2011-08-25,2011-10-10,add,PAGEIND,Page Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,101,STATED
+nifty500,2011-08-25,2011-10-10,add,PERSISTENT,Persistent Systems Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,102,STATED
+nifty500,2011-08-25,2011-10-10,add,SBBJ,State Bank of Bikaner & Jaipur Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,104,STATED
+nifty500,2011-08-25,2011-10-10,add,SBT,State Bank of Travancore,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,105,STATED
+nifty500,2011-08-25,2011-10-10,add,SKSMICRO,SKS Microfinance Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,103,STATED
+nifty500,2011-08-25,2011-10-10,add,SUJANATOW,Sujana Towers Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,106,STATED
+nifty500,2011-08-25,2011-10-10,remove,ADORWELD,Ador Welding Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,61,STATED
+nifty500,2011-08-25,2011-10-10,remove,AFTEK,Aftek Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,62,STATED
+nifty500,2011-08-25,2011-10-10,remove,AKSHOPTFBR,Aksh Optifibre Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,63,STATED
+nifty500,2011-08-25,2011-10-10,remove,ANDHRSUGAR,Andhra Sugars Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,64,STATED
+nifty500,2011-08-25,2011-10-10,remove,BLKASHYAP,B L Kashyap & Sons Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,65,STATED
+nifty500,2011-08-25,2011-10-10,remove,COSMOFILMS,Cosmo Films Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,66,STATED
+nifty500,2011-08-25,2011-10-10,remove,DSKULKARNI,D. S. Kulkarni Developers Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,67,STATED
+nifty500,2011-08-25,2011-10-10,remove,EVERESTIND,Everest Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,68,STATED
+nifty500,2011-08-25,2011-10-10,remove,HERITGFOOD,Heritage Foods (India) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,69,STATED
+nifty500,2011-08-25,2011-10-10,remove,HIKAL,Hikal Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,70,STATED
+nifty500,2011-08-25,2011-10-10,remove,KOUTONS,Koutons Retail India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,71,STATED
+nifty500,2011-08-25,2011-10-10,remove,NRBBEARING,NRB Bearings Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,72,STATED
+nifty500,2011-08-25,2011-10-10,remove,PNBGILTS,PNB Gilts Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,73,STATED
+nifty500,2011-08-25,2011-10-10,remove,PRICOL,Pricol Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,74,STATED
+nifty500,2011-08-25,2011-10-10,remove,RICOAUTO,Rico Auto Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,75,STATED
+nifty500,2011-08-25,2011-10-10,remove,SAKHTISUG,Sakthi Sugars Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,76,STATED
+nifty500,2011-08-25,2011-10-10,remove,SEAMECLTD,SEAMEC Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,77,STATED
+nifty500,2011-08-25,2011-10-10,remove,TFCILTD,Tourism Finance Corporation of India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,79,STATED
+nifty500,2011-08-25,2011-10-10,remove,TNPETRO,Tamilnadu Petroproducts Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,78,STATED
+nifty500,2011-08-25,2011-10-10,remove,TRIDENT,Trident Ltd.,https://www.niftyindices.com/Press_Release/ind_prs25082011.pdf,80,STATED
+nifty200,2011-11-17,2011-11-22,add,APOLLOHOSP,Apollo Hospitals Enterprises Limited,https://www.niftyindices.com/Press_Release/ind_prs17112011.pdf,27,STATED
+nifty200,2011-11-17,2011-11-22,remove,JINDALSAW,Jindal Saw Limited,https://www.niftyindices.com/Press_Release/ind_prs17112011.pdf,21,STATED
+nifty500,2011-11-17,2011-11-22,add,FUTUREVENT,Future Ventures India Limited,https://www.niftyindices.com/Press_Release/ind_prs17112011.pdf,42,STATED
+nifty500,2011-11-17,2011-11-22,remove,JINDALSAW,Jindal Saw Limited,https://www.niftyindices.com/Press_Release/ind_prs17112011.pdf,36,STATED
+nifty200,2011-12-01,2011-12-07,add,REDINGTON,Redington (India) Limited,https://www.niftyindices.com/Press_Release/ind_prs01122011.pdf,28,STATED
+nifty200,2011-12-01,2011-12-07,remove,IBREALEST,Indiabulls Real Estate Limited,https://www.niftyindices.com/Press_Release/ind_prs01122011.pdf,22,STATED
+nifty500,2011-12-01,2011-12-07,add,JAIBALAJI,Jai Balaji Industries Limited,https://www.niftyindices.com/Press_Release/ind_prs01122011.pdf,43,STATED
+nifty500,2011-12-01,2011-12-07,remove,IBREALEST,Indiabulls Real Estate Limited,https://www.niftyindices.com/Press_Release/ind_prs01122011.pdf,37,STATED
+nifty200,2011-12-12,2011-12-14,add,GSKCONS,Glaxo Smithkline Consumer Healthcare Limited,https://www.niftyindices.com/Press_Release/ind_prs12122011.pdf,28,STATED
+nifty200,2011-12-12,2011-12-14,remove,AREVAT&D,Areva T&D India Limited,https://www.niftyindices.com/Press_Release/ind_prs12122011.pdf,22,STATED
+nifty500,2011-12-12,2011-12-14,add,MVL,MVL Limited,https://www.niftyindices.com/Press_Release/ind_prs12122011.pdf,44,STATED
+nifty500,2011-12-12,2011-12-14,remove,AREVAT&D,Areva T&D India Limited,https://www.niftyindices.com/Press_Release/ind_prs12122011.pdf,38,STATED
+nifty500,2012-02-29,2012-03-09,add,IBREALEST,Indiabulls Real Estate Limited,https://www.niftyindices.com/Press_Release/ind_prs29022012.pdf,28,STATED
+nifty500,2012-02-29,2012-03-09,add,L&TFH,L&T Finance Holdings Limited,https://www.niftyindices.com/Press_Release/ind_prs29022012.pdf,29,STATED
+nifty500,2012-02-29,2012-03-09,remove,CAROLINFO,Carol Info Services Limited,https://www.niftyindices.com/Press_Release/ind_prs29022012.pdf,22,STATED
+nifty500,2012-02-29,2012-03-09,remove,UTVSOF,UTV Software Communications Limited,https://www.niftyindices.com/Press_Release/ind_prs29022012.pdf,21,STATED
+nifty200,2012-03-14,2012-04-27,add,BATAINDIA,Bata India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,81,STATED
+nifty200,2012-03-14,2012-04-27,add,CRISIL,CRISIL Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,82,STATED
+nifty200,2012-03-14,2012-04-27,add,GMDCLTD,Gujarat Mineral Development Corporation Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,84,STATED
+nifty200,2012-03-14,2012-04-27,add,GSFC,Gujarat State Fertilizers & Chemicals Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,85,STATED
+nifty200,2012-03-14,2012-04-27,add,GUJFLUORO,Gujarat Fluorochemicals Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,83,STATED
+nifty200,2012-03-14,2012-04-27,add,HEXAWARE,Hexaware Technologies Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,86,STATED
+nifty200,2012-03-14,2012-04-27,add,IBREALEST,Indiabulls Real Estate Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,87,STATED
+nifty200,2012-03-14,2012-04-27,add,IPCALAB,Ipca Laboratories Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,88,STATED
+nifty200,2012-03-14,2012-04-27,add,JINDALSAW,Jindal Saw Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,89,STATED
+nifty200,2012-03-14,2012-04-27,add,KARURVYSYA,Karur Vysya Bank Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,90,STATED
+nifty200,2012-03-14,2012-04-27,add,RALLIS,Rallis India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,91,STATED
+nifty200,2012-03-14,2012-04-27,add,RAYMOND,Raymond Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,92,STATED
+nifty200,2012-03-14,2012-04-27,remove,BRFL,Bombay Rayon Fashions Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,65,STATED
+nifty200,2012-03-14,2012-04-27,remove,CMC,CMC Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,66,STATED
+nifty200,2012-03-14,2012-04-27,remove,CORPBANK,Corporation Bank,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,67,STATED
+nifty200,2012-03-14,2012-04-27,remove,GTL,GTL Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,68,STATED
+nifty200,2012-03-14,2012-04-27,remove,GUJNRECOKE,Gujarat NRE Coke Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,69,STATED
+nifty200,2012-03-14,2012-04-27,remove,MRPL,Mangalore Refinery & Petrochemicals Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,71,STATED
+nifty200,2012-03-14,2012-04-27,remove,MTNL,Mahanagar Telephone Nigam Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,70,STATED
+nifty200,2012-03-14,2012-04-27,remove,NATIONALUM,National Aluminium Co. Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,72,STATED
+nifty200,2012-03-14,2012-04-27,remove,ORCHIDCHEM,Orchid Chemicals & Pharmaceuticals Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,73,STATED
+nifty200,2012-03-14,2012-04-27,remove,REDINGTON,Redington (India) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,74,STATED
+nifty200,2012-03-14,2012-04-27,remove,REIAGROLTD,REI Agro Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,75,STATED
+nifty200,2012-03-14,2012-04-27,remove,SKSMICRO,SKS Microfinance Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,76,STATED
+nifty500,2012-03-14,2012-04-27,add,ALSTOMT&D,Alstom T&D India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,117,STATED
+nifty500,2012-03-14,2012-04-27,add,ARSHIYA,Arshiya International Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,118,STATED
+nifty500,2012-03-14,2012-04-27,add,EROSMEDIA,Eros International Media Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,119,STATED
+nifty500,2012-03-14,2012-04-27,add,ICRA,ICRA Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,120,STATED
+nifty500,2012-03-14,2012-04-27,add,ICSA,ICSA (India) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,121,STATED
+nifty500,2012-03-14,2012-04-27,add,KWALITY,Kwality Dairy (India) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,122,STATED
+nifty500,2012-03-14,2012-04-27,add,LOVABLE,Lovable Lingerie Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,123,STATED
+nifty500,2012-03-14,2012-04-27,add,MUTHOOTFIN,Muthoot Finance Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,124,STATED
+nifty500,2012-03-14,2012-04-27,add,PRAKASH,Prakash Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,125,STATED
+nifty500,2012-03-14,2012-04-27,add,RAMKY,Ramky Infrastructure Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,126,STATED
+nifty500,2012-03-14,2012-04-27,add,TDPOWERSYS,TD Power Systems Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,127,STATED
+nifty500,2012-03-14,2012-04-27,add,TECHNO,Techno Electric & Engineering Co. Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,128,STATED
+nifty500,2012-03-14,2012-04-27,add,TREEHOUSE,Tree House Education & Accessories Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,129,STATED
+nifty500,2012-03-14,2012-04-27,add,WABCOINDIA,WABCO India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,130,STATED
+nifty500,2012-03-14,2012-04-27,remove,ADSL,Allied Digital Services Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,99,STATED
+nifty500,2012-03-14,2012-04-27,remove,BALAJITELE,Balaji Telefilms Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,100,STATED
+nifty500,2012-03-14,2012-04-27,remove,DHAMPURSUG,Dhampur Sugar Mills Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,101,STATED
+nifty500,2012-03-14,2012-04-27,remove,INOXLEISUR,Inox Leisure Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,102,STATED
+nifty500,2012-03-14,2012-04-27,remove,LAKSHMIEFL,Lakshmi Energy & Foods Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,103,STATED
+nifty500,2012-03-14,2012-04-27,remove,NDTV,New Delhi Television Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,105,STATED
+nifty500,2012-03-14,2012-04-27,remove,NELCO,NELCO Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,106,STATED
+nifty500,2012-03-14,2012-04-27,remove,NFL,National Fertilizers Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,104,STATED
+nifty500,2012-03-14,2012-04-27,remove,PANACEABIO,Panacea Biotec Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,107,STATED
+nifty500,2012-03-14,2012-04-27,remove,PAPERPROD,Paper Products Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,108,STATED
+nifty500,2012-03-14,2012-04-27,remove,STCINDIA,State Trading Corporation of India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,109,STATED
+nifty500,2012-03-14,2012-04-27,remove,SURYAROSNI,Surya Roshni Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,110,STATED
+nifty500,2012-03-14,2012-04-27,remove,TATAMETALI,Tata Metaliks Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,111,STATED
+nifty500,2012-03-14,2012-04-27,remove,WOCKPHARMA,Wockhardt Ltd.,https://www.niftyindices.com/Press_Release/ind_prs14032012.pdf,112,STATED
+nifty500,2012-04-04,2012-04-09,add,UBHOLDINGS,United Breweries (Holdings) Limited,https://www.niftyindices.com/Press_Release/ind_prs04042012.pdf,30,STATED
+nifty500,2012-04-04,2012-04-09,remove,ZUARIAGRO,Zuari Industries Limited,https://www.niftyindices.com/Press_Release/ind_prs04042012.pdf,24,STATED
+nifty500,2012-04-04,2012-04-12,add,JKIL,J. Kumar Infraprojects Limited,https://www.niftyindices.com/Press_Release/ind_prs04042012.pdf,31,STATED
+nifty500,2012-04-04,2012-04-12,remove,ALFALAVAL,Alfa Laval (India) Limited,https://www.niftyindices.com/Press_Release/ind_prs04042012.pdf,25,STATED
+nifty200,2012-05-16,2012-05-21,add,BRITANNIA,Britannia Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16052012.pdf,29,STATED
+nifty200,2012-05-16,2012-05-21,remove,PATNI,Patni Computer Systems Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16052012.pdf,22,STATED
+nifty500,2012-05-16,2012-05-21,add,SEINV,S.E. Investments Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16052012.pdf,46,STATED
+nifty500,2012-05-16,2012-05-21,remove,PATNI,Patni Computer Systems Ltd..,https://www.niftyindices.com/Press_Release/ind_prs16052012.pdf,39,STATED
+nifty500,2012-06-08,2012-06-18,add,MANINFRA,Man Infraconstruction Limited,https://www.niftyindices.com/Press_Release/ind_prs08062012.pdf,27,STATED
+nifty500,2012-06-08,2012-06-18,remove,CHEMPLAST,Chemplast Sanmar Limited,https://www.niftyindices.com/Press_Release/ind_prs08062012.pdf,20,STATED
+nifty200,2012-08-16,2012-09-28,add,CMC,CMC Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,81,STATED
+nifty200,2012-08-16,2012-09-28,add,DENABANK,Dena Bank,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,82,STATED
+nifty200,2012-08-16,2012-09-28,add,EICHERMOT,Eicher Motors Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,83,STATED
+nifty200,2012-08-16,2012-09-28,add,GITANJALI,Gitanjali Gems Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,84,STATED
+nifty200,2012-08-16,2012-09-28,add,GODREJIND,Godrej Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,85,STATED
+nifty200,2012-08-16,2012-09-28,add,GUJRATGAS,Gujarat Gas Co. Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,86,STATED
+nifty200,2012-08-16,2012-09-28,add,HATHWAY,Hathway Cable & Datacom Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,89,STATED
+nifty200,2012-08-16,2012-09-28,add,J&KBANK,Jammu & Kashmir Bank Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,91,STATED
+nifty200,2012-08-16,2012-09-28,add,JPPOWER,Jaiprakash Power Ventures Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,90,STATED
+nifty200,2012-08-16,2012-09-28,add,MADRASCEM,Madras Cements Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,92,STATED
+nifty200,2012-08-16,2012-09-28,add,MINDTREE,MindTree Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,94,STATED
+nifty200,2012-08-16,2012-09-28,add,MRPL,Mangalore Refinery & Petrochemicals Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,93,STATED
+nifty200,2012-08-16,2012-09-28,add,SHREECEM,Shree Cement Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,95,STATED
+nifty200,2012-08-16,2012-09-28,add,SOBHA,Sobha Developers Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,96,STATED
+nifty200,2012-08-16,2012-09-28,remove,BEML,BEML Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,63,STATED
+nifty200,2012-08-16,2012-09-28,remove,CRISIL,CRISIL Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,64,STATED
+nifty200,2012-08-16,2012-09-28,remove,EDUCOMP,Educomp Solutions Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,65,STATED
+nifty200,2012-08-16,2012-09-28,remove,EMAMILTD,Emami Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,66,STATED
+nifty200,2012-08-16,2012-09-28,remove,ESSAROIL,Essar Oil Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,67,STATED
+nifty200,2012-08-16,2012-09-28,remove,FORTIS,Fortis Healthcare Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,68,STATED
+nifty200,2012-08-16,2012-09-28,remove,GSFC,Gujarat State Fertilizers & Chemicals Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,69,STATED
+nifty200,2012-08-16,2012-09-28,remove,HCC,Hindustan Construction Co. Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,70,STATED
+nifty200,2012-08-16,2012-09-28,remove,HINDOILEXP,Hindustan Oil Exploration Co. Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,71,STATED
+nifty200,2012-08-16,2012-09-28,remove,JSWISPAT,JSW ISPAT Steel Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,72,STATED
+nifty200,2012-08-16,2012-09-28,remove,NCC,NCC Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,73,STATED
+nifty200,2012-08-16,2012-09-28,remove,RAJESHEXPO,Rajesh Exports Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,74,STATED
+nifty200,2012-08-16,2012-09-28,remove,STER,Sterlite Industries (India) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,76,STATED
+nifty200,2012-08-16,2012-09-28,remove,STERLINBIO,Sterling Biotech Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,75,STATED
+nifty500,2012-08-16,2012-09-28,add,AUTOIND,Autoline Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,123,STATED
+nifty500,2012-08-16,2012-09-28,add,BALKRISIND,Balkrishna Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,124,STATED
+nifty500,2012-08-16,2012-09-28,add,BBTC,Bombay Burmah Trading Corporation Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,125,STATED
+nifty500,2012-08-16,2012-09-28,add,FLEXITUFF,Flexituff International Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,126,STATED
+nifty500,2012-08-16,2012-09-28,add,GATI,Gati Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,127,STATED
+nifty500,2012-08-16,2012-09-28,add,INNOIND,Innoventive Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,128,STATED
+nifty500,2012-08-16,2012-09-28,add,JBFIND,JBF Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,129,STATED
+nifty500,2012-08-16,2012-09-28,add,MANDHANA,Mandhana Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,130,STATED
+nifty500,2012-08-16,2012-09-28,add,MANGCHEFER,Mangalore Chemicals & Fertilizers Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,131,STATED
+nifty500,2012-08-16,2012-09-28,add,PFOCUS,Prime Focus Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,132,STATED
+nifty500,2012-08-16,2012-09-28,add,SHLAKSHMI,Shri Lakshmi Cotsyn Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,133,STATED
+nifty500,2012-08-16,2012-09-28,add,SHRIRAMCIT,Shriram City Union Finance Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,134,STATED
+nifty500,2012-08-16,2012-09-28,add,SUPREMEINF,Supreme Infrastructure India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,137,STATED
+nifty500,2012-08-16,2012-09-28,add,TTKPRESTIG,TTK Prestige Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,138,STATED
+nifty500,2012-08-16,2012-09-28,add,VAKRANSOFT,Vakrangee Software Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,139,STATED
+nifty500,2012-08-16,2012-09-28,remove,3IINFOTECH,3i Infotech Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,104,STATED
+nifty500,2012-08-16,2012-09-28,remove,ARSSINFRA,ARSS Infrastructure Projects Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,105,STATED
+nifty500,2012-08-16,2012-09-28,remove,EKC,Everest Kanto Cylinder Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,106,STATED
+nifty500,2012-08-16,2012-09-28,remove,FIRSTLEASE,First Leasing Co. of India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,107,STATED
+nifty500,2012-08-16,2012-09-28,remove,GAEL,Gujarat Ambuja Exports Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,110,STATED
+nifty500,2012-08-16,2012-09-28,remove,GARDENSILK,Garden Silk Mills Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,108,STATED
+nifty500,2012-08-16,2012-09-28,remove,GTLINFRA,GTL Infrastructure Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,109,STATED
+nifty500,2012-08-16,2012-09-28,remove,ICSA,ICSA (India) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,111,STATED
+nifty500,2012-08-16,2012-09-28,remove,JAYSREETEA,Jay Shree Tea & Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,112,STATED
+nifty500,2012-08-16,2012-09-28,remove,MIRCELECTR,Mirc Electronics Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,113,STATED
+nifty500,2012-08-16,2012-09-28,remove,MOSERBAER,Moser Baer India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,114,STATED
+nifty500,2012-08-16,2012-09-28,remove,RELMEDIA,Reliance MediaWorks Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,115,STATED
+nifty500,2012-08-16,2012-09-28,remove,STER,Sterlite Industries (India) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,116,STATED
+nifty500,2012-08-16,2012-09-28,remove,TAJGVK,Taj GVK Hotels & Resorts Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,117,STATED
+nifty500,2012-08-16,2012-09-28,remove,TVTODAY,TV Today Network Ltd.,https://www.niftyindices.com/Press_Release/ind_prs16082012.pdf,118,STATED
+nifty500,2013-01-18,2013-01-23,add,MOIL,MOIL Ltd.,https://www.niftyindices.com/Press_Release/ind_prs18012013.pdf,28,STATED
+nifty500,2013-01-18,2013-01-23,remove,DCHL,Deccan Chronicle Holdings Limited,https://www.niftyindices.com/Press_Release/ind_prs18012013.pdf,22,STATED
+nifty200,2013-02-13,2013-04-01,add,AMARAJABAT,Amara Raja Batteries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,80,STATED
+nifty200,2013-02-13,2013-04-01,add,CUB,City Union Bank Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,81,STATED
+nifty200,2013-02-13,2013-04-01,add,EMAMILTD,Emami Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,82,STATED
+nifty200,2013-02-13,2013-04-01,add,INGVYSYABK,ING Vysya Bank Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,83,STATED
+nifty200,2013-02-13,2013-04-01,add,L&TFH,L&T Finance Holdings Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,84,STATED
+nifty200,2013-02-13,2013-04-01,add,NMDC,NMDC Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,85,STATED
+nifty200,2013-02-13,2013-04-01,add,PIDILITIND,Pidilite Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,86,STATED
+nifty200,2013-02-13,2013-04-01,add,SHRIRAMCIT,Shriram City Union Finance Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,87,STATED
+nifty200,2013-02-13,2013-04-01,add,TORNTPOWER,Torrent Power Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,89,STATED
+nifty200,2013-02-13,2013-04-01,add,TV18BRDCST,TV18 Broadcast Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,90,STATED
+nifty200,2013-02-13,2013-04-01,add,WOCKPHARMA,Wockhardt Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,91,STATED
+nifty200,2013-02-13,2013-04-01,remove,CMC,CMC Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,65,STATED
+nifty200,2013-02-13,2013-04-01,remove,CONCOR,Container Corporation of India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,66,STATED
+nifty200,2013-02-13,2013-04-01,remove,COROMANDEL,Coromandel International Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,67,STATED
+nifty200,2013-02-13,2013-04-01,remove,DISHTV,Dish TV India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,68,STATED
+nifty200,2013-02-13,2013-04-01,remove,ENGINERSIN,Engineers India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,69,STATED
+nifty200,2013-02-13,2013-04-01,remove,GESHIP,The Great Eastern Shipping Co. Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,70,STATED
+nifty200,2013-02-13,2013-04-01,remove,MRPL,Mangalore Refinery and Petrochemicals Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,71,STATED
+nifty200,2013-02-13,2013-04-01,remove,RUCHISOYA,Ruchi Soya Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,72,STATED
+nifty200,2013-02-13,2013-04-01,remove,SCI,Shipping Corporation of India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,73,STATED
+nifty200,2013-02-13,2013-04-01,remove,THERMAX,Thermax Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,74,STATED
+nifty200,2013-02-13,2013-04-01,remove,WIPRO,Wipro Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,75,STATED
+nifty500,2013-02-13,2013-04-01,add,AANJANEYA,Aanjaneya Lifecare Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,118,STATED
+nifty500,2013-02-13,2013-04-01,add,DEN,Den Networks Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,119,STATED
+nifty500,2013-02-13,2013-04-01,add,GABRIEL,Gabriel India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,120,STATED
+nifty500,2013-02-13,2013-04-01,add,GRUH,Gruh Finance Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,121,STATED
+nifty500,2013-02-13,2013-04-01,add,GTLINFRA,GTL Infrastructure Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,122,STATED
+nifty500,2013-02-13,2013-04-01,add,HERITGFOOD,Heritage Foods (India) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,123,STATED
+nifty500,2013-02-13,2013-04-01,add,HINDCOPPER,Hindustan Copper Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,124,STATED
+nifty500,2013-02-13,2013-04-01,add,IL&FSTRANS,IL&FS Transportation Networks Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,125,STATED
+nifty500,2013-02-13,2013-04-01,add,IMFA,Indian Metals & Ferro Alloys Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,126,STATED
+nifty500,2013-02-13,2013-04-01,add,NIITTECH,NIIT Technologies Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,127,STATED
+nifty500,2013-02-13,2013-04-01,add,ONELIFECAP,Onelife Capital Advisors Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,128,STATED
+nifty500,2013-02-13,2013-04-01,add,SWANENERGY,Swan Energy Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,129,STATED
+nifty500,2013-02-13,2013-04-01,add,TBZ,Tribhovandas Bhimji Zaveri Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,130,STATED
+nifty500,2013-02-13,2013-04-01,add,WELSPUNIND,Welspun India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,131,STATED
+nifty500,2013-02-13,2013-04-01,add,WOCKPHARMA,Wockhardt Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,132,STATED
+nifty500,2013-02-13,2013-04-01,remove,BANCOINDIA,Banco Products (I) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,99,STATED
+nifty500,2013-02-13,2013-04-01,remove,BEPL,Bhansali Engineering Polymers Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,100,STATED
+nifty500,2013-02-13,2013-04-01,remove,GTL,GTL Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,101,STATED
+nifty500,2013-02-13,2013-04-01,remove,INDORAMA,Indo Rama Synthetics (India) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,102,STATED
+nifty500,2013-02-13,2013-04-01,remove,INDSWFTLAB,Ind-Swift Laboratories Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,103,STATED
+nifty500,2013-02-13,2013-04-01,remove,JAIBALAJI,Jai Balaji Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,104,STATED
+nifty500,2013-02-13,2013-04-01,remove,KWALITY,Kwality Dairy (India) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,105,STATED
+nifty500,2013-02-13,2013-04-01,remove,MVL,MVL Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,106,STATED
+nifty500,2013-02-13,2013-04-01,remove,NILKAMAL,Nilkamal Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,107,STATED
+nifty500,2013-02-13,2013-04-01,remove,ORIENTHOT,Oriental Hotels Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,108,STATED
+nifty500,2013-02-13,2013-04-01,remove,SHLAKSHMI,Shri Lakshmi Cotsyn Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,109,STATED
+nifty500,2013-02-13,2013-04-01,remove,SONASTEER,Sona Koyo Steering Systems Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,110,STATED
+nifty500,2013-02-13,2013-04-01,remove,STERLINBIO,Sterling Biotech Ltd,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,111,STATED
+nifty500,2013-02-13,2013-04-01,remove,UNITY,Unity Infraprojects Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,112,STATED
+nifty500,2013-02-13,2013-04-01,remove,WIPRO,Wipro Ltd.,https://www.niftyindices.com/Press_Release/ind_prs13022013.pdf,113,STATED
+nifty500,2013-03-05,2013-03-07,add,SPARC,Sun Pharma Advanced Research Company Limited,https://www.niftyindices.com/Press_Release/ind_prs05032013.pdf,23,STATED
+nifty500,2013-03-05,2013-03-07,remove,ORIENTPPR,Orient Paper & Industries Limited,https://www.niftyindices.com/Press_Release/ind_prs05032013.pdf,18,STATED
+nifty200,2013-03-15,2013-03-19,add,BAJFINANCE,Bajaj Finance Limited,https://www.niftyindices.com/Press_Release/ind_prs15032013.pdf,38,STATED
+nifty200,2013-03-15,2013-03-19,remove,INDIABULLS,Indiabulls Financial Services Limited,https://www.niftyindices.com/Press_Release/ind_prs15032013.pdf,33,STATED
+nifty500,2013-03-15,2013-03-19,add,PVR,PVR Limited,https://www.niftyindices.com/Press_Release/ind_prs15032013.pdf,26,STATED
+nifty500,2013-03-15,2013-03-19,remove,INDIABULLS,Indiabulls Financial Services Limited,https://www.niftyindices.com/Press_Release/ind_prs15032013.pdf,21,STATED
+nifty200,2013-04-11,2013-04-17,add,CONCOR,Container Corporation of India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs11042013.pdf,26,STATED
+nifty200,2013-04-11,2013-04-17,remove,FRL,Future Retail Ltd.,https://www.niftyindices.com/Press_Release/ind_prs11042013.pdf,21,STATED
+nifty500,2013-04-11,2013-04-17,add,GEODESIC,Geodesic Ltd.,https://www.niftyindices.com/Press_Release/ind_prs11042013.pdf,39,STATED
+nifty500,2013-04-11,2013-04-17,remove,FRL,Future Retail Ltd.,https://www.niftyindices.com/Press_Release/ind_prs11042013.pdf,34,STATED
+nifty500,2013-06-06,2013-06-11,add,DBCORP,D.B.Corp Limited,https://www.niftyindices.com/Press_Release/ind_prs06062013.pdf,30,STATED
+nifty500,2013-06-06,2013-06-11,add,INFRATEL,Bharti Infratel Limited,https://www.niftyindices.com/Press_Release/ind_prs06062013.pdf,29,STATED
+nifty500,2013-06-06,2013-06-11,remove,FUTUREVENT,Future Ventures India Limited,https://www.niftyindices.com/Press_Release/ind_prs06062013.pdf,23,STATED
+nifty500,2013-06-06,2013-06-11,remove,JSWISPAT,JSW ISPAT Steel Limited,https://www.niftyindices.com/Press_Release/ind_prs06062013.pdf,24,STATED
+nifty500,2013-06-14,2013-06-21,add,3IINFOTECH,3i Infotech Limited,https://www.niftyindices.com/Press_Release/ind_prs14062013.pdf,23,STATED
+nifty500,2013-06-14,2013-06-21,remove,KSOILS,K S Oils Limited,https://www.niftyindices.com/Press_Release/ind_prs14062013.pdf,18,STATED
+nifty500,2013-07-11,2013-07-17,add,20MICRONS,20 Microns Limited,https://www.niftyindices.com/Press_Release/ind_prs11072013.pdf,29,STATED
+nifty500,2013-07-11,2013-07-17,add,INFINITE,Infinite Computer Solutions (India) Limited,https://www.niftyindices.com/Press_Release/ind_prs11072013.pdf,30,STATED
+nifty500,2013-07-11,2013-07-17,remove,CENTURYPLY,Century Plyboards (India) Limited,https://www.niftyindices.com/Press_Release/ind_prs11072013.pdf,20,STATED
+nifty500,2013-07-11,2013-07-17,remove,JINDALPOLY,Jindal Poly Films Limited,https://www.niftyindices.com/Press_Release/ind_prs11072013.pdf,21,STATED
+nifty500,2013-08-02,2013-08-07,add,WIPRO,Wipro Limited,https://www.niftyindices.com/Press_Release/ind_prs02082013.pdf,27,STATED
+nifty500,2013-08-02,2013-08-07,remove,SUJANATOW,Sujana Tower Limited,https://www.niftyindices.com/Press_Release/ind_prs02082013.pdf,19,STATED
+nifty200,2013-08-27,2013-09-27,add,BERGEPAINT,Berger Paints India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,75,STATED
+nifty200,2013-08-27,2013-09-27,add,CMC,CMC Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,77,STATED
+nifty200,2013-08-27,2013-09-27,add,COROMANDEL,Coromandel International Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,78,STATED
+nifty200,2013-08-27,2013-09-27,add,CRISIL,CRISIL Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,79,STATED
+nifty200,2013-08-27,2013-09-27,add,INFRATEL,Bharti Infratel Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,76,STATED
+nifty200,2013-08-27,2013-09-27,add,MMTC,MMTC Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,80,STATED
+nifty200,2013-08-27,2013-09-27,add,OBEROIRLTY,Oberoi Realty Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,81,STATED
+nifty200,2013-08-27,2013-09-27,add,PAGEIND,Page Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,82,STATED
+nifty200,2013-08-27,2013-09-27,add,THERMAX,Thermax Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,83,STATED
+nifty200,2013-08-27,2013-09-27,add,TORNTPHARM,Torrent Pharmaceuticals Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,84,STATED
+nifty200,2013-08-27,2013-09-27,add,WIPRO,Wipro Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,85,STATED
+nifty200,2013-08-27,2013-09-27,remove,AMTEKAUTO,Amtek Auto Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,60,STATED
+nifty200,2013-08-27,2013-09-27,remove,COREEDUTEC,CORE Education & Technologies Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,62,STATED
+nifty200,2013-08-27,2013-09-27,remove,CUB,City Union Bank Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,61,STATED
+nifty200,2013-08-27,2013-09-27,remove,DHFL,Dewan Housing Finance Corporation Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,63,STATED
+nifty200,2013-08-27,2013-09-27,remove,GUJRATGAS,Gujarat Gas Co. Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,64,STATED
+nifty200,2013-08-27,2013-09-27,remove,GVKPIL,GVK Power & Infrastructures Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,65,STATED
+nifty200,2013-08-27,2013-09-27,remove,INDIAINFO,India Infoline Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,66,STATED
+nifty200,2013-08-27,2013-09-27,remove,IVRCLINFRA,IVRCL Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,67,STATED
+nifty200,2013-08-27,2013-09-27,remove,JINDALSAW,Jindal Saw Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,68,STATED
+nifty200,2013-08-27,2013-09-27,remove,LITL,Lanco Infratech Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,69,STATED
+nifty200,2013-08-27,2013-09-27,remove,TORNTPOWER,Torrent Power Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,70,STATED
+nifty500,2013-08-27,2013-09-27,add,ESSDEE,Ess Dee Aluminium Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,109,STATED
+nifty500,2013-08-27,2013-09-27,add,JKLAKSHMI,JK Lakshmi Cement Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,110,STATED
+nifty500,2013-08-27,2013-09-27,add,KKCL,Kewal Kiran Clothing Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,112,STATED
+nifty500,2013-08-27,2013-09-27,add,KOLTEPATIL,Kolte-Patil Developers Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,113,STATED
+nifty500,2013-08-27,2013-09-27,add,KSCL,Kaveri Seed Company Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,111,STATED
+nifty500,2013-08-27,2013-09-27,add,MAGMA,Magma Fincorp Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,114,STATED
+nifty500,2013-08-27,2013-09-27,add,MAHSCOOTER,Maharashtra Scooters Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,115,STATED
+nifty500,2013-08-27,2013-09-27,add,MANINDS,Man Industries (India) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,117,STATED
+nifty500,2013-08-27,2013-09-27,add,MHRIL,Mahindra Holidays & Resorts India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,116,STATED
+nifty500,2013-08-27,2013-09-27,add,MMTC,MMTC Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,118,STATED
+nifty500,2013-08-27,2013-09-27,add,MTEDUCARE,MT Educare Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,119,STATED
+nifty500,2013-08-27,2013-09-27,add,RASOYPR,Rasoya Proteins Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,120,STATED
+nifty500,2013-08-27,2013-09-27,add,VTL,Vardhman Textiles Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,121,STATED
+nifty500,2013-08-27,2013-09-27,remove,20MICRONS,20 Microns Ltd,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,92,STATED
+nifty500,2013-08-27,2013-09-27,remove,3IINFOTECH,3i Infotech Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,93,STATED
+nifty500,2013-08-27,2013-09-27,remove,ARSHIYA,Arshiya International Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,94,STATED
+nifty500,2013-08-27,2013-09-27,remove,AUTOIND,Autoline Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,95,STATED
+nifty500,2013-08-27,2013-09-27,remove,BANARISUG,Bannari Amman Sugars Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,96,STATED
+nifty500,2013-08-27,2013-09-27,remove,DISHTV,Dish TV India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,97,STATED
+nifty500,2013-08-27,2013-09-27,remove,GEODESIC,Geodesic Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,98,STATED
+nifty500,2013-08-27,2013-09-27,remove,JETAIRWAYS,Jet Airways (India) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,99,STATED
+nifty500,2013-08-27,2013-09-27,remove,KEMROCK,Kemrock Industries and Exports Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,100,STATED
+nifty500,2013-08-27,2013-09-27,remove,ONELIFECAP,Onelife Capital Advisors Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,101,STATED
+nifty500,2013-08-27,2013-09-27,remove,RAMKY,Ramky Infra Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,102,STATED
+nifty500,2013-08-27,2013-09-27,remove,SPARC,Sun Pharma Advanced Research Company Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,103,STATED
+nifty500,2013-08-27,2013-09-27,remove,VARUNSHIP,Varun Shipping Co. Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27082013.pdf,104,STATED
+nifty200,2013-10-29,2013-11-01,add,GESHIP,Great Eastern Shipping Co. Ltd.,https://www.niftyindices.com/Press_Release/ind_prs29102013.pdf,23,STATED
+nifty200,2013-10-29,2013-11-01,remove,MARICO,Marico Ltd.,https://www.niftyindices.com/Press_Release/ind_prs29102013.pdf,18,STATED
+nifty500,2013-10-29,2013-11-01,add,NDTV,NDTV Ltd.,https://www.niftyindices.com/Press_Release/ind_prs29102013.pdf,36,STATED
+nifty500,2013-10-29,2013-11-01,remove,MARICO,Marico Ltd.,https://www.niftyindices.com/Press_Release/ind_prs29102013.pdf,31,STATED
+nifty200,2013-11-07,2013-11-15,add,IBULHSGFIN,Indiabulls Housing Finance Limited,https://www.niftyindices.com/Press_Release/ind_prs07112013.pdf,23,STATED
+nifty200,2013-11-07,2013-11-15,remove,WELCORP,Welspun Corp Limited,https://www.niftyindices.com/Press_Release/ind_prs07112013.pdf,18,STATED
+nifty500,2013-11-07,2013-11-15,add,FRL,Future Retail Limited,https://www.niftyindices.com/Press_Release/ind_prs07112013.pdf,36,STATED
+nifty500,2013-11-07,2013-11-15,add,RAJTV,Raj Television Network Limited,https://www.niftyindices.com/Press_Release/ind_prs07112013.pdf,37,STATED
+nifty500,2013-11-07,2013-11-15,remove,FKONCO,Fresenius Kabi Oncology Limited,https://www.niftyindices.com/Press_Release/ind_prs07112013.pdf,30,STATED
+nifty500,2013-11-07,2013-11-15,remove,WELCORP,Welspun Corp Limited,https://www.niftyindices.com/Press_Release/ind_prs07112013.pdf,31,STATED
+nifty200,2013-11-13,2013-11-15,cancel_add,IBULHSGFIN,Indiabulls Housing Finance Limited,https://www.niftyindices.com/Press_Release/ind_prs13112013.pdf,44,STATED
+nifty200,2013-11-13,2013-11-15,cancel_remove,WELCORP,Welspun Corp Limited,https://www.niftyindices.com/Press_Release/ind_prs13112013.pdf,39,STATED
+nifty200,2013-11-13,2013-11-18,add,IBULHSGFIN,Indiabulls Housing Finance Limited,https://www.niftyindices.com/Press_Release/ind_prs13112013.pdf,44,STATED
+nifty200,2013-11-13,2013-11-18,remove,WELCORP,Welspun Corp Limited,https://www.niftyindices.com/Press_Release/ind_prs13112013.pdf,39,STATED
+nifty500,2013-11-13,2013-11-15,cancel_add,FRL,Future Retail Limited,https://www.niftyindices.com/Press_Release/ind_prs13112013.pdf,57,STATED
+nifty500,2013-11-13,2013-11-15,cancel_add,RAJTV,Raj Television Network Limited,https://www.niftyindices.com/Press_Release/ind_prs13112013.pdf,58,STATED
+nifty500,2013-11-13,2013-11-15,cancel_remove,FKONCO,Fresenius Kabi Oncology Limited,https://www.niftyindices.com/Press_Release/ind_prs13112013.pdf,51,STATED
+nifty500,2013-11-13,2013-11-15,cancel_remove,WELCORP,Welspun Corp Limited,https://www.niftyindices.com/Press_Release/ind_prs13112013.pdf,52,STATED
+nifty500,2013-11-13,2013-11-18,add,FRL,Future Retail Limited,https://www.niftyindices.com/Press_Release/ind_prs13112013.pdf,57,STATED
+nifty500,2013-11-13,2013-11-18,add,RAJTV,Raj Television Network Limited,https://www.niftyindices.com/Press_Release/ind_prs13112013.pdf,58,STATED
+nifty500,2013-11-13,2013-11-18,remove,FKONCO,Fresenius Kabi Oncology Limited,https://www.niftyindices.com/Press_Release/ind_prs13112013.pdf,51,STATED
+nifty500,2013-11-13,2013-11-18,remove,WELCORP,Welspun Corp Limited,https://www.niftyindices.com/Press_Release/ind_prs13112013.pdf,52,STATED
+nifty200,2014-02-21,2014-02-28,add,SUPREMEIND,Supreme Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs21022014.pdf,21,STATED
+nifty200,2014-02-21,2014-02-28,remove,CASTROL,Castrol (India) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs21022014.pdf,16,STATED
+nifty500,2014-02-21,2014-02-28,add,JYOTHYLAB,Jyothy Laboratories Ltd.,https://www.niftyindices.com/Press_Release/ind_prs21022014.pdf,33,STATED
+nifty500,2014-02-21,2014-02-28,remove,CASTROL,Castrol (India) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs21022014.pdf,28,STATED
+nifty200,2014-02-27,2014-03-28,add,AIAENG,AIA Engineering Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,80,STATED
+nifty200,2014-02-27,2014-03-28,add,ARVIND,Arvind Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,81,STATED
+nifty200,2014-02-27,2014-03-28,add,ECLERX,eClerx Services Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,82,STATED
+nifty200,2014-02-27,2014-03-28,add,GILLETTE,Gillette India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,83,STATED
+nifty200,2014-02-27,2014-03-28,add,GPPL,Gujarat Pipavav Port Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,84,STATED
+nifty200,2014-02-27,2014-03-28,add,INFOTECENT,Infotech Enterprises Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,86,STATED
+nifty200,2014-02-27,2014-03-28,add,JUSTDIAL,Justdial Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,87,STATED
+nifty200,2014-02-27,2014-03-28,add,KPIT,KPIT Technologies Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,88,STATED
+nifty200,2014-02-27,2014-03-28,add,NAUKRI,Info Edge (India) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,85,STATED
+nifty200,2014-02-27,2014-03-28,add,NIITTECH,NIIT Technologies Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,89,STATED
+nifty200,2014-02-27,2014-03-28,add,PERSISTENT,Persistent Systems Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,90,STATED
+nifty200,2014-02-27,2014-03-28,add,RELIGARE,Religare Enterprises Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,91,STATED
+nifty200,2014-02-27,2014-03-28,add,TORNTPOWER,Torrent Power Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,92,STATED
+nifty200,2014-02-27,2014-03-28,add,TRENT,Trent Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,93,STATED
+nifty200,2014-02-27,2014-03-28,add,VAKRANGEE,Vakrangee Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,94,STATED
+nifty200,2014-02-27,2014-03-28,remove,CENTRALBK,Central Bank of India,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,61,STATED
+nifty200,2014-02-27,2014-03-28,remove,CHAMBLFERT,Chambal Fertilizers & Chemicals Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,62,STATED
+nifty200,2014-02-27,2014-03-28,remove,DENABANK,Dena Bank,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,63,STATED
+nifty200,2014-02-27,2014-03-28,remove,FINANTECH,Financial Technologies (India) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,64,STATED
+nifty200,2014-02-27,2014-03-28,remove,GITANJALI,Gitanjali Gems Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,65,STATED
+nifty200,2014-02-27,2014-03-28,remove,GMDCLTD,Gujarat Mineral Development Corp. Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,67,STATED
+nifty200,2014-02-27,2014-03-28,remove,GUJFLUORO,Gujarat Fluorochemicals Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,66,STATED
+nifty200,2014-02-27,2014-03-28,remove,HATHWAY,Hathway Cable & Datacom Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,68,STATED
+nifty200,2014-02-27,2014-03-28,remove,MMTC,MMTC Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,69,STATED
+nifty200,2014-02-27,2014-03-28,remove,OPTOCIRCUI,Opto Circuits (I) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,70,STATED
+nifty200,2014-02-27,2014-03-28,remove,ORISSAMINE,Orissa Min Development Co. Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,71,STATED
+nifty200,2014-02-27,2014-03-28,remove,PUNJLLOYD,Punj Lloyd Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,72,STATED
+nifty200,2014-02-27,2014-03-28,remove,SHRIRAMCIT,Shriram City Union Finance Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,73,STATED
+nifty200,2014-02-27,2014-03-28,remove,SINTEX,Sintex Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,74,STATED
+nifty200,2014-02-27,2014-03-28,remove,VIDEOIND,Videocon Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,75,STATED
+nifty500,2014-02-27,2014-03-28,add,BAJAJCORP,Bajaj Corp Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,118,STATED
+nifty500,2014-02-27,2014-03-28,add,CARERATING,CARE Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,119,STATED
+nifty500,2014-02-27,2014-03-28,add,IBULHSGFIN,Indiabulls Housing Finance Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,120,STATED
+nifty500,2014-02-27,2014-03-28,add,INOXLEISUR,Inox Leisure Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,121,STATED
+nifty500,2014-02-27,2014-03-28,add,JUSTDIAL,Justdial Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,122,STATED
+nifty500,2014-02-27,2014-03-28,add,MAHINDUGIN,Mahindra Ugine Steel Co. Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,123,STATED
+nifty500,2014-02-27,2014-03-28,add,NBCC,National Buildings Construction Corp. Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,124,STATED
+nifty500,2014-02-27,2014-03-28,add,PFS,PTC India Fin Serv Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,126,STATED
+nifty500,2014-02-27,2014-03-28,add,PIIND,PI Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,125,STATED
+nifty500,2014-02-27,2014-03-28,add,SONASTEER,Sona Koyo Steering Systems Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,127,STATED
+nifty500,2014-02-27,2014-03-28,add,SPARC,Sun Pharma Advanced Research Company Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,128,STATED
+nifty500,2014-02-27,2014-03-28,add,TRIDENT,Trident Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,129,STATED
+nifty500,2014-02-27,2014-03-28,add,VAIBHAVGBL,Vaibhav Global Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,130,STATED
+nifty500,2014-02-27,2014-03-28,remove,BRFL,Bombay Rayon Fashions Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,101,STATED
+nifty500,2014-02-27,2014-03-28,remove,DRDATSONS,Dr. Datsons Labs Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,102,STATED
+nifty500,2014-02-27,2014-03-28,remove,DYNAMATECH,Dynamatic Technologies Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,103,STATED
+nifty500,2014-02-27,2014-03-28,remove,ESSAROIL,Essar Oil Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,104,STATED
+nifty500,2014-02-27,2014-03-28,remove,INNOIND,Innoventive Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,105,STATED
+nifty500,2014-02-27,2014-03-28,remove,KGL,Karuturi Global Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,106,STATED
+nifty500,2014-02-27,2014-03-28,remove,MTNL,Mahanagar Telephone Nigam Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,107,STATED
+nifty500,2014-02-27,2014-03-28,remove,NDTV,NDTV Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,108,STATED
+nifty500,2014-02-27,2014-03-28,remove,PSL,PSL Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,109,STATED
+nifty500,2014-02-27,2014-03-28,remove,SHREEASHTA,Shree Ashtavinayak Cine Vision Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,110,STATED
+nifty500,2014-02-27,2014-03-28,remove,TULIP,Tulip Telecom Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,111,STATED
+nifty500,2014-02-27,2014-03-28,remove,UBHOLDINGS,United Breweries (Holdings) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,112,STATED
+nifty500,2014-02-27,2014-03-28,remove,ZODIACLOTH,Zodiac Clothing Co. Ltd.,https://www.niftyindices.com/Press_Release/ind_prs27022014.pdf,113,STATED
+nifty500,2014-04-25,2014-05-12,add,MARICO,Marico Limited,https://www.niftyindices.com/Press_Release/ind_prs25042014.pdf,19,STATED
+nifty500,2014-04-25,2014-05-12,remove,WYETH,Wyeth Limited,https://www.niftyindices.com/Press_Release/ind_prs25042014.pdf,13,STATED
+nifty500,2014-06-18,2014-06-30,add,RAIN,Rain Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs18062014.pdf,19,STATED
+nifty500,2014-06-18,2014-06-30,remove,MAHINDUGIN,Mahindra Ugine Steel Company Ltd.,https://www.niftyindices.com/Press_Release/ind_prs18062014.pdf,13,STATED
+nifty500,2014-07-18,2014-07-28,add,CASTROLIND,Castrol India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs18072014.pdf,19,STATED
+nifty500,2014-07-18,2014-07-28,remove,MANINDS,Man Industries (India) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs18072014.pdf,13,STATED
+nifty200,2014-08-20,2014-09-19,add,AMTEKAUTO,Amtek Auto Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,89,STATED
+nifty200,2014-08-20,2014-09-19,add,APLLTD,Alembic Pharmaceuticals Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,88,STATED
+nifty200,2014-08-20,2014-09-19,add,CARERATING,CARE Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,90,STATED
+nifty200,2014-08-20,2014-09-19,add,CASTROLIND,Castrol India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,91,STATED
+nifty200,2014-08-20,2014-09-19,add,DCBBANK,DCB Bank Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,94,STATED
+nifty200,2014-08-20,2014-09-19,add,DELTACORP,Delta Corp Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,95,STATED
+nifty200,2014-08-20,2014-09-19,add,DHFL,Dewan Housing Finance Corporation Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,96,STATED
+nifty200,2014-08-20,2014-09-19,add,EDELWEISS,Edelweiss Financial Services Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,97,STATED
+nifty200,2014-08-20,2014-09-19,add,ENGINERSIN,Engineers India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,98,STATED
+nifty200,2014-08-20,2014-09-19,add,IOC,Indian Oil Corporation Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,99,STATED
+nifty200,2014-08-20,2014-09-19,add,KSCL,Kaveri Seed Company Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,100,STATED
+nifty200,2014-08-20,2014-09-19,add,MARICO,Marico Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,101,STATED
+nifty200,2014-08-20,2014-09-19,add,MUTHOOTFIN,Muthoot Finance Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,102,STATED
+nifty200,2014-08-20,2014-09-19,add,NATIONALUM,National Aluminium Co. Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,103,STATED
+nifty200,2014-08-20,2014-09-19,add,PRESTIGE,Prestige Estates Projects Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,104,STATED
+nifty200,2014-08-20,2014-09-19,add,REPCOHOME,Repco Home Finance Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,105,STATED
+nifty200,2014-08-20,2014-09-19,add,SKSMICRO,SKS Microfinance Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,106,STATED
+nifty200,2014-08-20,2014-09-19,add,TVSMOTOR,TVS Motor Company Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,107,STATED
+nifty200,2014-08-20,2014-09-19,add,WABAG,Va Tech Wabag Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,108,STATED
+nifty200,2014-08-20,2014-09-19,remove,ADANIPOWER,Adani Power Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,64,STATED
+nifty200,2014-08-20,2014-09-19,remove,BAJAJFINSV,Bajaj Finserv Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,65,STATED
+nifty200,2014-08-20,2014-09-19,remove,BAJAJHLDNG,Bajaj Holdings & Investment Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,66,STATED
+nifty200,2014-08-20,2014-09-19,remove,BERGEPAINT,Berger Paints India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,67,STATED
+nifty200,2014-08-20,2014-09-19,remove,BHUSANSTL,Bhushan Steel Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,68,STATED
+nifty200,2014-08-20,2014-09-19,remove,COROMANDEL,Coromandel International Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,69,STATED
+nifty200,2014-08-20,2014-09-19,remove,CRISIL,CRISIL Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,70,STATED
+nifty200,2014-08-20,2014-09-19,remove,CYIENT,Cyient Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,71,STATED
+nifty200,2014-08-20,2014-09-19,remove,ECLERX,eClerx Services Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,72,STATED
+nifty200,2014-08-20,2014-09-19,remove,GESHIP,Great Eastern Shipping Co. Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,75,STATED
+nifty200,2014-08-20,2014-09-19,remove,GILLETTE,Gillette India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,73,STATED
+nifty200,2014-08-20,2014-09-19,remove,GSKCONS,GlaxoSmithkline Consumer Healthcare Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,74,STATED
+nifty200,2014-08-20,2014-09-19,remove,MCDOWELL-N,United Spirits Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,80,STATED
+nifty200,2014-08-20,2014-09-19,remove,RELIGARE,Religare Enterprises Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,76,STATED
+nifty200,2014-08-20,2014-09-19,remove,RENUKA,Shree Renuka Sugars Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,77,STATED
+nifty200,2014-08-20,2014-09-19,remove,SUPREMEIND,Supreme Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,78,STATED
+nifty200,2014-08-20,2014-09-19,remove,TRENT,Trent Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,79,STATED
+nifty200,2014-08-20,2014-09-19,remove,VAKRANGEE,Vakrangee Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,81,STATED
+nifty200,2014-08-20,2014-09-19,remove,VIJAYABANK,Vijaya Bank,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,82,STATED
+nifty500,2014-08-20,2014-09-19,add,AJANTPHARM,Ajanta Pharmaceuticals Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,137,STATED
+nifty500,2014-08-20,2014-09-19,add,APARINDS,Apar Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,141,STATED
+nifty500,2014-08-20,2014-09-19,add,APLLTD,Alembic Pharmaceuticals Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,140,STATED
+nifty500,2014-08-20,2014-09-19,add,ASHOKA,Ashoka Buildcon Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,142,STATED
+nifty500,2014-08-20,2014-09-19,add,ASTRAL,Astral Poly Technik Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,143,STATED
+nifty500,2014-08-20,2014-09-19,add,CENTURYPLY,Century Plyboards (India) Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,144,STATED
+nifty500,2014-08-20,2014-09-19,add,KITEX,Kitex Garments Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,145,STATED
+nifty500,2014-08-20,2014-09-19,add,NITINFIRE,Nitin Fire Protection Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,146,STATED
+nifty500,2014-08-20,2014-09-19,add,NOCIL,NOCIL Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,147,STATED
+nifty500,2014-08-20,2014-09-19,add,RATNAMANI,Ratnamani Metals & Tubes Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,148,STATED
+nifty500,2014-08-20,2014-09-19,add,REPCOHOME,Repco Home Finance Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,149,STATED
+nifty500,2014-08-20,2014-09-19,add,TVTODAY,TV Today Network Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,150,STATED
+nifty500,2014-08-20,2014-09-19,add,WABAG,Va Tech Wabag Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,151,STATED
+nifty500,2014-08-20,2014-09-19,add,WELCORP,Welspun Corp Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,152,STATED
+nifty500,2014-08-20,2014-09-19,add,WHEELS,Wheels India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,153,STATED
+nifty500,2014-08-20,2014-09-19,remove,ADANIPOWER,Adani Power Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,117,STATED
+nifty500,2014-08-20,2014-09-19,remove,APTECHT,Aptech Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,118,STATED
+nifty500,2014-08-20,2014-09-19,remove,COREEDUTEC,CORE Education & Technologies Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,119,STATED
+nifty500,2014-08-20,2014-09-19,remove,ERAINFRA,Era Infra Engineering Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,120,STATED
+nifty500,2014-08-20,2014-09-19,remove,GTOFFSHORE,GOL Offshore Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,121,STATED
+nifty500,2014-08-20,2014-09-19,remove,INDIAGLYCO,India Glycols Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,122,STATED
+nifty500,2014-08-20,2014-09-19,remove,INDRAMEDCO,Indraprastha Medical Corporation Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,123,STATED
+nifty500,2014-08-20,2014-09-19,remove,INFINITE,Infinite Computer Solutions (India) Ltd,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,124,STATED
+nifty500,2014-08-20,2014-09-19,remove,MANINFRA,Man Infraconstruction Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,125,STATED
+nifty500,2014-08-20,2014-09-19,remove,MCDOWELL-N,United Spirits Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,130,STATED
+nifty500,2014-08-20,2014-09-19,remove,ORBITCORP,Orbit Corporation Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,126,STATED
+nifty500,2014-08-20,2014-09-19,remove,POLARIS,Polaris Financial Technology Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,127,STATED
+nifty500,2014-08-20,2014-09-19,remove,SKUMARSYNF,S. Kumars Nationwide Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,128,STATED
+nifty500,2014-08-20,2014-09-19,remove,TINPLATE,Tinplate Company of India Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,129,STATED
+nifty500,2014-08-20,2014-09-19,remove,WSTCSTPAPR,West Coast Paper Mills Ltd.,https://www.niftyindices.com/Press_Release/ind_prs20082014.pdf,131,STATED
+nifty200,2014-11-18,2014-11-28,add,VAKRANGEE,Vakrangee Ltd.,https://www.niftyindices.com/Press_Release/ind_prs18112014.pdf,41,STATED
+nifty200,2014-11-18,2014-11-28,remove,RANBAXY,Ranbaxy Laboratories Ltd.,https://www.niftyindices.com/Press_Release/ind_prs18112014.pdf,37,STATED
+nifty500,2014-11-18,2014-11-28,add,TI,Tilaknagar Industries Ltd.,https://www.niftyindices.com/Press_Release/ind_prs18112014.pdf,52,STATED
+nifty500,2014-11-18,2014-11-28,remove,RANBAXY,Ranbaxy Laboratories Ltd.,https://www.niftyindices.com/Press_Release/ind_prs18112014.pdf,48,STATED
