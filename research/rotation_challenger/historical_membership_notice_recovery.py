@@ -1358,7 +1358,7 @@ def _find_standard_header(
 
 def _row_fields(
     rest: str, *, symbol_column: bool, effective_column: bool
-) -> tuple[str, str | None, date | None]:
+) -> tuple[str, str | None, date | None, str]:
     row_date: date | None = None
     remaining = rest.strip()
     if effective_column:
@@ -1373,17 +1373,21 @@ def _row_fields(
         parts = remaining.rsplit(None, 1)
         if len(parts) != 2:
             raise _ParseFailure("malformed_target_row")
-        company, symbol = parts[0].strip(), parts[1].strip()
+        company_raw, symbol = parts[0].strip(), parts[1].strip()
         if _SYMBOL_RE.fullmatch(symbol) is None:
             raise _ParseFailure("malformed_target_row")
-        company = _clean_company_name(company)
+        marker_match = re.search(r"([*#])\s*$", company_raw)
+        footnote_marker = marker_match.group(1) if marker_match else ""
+        company = _clean_company_name(company_raw)
         if not company or re.search(r"[A-Za-z]", company) is None:
             raise _ParseFailure("malformed_target_row")
-        return company, symbol, row_date
+        return company, symbol, row_date, footnote_marker
+    marker_match = re.search(r"([*#])\s*$", remaining)
+    footnote_marker = marker_match.group(1) if marker_match else ""
     company = _clean_company_name(remaining)
     if not company or re.search(r"[A-Za-z]", company) is None:
         raise _ParseFailure("malformed_target_row")
-    return company, None, row_date
+    return company, None, row_date, footnote_marker
 
 
 def _looks_like_continuation(line: str) -> bool:
@@ -1539,7 +1543,7 @@ def _parse_standard_table(  # noqa: C901
                 if pending_prefix
                 else rest
             )
-            company, symbol, row_date = _row_fields(
+            company, symbol, row_date, footnote_marker = _row_fields(
                 combined_rest,
                 symbol_column=symbol_column,
                 effective_column=effective_column,
@@ -1550,6 +1554,7 @@ def _parse_standard_table(  # noqa: C901
                 "company": company,
                 "symbol": symbol,
                 "row_date": row_date,
+                "footnote_marker": footnote_marker,
                 "line_number": position + 1,
             }
             parsed.append(current)
@@ -1580,6 +1585,34 @@ def _parse_standard_table(  # noqa: C901
         raise _ParseFailure("malformed_target_row")
     if not parsed:
         raise _ParseFailure("malformed_target_row")
+    reversal_footnotes: dict[str, str] = {}
+    scan = position
+    while scan < end:
+        footnote_line = lines[scan]
+        footnote_stripped = footnote_line.strip()
+        if not footnote_stripped or _is_boilerplate(footnote_line):
+            scan += 1
+            continue
+        if footnote_stripped.startswith(("*", "#")):
+            marker = footnote_stripped[0]
+            lowered = footnote_stripped.casefold()
+            if re.search(r"\brevers(?:ed|al|es|ing)?\b", lowered) is not None:
+                reversed_action = ""
+                if (
+                    re.search(r"\b(?:exclusion|excluded|removal|removed)\b", lowered)
+                    is not None
+                ):
+                    reversed_action = "remove"
+                elif (
+                    re.search(r"\b(?:inclusion|included|addition|added)\b", lowered)
+                    is not None
+                ):
+                    reversed_action = "add"
+                if reversed_action:
+                    reversal_footnotes[marker] = reversed_action
+            scan += 1
+            continue
+        break
     rows: list[ParsedRowDraft] = []
     for item in parsed:
         effective = _resolve_effective(
@@ -1589,12 +1622,22 @@ def _parse_standard_table(  # noqa: C901
             revision=revision,
             published=published,
         )
+        state_change = action
+        footnote_marker = item["footnote_marker"]
+        if footnote_marker and footnote_marker in reversal_footnotes:
+            reversed_action = reversal_footnotes[footnote_marker]
+            if action == "add" and reversed_action == "remove":
+                state_change = "cancel_remove"
+            elif action == "remove" and reversed_action == "add":
+                state_change = "cancel_add"
+            else:
+                raise _ParseFailure("malformed_target_row")
         rows.append(
             ParsedRowDraft(
                 index=index,
                 published=published,
                 effective=effective,
-                state_change=action,
+                state_change=state_change,
                 symbol=item["symbol"],
                 company_name=_clean_company_name(item["company"]),
                 source=source_url,
@@ -3681,6 +3724,31 @@ def _csv_bytes(header: list[str], rows: list[tuple[str, ...]]) -> bytes:
     return buffer.getvalue().encode("utf-8")
 
 
+def _canonical_ledger_source(source: str) -> str:
+    prefix = "https://niftyindices.com/"
+    if source.startswith(prefix):
+        return "https://www.niftyindices.com/" + source[len(prefix) :]
+    return source
+
+
+def _ledger_row_identity(row: tuple[str, ...]) -> tuple[str, ...]:
+    return (row[0], row[1], row[2], row[3], row[4], _canonical_ledger_source(row[5]))
+
+
+def _canonical_ledger_row(row: tuple[str, ...]) -> tuple[str, ...]:
+    return (*row[:5], _canonical_ledger_source(row[5]), row[6])
+
+
+def _ledger_choice_key(row: tuple[str, ...]) -> tuple[Any, ...]:
+    line = row[6]
+    return (
+        0 if row[5].startswith("https://www.niftyindices.com/") else 1,
+        int(line) if line.isdigit() else -1,
+        row[5],
+        row,
+    )
+
+
 def _combined_ledger_bytes(  # noqa: C901
     existing_rows: list[tuple[str, ...]],
     recovered_rows: list[tuple[str, ...]],
@@ -3688,42 +3756,37 @@ def _combined_ledger_bytes(  # noqa: C901
     combined_by_identity: dict[tuple[str, ...], tuple[str, ...]] = {}
     for row in existing_rows:
         validated = _validate_ledger_row(list(row), "combined ledger")
-        identity = (
-            validated[0],
-            validated[1],
-            validated[2],
-            validated[3],
-            validated[4],
-            validated[5],
-        )
+        identity = _ledger_row_identity(validated)
         prior = combined_by_identity.get(identity)
         if prior is not None and prior != validated:
             _fail("existing ledger duplicate conflict")
         combined_by_identity.setdefault(identity, validated)
+    existing_identities = set(combined_by_identity)
+    recovered_by_identity: dict[tuple[str, ...], tuple[str, ...]] = {}
     for row in recovered_rows:
         validated = _validate_ledger_row(list(row), "recovered ledger")
-        identity = (
-            validated[0],
-            validated[1],
-            validated[2],
-            validated[3],
-            validated[4],
-            validated[5],
-        )
-        prior = combined_by_identity.get(identity)
-        if prior is not None:
-            # Preserve the existing row, including its blank source line.
+        identity = _ledger_row_identity(validated)
+        if identity in existing_identities:
+            # Preserve the existing row, including a non-www official host and
+            # its original blank or stated source line.
             continue
-        combined_by_identity[identity] = validated
+        prior = recovered_by_identity.get(identity)
+        if prior is None or _ledger_choice_key(validated) < _ledger_choice_key(prior):
+            recovered_by_identity[identity] = validated
+    combined_by_identity.update(recovered_by_identity)
     combined = list(combined_by_identity.values())
     # Conflict checks matching the existing ledger validation contract.
     same_day: dict[tuple[str, str, str, str], str] = {}
     revisions: dict[tuple[str, str, str, str, str], tuple[str, ...]] = {}
+    effective_slots: dict[tuple[str, str, str, str, str], str] = {}
+    symbol_slots: dict[tuple[str, str, str, str, str], list[tuple[str, str, str]]] = (
+        defaultdict(list)
+    )
     ordered_by_key: dict[
         tuple[str, str, str, str], list[tuple[str, tuple[str, ...]]]
     ] = defaultdict(list)
     for row in combined:
-        index, published, effective, state_change, symbol, source, _line = row
+        index, published, effective, state_change, symbol, source, line = row
         day_key = (index, symbol, effective, published)
         prior_state = same_day.get(day_key)
         if prior_state is not None and prior_state != state_change:
@@ -3732,10 +3795,34 @@ def _combined_ledger_bytes(  # noqa: C901
         base_action = state_change.removeprefix("cancel_")
         revision_key = (index, symbol, effective, base_action, published)
         prior_row = revisions.get(revision_key)
-        if prior_row is not None and prior_row != row:
+        if prior_row is not None and _canonical_ledger_row(prior_row) != (
+            _canonical_ledger_row(row)
+        ):
             _fail("combined ledger conflict")
         revisions[revision_key] = row
+        canonical_source = _canonical_ledger_source(source)
+        effective_key = (index, symbol, state_change, published, canonical_source)
+        prior_effective = effective_slots.get(effective_key)
+        if prior_effective is not None and prior_effective != effective:
+            _fail("combined ledger conflict")
+        effective_slots[effective_key] = effective
+        symbol_slot_key = (index, published, effective, state_change, canonical_source)
+        origin = (
+            "existing"
+            if _ledger_row_identity(row) in existing_identities
+            else "recovered"
+        )
+        symbol_slots[symbol_slot_key].append((symbol, origin, line))
         ordered_by_key[(index, symbol, effective, base_action)].append((published, row))
+    for slot_rows in symbol_slots.values():
+        for position, (symbol, origin, line) in enumerate(slot_rows):
+            for other_symbol, other_origin, other_line in slot_rows[position + 1 :]:
+                if symbol == other_symbol:
+                    continue
+                if origin == "existing" and other_origin == "existing":
+                    continue
+                if line and line == other_line:
+                    _fail("combined ledger conflict")
     for items in ordered_by_key.values():
         ordered = [row for _published, row in sorted(items)]
         for action in ordered:

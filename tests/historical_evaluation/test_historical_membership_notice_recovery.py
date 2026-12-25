@@ -3227,6 +3227,193 @@ The following company is being excluded:
     assert not ledger_out.exists()
 
 
+def _combined_rows(raw: bytes) -> list[list[str]]:
+    rows = list(csv.reader(io.StringIO(raw.decode("utf-8"))))
+    assert rows[0] == NOTICE_HEADER
+    return rows[1:]
+
+
+def test_combined_ledger_accepts_non_www_existing_source_alias_and_preserves_row(
+    tmp_path: Path,
+) -> None:
+    recovery = _module()
+    non_www = "https://niftyindices.com/Press_Release/ind_prs07122015.pdf"
+    canonical = "https://www.niftyindices.com/Press_Release/ind_prs07122015.pdf"
+    existing_rows = [
+        _notice_row(
+            "nifty500",
+            "2015-12-07",
+            "2015-12-14",
+            "add",
+            "ARVIND",
+            non_www,
+            "12",
+        ),
+        _notice_row(
+            "nifty500",
+            "2015-12-07",
+            "2015-12-14",
+            "remove",
+            "FRL",
+            non_www,
+            "34",
+        ),
+    ]
+    recovered_rows = [
+        _notice_row(
+            "nifty500",
+            "2015-12-07",
+            "2015-12-14",
+            "add",
+            "ARVIND",
+            canonical,
+            "91",
+        ),
+        _notice_row(
+            "nifty500",
+            "2015-12-07",
+            "2015-12-14",
+            "remove",
+            "FRL",
+            canonical,
+            "92",
+        ),
+        _notice_row(
+            "nifty500",
+            "2015-12-07",
+            "2015-12-14",
+            "add",
+            "GAYAPROJ",
+            canonical,
+            "93",
+        ),
+    ]
+    combined = recovery._combined_ledger_bytes(
+        [tuple(row) for row in existing_rows],
+        [tuple(row) for row in recovered_rows],
+    )
+    rows = _combined_rows(combined)
+    assert [row[4] for row in rows] == ["ARVIND", "GAYAPROJ", "FRL"]
+    by_symbol = {row[4]: row for row in rows}
+    assert by_symbol["ARVIND"] == existing_rows[0]
+    assert by_symbol["FRL"] == existing_rows[1]
+    assert by_symbol["GAYAPROJ"] == recovered_rows[2]
+    ledger_path = _write(tmp_path / "combined.csv", combined)
+    loaded = _ledger_module().load_notice_ledger(ledger_path)
+    assert loaded.raw_rows == 3
+
+
+@pytest.mark.parametrize(
+    ("existing_line", "recovered_line", "state", "effective", "symbol"),
+    [
+        ("", "77", "remove", "2015-12-14", "ARVIND"),
+        ("", "77", "add", "2015-12-15", "ARVIND"),
+        ("12", "12", "add", "2015-12-14", "OTHER"),
+    ],
+)
+def test_combined_ledger_canonical_host_alias_conflicts_still_fail_closed(
+    existing_line: str,
+    recovered_line: str,
+    state: str,
+    effective: str,
+    symbol: str,
+) -> None:
+    recovery = _module()
+    non_www = "https://niftyindices.com/Press_Release/ind_prs07122015.pdf"
+    canonical = "https://www.niftyindices.com/Press_Release/ind_prs07122015.pdf"
+    existing = _notice_row(
+        "nifty500",
+        "2015-12-07",
+        "2015-12-14",
+        "add",
+        "ARVIND",
+        non_www,
+        existing_line,
+    )
+    recovered = _notice_row(
+        "nifty500",
+        "2015-12-07",
+        effective,
+        state,
+        symbol,
+        canonical,
+        recovered_line,
+    )
+    with pytest.raises(recovery.RecoveryError):
+        recovery._combined_ledger_bytes([tuple(existing)], [tuple(recovered)])
+
+
+def test_parser_reversal_footnote_emits_cancellation_row_instead_of_add() -> None:
+    recovery = _module()
+    text = """PRESS RELEASE
+March 12, 2020
+
+NIFTY 500
+
+The following company is being excluded:
+
+     Sr. No.                  Company Name                               Symbol
+       1     Gayatri Projects Ltd.                                       GAYAPROJ
+
+The following company is being included:
+
+     Sr. No.                 Company Name                                 Symbol
+       1     Shilpa Medicare Ltd.*                                       SHILPAMED
+*Earlier announcement (dated February 18, 2020) on exclusion of a company is reversed.
+
+These changes shall become effective from March 27, 2020 (close of March 26, 2020).
+"""
+    result = recovery.parse_release_text(
+        text, published=date(2020, 3, 12), source_url=_official("ind_prs12032020.pdf")
+    )
+    assert result.status == "target", result
+    assert result.failures == ()
+    assert [
+        (row.index, row.state_change, row.symbol, row.effective) for row in result.rows
+    ] == [
+        ("nifty500", "remove", "GAYAPROJ", date(2020, 3, 27)),
+        ("nifty500", "cancel_remove", "SHILPAMED", date(2020, 3, 27)),
+    ]
+
+
+def test_combined_ledger_repeated_recovered_rows_and_sort_are_deterministic() -> None:
+    recovery = _module()
+    canonical = "https://www.niftyindices.com/Press_Release/ind_prs07122015.pdf"
+    non_www = "https://niftyindices.com/Press_Release/ind_prs07122015.pdf"
+    first = _notice_row(
+        "nifty500", "2015-12-07", "2015-12-14", "add", "ALPHA", canonical, "99"
+    )
+    second = _notice_row(
+        "nifty500", "2015-12-07", "2015-12-14", "add", "ALPHA", canonical, "5"
+    )
+    third = _notice_row(
+        "nifty500", "2015-12-07", "2015-12-14", "add", "BETA", non_www, "20"
+    )
+    fourth = _notice_row(
+        "nifty500", "2015-12-07", "2015-12-14", "add", "BETA", canonical, "7"
+    )
+    fifth = _notice_row(
+        "nifty500", "2015-12-07", "2015-12-14", "remove", "GAMMA", canonical, "30"
+    )
+    order_one = [first, second, third, fourth, fifth, first]
+    order_two = [fifth, fourth, third, second, first, fourth]
+    output_a = recovery._combined_ledger_bytes([], [tuple(row) for row in order_one])
+    output_b = recovery._combined_ledger_bytes([], [tuple(row) for row in order_two])
+    assert output_a == output_b
+    rows = _combined_rows(output_a)
+    assert [(row[3], row[4], row[5], row[6]) for row in rows] == [
+        ("add", "ALPHA", canonical, "5"),
+        ("add", "BETA", canonical, "7"),
+        ("remove", "GAMMA", canonical, "30"),
+    ]
+    assert (
+        _combined_rows(
+            recovery._combined_ledger_bytes([], [tuple(row) for row in order_two])
+        )
+        == rows
+    )
+
+
 def test_revision_cancellation_rows_are_accepted_by_existing_ledger_loader(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
