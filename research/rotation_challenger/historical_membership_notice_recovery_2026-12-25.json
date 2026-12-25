@@ -1,0 +1,177 @@
+{
+  "2015_plus_complete": false,
+  "already_retained": 1348,
+  "artifacts": {
+    "ledger_sha256": "2ce41ea5760dbb50a82d46f8b0d31237a5f0469d13672a151e555a1890a6c370",
+    "pre2015_sha256": "2e4c52c6c4240fde7401cc52eb89cdee01dbc5461bb0a6235a72f38b0eb37931"
+  },
+  "change_rows": {
+    "by_index": {
+      "nifty200": 754,
+      "nifty500": 1893
+    },
+    "by_state_change": {
+      "add": 1298,
+      "cancel_add": 12,
+      "cancel_remove": 13,
+      "remove": 1324
+    },
+    "by_year": {
+      "2010": 36,
+      "2011": 110,
+      "2012": 124,
+      "2013": 146,
+      "2014": 138,
+      "2015": 130,
+      "2016": 302,
+      "2017": 178,
+      "2018": 186,
+      "2019": 166,
+      "2020": 174,
+      "2021": 118,
+      "2022": 174,
+      "2023": 125,
+      "2024": 196,
+      "2025": 166,
+      "2026": 178
+    },
+    "parsed_total": 2647
+  },
+  "discovery": {
+    "conflicting_entries_rejected": 2,
+    "duplicates_collapsed": 8,
+    "entries": 1550,
+    "skipped_invalid_links": 0,
+    "skipped_non_pdf_links": 3
+  },
+  "failed_by_reason": {
+    "invalid_pdf_signature": 10
+  },
+  "failed_total": 10,
+  "failures": {
+    "download_failures_by_year": {
+      "2011": 1,
+      "2012": 1,
+      "2016": 1,
+      "2017": 2,
+      "2018": 1,
+      "2019": 1,
+      "2023": 1,
+      "2026": 2
+    },
+    "parse_failures_by_year": {},
+    "symbol_resolution_failures_by_year": {
+      "2023": 1
+    },
+    "text_unavailable_by_year": {
+      "2018": 5,
+      "2021": 1,
+      "2022": 1,
+      "2023": 4
+    }
+  },
+  "fetched": 0,
+  "inputs": {
+    "discovery_page_sha256": "e4e7ef656c3d0b354c3707eb7ba64830019a986fb5d91efc5bba6737a19de0fe",
+    "existing_ledger_sha256": "f090ad10181c2b0620e3486fc22a0e68d3b7f19a6c8780a972e70bd2e239e4a3",
+    "selection_sha256": "2155b23136b7618d383b897b952ff3877d72ebe77524ad6c25fa36c976b57286"
+  },
+  "pre2015_proof_complete": false,
+  "remaining": 0,
+  "retained": 1348,
+  "schema": "official-membership-notice-recovery@v1",
+  "schema_version": 1,
+  "selected": 1358,
+  "selection": {
+    "as_of": "2026-12-14",
+    "from_date": "2010-01-01",
+    "max_downloads": 400,
+    "to_date": "2026-12-14"
+  },
+  "symbol_resolution": {
+    "by_resolution": {
+      "NOTICE_UNIQUE": 0,
+      "ROSTER_UNIQUE": 26,
+      "STATED": 2595,
+      "UNRESOLVED_SYMBOL": 26
+    },
+    "resolved": 2621,
+    "unresolved": 26,
+    "unresolved_by_year": {
+      "2010": 8,
+      "2011": 16,
+      "2023": 2
+    }
+  },
+  "target_releases_by_year_index": {
+    "2010": {
+      "nifty200": 0,
+      "nifty500": 12
+    },
+    "2011": {
+      "nifty200": 3,
+      "nifty500": 16
+    },
+    "2012": {
+      "nifty200": 3,
+      "nifty500": 6
+    },
+    "2013": {
+      "nifty200": 7,
+      "nifty500": 13
+    },
+    "2014": {
+      "nifty200": 4,
+      "nifty500": 7
+    },
+    "2015": {
+      "nifty200": 8,
+      "nifty500": 10
+    },
+    "2016": {
+      "nifty200": 3,
+      "nifty500": 5
+    },
+    "2017": {
+      "nifty200": 6,
+      "nifty500": 10
+    },
+    "2018": {
+      "nifty200": 5,
+      "nifty500": 9
+    },
+    "2019": {
+      "nifty200": 3,
+      "nifty500": 10
+    },
+    "2020": {
+      "nifty200": 5,
+      "nifty500": 11
+    },
+    "2021": {
+      "nifty200": 3,
+      "nifty500": 5
+    },
+    "2022": {
+      "nifty200": 4,
+      "nifty500": 10
+    },
+    "2023": {
+      "nifty200": 5,
+      "nifty500": 8
+    },
+    "2024": {
+      "nifty200": 6,
+      "nifty500": 12
+    },
+    "2025": {
+      "nifty200": 9,
+      "nifty500": 19
+    },
+    "2026": {
+      "nifty200": 7,
+      "nifty500": 12
+    }
+  },
+  "unretained": 10
+}
