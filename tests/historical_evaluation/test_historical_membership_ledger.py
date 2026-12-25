@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT / "research" / "rotation_challenger"))
 import historical_membership_ledger as ledger  # noqa: E402
 
 IST = timezone(timedelta(hours=5, minutes=30))
-SCHEMA = "historical-membership-ledger@v2"
+SCHEMA = "historical-membership-ledger@v3"
 SAME_URL = "https://nsearchives.nseindia.com/content/indices/ind_nifty500list.csv"
 ARCHIVE_ORIGINAL = "https://archives.nseindia.com/content/indices/ind_nifty500list.csv"
 V2_ORIGINAL = {
@@ -2704,7 +2704,12 @@ def test_pre_open_stale_capture_excluded_after_close_remains_chain_anchor(
 
 
 @pytest.mark.parametrize(
-    ("captured_at", "notice"),
+    (
+        "captured_at",
+        "notice",
+        "expected_missing_add_count",
+        "expected_present_remove_count",
+    ),
     [
         (
             datetime(2020, 1, 6, 4, 30, tzinfo=UTC),
@@ -2714,6 +2719,8 @@ def test_pre_open_stale_capture_excluded_after_close_remains_chain_anchor(
                 effective="2020-01-06",
                 published="2020-01-01",
             ),
+            1,
+            0,
         ),
         (
             datetime(2020, 1, 6, 10, 30, tzinfo=UTC),
@@ -2723,6 +2730,8 @@ def test_pre_open_stale_capture_excluded_after_close_remains_chain_anchor(
                 effective="2020-01-06",
                 published="2020-01-01",
             ),
+            0,
+            1,
         ),
         (
             datetime(2020, 1, 5, 4, 30, tzinfo=UTC),
@@ -2732,6 +2741,8 @@ def test_pre_open_stale_capture_excluded_after_close_remains_chain_anchor(
                 effective="2020-01-05",
                 published="2020-01-01",
             ),
+            1,
+            0,
         ),
     ],
     ids=[
@@ -2740,24 +2751,405 @@ def test_pre_open_stale_capture_excluded_after_close_remains_chain_anchor(
         "non_session_add_missing",
     ],
 )
-def test_proof_admissible_capture_contradicting_effective_notice_fails_closed(
+def test_proof_admissible_capture_contradicting_effective_notice_is_quarantined(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
     captured_at: datetime,
     notice: list[str],
+    expected_missing_add_count: int,
+    expected_present_remove_count: int,
 ) -> None:
     root, notices, sessions = _fixture(tmp_path)
     _write_notices(notices, [notice])
-    _write_archive_capture(root, captured_at=captured_at, symbols=_symbols(500))
+    capture = _write_archive_capture(
+        root, captured_at=captured_at, symbols=_symbols(500)
+    )
     _write_sessions(sessions, ["2020-01-06"])
     out_json = tmp_path / "out" / "ledger.json"
-    code, out, err = _run(_args(root, notices, sessions, out_json), capsys)
-    assert code != 0
-    assert out == ""
-    assert err.startswith("error: ")
-    assert str(tmp_path) not in err
-    assert "NEW500" not in err and "S0499" not in err
-    assert not out_json.exists()
+    out_csv = tmp_path / "out" / "ledger.csv"
+    code, out, err = _run(
+        _args(root, notices, sessions, out_json, output_csv=out_csv), capsys
+    )
+    assert code == 0 and err == ""
+    assert out.startswith("status=ok ")
+    data = _read_output(out_json)
+    counts = data["official_capture_counts"]
+    assert counts["contradiction_excluded_captures"] == 1
+    assert counts["by_index"]["nifty500"]["contradiction_excluded_captures"] == 1
+    assert counts["by_index"]["nifty200"]["contradiction_excluded_captures"] == 0
+    assert counts["admissible_captures"] == 0
+    assert counts["total_valid_captures"] == 1
+    assert counts["unique_valid_captures"] == 1
+    assert counts["pre_open_session_captures_excluded"] == 0
+    assert counts["direct_same_session_cutoff_captures"] == 0
+    assert counts["same_session_after_cutoff_captures"] == 0
+    assert data["excluded_capture_evidence"] == [
+        {
+            "index": "nifty500",
+            "path": capture["path"].relative_to(root).as_posix(),
+            "content_digest": capture["body_sha256"],
+            "captured_at_utc": captured_at.astimezone(UTC).isoformat(),
+            "reason": "CAPTURE_CONTRADICTS_EFFECTIVE_NOTICE",
+            "missing_add_count": expected_missing_add_count,
+            "present_remove_count": expected_present_remove_count,
+        }
+    ]
+    assert data["proven_segments"] == []
+    assert data["official_checkpoint_counts"]["consecutive_pairs"] == 0
+    row = _session_map(out_csv)[("nifty500", "2020-01-06")]
+    assert row["state"] == UNKNOWN
+    assert row["reason"] == UNKNOWN_REASON
+    assert row["evidence_digest"] == ""
+    assert row["segment_id"] == ""
+    payload = out_json.read_text(encoding="utf-8")
+    assert str(tmp_path) not in payload
+    assert "NEW500" not in payload
+    assert "S0499" not in payload
+
+
+def test_quarantined_capture_is_not_chain_anchor_or_checkpoint(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, notices, sessions = _fixture(tmp_path)
+    _write_notices(
+        notices,
+        [
+            _notice_row(
+                state_change="remove",
+                symbol="S0499",
+                effective="2020-01-06",
+            ),
+            _notice_row(
+                state_change="add",
+                symbol="NEW500",
+                effective="2020-01-06",
+            ),
+            _notice_row(
+                state_change="add",
+                symbol="NEW600",
+                effective="2020-01-07",
+            ),
+        ],
+    )
+    valid_anchor = _write_archive_capture(
+        root,
+        captured_at=datetime(2020, 1, 6, 10, 30, tzinfo=UTC),
+        symbols=_symbols(499) + ["NEW500"],
+    )
+    quarantined = _write_archive_capture(
+        root,
+        captured_at=datetime(2020, 1, 7, 10, 30, tzinfo=UTC),
+        symbols=_symbols(500),
+    )
+    checkpoint = _write_archive_capture(
+        root,
+        captured_at=datetime(2020, 1, 10, 10, 30, tzinfo=UTC),
+        symbols=_symbols(499) + ["NEW500", "NEW600"],
+    )
+    _write_sessions(
+        sessions,
+        [
+            "2020-01-06",
+            "2020-01-07",
+            "2020-01-08",
+            "2020-01-09",
+            "2020-01-10",
+        ],
+    )
+    out_json = tmp_path / "out" / "ledger.json"
+    out_csv = tmp_path / "out" / "ledger.csv"
+    code, _, err = _run(
+        _args(root, notices, sessions, out_json, output_csv=out_csv), capsys
+    )
+    assert code == 0 and err == ""
+    data = _read_output(out_json)
+    counts = data["official_capture_counts"]
+    assert counts["contradiction_excluded_captures"] == 1
+    assert counts["by_index"]["nifty500"]["contradiction_excluded_captures"] == 1
+    assert counts["admissible_captures"] == 2
+    assert counts["total_valid_captures"] == 3
+    assert counts["unique_valid_captures"] == 3
+    assert counts["same_session_after_cutoff_captures"] == 2
+    assert data["excluded_capture_evidence"] == [
+        {
+            "index": "nifty500",
+            "path": quarantined["path"].relative_to(root).as_posix(),
+            "content_digest": quarantined["body_sha256"],
+            "captured_at_utc": "2020-01-07T10:30:00+00:00",
+            "reason": "CAPTURE_CONTRADICTS_EFFECTIVE_NOTICE",
+            "missing_add_count": 1,
+            "present_remove_count": 0,
+        }
+    ]
+    checkpoints = data["official_checkpoint_counts"]
+    assert checkpoints["consecutive_pairs"] == 1
+    assert checkpoints["reconciled_pairs"] == 1
+    assert checkpoints["failed_pairs"] == 0
+    assert checkpoints["empty_pairs"] == 0
+    assert checkpoints["pair_outcomes"] == {"RECONCILED": 1}
+    chain_segments = [
+        segment
+        for segment in data["proven_segments"]
+        if segment["reason"] == CHAIN_REASON
+    ]
+    assert len(chain_segments) == 1
+    segment = chain_segments[0]
+    assert segment["anchor_digest"] == valid_anchor["body_sha256"]
+    assert segment["checkpoint_digest"] == checkpoint["body_sha256"]
+    assert segment["anchor_path"] == valid_anchor["path"].relative_to(root).as_posix()
+    assert segment["checkpoint_path"] == checkpoint["path"].relative_to(root).as_posix()
+    assert segment["start"] == "2020-01-07"
+    assert segment["end"] == "2020-01-09"
+    rows = _session_map(out_csv)
+    assert rows[("nifty500", "2020-01-06")]["state"] == RETRO
+    assert rows[("nifty500", "2020-01-06")]["reason"] == AFTER_REASON
+    assert (
+        rows[("nifty500", "2020-01-06")]["evidence_digest"]
+        == valid_anchor["body_sha256"]
+    )
+    for day in ("2020-01-07", "2020-01-08", "2020-01-09"):
+        row = rows[("nifty500", day)]
+        assert row["state"] == PROVEN
+        assert row["reason"] == CHAIN_REASON
+        assert row["evidence_digest"] == valid_anchor["body_sha256"]
+        assert row["segment_id"] == segment["segment_id"]
+    assert rows[("nifty500", "2020-01-10")]["state"] == RETRO
+    assert rows[("nifty500", "2020-01-10")]["reason"] == AFTER_REASON
+    assert (
+        rows[("nifty500", "2020-01-10")]["evidence_digest"] == checkpoint["body_sha256"]
+    )
+    for proven in data["proven_segments"]:
+        assert proven.get("anchor_digest") != quarantined["body_sha256"]
+        assert proven.get("checkpoint_digest") != quarantined["body_sha256"]
+        assert proven.get("capture_digest") != quarantined["body_sha256"]
+
+
+def test_contradicted_capture_does_not_block_valid_same_date_capture(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, notices, sessions = _fixture(tmp_path)
+    _write_notices(
+        notices,
+        [
+            _notice_row(
+                state_change="remove",
+                symbol="S0499",
+                effective="2020-01-06",
+            ),
+            _notice_row(
+                state_change="add",
+                symbol="NEW500",
+                effective="2020-01-06",
+            ),
+        ],
+    )
+    valid = _write_archive_capture(
+        root,
+        captured_at=datetime(2020, 1, 6, 4, 30, tzinfo=UTC),
+        symbols=_symbols(499) + ["NEW500"],
+    )
+    contradicted = _write_archive_capture(
+        root,
+        captured_at=datetime(2020, 1, 6, 5, 0, tzinfo=UTC),
+        symbols=_symbols(500),
+    )
+    _write_sessions(sessions, ["2020-01-06"])
+    out_json = tmp_path / "out" / "ledger.json"
+    out_csv = tmp_path / "out" / "ledger.csv"
+    code, _, err = _run(
+        _args(root, notices, sessions, out_json, output_csv=out_csv), capsys
+    )
+    assert code == 0 and err == ""
+    data = _read_output(out_json)
+    counts = data["official_capture_counts"]
+    assert counts["contradiction_excluded_captures"] == 1
+    assert counts["by_index"]["nifty500"]["contradiction_excluded_captures"] == 1
+    assert counts["admissible_captures"] == 1
+    assert counts["direct_same_session_cutoff_captures"] == 1
+    assert counts["total_valid_captures"] == 2
+    assert counts["unique_valid_captures"] == 2
+    assert data["excluded_capture_evidence"] == [
+        {
+            "index": "nifty500",
+            "path": contradicted["path"].relative_to(root).as_posix(),
+            "content_digest": contradicted["body_sha256"],
+            "captured_at_utc": "2020-01-06T05:00:00+00:00",
+            "reason": "CAPTURE_CONTRADICTS_EFFECTIVE_NOTICE",
+            "missing_add_count": 1,
+            "present_remove_count": 1,
+        }
+    ]
+    row = _session_map(out_csv)[("nifty500", "2020-01-06")]
+    assert row["state"] == PROVEN
+    assert row["reason"] == DIRECT_REASON
+    assert row["evidence_digest"] == valid["body_sha256"]
+    direct_segments = [
+        segment
+        for segment in data["proven_segments"]
+        if segment["reason"] == DIRECT_REASON
+    ]
+    assert len(direct_segments) == 1
+    assert direct_segments[0]["capture_digest"] == valid["body_sha256"]
+
+
+def test_pre_open_capture_contradicting_notice_remains_pre_open_exclusion(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, notices, sessions = _fixture(tmp_path)
+    _write_notices(
+        notices,
+        [
+            _notice_row(
+                state_change="remove",
+                symbol="S0499",
+                effective="2020-01-06",
+            ),
+            _notice_row(
+                state_change="add",
+                symbol="NEW500",
+                effective="2020-01-06",
+            ),
+        ],
+    )
+    pre_open = _write_archive_capture(
+        root,
+        captured_at=datetime(2020, 1, 6, 2, 0, tzinfo=UTC),
+        symbols=_symbols(500),
+    )
+    _write_sessions(sessions, ["2020-01-06"])
+    out_json = tmp_path / "out" / "ledger.json"
+    out_csv = tmp_path / "out" / "ledger.csv"
+    code, _, err = _run(
+        _args(root, notices, sessions, out_json, output_csv=out_csv), capsys
+    )
+    assert code == 0 and err == ""
+    data = _read_output(out_json)
+    counts = data["official_capture_counts"]
+    assert counts["pre_open_session_captures_excluded"] == 1
+    assert counts["contradiction_excluded_captures"] == 0
+    assert counts["admissible_captures"] == 0
+    assert data["excluded_capture_evidence"] == [
+        {
+            "index": "nifty500",
+            "path": pre_open["path"].relative_to(root).as_posix(),
+            "content_digest": pre_open["body_sha256"],
+            "captured_at_utc": "2020-01-06T02:00:00+00:00",
+            "reason": "PRE_OPEN_SESSION_CAPTURE_AMBIGUOUS",
+        }
+    ]
+    row = _session_map(out_csv)[("nifty500", "2020-01-06")]
+    assert row["state"] == UNKNOWN
+
+
+def test_contradiction_exclusion_ordering_and_output_are_deterministic(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, notices, sessions = _fixture(tmp_path)
+    _write_notices(
+        notices,
+        [
+            _notice_row(
+                index="nifty500",
+                state_change="remove",
+                symbol="S0499",
+                effective="2020-01-06",
+            ),
+            _notice_row(
+                index="nifty500",
+                state_change="add",
+                symbol="NEW500",
+                effective="2020-01-06",
+            ),
+            _notice_row(
+                index="nifty200",
+                state_change="add",
+                symbol="NEW200",
+                effective="2020-01-06",
+            ),
+        ],
+    )
+    pre_open = _write_archive_capture(
+        root,
+        captured_at=datetime(2020, 1, 6, 2, 0, tzinfo=UTC),
+        symbols=_symbols(500),
+    )
+    v2_contradiction = _write_v2_capture(
+        root,
+        index="nifty200",
+        captured_at=datetime(2020, 1, 6, 4, 30, tzinfo=UTC),
+        symbols=_symbols(200, start=5000),
+    )
+    archive_contradiction = _write_archive_capture(
+        root,
+        captured_at=datetime(2020, 1, 6, 10, 30, tzinfo=UTC),
+        symbols=_symbols(500),
+    )
+    _write_sessions(sessions, ["2020-01-06"])
+    tree_before = _tree(root)
+    outputs: list[tuple[bytes, bytes]] = []
+    for suffix in ("1", "2"):
+        out_json = tmp_path / "out" / f"ledger{suffix}.json"
+        out_csv = tmp_path / "out" / f"ledger{suffix}.csv"
+        code, out, err = _run(
+            _args(root, notices, sessions, out_json, output_csv=out_csv), capsys
+        )
+        assert code == 0 and err == ""
+        assert f"schema={SCHEMA}" in out
+        outputs.append((out_json.read_bytes(), out_csv.read_bytes()))
+    assert outputs[0] == outputs[1]
+    assert _tree(root) == tree_before
+    json_bytes, csv_bytes = outputs[0]
+    data = json.loads(json_bytes)
+    assert data["schema"] == SCHEMA
+    assert "NEW500" not in json_bytes.decode()
+    assert "NEW200" not in json_bytes.decode()
+    assert "S0499" not in json_bytes.decode()
+    counts = data["official_capture_counts"]
+    assert counts["pre_open_session_captures_excluded"] == 1
+    assert counts["contradiction_excluded_captures"] == 2
+    assert counts["admissible_captures"] == 0
+    assert counts["total_valid_captures"] == 3
+    assert counts["unique_valid_captures"] == 3
+    assert counts["archived_receipts_validated"] == 2
+    assert counts["v2_receipts_validated"] == 1
+    assert counts["by_index"]["nifty500"]["contradiction_excluded_captures"] == 1
+    assert counts["by_index"]["nifty200"]["contradiction_excluded_captures"] == 1
+    assert counts["by_index"]["nifty500"]["pre_open_session_captures_excluded"] == 1
+    assert counts["by_index"]["nifty200"]["pre_open_session_captures_excluded"] == 0
+    assert data["excluded_capture_evidence"] == [
+        {
+            "index": "nifty500",
+            "path": pre_open["path"].relative_to(root).as_posix(),
+            "content_digest": pre_open["body_sha256"],
+            "captured_at_utc": "2020-01-06T02:00:00+00:00",
+            "reason": "PRE_OPEN_SESSION_CAPTURE_AMBIGUOUS",
+        },
+        {
+            "index": "nifty200",
+            "path": v2_contradiction["path"].relative_to(root).as_posix(),
+            "content_digest": v2_contradiction["body_sha256"],
+            "captured_at_utc": "2020-01-06T04:30:00+00:00",
+            "reason": "CAPTURE_CONTRADICTS_EFFECTIVE_NOTICE",
+            "missing_add_count": 1,
+            "present_remove_count": 0,
+        },
+        {
+            "index": "nifty500",
+            "path": archive_contradiction["path"].relative_to(root).as_posix(),
+            "content_digest": archive_contradiction["body_sha256"],
+            "captured_at_utc": "2020-01-06T10:30:00+00:00",
+            "reason": "CAPTURE_CONTRADICTS_EFFECTIVE_NOTICE",
+            "missing_add_count": 1,
+            "present_remove_count": 1,
+        },
+    ]
+    rows = _session_map(tmp_path / "out" / "ledger1.csv")
+    for index in ("nifty200", "nifty500"):
+        assert rows[(index, "2020-01-06")]["state"] == UNKNOWN
+    assert data["proven_segments"] == []
+    assert data["official_checkpoint_counts"]["consecutive_pairs"] == 0
+    assert json_bytes.endswith(b"\n") and b"\r\n" not in json_bytes
+    assert csv_bytes.endswith(b"\n") and b"\r\n" not in csv_bytes
 
 
 def test_proof_admissible_capture_reflecting_effective_notice_is_direct(
@@ -3602,7 +3994,7 @@ def test_nifty200_notice_reflection_required_and_index_isolated(
     assert code2 == 0 and err2 == ""
     assert _session_map(reflected_csv)[("nifty200", "2020-01-06")]["state"] == PROVEN
 
-    # Missing an effective Nifty 200 add fails the run closed and sanitized.
+    # Missing an effective Nifty 200 add quarantines the capture sanitized.
     bad_root, bad_notices, bad_sessions = _fixture(tmp_path / "bad_notice")
     _write_notices(
         bad_notices,
@@ -3615,7 +4007,7 @@ def test_nifty200_notice_reflection_required_and_index_isolated(
             )
         ],
     )
-    _write_v2_capture(
+    bad_capture = _write_v2_capture(
         bad_root,
         index="nifty200",
         captured_at=datetime(2020, 1, 6, 4, 30, tzinfo=UTC),
@@ -3623,14 +4015,32 @@ def test_nifty200_notice_reflection_required_and_index_isolated(
     )
     _write_sessions(bad_sessions, ["2020-01-06"])
     bad_json = tmp_path / "bad_notice" / "out.json"
+    bad_csv = tmp_path / "bad_notice" / "out.csv"
     code3, out3, err3 = _run(
-        _args(bad_root, bad_notices, bad_sessions, bad_json), capsys
+        _args(bad_root, bad_notices, bad_sessions, bad_json, output_csv=bad_csv),
+        capsys,
     )
-    assert code3 != 0
-    assert out3 == ""
-    assert err3.startswith("error: ")
-    assert "NEW200" not in err3
-    assert not bad_json.exists()
+    assert code3 == 0 and err3 == ""
+    assert out3.startswith("status=ok ")
+    assert "NEW200" not in out3
+    data3 = _read_output(bad_json)
+    counts3 = data3["official_capture_counts"]
+    assert counts3["contradiction_excluded_captures"] == 1
+    assert counts3["by_index"]["nifty200"]["contradiction_excluded_captures"] == 1
+    assert counts3["admissible_captures"] == 0
+    assert data3["excluded_capture_evidence"] == [
+        {
+            "index": "nifty200",
+            "path": bad_capture["path"].relative_to(bad_root).as_posix(),
+            "content_digest": bad_capture["body_sha256"],
+            "captured_at_utc": "2020-01-06T04:30:00+00:00",
+            "reason": "CAPTURE_CONTRADICTS_EFFECTIVE_NOTICE",
+            "missing_add_count": 1,
+            "present_remove_count": 0,
+        }
+    ]
+    assert "NEW200" not in bad_json.read_text(encoding="utf-8")
+    assert _session_map(bad_csv)[("nifty200", "2020-01-06")]["state"] == UNKNOWN
 
 
 def test_nifty200_chain_cancellations_and_effective_bounds(
