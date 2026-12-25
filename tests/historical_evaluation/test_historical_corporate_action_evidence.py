@@ -1223,6 +1223,112 @@ def test_capital_reconstruction_and_reverse_split_are_unsupported(
     assert gaps["gap_reasons"]["CAPITAL_RECONSTRUCTION_UNSUPPORTED"] == len(subjects)
 
 
+def test_split_and_bonus_with_capital_reconstruction_are_capital_not_compound(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cases = [
+        (
+            "CAPSPLIT",
+            "Face Value Split From Rs 10 To Rs 2 / Capital Reduction",
+        ),
+        ("CAPBONUS", "Bonus 1:1 / Consolidation"),
+        ("CAPRECON", "Bonus 1:1 / Capital Reconstruction"),
+    ]
+    events = [
+        _event(
+            symbol=symbol,
+            isin=_isin(170 + index),
+            exDate=f"{index + 1:02d}-Jun-2024",
+            subject=subject,
+        )
+        for index, (symbol, subject) in enumerate(cases)
+    ]
+    root = tmp_path / "capital-precedence"
+    _write_snapshot(root, 2024, events)
+    out = tmp_path / "out"
+    code, _stdout, stderr = _run(_build_args(root, out), capsys)
+    assert code == 0, stderr
+    rows = _read_csv(out / "actions.csv")
+    assert len(rows) == len(cases)
+    for row in rows:
+        assert row["category"] == "CAPITAL_RECONSTRUCTION"
+        assert row["status"] == "UNSUPPORTED_TERMS"
+        assert row["factor_kind"] == ""
+        assert row["price_factor_numerator"] == ""
+    assert _read_csv(out / "unit_factors.csv") == []
+    summary = _read_json(out / "summary.json")
+    assert summary["category_counts"]["CAPITAL_RECONSTRUCTION"] == len(cases)
+    assert summary["status_counts"]["UNSUPPORTED_TERMS"] == len(cases)
+    assert summary["category_counts"]["UNSUPPORTED_COMPOUND_ACTION"] == 0
+    gaps = _read_json(out / "gaps.json")
+    assert gaps["gap_reasons"]["CAPITAL_RECONSTRUCTION_UNSUPPORTED"] == len(cases)
+    assert gaps["gap_reasons"]["UNSUPPORTED_COMPOUND_ACTION"] == 0
+
+
+def test_terminal_marker_scan_includes_non_equity_series_events(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path / "terminal-all-series"
+    events = [
+        _event(
+            symbol="EODEL",
+            isin=_isin(180),
+            exDate="15-Jan-2024",
+            series="EQ",
+            subject="Delisting Of Equity Shares",
+        ),
+        _event(
+            symbol="GSDEL",
+            isin=_isin(181),
+            exDate="16-Jan-2024",
+            series="GS",
+            subject="Delisting Of Preference Shares",
+        ),
+    ]
+    _write_snapshot(root, 2024, events)
+    out = tmp_path / "out"
+    code, _stdout, stderr = _run(_build_args(root, out), capsys)
+    assert code == 0, stderr
+    rows = _read_csv(out / "actions.csv")
+    eq_row = _action_row(rows, symbol="EODEL")
+    assert eq_row["category"] == "TERMINAL_OR_SUSPENSION_EVENT"
+    assert eq_row["status"] == "TERMINAL_PROCEEDS_UNAVAILABLE"
+    gs_row = _action_row(rows, symbol="GSDEL")
+    assert gs_row["category"] == "NON_EQUITY_SERIES_OUT_OF_SCOPE"
+    assert gs_row["status"] == "NON_EQUITY_SERIES_OUT_OF_SCOPE"
+    summary = _read_json(out / "summary.json")
+    assert summary["terminal_scan"]["scanned_event_count"] == 2
+    assert summary["terminal_scan"]["observed_terminal_event_count"] == 2
+    assert summary["terminal_scan"]["admitted_terminal_proceeds_count"] == 0
+    assert summary["terminal_scan"]["terminal_proceeds_available"] is False
+    gaps = _read_json(out / "gaps.json")
+    assert (
+        gaps["gap_reasons"]["DELISTING_SUSPENSION_TERMINAL_EVIDENCE_UNAVAILABLE"] == 1
+    )
+    assert gaps["gap_reasons"]["LAST_PRICE_NOT_TERMINAL_PROCEEDS"] == 1
+    assert gaps["terminal_event_count"] == 2
+    assert gaps["terminal_proceeds"] == {
+        "observed_terminal_event_count": 2,
+        "admitted_terminal_proceeds_count": 0,
+        "terminal_proceeds_available": False,
+        "last_price_not_terminal_proceeds": True,
+    }
+    by_symbol = {event["symbol"]: event for event in gaps["terminal_events"]}
+    assert set(by_symbol) == {"EODEL", "GSDEL"}
+    assert by_symbol["GSDEL"]["series"] == "GS"
+    assert by_symbol["GSDEL"]["subject"] == "Delisting Of Preference Shares"
+    assert by_symbol["GSDEL"]["category"] == "NON_EQUITY_SERIES_OUT_OF_SCOPE"
+    assert by_symbol["GSDEL"]["status"] == "NON_EQUITY_SERIES_OUT_OF_SCOPE"
+    assert by_symbol["GSDEL"]["markers"] == ["delisting"]
+    assert by_symbol["GSDEL"]["event_sha256"] == gs_row["event_sha256"]
+    assert by_symbol["EODEL"]["category"] == "TERMINAL_OR_SUSPENSION_EVENT"
+    assert by_symbol["EODEL"]["status"] == "TERMINAL_PROCEEDS_UNAVAILABLE"
+    assert by_symbol["EODEL"]["markers"] == ["delisting"]
+    assert [event["event_sha256"] for event in gaps["terminal_events"]] == sorted(
+        row["event_sha256"] for row in rows
+    )
+
+
 def test_every_non_factor_category_and_status_is_preserved(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
