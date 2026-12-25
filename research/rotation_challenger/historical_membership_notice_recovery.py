@@ -3779,9 +3779,6 @@ def _combined_ledger_bytes(  # noqa: C901
     same_day: dict[tuple[str, str, str, str], str] = {}
     revisions: dict[tuple[str, str, str, str, str], tuple[str, ...]] = {}
     effective_slots: dict[tuple[str, str, str, str, str], str] = {}
-    symbol_slots: dict[tuple[str, str, str, str, str], list[tuple[str, str, str]]] = (
-        defaultdict(list)
-    )
     ordered_by_key: dict[
         tuple[str, str, str, str], list[tuple[str, tuple[str, ...]]]
     ] = defaultdict(list)
@@ -3806,23 +3803,7 @@ def _combined_ledger_bytes(  # noqa: C901
         if prior_effective is not None and prior_effective != effective:
             _fail("combined ledger conflict")
         effective_slots[effective_key] = effective
-        symbol_slot_key = (index, published, effective, state_change, canonical_source)
-        origin = (
-            "existing"
-            if _ledger_row_identity(row) in existing_identities
-            else "recovered"
-        )
-        symbol_slots[symbol_slot_key].append((symbol, origin, line))
         ordered_by_key[(index, symbol, effective, base_action)].append((published, row))
-    for slot_rows in symbol_slots.values():
-        for position, (symbol, origin, line) in enumerate(slot_rows):
-            for other_symbol, other_origin, other_line in slot_rows[position + 1 :]:
-                if symbol == other_symbol:
-                    continue
-                if origin == "existing" and other_origin == "existing":
-                    continue
-                if line and line == other_line:
-                    _fail("combined ledger conflict")
     for items in ordered_by_key.values():
         ordered = [row for _published, row in sorted(items)]
         for action in ordered:

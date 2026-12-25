@@ -3308,7 +3308,7 @@ def test_combined_ledger_accepts_non_www_existing_source_alias_and_preserves_row
     [
         ("", "77", "remove", "2015-12-14", "ARVIND"),
         ("", "77", "add", "2015-12-15", "ARVIND"),
-        ("12", "12", "add", "2015-12-14", "OTHER"),
+        ("", "77", "cancel_add", "2015-12-14", "ARVIND"),
     ],
 )
 def test_combined_ledger_canonical_host_alias_conflicts_still_fail_closed(
@@ -3341,6 +3341,149 @@ def test_combined_ledger_canonical_host_alias_conflicts_still_fail_closed(
     )
     with pytest.raises(recovery.RecoveryError):
         recovery._combined_ledger_bytes([tuple(existing)], [tuple(recovered)])
+
+
+def test_combined_ledger_allows_same_line_multiple_recovered_symbols(
+    tmp_path: Path,
+) -> None:
+    recovery = _module()
+    canonical = "https://www.niftyindices.com/Press_Release/ind_prs23042026.pdf"
+    recovered = [
+        _notice_row(
+            "nifty500", "2026-04-23", "2026-04-30", "add", symbol, canonical, "41"
+        )
+        for symbol in ("DUMMYVEDL1", "DUMMYVEDL2", "DUMMYVEDL3", "DUMMYVEDL4")
+    ]
+    combined = recovery._combined_ledger_bytes(
+        [], [tuple(row) for row in reversed(recovered)]
+    )
+    rows = _combined_rows(combined)
+    assert [(row[0], row[3], row[4], row[6]) for row in rows] == [
+        ("nifty500", "add", "DUMMYVEDL1", "41"),
+        ("nifty500", "add", "DUMMYVEDL2", "41"),
+        ("nifty500", "add", "DUMMYVEDL3", "41"),
+        ("nifty500", "add", "DUMMYVEDL4", "41"),
+    ]
+    ledger_path = _write(tmp_path / "combined.csv", combined)
+    loaded = _ledger_module().load_notice_ledger(ledger_path)
+    assert loaded.raw_rows == 4
+    assert loaded.cancelled_count == 0
+
+
+def test_combined_ledger_preserves_legacy_non_www_same_line_groups_and_adds_missing(
+    tmp_path: Path,
+) -> None:
+    recovery = _module()
+    non_www = "https://niftyindices.com/Press_Release/ind_prs07122015.pdf"
+    canonical = "https://www.niftyindices.com/Press_Release/ind_prs07122015.pdf"
+    existing_rows = [
+        _notice_row(
+            "nifty500", "2015-12-07", "2015-12-14", "add", "ARVIND", non_www, "60"
+        ),
+        _notice_row(
+            "nifty500", "2015-12-07", "2015-12-14", "add", "GAYAPROJ", non_www, "60"
+        ),
+        _notice_row(
+            "nifty500", "2015-12-07", "2015-12-14", "remove", "FRL", non_www, "60"
+        ),
+        _notice_row(
+            "nifty500",
+            "2015-12-07",
+            "2015-12-14",
+            "remove",
+            "MANDHANA",
+            non_www,
+            "60",
+        ),
+    ]
+    recovered_rows = [
+        _notice_row(
+            "nifty500", "2015-12-07", "2015-12-14", "add", "ARVIND", canonical, "91"
+        ),
+        _notice_row(
+            "nifty500", "2015-12-07", "2015-12-14", "add", "GAYAPROJ", canonical, "92"
+        ),
+        _notice_row(
+            "nifty500", "2015-12-07", "2015-12-14", "remove", "FRL", canonical, "93"
+        ),
+        _notice_row(
+            "nifty500",
+            "2015-12-07",
+            "2015-12-14",
+            "remove",
+            "MANDHANA",
+            canonical,
+            "94",
+        ),
+        _notice_row(
+            "nifty500", "2015-12-07", "2015-12-14", "add", "NEWONE", canonical, "95"
+        ),
+        _notice_row(
+            "nifty500", "2015-12-07", "2015-12-14", "add", "NEWTWO", canonical, "95"
+        ),
+    ]
+    combined = recovery._combined_ledger_bytes(
+        [tuple(row) for row in existing_rows],
+        [tuple(row) for row in recovered_rows],
+    )
+    rows = _combined_rows(combined)
+    assert [(row[3], row[4], row[5], row[6]) for row in rows] == [
+        ("add", "ARVIND", non_www, "60"),
+        ("add", "GAYAPROJ", non_www, "60"),
+        ("add", "NEWONE", canonical, "95"),
+        ("add", "NEWTWO", canonical, "95"),
+        ("remove", "FRL", non_www, "60"),
+        ("remove", "MANDHANA", non_www, "60"),
+    ]
+    ledger_path = _write(tmp_path / "combined.csv", combined)
+    loaded = _ledger_module().load_notice_ledger(ledger_path)
+    assert loaded.raw_rows == 6
+
+
+def test_combined_ledger_multisymbol_output_is_deterministic() -> None:
+    recovery = _module()
+    canonical = "https://www.niftyindices.com/Press_Release/ind_prs17062026.pdf"
+    rows = [
+        _notice_row(
+            "nifty500", "2026-06-17", "2026-06-19", "remove", "VISL", canonical, "31"
+        ),
+        _notice_row(
+            "nifty500",
+            "2026-06-17",
+            "2026-06-19",
+            "remove",
+            "VEDPOWER",
+            canonical,
+            "31",
+        ),
+        _notice_row(
+            "nifty200",
+            "2026-06-17",
+            "2026-06-19",
+            "remove",
+            "VISL",
+            canonical,
+            "31",
+        ),
+        _notice_row(
+            "nifty200",
+            "2026-06-17",
+            "2026-06-19",
+            "remove",
+            "VEDPOWER",
+            canonical,
+            "31",
+        ),
+    ]
+    first = recovery._combined_ledger_bytes([], [tuple(row) for row in rows])
+    second = recovery._combined_ledger_bytes([], [tuple(row) for row in reversed(rows)])
+    assert first == second
+    assert [(row[0], row[4]) for row in _combined_rows(first)] == [
+        ("nifty200", "VEDPOWER"),
+        ("nifty200", "VISL"),
+        ("nifty500", "VEDPOWER"),
+        ("nifty500", "VISL"),
+    ]
 
 
 def test_parser_reversal_footnote_emits_cancellation_row_instead_of_add() -> None:
