@@ -1,8 +1,8 @@
 {
   "artifacts": {
-    "gaps_sha256": "bca232aee5675fd0d7a8929b59a5ea0b7a0e826baaa56de47639d4b5c5a9fc4e",
+    "gaps_sha256": "31e54c9b31a38c4620d9f18bdac288581e6e8fea8fea8e3ca45fdc09bd98dfa1",
     "resolutions_sha256": "e523a2e3b5a00b56c6f95f20ae0c241bc177838a6b3cbe2e93e1f1ff9ff76971",
-    "transitions_sha256": "c54ce6f150a77f526f24549124939cce3c4efe10f802e0999853ebd207867aeb"
+    "transitions_sha256": "e7238622b2e32cc6a453ca4bdae53560f036db870559eda14405411710928432"
   },
   "canonical_dated_observations": {
     "by_source_kind": {
@@ -21,11 +21,11 @@
       "MONTHLY_REPORT_SYMBOL_ONLY_NOT_USED_FOR_IDENTITY": 94,
       "PRE2015_AMBIGUOUS_NAME_MATCH": 2,
       "PRE2015_UNRESOLVED_SYMBOL": 9,
-      "SUCCESSION_UNRESOLVED": 4288,
+      "SUCCESSION_UNRESOLVED": 4287,
       "UNAVAILABLE_PRE_2011_06_22": 1
     },
     "reason_count": 8,
-    "report_sha256": "bca232aee5675fd0d7a8929b59a5ea0b7a0e826baaa56de47639d4b5c5a9fc4e"
+    "report_sha256": "31e54c9b31a38c4620d9f18bdac288581e6e8fea8fea8e3ca45fdc09bd98dfa1"
   },
   "identity_conflicts": {
     "by_type": {
@@ -178,6 +178,7 @@
     },
     "company_name_available": 1806313,
     "company_name_missing": 5067601,
+    "evidence_label": "OBSERVED_OFFICIAL_IDENTITY",
     "isin_available": 6873914,
     "isin_blank": 0,
     "isin_invalid": 0,
@@ -262,9 +263,13 @@
     }
   ],
   "transitions": {
+    "by_evidence_label": {
+      "EXPLICIT_OFFICIAL_SUCCESSION": 1,
+      "OBSERVED_OFFICIAL_IDENTITY": 4289
+    },
     "by_succession_status": {
-      "EXPLICIT_OFFICIAL_SUCCESSION": 2,
-      "SUCCESSION_UNRESOLVED": 4288
+      "EXPLICIT_OFFICIAL_SUCCESSION": 3,
+      "SUCCESSION_UNRESOLVED": 4287
     },
     "by_type": {
       "COMPANY_NAME_CONFLICT": 2455,
@@ -280,7 +285,7 @@
     "name_to_multiple_symbols": 157,
     "row_count": 4290,
     "same_session_overlap_conflicts": 1,
-    "sha256": "c54ce6f150a77f526f24549124939cce3c4efe10f802e0999853ebd207867aeb",
+    "sha256": "e7238622b2e32cc6a453ca4bdae53560f036db870559eda14405411710928432",
     "symbol_to_multiple_isins": 600
   }
 }
