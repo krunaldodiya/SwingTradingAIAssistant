@@ -30,11 +30,14 @@ from pathlib import Path
 from typing import Any, Final
 from urllib.parse import urlsplit
 
-SCHEMA: Final = "historical-membership-ledger@v1"
+import historical_membership_recovery as recovery
+
+SCHEMA: Final = "historical-membership-ledger@v2"
 IST: Final = timezone(timedelta(hours=5, minutes=30))
 SESSION_OPEN: Final = time(9, 15)
 CUTOFF: Final = time(15, 30)
-MIN_ADMISSIBLE_DATE: Final = date(2015, 1, 1)
+MIN_ADMISSIBLE_DATE: Final = date(2010, 1, 1)
+MIN_SESSION_DATE: Final = date(2011, 6, 22)
 INDEXES: Final = ("nifty200", "nifty500")
 STATES: Final = (
     "PROVEN_DECISION_TIME",
@@ -111,6 +114,7 @@ ADMITTED_DIRS: Final = (
     "official-nifty500-archive",
     "same-session-nifty500",
     "point-in-time",
+    "official-membership-captures-v2",
 )
 EXCLUDED_STATIC: Final = {
     "nifty500-current.json": "STATIC_CURRENT_SNAPSHOT_NOT_PROOF",
@@ -139,6 +143,8 @@ _MONTHLY_SOURCE = re.compile(
     r"([0-9]{4})\.zip\Z"
 )
 _ARCHIVE_FILENAME = re.compile(r"([0-9]{14})-([0-9a-f]{64})\.json\Z")
+_V2_RECEIPT_FILENAME = re.compile(r"([0-9]{14})-([0-9a-f]{64})\.json\Z")
+_V2_RAW_FILENAME = re.compile(r"([0-9a-f]{64})\.raw\Z")
 _SAME_SESSION_FILENAME = re.compile(r"([0-9a-f]{64})\.json\Z")
 _MAX_JSON = 2_000_000
 _MAX_CSV_INPUT = 5_000_000
@@ -394,6 +400,8 @@ def load_sessions(path: Path, as_of: date | None) -> SessionInput:  # noqa: C901
     parsed: list[date] = []
     for value in values:
         day = _strict_date(value, "session")
+        if day < MIN_SESSION_DATE:
+            _fail("session before supported start date")
         if parsed and day <= parsed[-1]:
             _fail("sessions must be strictly increasing and unique")
         if as_of is not None and day > as_of:
@@ -1006,6 +1014,7 @@ def load_monthly_reports(root: Path) -> MonthlyEvidence:  # noqa: C901
 @dataclass(frozen=True, slots=True)
 class OfficialCapture:
     kind: str
+    index: str
     path: str
     content_digest: str
     captured_at_utc: datetime
@@ -1013,6 +1022,7 @@ class OfficialCapture:
     local_time: time
     symbols: frozenset[str]
     row_count: int
+    cdx_sha1_base32: str = ""
 
 
 def _decode_json_time(value: datetime, context: str) -> datetime:
@@ -1181,6 +1191,7 @@ def load_archived_captures(root: Path) -> list[OfficialCapture]:  # noqa: C901
         captures.append(
             OfficialCapture(
                 kind="archived",
+                index="nifty500",
                 path=path.relative_to(root).as_posix(),
                 content_digest=body_sha,
                 captured_at_utc=captured_utc,
@@ -1188,8 +1199,142 @@ def load_archived_captures(root: Path) -> list[OfficialCapture]:  # noqa: C901
                 local_time=local.time(),
                 symbols=frozenset(symbols),
                 row_count=len(symbols),
+                cdx_sha1_base32=cdx_digest,
             )
         )
+    return captures
+
+
+def load_v2_captures(root: Path) -> list[OfficialCapture]:  # noqa: C901
+    base = root / "universe_snapshots" / "official-membership-captures-v2"
+    captures: list[OfficialCapture] = []
+    if not _require_directory(base, "v2 capture directory"):
+        return captures
+    try:
+        root_entries = sorted(base.iterdir())
+    except OSError:
+        _fail("v2 capture directory unreadable")
+    for entry in root_entries:
+        if entry.name not in INDEXES or entry.is_symlink() or not entry.is_dir():
+            _fail("v2 capture directory invalid")
+    for index in sorted(INDEXES):
+        directory = base / index
+        if not _require_directory(directory, "v2 capture directory"):
+            continue
+        try:
+            entries = sorted(directory.iterdir())
+        except OSError:
+            _fail("v2 capture directory unreadable")
+        receipt_paths: list[Path] = []
+        raw_names: set[str] = set()
+        for entry in entries:
+            if entry.is_symlink() or not entry.is_file():
+                _fail("v2 capture directory invalid")
+            if _V2_RECEIPT_FILENAME.fullmatch(entry.name):
+                receipt_paths.append(entry)
+            elif _V2_RAW_FILENAME.fullmatch(entry.name):
+                raw_names.add(entry.name)
+            else:
+                _fail("v2 capture directory invalid")
+        referenced_raw: set[str] = set()
+        for path in receipt_paths:
+            raw_receipt = _read_regular_file(
+                path, context="v2 capture receipt", max_bytes=_MAX_JSON
+            )
+            payload = _load_json_object(raw_receipt, "v2 capture receipt")
+            if set(payload) != recovery.RECEIPT_KEYS:
+                _fail("v2 capture receipt schema invalid")
+            if (
+                payload.get("schema") != recovery.RECEIPT_SCHEMA
+                or payload.get("index") != index
+            ):
+                _fail("v2 capture receipt schema invalid")
+            filename_match = _V2_RECEIPT_FILENAME.fullmatch(path.name)
+            body_sha = payload.get("body_sha256")
+            if not isinstance(body_sha, str) or _HASH.fullmatch(body_sha) is None:
+                _fail("v2 capture receipt digest invalid")
+            captured = _parse_aware_datetime(payload.get("captured_at"), "v2 capture")
+            captured_utc = _decode_json_time(captured, "v2 capture")
+            stamp = captured_utc.strftime("%Y%m%d%H%M%S")
+            if (
+                filename_match is None
+                or filename_match.group(1) != stamp
+                or filename_match.group(2) != body_sha
+            ):
+                _fail("v2 capture filename invalid")
+            cdx_digest = payload.get("cdx_sha1_base32")
+            if (
+                not isinstance(cdx_digest, str)
+                or re.fullmatch(r"[A-Z2-7]{32}", cdx_digest) is None
+            ):
+                _fail("v2 capture receipt CDX invalid")
+            original = payload.get("original")
+            if (
+                not isinstance(original, str)
+                or recovery.normalize_official_url(original, index) != original
+            ):
+                _fail("v2 capture source invalid")
+            locator = original.split("://", 1)[1]
+            expected_archive = f"https://web.archive.org/web/{stamp}id_/{locator}"
+            archived_url = payload.get("archived_url")
+            if not isinstance(archived_url, str) or archived_url != expected_archive:
+                _fail("v2 capture archive URL mismatch")
+            memento_raw = payload.get("memento_datetime")
+            if not isinstance(memento_raw, str):
+                _fail("v2 capture memento invalid")
+            try:
+                memento = parsedate_to_datetime(memento_raw)
+            except (TypeError, ValueError):
+                _fail("v2 capture memento invalid")
+            if (
+                memento is None
+                or memento.utcoffset() is None
+                or memento.astimezone(UTC) != captured_utc
+            ):
+                _fail("v2 capture memento mismatch")
+            raw_name = payload.get("raw_filename")
+            if (
+                not isinstance(raw_name, str)
+                or raw_name != f"{body_sha}.raw"
+                or raw_name not in raw_names
+            ):
+                _fail("v2 capture raw filename invalid")
+            raw_path = directory / raw_name
+            raw_bytes = _read_regular_file(
+                raw_path, context="v2 capture raw", max_bytes=_MAX_ROSTER_BYTES
+            )
+            if hashlib.sha256(raw_bytes).hexdigest() != body_sha:
+                _fail("v2 capture body digest mismatch")
+            cdx_computed = base64.b32encode(
+                hashlib.sha1(raw_bytes, usedforsecurity=False).digest()
+            ).decode()
+            if cdx_computed != cdx_digest:
+                _fail("v2 capture CDX mismatch")
+            try:
+                roster = recovery.parse_official_roster_csv(raw_bytes, index)
+            except recovery.RecoveryError:
+                _fail("v2 capture roster invalid")
+            official_count = payload.get("official_constituents")
+            if type(official_count) is not int or official_count != roster.row_count:
+                _fail("v2 capture constituent count mismatch")
+            referenced_raw.add(raw_name)
+            local = captured_utc.astimezone(IST)
+            captures.append(
+                OfficialCapture(
+                    kind="v2",
+                    index=index,
+                    path=path.relative_to(root).as_posix(),
+                    content_digest=body_sha,
+                    captured_at_utc=captured_utc,
+                    local_date=local.date(),
+                    local_time=local.time(),
+                    symbols=frozenset(roster.symbols),
+                    row_count=roster.row_count,
+                    cdx_sha1_base32=cdx_digest,
+                )
+            )
+        if raw_names != referenced_raw:
+            _fail("v2 capture raw orphan")
     return captures
 
 
@@ -1253,6 +1398,7 @@ def load_same_session_captures(root: Path) -> list[OfficialCapture]:  # noqa: C9
         captures.append(
             OfficialCapture(
                 kind="same_session",
+                index="nifty500",
                 path=path.relative_to(root).as_posix(),
                 content_digest=source_sha,
                 captured_at_utc=retrieved_utc,
@@ -1268,20 +1414,26 @@ def load_same_session_captures(root: Path) -> list[OfficialCapture]:  # noqa: C9
 def _collapse_capture_receipts(
     captures: list[OfficialCapture],
 ) -> tuple[list[OfficialCapture], int]:
-    grouped: dict[datetime, list[OfficialCapture]] = defaultdict(list)
+    grouped: dict[tuple[str, datetime], list[OfficialCapture]] = defaultdict(list)
     for capture in captures:
-        grouped[capture.captured_at_utc].append(capture)
+        grouped[(capture.index, capture.captured_at_utc)].append(capture)
     collapsed: list[OfficialCapture] = []
     duplicate_count = 0
-    for timestamp in sorted(grouped):
-        group = grouped[timestamp]
+    for key in sorted(grouped):
+        group = grouped[key]
         signatures = {(capture.content_digest, capture.symbols) for capture in group}
         if len(signatures) > 1:
             _fail("conflicting official capture timestamps")
         representative = min(group, key=lambda capture: (capture.path, capture.kind))
         collapsed.append(representative)
         duplicate_count += len(group) - 1
-    collapsed.sort(key=lambda capture: (capture.captured_at_utc, capture.path))
+    collapsed.sort(
+        key=lambda capture: (
+            capture.index,
+            capture.captured_at_utc,
+            capture.path,
+        )
+    )
     return collapsed, duplicate_count
 
 
@@ -1539,85 +1691,22 @@ def _write_output(path: Path, payload: bytes) -> None:
         raise LedgerError("output path unwritable") from None
 
 
-def _build_ledger_output(  # noqa: C901
-    *,
-    root: Path,
-    sessions_input: SessionInput,
-    notices: NoticeLedger,
-    manifest: EvidenceManifest,
-    excluded: list[dict[str, Any]],
-    monthly: MonthlyEvidence,
-    archived: list[OfficialCapture],
-    same_session: list[OfficialCapture],
-    captures: list[OfficialCapture],
-    duplicate_captures: int,
-    snapshots: list[ThirdPartySnapshot],
-    overlapping_identical: int,
-    as_of: date | None,
-) -> tuple[dict[str, Any], str]:
-    del root
-    sessions = sessions_input.dates
-    session_set = set(sessions)
-    pre_open_keys = {
-        (capture.path, capture.content_digest, capture.captured_at_utc)
-        for capture in captures
-        if capture.local_date in session_set and capture.local_time < SESSION_OPEN
-    }
-    pre_open_captures = [
-        capture
-        for capture in captures
-        if (capture.path, capture.content_digest, capture.captured_at_utc)
-        in pre_open_keys
-    ]
-    pre_baseline_captures = [
-        capture
-        for capture in captures
-        if capture.local_date < MIN_ADMISSIBLE_DATE
-        and (capture.path, capture.content_digest, capture.captured_at_utc)
-        not in pre_open_keys
-    ]
-    admissible_captures = [
-        capture
-        for capture in captures
-        if capture.local_date >= MIN_ADMISSIBLE_DATE
-        and (capture.path, capture.content_digest, capture.captured_at_utc)
-        not in pre_open_keys
-    ]
-    excluded_capture_evidence = [
-        {
-            "path": capture.path,
-            "content_digest": capture.content_digest,
-            "captured_at_utc": capture.captured_at_utc.isoformat(),
-            "reason": PRE_OPEN_REASON,
-        }
-        for capture in sorted(
-            pre_open_captures,
-            key=lambda item: (item.captured_at_utc, item.path),
-        )
-    ]
-    admissible_reports = {
-        report_date: report
-        for report_date, report in monthly.reports_by_date.items()
-        if report_date >= MIN_ADMISSIBLE_DATE
-    }
-    notices_by_effective: dict[date, list[ResolvedNotice]] = defaultdict(list)
-    for notice in notices.active_by_index["nifty500"]:
-        notices_by_effective[notice.effective].append(notice)
-    for capture in admissible_captures:
-        for notice in notices_by_effective.get(capture.local_date, ()):
-            if notice.action == "add":
-                if notice.symbol not in capture.symbols:
-                    _fail("capture contradicts effective membership notice")
-            elif notice.action == "remove":
-                if notice.symbol in capture.symbols:
-                    _fail("capture contradicts effective membership notice")
-            else:
-                _fail("capture contradicts effective membership notice")
+def _proof_for_index(  # noqa: C901
+    index: str,
+    admissible_captures: list[OfficialCapture],
+    sessions: list[date],
+    session_set: set[date],
+    notices_by_effective: dict[date, list[ResolvedNotice]],
+) -> dict[str, Any]:
+    index_captures = sorted(
+        (capture for capture in admissible_captures if capture.index == index),
+        key=lambda capture: (capture.captured_at_utc, capture.path),
+    )
     direct_by_session: dict[date, OfficialCapture] = {}
     retro_capture_by_session: dict[date, OfficialCapture] = {}
     direct_capture_count = 0
     after_cutoff_capture_count = 0
-    for capture in admissible_captures:
+    for capture in index_captures:
         if capture.local_date not in session_set:
             continue
         if SESSION_OPEN <= capture.local_time <= CUTOFF:
@@ -1638,9 +1727,7 @@ def _build_ledger_output(  # noqa: C901
                 retro_capture_by_session[capture.local_date] = capture
     pair_outcomes: Counter[str] = Counter()
     reconciled: list[tuple[OfficialCapture, OfficialCapture, list[date]]] = []
-    for anchor, checkpoint in zip(
-        admissible_captures, admissible_captures[1:], strict=False
-    ):
+    for anchor, checkpoint in zip(index_captures, index_captures[1:], strict=False):
         candidates, outcome = _reconcile_pair(
             anchor,
             checkpoint,
@@ -1659,7 +1746,7 @@ def _build_ledger_output(  # noqa: C901
             "capture_digest": capture.content_digest,
             "captured_at": capture.captured_at_utc.isoformat(),
             "end": session.isoformat(),
-            "index": "nifty500",
+            "index": index,
             "path": capture.path,
             "reason": DIRECT_REASON,
             "session_count": 1,
@@ -1686,7 +1773,7 @@ def _build_ledger_output(  # noqa: C901
             "checkpoint_local_date": checkpoint.local_date.isoformat(),
             "checkpoint_path": checkpoint.path,
             "end": max(chain_sessions).isoformat(),
-            "index": "nifty500",
+            "index": index,
             "reason": CHAIN_REASON,
             "session_count": len(chain_sessions),
             "start": min(chain_sessions).isoformat(),
@@ -1696,44 +1783,175 @@ def _build_ledger_output(  # noqa: C901
         chain_segments.append(segment)
         for session in chain_sessions:
             chain_segment_by_session[session] = segment
+    return {
+        "after_cutoff_capture_count": after_cutoff_capture_count,
+        "direct_by_session": direct_by_session,
+        "direct_capture_count": direct_capture_count,
+        "direct_segment_ids": direct_segment_ids,
+        "direct_segments": direct_segments,
+        "index_captures": index_captures,
+        "chain_segment_by_session": chain_segment_by_session,
+        "chain_segments": chain_segments,
+        "pair_outcomes": pair_outcomes,
+        "retro_capture_by_session": retro_capture_by_session,
+    }
+
+
+def _capture_counts_by_index(
+    *,
+    archived: list[OfficialCapture],
+    same_session: list[OfficialCapture],
+    v2: list[OfficialCapture],
+    captures: list[OfficialCapture],
+    admissible_captures: list[OfficialCapture],
+    pre_open_captures: list[OfficialCapture],
+    pre_baseline_captures: list[OfficialCapture],
+    proof_by_index: dict[str, dict[str, Any]],
+) -> dict[str, dict[str, int]]:
+    validated_by_index: dict[str, list[OfficialCapture]] = {
+        index: [] for index in INDEXES
+    }
+    for capture in [*archived, *same_session, *v2]:
+        validated_by_index[capture.index].append(capture)
+    result: dict[str, dict[str, int]] = {}
+    for index in sorted(INDEXES):
+        validated = validated_by_index[index]
+        unique = [capture for capture in captures if capture.index == index]
+        result[index] = {
+            "admissible_captures": sum(
+                1 for capture in admissible_captures if capture.index == index
+            ),
+            "archived_receipts_validated": sum(
+                1 for capture in validated if capture.kind == "archived"
+            ),
+            "direct_same_session_cutoff_captures": proof_by_index[index][
+                "direct_capture_count"
+            ],
+            "duplicate_receipts_collapsed": len(validated) - len(unique),
+            "pre_baseline_excluded": sum(
+                1 for capture in pre_baseline_captures if capture.index == index
+            ),
+            "pre_open_session_captures_excluded": sum(
+                1 for capture in pre_open_captures if capture.index == index
+            ),
+            "same_session_after_cutoff_captures": proof_by_index[index][
+                "after_cutoff_capture_count"
+            ],
+            "same_session_receipts_validated": sum(
+                1 for capture in validated if capture.kind == "same_session"
+            ),
+            "total_valid_captures": len(validated),
+            "unique_valid_captures": len(unique),
+            "v2_receipts_validated": sum(
+                1 for capture in validated if capture.kind == "v2"
+            ),
+        }
+    return result
+
+
+def _build_ledger_output(  # noqa: C901
+    *,
+    root: Path,
+    sessions_input: SessionInput,
+    notices: NoticeLedger,
+    manifest: EvidenceManifest,
+    excluded: list[dict[str, Any]],
+    monthly: MonthlyEvidence,
+    archived: list[OfficialCapture],
+    same_session: list[OfficialCapture],
+    v2: list[OfficialCapture],
+    captures: list[OfficialCapture],
+    duplicate_captures: int,
+    snapshots: list[ThirdPartySnapshot],
+    overlapping_identical: int,
+    as_of: date | None,
+) -> tuple[dict[str, Any], str]:
+    del root
+    sessions = sessions_input.dates
+    session_set = set(sessions)
+    pre_open_keys = {
+        (capture.index, capture.path, capture.content_digest, capture.captured_at_utc)
+        for capture in captures
+        if capture.local_date in session_set and capture.local_time < SESSION_OPEN
+    }
+
+    def _pre_open(capture: OfficialCapture) -> bool:
+        return (
+            capture.index,
+            capture.path,
+            capture.content_digest,
+            capture.captured_at_utc,
+        ) in pre_open_keys
+
+    pre_open_captures = [capture for capture in captures if _pre_open(capture)]
+    pre_baseline_captures = [
+        capture
+        for capture in captures
+        if capture.local_date < MIN_ADMISSIBLE_DATE and not _pre_open(capture)
+    ]
+    admissible_captures = [
+        capture
+        for capture in captures
+        if capture.local_date >= MIN_ADMISSIBLE_DATE and not _pre_open(capture)
+    ]
+    excluded_capture_evidence = [
+        {
+            "index": capture.index,
+            "path": capture.path,
+            "content_digest": capture.content_digest,
+            "captured_at_utc": capture.captured_at_utc.isoformat(),
+            "reason": PRE_OPEN_REASON,
+        }
+        for capture in sorted(
+            pre_open_captures,
+            key=lambda item: (item.captured_at_utc, item.path),
+        )
+    ]
+    admissible_reports = {
+        report_date: report
+        for report_date, report in monthly.reports_by_date.items()
+        if report_date >= MIN_ADMISSIBLE_DATE
+    }
+    notices_by_effective_by_index: dict[str, dict[date, list[ResolvedNotice]]] = {}
+    for index in sorted(INDEXES):
+        by_effective: dict[date, list[ResolvedNotice]] = defaultdict(list)
+        for notice in notices.active_by_index[index]:
+            by_effective[notice.effective].append(notice)
+        notices_by_effective_by_index[index] = by_effective
+    for capture in admissible_captures:
+        for notice in notices_by_effective_by_index[capture.index].get(
+            capture.local_date, ()
+        ):
+            if notice.action == "add":
+                if notice.symbol not in capture.symbols:
+                    _fail("capture contradicts effective membership notice")
+            elif notice.action == "remove":
+                if notice.symbol in capture.symbols:
+                    _fail("capture contradicts effective membership notice")
+            else:
+                _fail("capture contradicts effective membership notice")
+    proof_by_index = {
+        index: _proof_for_index(
+            index,
+            admissible_captures,
+            sessions,
+            session_set,
+            notices_by_effective_by_index[index],
+        )
+        for index in sorted(INDEXES)
+    }
+    direct_segments = [
+        segment
+        for index in sorted(INDEXES)
+        for segment in proof_by_index[index]["direct_segments"]
+    ]
+    chain_segments = [
+        segment
+        for index in sorted(INDEXES)
+        for segment in proof_by_index[index]["chain_segments"]
+    ]
     classification: dict[tuple[date, str], ClassifiedSession] = {}
     for session in sessions:
-        if session in direct_by_session:
-            capture = direct_by_session[session]
-            classification[(session, "nifty500")] = ClassifiedSession(
-                PROVEN,
-                DIRECT_REASON,
-                capture.content_digest,
-                direct_segment_ids[session],
-            )
-        elif session in chain_segment_by_session:
-            segment = chain_segment_by_session[session]
-            classification[(session, "nifty500")] = ClassifiedSession(
-                PROVEN,
-                CHAIN_REASON,
-                str(segment["anchor_digest"]),
-                str(segment["segment_id"]),
-            )
-        elif session in retro_capture_by_session:
-            capture = retro_capture_by_session[session]
-            classification[(session, "nifty500")] = ClassifiedSession(
-                RETRO,
-                AFTER_REASON,
-                capture.content_digest,
-                "",
-            )
-        elif session in admissible_reports:
-            report = admissible_reports[session]
-            classification[(session, "nifty500")] = ClassifiedSession(
-                RETRO,
-                MONTHLY_REASON,
-                report.pdf_sha256,
-                "",
-            )
-        else:
-            classification[(session, "nifty500")] = ClassifiedSession(
-                UNKNOWN, UNKNOWN_REASON, "", ""
-            )
         snapshot = next(
             (
                 item
@@ -1742,17 +1960,51 @@ def _build_ledger_output(  # noqa: C901
             ),
             None,
         )
-        if snapshot is not None:
-            classification[(session, "nifty200")] = ClassifiedSession(
-                THIRD_PARTY,
-                THIRD_REASON,
-                snapshot.sha256,
-                "",
-            )
-        else:
-            classification[(session, "nifty200")] = ClassifiedSession(
-                UNKNOWN, UNKNOWN_REASON, "", ""
-            )
+        for index in sorted(INDEXES):
+            proof = proof_by_index[index]
+            if session in proof["direct_by_session"]:
+                capture = proof["direct_by_session"][session]
+                classification[(session, index)] = ClassifiedSession(
+                    PROVEN,
+                    DIRECT_REASON,
+                    capture.content_digest,
+                    proof["direct_segment_ids"][session],
+                )
+            elif session in proof["chain_segment_by_session"]:
+                segment = proof["chain_segment_by_session"][session]
+                classification[(session, index)] = ClassifiedSession(
+                    PROVEN,
+                    CHAIN_REASON,
+                    str(segment["anchor_digest"]),
+                    str(segment["segment_id"]),
+                )
+            elif session in proof["retro_capture_by_session"]:
+                capture = proof["retro_capture_by_session"][session]
+                classification[(session, index)] = ClassifiedSession(
+                    RETRO,
+                    AFTER_REASON,
+                    capture.content_digest,
+                    "",
+                )
+            elif index == "nifty500" and session in admissible_reports:
+                report = admissible_reports[session]
+                classification[(session, index)] = ClassifiedSession(
+                    RETRO,
+                    MONTHLY_REASON,
+                    report.pdf_sha256,
+                    "",
+                )
+            elif index == "nifty200" and snapshot is not None:
+                classification[(session, index)] = ClassifiedSession(
+                    THIRD_PARTY,
+                    THIRD_REASON,
+                    snapshot.sha256,
+                    "",
+                )
+            else:
+                classification[(session, index)] = ClassifiedSession(
+                    UNKNOWN, UNKNOWN_REASON, "", ""
+                )
     indexes: dict[str, Any] = {}
     all_proven = True
     for index in sorted(INDEXES):
@@ -1800,18 +2052,65 @@ def _build_ledger_output(  # noqa: C901
             str(item["segment_id"]),
         ),
     )
-    direct_proven_sessions = sum(
-        classification[(session, "nifty500")].reason == DIRECT_REASON
-        for session in sessions
+    by_index_checkpoints: dict[str, dict[str, Any]] = {}
+    for index in sorted(INDEXES):
+        proof = proof_by_index[index]
+        index_captures = proof["index_captures"]
+        pair_outcomes = proof["pair_outcomes"]
+        consecutive_pairs = max(0, len(index_captures) - 1)
+        reconciled_pairs = pair_outcomes.get("RECONCILED", 0)
+        empty_pairs = pair_outcomes.get("EMPTY_CANDIDATE_INTERVAL", 0)
+        failed_pairs = consecutive_pairs - reconciled_pairs - empty_pairs
+        direct_proven_sessions = sum(
+            classification[(session, index)].reason == DIRECT_REASON
+            for session in sessions
+        )
+        chain_proven_sessions = sum(
+            classification[(session, index)].reason == CHAIN_REASON
+            for session in sessions
+        )
+        by_index_checkpoints[index] = {
+            "chain_proven_sessions": chain_proven_sessions,
+            "consecutive_pairs": consecutive_pairs,
+            "direct_proven_sessions": direct_proven_sessions,
+            "empty_pairs": empty_pairs,
+            "failed_pairs": failed_pairs,
+            "pair_outcomes": {
+                reason: pair_outcomes[reason] for reason in sorted(pair_outcomes)
+            },
+            "reconciled_pairs": reconciled_pairs,
+        }
+    total_pair_outcomes: Counter[str] = Counter()
+    for index in sorted(INDEXES):
+        total_pair_outcomes.update(by_index_checkpoints[index]["pair_outcomes"])
+    capture_counts_by_index = _capture_counts_by_index(
+        archived=archived,
+        same_session=same_session,
+        v2=v2,
+        captures=captures,
+        admissible_captures=admissible_captures,
+        pre_open_captures=pre_open_captures,
+        pre_baseline_captures=pre_baseline_captures,
+        proof_by_index=proof_by_index,
     )
-    chain_proven_sessions = sum(
-        classification[(session, "nifty500")].reason == CHAIN_REASON
-        for session in sessions
+    recovery_entries = sorted(
+        (
+            {
+                "index": capture.index,
+                "path": capture.path,
+                "captured_at_utc": capture.captured_at_utc.isoformat(),
+                "body_sha256": capture.content_digest,
+                "cdx_sha1_base32": capture.cdx_sha1_base32,
+                "official_constituents": capture.row_count,
+            }
+            for capture in v2
+        ),
+        key=lambda item: (
+            item["index"],
+            item["captured_at_utc"],
+            item["path"],
+        ),
     )
-    consecutive_pairs = max(0, len(admissible_captures) - 1)
-    reconciled_pairs = pair_outcomes.get("RECONCILED", 0)
-    empty_pairs = pair_outcomes.get("EMPTY_CANDIDATE_INTERVAL", 0)
-    failed_pairs = consecutive_pairs - reconciled_pairs - empty_pairs
     output: dict[str, Any] = {
         "all_sessions_proven": all_proven,
         "as_of": as_of.isoformat() if as_of is not None else None,
@@ -1859,27 +2158,65 @@ def _build_ledger_output(  # noqa: C901
         "official_capture_counts": {
             "admissible_captures": len(admissible_captures),
             "archived_receipts_validated": len(archived),
-            "direct_same_session_cutoff_captures": direct_capture_count,
+            "by_index": capture_counts_by_index,
+            "direct_same_session_cutoff_captures": sum(
+                proof_by_index[index]["direct_capture_count"]
+                for index in sorted(INDEXES)
+            ),
             "duplicate_receipts_collapsed": duplicate_captures,
             "pre_baseline_excluded": len(pre_baseline_captures),
             "pre_open_session_captures_excluded": len(pre_open_captures),
-            "same_session_after_cutoff_captures": after_cutoff_capture_count,
+            "same_session_after_cutoff_captures": sum(
+                proof_by_index[index]["after_cutoff_capture_count"]
+                for index in sorted(INDEXES)
+            ),
             "same_session_receipts_validated": len(same_session),
-            "total_valid_captures": len(archived) + len(same_session),
+            "total_valid_captures": len(archived) + len(same_session) + len(v2),
             "unique_valid_captures": len(captures),
+            "v2_receipts_by_index": {
+                index: sum(1 for capture in v2 if capture.index == index)
+                for index in sorted(INDEXES)
+            },
+            "v2_receipts_validated": len(v2),
         },
         "official_checkpoint_counts": {
-            "chain_proven_sessions": chain_proven_sessions,
-            "consecutive_pairs": consecutive_pairs,
-            "direct_proven_sessions": direct_proven_sessions,
-            "empty_pairs": empty_pairs,
-            "failed_pairs": failed_pairs,
+            "by_index": by_index_checkpoints,
+            "chain_proven_sessions": sum(
+                by_index_checkpoints[index]["chain_proven_sessions"]
+                for index in sorted(INDEXES)
+            ),
+            "consecutive_pairs": sum(
+                by_index_checkpoints[index]["consecutive_pairs"]
+                for index in sorted(INDEXES)
+            ),
+            "direct_proven_sessions": sum(
+                by_index_checkpoints[index]["direct_proven_sessions"]
+                for index in sorted(INDEXES)
+            ),
+            "empty_pairs": sum(
+                by_index_checkpoints[index]["empty_pairs"] for index in sorted(INDEXES)
+            ),
+            "failed_pairs": sum(
+                by_index_checkpoints[index]["failed_pairs"] for index in sorted(INDEXES)
+            ),
             "pair_outcomes": {
-                reason: pair_outcomes[reason] for reason in sorted(pair_outcomes)
+                reason: total_pair_outcomes[reason]
+                for reason in sorted(total_pair_outcomes)
             },
-            "reconciled_pairs": reconciled_pairs,
+            "reconciled_pairs": sum(
+                by_index_checkpoints[index]["reconciled_pairs"]
+                for index in sorted(INDEXES)
+            ),
         },
         "proven_segments": proven_segments,
+        "recovery_capture_digests": {
+            "by_index": {
+                index: sum(1 for capture in v2 if capture.index == index)
+                for index in sorted(INDEXES)
+            },
+            "count": len(v2),
+            "entries": recovery_entries,
+        },
         "schema": SCHEMA,
         "sessions": {
             "count": len(sessions),
@@ -1957,7 +2294,10 @@ def _run_ledger(args: argparse.Namespace) -> int:
     monthly = load_monthly_reports(root)
     archived = load_archived_captures(root)
     same_session = load_same_session_captures(root)
-    captures, duplicate_captures = _collapse_capture_receipts(archived + same_session)
+    v2 = load_v2_captures(root)
+    captures, duplicate_captures = _collapse_capture_receipts(
+        archived + same_session + v2
+    )
     snapshots, overlapping_identical = load_point_in_time_snapshots(root)
     output, csv_text = _build_ledger_output(
         root=root,
@@ -1968,6 +2308,7 @@ def _run_ledger(args: argparse.Namespace) -> int:
         monthly=monthly,
         archived=archived,
         same_session=same_session,
+        v2=v2,
         captures=captures,
         duplicate_captures=duplicate_captures,
         snapshots=snapshots,

@@ -23,9 +23,25 @@ sys.path.insert(0, str(ROOT / "research" / "rotation_challenger"))
 import historical_membership_ledger as ledger  # noqa: E402
 
 IST = timezone(timedelta(hours=5, minutes=30))
-SCHEMA = "historical-membership-ledger@v1"
+SCHEMA = "historical-membership-ledger@v2"
 SAME_URL = "https://nsearchives.nseindia.com/content/indices/ind_nifty500list.csv"
 ARCHIVE_ORIGINAL = "https://archives.nseindia.com/content/indices/ind_nifty500list.csv"
+V2_ORIGINAL = {
+    "nifty500": "https://www.niftyindices.com/IndexConstituent/ind_nifty500list.csv",
+    "nifty200": "https://www.niftyindices.com/IndexConstituent/ind_nifty200list.csv",
+}
+V2_RECEIPT_KEYS = {
+    "schema",
+    "index",
+    "original",
+    "archived_url",
+    "captured_at",
+    "cdx_sha1_base32",
+    "memento_datetime",
+    "body_sha256",
+    "raw_filename",
+    "official_constituents",
+}
 NOTICE_HEADER = "index,published,effective,state_change,symbol,source,source_text_line"
 NOTICE_SOURCE = "https://www.niftyindices.com/Press_Release/ind_prs01012020.pdf"
 MONTH_ABBR = [
@@ -507,6 +523,110 @@ def _write_same_session_capture(
     }
 
 
+def _v2_roster_bytes(
+    symbols: list[str],
+    *,
+    series: str = "EQ",
+    title: str | None = None,
+    leading_blanks: int = 0,
+    trailing_blanks: int = 0,
+    newline: str = "\n",
+    bom: bool = False,
+    header: str = "Company Name,Industry,Symbol,Series,ISIN Code",
+) -> bytes:
+    lines: list[str] = [""] * leading_blanks
+    if title is not None:
+        lines.append(title)
+    lines.append(header)
+    for index, symbol in enumerate(symbols):
+        lines.append(
+            ",".join(
+                [
+                    f"Company {symbol}",
+                    "Industry",
+                    symbol,
+                    series,
+                    _checked_isin(f"INE{index:05d}A01"),
+                ]
+            )
+        )
+    lines.extend([""] * trailing_blanks)
+    payload = (newline.join(lines) + newline).encode("utf-8")
+    return (b"\xef\xbb\xbf" + payload) if bom else payload
+
+
+def _write_v2_capture(
+    root: Path,
+    *,
+    index: str = "nifty500",
+    captured_at: datetime,
+    symbols: list[str] | None = None,
+    gzip_body: bool = False,
+    raw_bytes_override: bytes | None = None,
+    roster_kwargs: dict[str, Any] | None = None,
+    receipt_overrides: dict[str, Any] | None = None,
+    omit_receipt_keys: set[str] | None = None,
+    write_raw: bool = True,
+    filename_override: str | None = None,
+    tamper_raw_after: bytes | None = None,
+) -> dict[str, Any]:
+    if symbols is None:
+        symbols = _symbols(500) if index == "nifty500" else _symbols(200, start=5000)
+    directory = root / "universe_snapshots" / "official-membership-captures-v2" / index
+    directory.mkdir(parents=True, exist_ok=True)
+    csv_bytes = (
+        raw_bytes_override
+        if raw_bytes_override is not None
+        else gzip.compress(_v2_roster_bytes(symbols, **(roster_kwargs or {})))
+        if gzip_body
+        else _v2_roster_bytes(symbols, **(roster_kwargs or {}))
+    )
+    raw = csv_bytes
+    body_sha = hashlib.sha256(raw).hexdigest()
+    cdx = base64.b32encode(hashlib.sha1(raw, usedforsecurity=False).digest()).decode()
+    captured_utc = captured_at.astimezone(UTC)
+    stamp = captured_utc.strftime("%Y%m%d%H%M%S")
+    original = V2_ORIGINAL[index]
+    locator = original.split("://", 1)[1]
+    raw_name = f"{body_sha}.raw"
+    raw_path = directory / raw_name
+    if write_raw:
+        _write_bytes(raw_path, raw)
+    receipt: dict[str, Any] = {
+        "schema": "official-membership-capture@v1",
+        "index": index,
+        "original": original,
+        "archived_url": f"https://web.archive.org/web/{stamp}id_/{locator}",
+        "captured_at": captured_utc.isoformat(),
+        "cdx_sha1_base32": cdx,
+        "memento_datetime": format_datetime(captured_utc, usegmt=True),
+        "body_sha256": body_sha,
+        "raw_filename": raw_name,
+        "official_constituents": len(symbols),
+    }
+    if omit_receipt_keys:
+        for key in omit_receipt_keys:
+            receipt.pop(key, None)
+    if receipt_overrides:
+        receipt.update(receipt_overrides)
+    filename = filename_override or f"{stamp}-{body_sha}.json"
+    receipt_path = directory / filename
+    _write(receipt_path, json.dumps(receipt, indent=2) + "\n")
+    if tamper_raw_after is not None and write_raw:
+        raw_path.write_bytes(raw + tamper_raw_after)
+    return {
+        "directory": directory,
+        "body_sha256": body_sha,
+        "cdx_sha1_base32": cdx,
+        "stamp": stamp,
+        "path": receipt_path,
+        "raw_path": raw_path,
+        "raw": raw,
+        "receipt": receipt,
+        "original": original,
+    }
+
+
 def _write_pit(
     root: Path,
     effective_from: str,
@@ -906,8 +1026,8 @@ def test_monthly_pre_baseline_report_is_not_admitted(
 ) -> None:
     _install_fake_pdftotext(tmp_path, monkeypatch)
     root, notices, sessions = _fixture(tmp_path)
-    _write_monthly_report(root, "2014-12", report_day=date(2014, 12, 31))
-    _write_sessions(sessions, ["2014-12-31", "2015-01-02"])
+    _write_monthly_report(root, "2009-12", report_day=date(2009, 12, 31))
+    _write_sessions(sessions, ["2011-06-22", "2011-06-23"])
     out_json = tmp_path / "out" / "ledger.json"
     out_csv = tmp_path / "out" / "ledger.csv"
     code, _, err = _run(
@@ -919,8 +1039,8 @@ def test_monthly_pre_baseline_report_is_not_admitted(
     assert data["monthly_reports"]["valid_reports_in_baseline"] == 0
     assert data["monthly_reports"]["pre_baseline_valid_excluded"] == 1
     rows = _session_map(out_csv)
-    assert rows[("nifty500", "2014-12-31")]["state"] == UNKNOWN
-    assert rows[("nifty500", "2015-01-02")]["state"] == UNKNOWN
+    assert rows[("nifty500", "2011-06-22")]["state"] == UNKNOWN
+    assert rows[("nifty500", "2011-06-23")]["state"] == UNKNOWN
 
 
 def test_monthly_absence_statuses_are_gaps_not_failures(
@@ -1254,6 +1374,7 @@ def test_capture_timestamp_converts_to_ist_local_date(
     assert data["official_capture_counts"]["pre_open_session_captures_excluded"] == 1
     assert data["excluded_capture_evidence"] == [
         {
+            "index": "nifty500",
             "path": capture["path"].relative_to(root).as_posix(),
             "content_digest": capture["body_sha256"],
             "captured_at_utc": "2024-02-07T23:00:00+00:00",
@@ -2478,6 +2599,7 @@ def test_session_open_0915_boundary_for_captures(
     if expected_pre_open:
         assert data["excluded_capture_evidence"] == [
             {
+                "index": "nifty500",
                 "path": capture["path"].relative_to(root).as_posix(),
                 "content_digest": capture["body_sha256"],
                 "captured_at_utc": captured_at.astimezone(UTC).isoformat(),
@@ -2548,6 +2670,7 @@ def test_pre_open_stale_capture_excluded_after_close_remains_chain_anchor(
     assert counts["unique_valid_captures"] == 3
     assert data["excluded_capture_evidence"] == [
         {
+            "index": "nifty500",
             "path": stale["path"].relative_to(root).as_posix(),
             "content_digest": stale["body_sha256"],
             "captured_at_utc": "2020-01-06T02:00:00+00:00",
@@ -2702,6 +2825,7 @@ def test_non_session_capture_any_time_is_proof_admissible(
         "archived_capture",
         "same_session_capture",
         "point_in_time_snapshot",
+        "v2_capture",
     ],
 )
 def test_json_evidence_rejects_duplicate_object_keys(
@@ -2747,6 +2871,19 @@ def test_json_evidence_rejects_duplicate_object_keys(
         directory = base / "same-session-nifty500"
         directory.mkdir(parents=True, exist_ok=True)
         _write_bytes(directory / f"{hashlib.sha256(raw).hexdigest()}.json", raw)
+    elif family == "v2_capture":
+        created = _write_v2_capture(
+            root,
+            index="nifty500",
+            captured_at=datetime(2020, 1, 6, 4, 30, tzinfo=UTC),
+            symbols=_symbols(500),
+        )
+        path = created["path"]
+        text = path.read_text(encoding="utf-8").strip()
+        path.write_text(
+            text[:-1].rstrip() + ', "official_constituents": 500}\n',
+            encoding="utf-8",
+        )
     else:
         path = _write_pit(root, "2021-03-31", "2021-09-29", _symbols(200, start=5000))
         text = path.read_text(encoding="utf-8").strip()
@@ -2771,6 +2908,7 @@ def test_json_evidence_rejects_duplicate_object_keys(
         "archived_capture",
         "same_session_capture",
         "point_in_time_snapshot",
+        "v2_capture",
     ],
 )
 @pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
@@ -2804,6 +2942,17 @@ def test_json_evidence_rejects_nonfinite_constants(
         directory = base / "same-session-nifty500"
         directory.mkdir(parents=True, exist_ok=True)
         _write_bytes(directory / f"{hashlib.sha256(raw).hexdigest()}.json", raw)
+    elif family == "v2_capture":
+        created = _write_v2_capture(
+            root,
+            index="nifty500",
+            captured_at=datetime(2020, 1, 6, 4, 30, tzinfo=UTC),
+            symbols=_symbols(500),
+        )
+        created["path"].write_text(
+            '{"official_constituents": ' + constant + "}",
+            encoding="utf-8",
+        )
     else:
         _write(
             base / "point-in-time" / "2020-01-06.json",
@@ -2882,3 +3031,1121 @@ def test_point_in_time_source_host_rejects_lookalikes(
     assert err.startswith("error: ")
     assert str(tmp_path) not in err
     assert not out_json.exists()
+
+
+# ---------------------------------------------------------------------------
+# Phase 2.3a v2 recovered capture evidence
+# ---------------------------------------------------------------------------
+
+
+def test_v2_direct_proof_for_both_indexes_and_output_digests(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, notices, sessions = _fixture(tmp_path)
+    when = datetime(2020, 1, 6, 4, 30, tzinfo=UTC)
+    v500 = _write_v2_capture(
+        root,
+        index="nifty500",
+        captured_at=when,
+        symbols=_symbols(500),
+    )
+    v200 = _write_v2_capture(
+        root,
+        index="nifty200",
+        captured_at=when,
+        symbols=_symbols(200, start=5000),
+    )
+    _write_sessions(sessions, ["2020-01-06"])
+    out_json = tmp_path / "out" / "ledger.json"
+    out_csv = tmp_path / "out" / "ledger.csv"
+    code, out, err = _run(
+        _args(root, notices, sessions, out_json, output_csv=out_csv), capsys
+    )
+    assert code == 0 and err == ""
+    assert f"schema={SCHEMA}" in out
+    data = _read_output(out_json)
+    assert data["schema"] == SCHEMA
+    rows = _session_map(out_csv)
+    assert rows[("nifty500", "2020-01-06")]["state"] == PROVEN
+    assert rows[("nifty500", "2020-01-06")]["reason"] == DIRECT_REASON
+    assert rows[("nifty500", "2020-01-06")]["evidence_digest"] == v500["body_sha256"]
+    assert rows[("nifty200", "2020-01-06")]["state"] == PROVEN
+    assert rows[("nifty200", "2020-01-06")]["reason"] == DIRECT_REASON
+    assert rows[("nifty200", "2020-01-06")]["evidence_digest"] == v200["body_sha256"]
+    assert data["all_sessions_proven"] is True
+    for index in ("nifty500", "nifty200"):
+        assert data["indexes"][index]["all_sessions_proven"] is True
+        assert data["indexes"][index]["state_counts"][PROVEN] == 1
+        assert data["indexes"][index]["by_year"]["2020"][PROVEN] == 1
+    counts = data["official_capture_counts"]
+    assert counts["v2_receipts_validated"] == 2
+    assert counts["v2_receipts_by_index"] == {"nifty200": 1, "nifty500": 1}
+    assert counts["total_valid_captures"] == 2
+    assert counts["admissible_captures"] == 2
+    assert counts["unique_valid_captures"] == 2
+    assert counts["duplicate_receipts_collapsed"] == 0
+    assert counts["by_index"]["nifty500"]["v2_receipts_validated"] == 1
+    assert counts["by_index"]["nifty200"]["admissible_captures"] == 1
+    checkpoints = data["official_checkpoint_counts"]
+    assert checkpoints["by_index"]["nifty500"]["direct_proven_sessions"] == 1
+    assert checkpoints["by_index"]["nifty200"]["direct_proven_sessions"] == 1
+    assert checkpoints["direct_proven_sessions"] == 2
+    assert checkpoints["chain_proven_sessions"] == 0
+    assert len(data["proven_segments"]) == 2
+    assert {segment["index"] for segment in data["proven_segments"]} == {
+        "nifty500",
+        "nifty200",
+    }
+    recovery = data["recovery_capture_digests"]
+    assert recovery["count"] == 2
+    assert recovery["by_index"] == {"nifty200": 1, "nifty500": 1}
+    entries = recovery["entries"]
+    assert len(entries) == 2
+    assert {entry["index"] for entry in entries} == {"nifty500", "nifty200"}
+    assert entries == sorted(
+        entries,
+        key=lambda item: (
+            item["index"],
+            item["captured_at_utc"],
+            item["path"],
+        ),
+    )
+    by_index = {entry["index"]: entry for entry in entries}
+    assert by_index["nifty500"]["body_sha256"] == v500["body_sha256"]
+    assert by_index["nifty500"]["cdx_sha1_base32"] == v500["cdx_sha1_base32"]
+    assert by_index["nifty500"]["path"] == v500["path"].relative_to(root).as_posix()
+    assert by_index["nifty500"]["official_constituents"] == 500
+    assert by_index["nifty200"]["official_constituents"] == 200
+    assert data["inputs"]["evidence_manifest_file_count"] == 4
+    assert len(data["inputs"]["evidence_manifest_sha256"]) == 64
+    assert data["notice_ledger"]["nifty200_notices_admitted_as_proof"] is False
+
+
+def test_v2_chain_proof_both_indexes_uses_that_index_notices(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, notices, sessions = _fixture(tmp_path)
+    _write_v2_capture(
+        root,
+        index="nifty500",
+        captured_at=datetime(2020, 1, 5, 4, 30, tzinfo=UTC),
+        symbols=_symbols(500),
+    )
+    _write_v2_capture(
+        root,
+        index="nifty500",
+        captured_at=datetime(2020, 1, 10, 10, 30, tzinfo=UTC),
+        symbols=_symbols(499) + ["NEW500"],
+    )
+    _write_v2_capture(
+        root,
+        index="nifty200",
+        captured_at=datetime(2020, 1, 5, 4, 30, tzinfo=UTC),
+        symbols=_symbols(200, start=5000),
+    )
+    _write_v2_capture(
+        root,
+        index="nifty200",
+        captured_at=datetime(2020, 1, 10, 10, 30, tzinfo=UTC),
+        symbols=_symbols(199, start=5000) + ["NEW200"],
+    )
+    _write_notices(
+        notices,
+        [
+            _notice_row(
+                index="nifty500",
+                state_change="remove",
+                symbol="S0499",
+                effective="2020-01-08",
+            ),
+            _notice_row(
+                index="nifty500",
+                state_change="add",
+                symbol="NEW500",
+                effective="2020-01-08",
+            ),
+            _notice_row(
+                index="nifty200",
+                state_change="remove",
+                symbol="S5199",
+                effective="2020-01-08",
+            ),
+            _notice_row(
+                index="nifty200",
+                state_change="add",
+                symbol="NEW200",
+                effective="2020-01-08",
+            ),
+        ],
+    )
+    _write_pit(root, "2020-01-01", "2020-12-31", _symbols(200, start=5000))
+    _write_sessions(
+        sessions,
+        [
+            "2020-01-06",
+            "2020-01-07",
+            "2020-01-08",
+            "2020-01-09",
+            "2020-01-10",
+        ],
+    )
+    out_json = tmp_path / "out" / "ledger.json"
+    out_csv = tmp_path / "out" / "ledger.csv"
+    code, _, err = _run(
+        _args(root, notices, sessions, out_json, output_csv=out_csv), capsys
+    )
+    assert code == 0 and err == ""
+    data = _read_output(out_json)
+    rows = _session_map(out_csv)
+    for index in ("nifty500", "nifty200"):
+        for day in ("2020-01-06", "2020-01-07", "2020-01-08", "2020-01-09"):
+            assert rows[(index, day)]["state"] == PROVEN
+            assert rows[(index, day)]["reason"] == CHAIN_REASON
+        assert rows[(index, "2020-01-10")]["state"] == RETRO
+        assert rows[(index, "2020-01-10")]["reason"] == AFTER_REASON
+    assert data["third_party"]["valid_snapshots"] == 1
+    checkpoints = data["official_checkpoint_counts"]
+    for index in ("nifty500", "nifty200"):
+        info = checkpoints["by_index"][index]
+        assert info["consecutive_pairs"] == 1
+        assert info["reconciled_pairs"] == 1
+        assert info["failed_pairs"] == 0
+        assert info["chain_proven_sessions"] == 4
+        assert info["pair_outcomes"] == {"RECONCILED": 1}
+    assert checkpoints["by_index"]["nifty200"]["chain_proven_sessions"] == 4
+    assert checkpoints["reconciled_pairs"] == 2
+    assert checkpoints["chain_proven_sessions"] == 8
+    assert checkpoints["pair_outcomes"] == {"RECONCILED": 2}
+    chain_segments = [
+        segment
+        for segment in data["proven_segments"]
+        if segment["reason"] == CHAIN_REASON
+    ]
+    assert len(chain_segments) == 2
+    assert {segment["index"] for segment in chain_segments} == {
+        "nifty500",
+        "nifty200",
+    }
+    for segment in chain_segments:
+        assert segment["start"] == "2020-01-06"
+        assert segment["end"] == "2020-01-09"
+        assert segment["session_count"] == 4
+    assert data["all_sessions_proven"] is False
+    assert data["notice_ledger"]["active_by_index"] == {
+        "nifty200": 2,
+        "nifty500": 2,
+    }
+
+
+def test_legacy_archive_and_v2_capture_chain_together(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, notices, sessions = _fixture(tmp_path)
+    anchor = _write_archive_capture(
+        root,
+        captured_at=datetime(2020, 1, 5, 4, 30, tzinfo=UTC),
+        symbols=_symbols(500),
+    )
+    checkpoint = _write_v2_capture(
+        root,
+        index="nifty500",
+        captured_at=datetime(2020, 1, 10, 10, 30, tzinfo=UTC),
+        symbols=_symbols(499) + ["NEW500"],
+    )
+    _write_notices(
+        notices,
+        [
+            _notice_row(state_change="remove", symbol="S0499", effective="2020-01-08"),
+            _notice_row(state_change="add", symbol="NEW500", effective="2020-01-08"),
+        ],
+    )
+    _write_sessions(
+        sessions,
+        ["2020-01-06", "2020-01-07", "2020-01-08", "2020-01-09", "2020-01-10"],
+    )
+    out_json = tmp_path / "out" / "ledger.json"
+    out_csv = tmp_path / "out" / "ledger.csv"
+    code, _, err = _run(
+        _args(root, notices, sessions, out_json, output_csv=out_csv), capsys
+    )
+    assert code == 0 and err == ""
+    data = _read_output(out_json)
+    rows = _session_map(out_csv)
+    for day in ("2020-01-06", "2020-01-07", "2020-01-08", "2020-01-09"):
+        assert rows[("nifty500", day)]["state"] == PROVEN
+        assert rows[("nifty500", day)]["reason"] == CHAIN_REASON
+    segment = next(
+        item for item in data["proven_segments"] if item["reason"] == CHAIN_REASON
+    )
+    assert segment["anchor_digest"] == anchor["body_sha256"]
+    assert segment["anchor_path"].startswith(
+        "universe_snapshots/official-nifty500-archive/"
+    )
+    assert segment["checkpoint_digest"] == checkpoint["body_sha256"]
+    assert segment["checkpoint_path"].startswith(
+        "universe_snapshots/official-membership-captures-v2/nifty500/"
+    )
+    assert data["official_capture_counts"]["v2_receipts_validated"] == 1
+    assert data["official_capture_counts"]["archived_receipts_validated"] == 1
+    assert data["official_capture_counts"]["total_valid_captures"] == 2
+    assert (
+        data["official_capture_counts"]["by_index"]["nifty500"]["v2_receipts_validated"]
+        == 1
+    )
+
+
+def test_pre_2015_capture_and_session_admission_and_baseline_exclusion(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, notices, sessions = _fixture(tmp_path)
+    _write_v2_capture(
+        root,
+        index="nifty500",
+        captured_at=datetime(2009, 12, 31, 10, 0, tzinfo=UTC),
+        symbols=_symbols(500),
+    )
+    anchor = _write_v2_capture(
+        root,
+        index="nifty500",
+        captured_at=datetime(2010, 1, 4, 4, 30, tzinfo=UTC),
+        symbols=_symbols(500),
+    )
+    checkpoint = _write_v2_capture(
+        root,
+        index="nifty500",
+        captured_at=datetime(2011, 6, 24, 10, 30, tzinfo=UTC),
+        symbols=_symbols(499) + ["NEW500"],
+    )
+    _write_notices(
+        notices,
+        [
+            _notice_row(
+                published="2011-06-01",
+                effective="2011-06-22",
+                state_change="remove",
+                symbol="S0499",
+            ),
+            _notice_row(
+                published="2011-06-01",
+                effective="2011-06-22",
+                state_change="add",
+                symbol="NEW500",
+            ),
+        ],
+    )
+    _write_sessions(sessions, ["2011-06-22", "2011-06-23", "2011-06-24"])
+    out_json = tmp_path / "out" / "ledger.json"
+    out_csv = tmp_path / "out" / "ledger.csv"
+    code, _, err = _run(
+        _args(root, notices, sessions, out_json, output_csv=out_csv), capsys
+    )
+    assert code == 0 and err == ""
+    data = _read_output(out_json)
+    counts = data["official_capture_counts"]
+    assert counts["pre_baseline_excluded"] == 1
+    assert counts["admissible_captures"] == 2
+    assert counts["total_valid_captures"] == 3
+    rows = _session_map(out_csv)
+    for day in ("2011-06-22", "2011-06-23"):
+        assert rows[("nifty500", day)]["state"] == PROVEN
+        assert rows[("nifty500", day)]["reason"] == CHAIN_REASON
+    assert rows[("nifty500", "2011-06-24")]["state"] == RETRO
+    assert rows[("nifty500", "2011-06-24")]["reason"] == AFTER_REASON
+    segment = next(
+        item for item in data["proven_segments"] if item["reason"] == CHAIN_REASON
+    )
+    assert segment["anchor_digest"] == anchor["body_sha256"]
+    assert segment["anchor_captured_at"] == "2010-01-04T04:30:00+00:00"
+    assert segment["checkpoint_digest"] == checkpoint["body_sha256"]
+    assert segment["start"] == "2011-06-22"
+    assert segment["end"] == "2011-06-23"
+    assert data["indexes"]["nifty500"]["by_year"]["2011"][PROVEN] == 2
+
+
+def test_sessions_before_supported_start_are_rejected(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, notices, sessions = _fixture(tmp_path)
+    _write_sessions(sessions, ["2011-06-21"])
+    out_json = tmp_path / "out" / "ledger.json"
+    code, out, err = _run(_args(root, notices, sessions, out_json), capsys)
+    assert code != 0
+    assert out == ""
+    assert err.startswith("error: ")
+    assert not out_json.exists()
+    _write_sessions(sessions, ["2011-06-22"])
+    code2, _, err2 = _run(_args(root, notices, sessions, out_json), capsys)
+    assert code2 == 0 and err2 == ""
+
+
+def test_pre_2015_direct_capture_and_monthly_report_precedence(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _install_fake_pdftotext(tmp_path, monkeypatch)
+    root, notices, sessions = _fixture(tmp_path / "direct")
+    _write_monthly_report(root, "2014-12", report_day=date(2014, 12, 31))
+    _write_v2_capture(
+        root,
+        index="nifty500",
+        captured_at=datetime(2014, 12, 31, 4, 30, tzinfo=UTC),
+        symbols=_symbols(500),
+    )
+    _write_sessions(sessions, ["2014-12-31"])
+    out_json = tmp_path / "direct" / "out.json"
+    out_csv = tmp_path / "direct" / "out.csv"
+    code, _, err = _run(
+        _args(root, notices, sessions, out_json, output_csv=out_csv), capsys
+    )
+    assert code == 0 and err == ""
+    data = _read_output(out_json)
+    assert data["monthly_reports"]["valid_reports_in_baseline"] == 1
+    row = _session_map(out_csv)[("nifty500", "2014-12-31")]
+    assert row["state"] == PROVEN
+    assert row["reason"] == DIRECT_REASON
+
+    monthly_root, monthly_notices, monthly_sessions = _fixture(tmp_path / "monthly")
+    _write_monthly_report(monthly_root, "2014-12", report_day=date(2014, 12, 31))
+    _write_sessions(monthly_sessions, ["2014-12-31"])
+    monthly_json = tmp_path / "monthly" / "out.json"
+    monthly_csv = tmp_path / "monthly" / "out.csv"
+    code2, _, err2 = _run(
+        _args(
+            monthly_root,
+            monthly_notices,
+            monthly_sessions,
+            monthly_json,
+            output_csv=monthly_csv,
+        ),
+        capsys,
+    )
+    assert code2 == 0 and err2 == ""
+    row2 = _session_map(monthly_csv)[("nifty500", "2014-12-31")]
+    assert row2["state"] == RETRO
+    assert row2["reason"] == MONTHLY_REASON
+    assert (
+        _read_output(monthly_json)["indexes"]["nifty500"]["by_year"]["2014"][RETRO] == 1
+    )
+
+
+def test_v2_pre_open_excluded_both_indexes_and_after_close_precedence(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, notices, sessions = _fixture(tmp_path)
+    pre_open = datetime(2020, 1, 6, 3, 44, 59, tzinfo=UTC)
+    symbols200 = _symbols(200, start=5000)
+    pre500 = _write_v2_capture(
+        root, index="nifty500", captured_at=pre_open, symbols=_symbols(500)
+    )
+    pre200 = _write_v2_capture(
+        root, index="nifty200", captured_at=pre_open, symbols=symbols200
+    )
+    after = _write_v2_capture(
+        root,
+        index="nifty200",
+        captured_at=datetime(2020, 1, 6, 10, 0, 1, tzinfo=UTC),
+        symbols=symbols200,
+    )
+    _write_pit(root, "2020-01-01", "2020-12-31", symbols200)
+    _write_sessions(sessions, ["2020-01-06"])
+    out_json = tmp_path / "out" / "ledger.json"
+    out_csv = tmp_path / "out" / "ledger.csv"
+    code, _, err = _run(
+        _args(root, notices, sessions, out_json, output_csv=out_csv), capsys
+    )
+    assert code == 0 and err == ""
+    data = _read_output(out_json)
+    counts = data["official_capture_counts"]
+    assert counts["pre_open_session_captures_excluded"] == 2
+    assert counts["admissible_captures"] == 1
+    assert counts["total_valid_captures"] == 3
+    assert counts["by_index"]["nifty500"]["pre_open_session_captures_excluded"] == 1
+    assert counts["by_index"]["nifty200"]["pre_open_session_captures_excluded"] == 1
+    assert counts["by_index"]["nifty200"]["same_session_after_cutoff_captures"] == 1
+    excluded = data["excluded_capture_evidence"]
+    assert [entry["index"] for entry in excluded] == ["nifty200", "nifty500"]
+    assert excluded[0]["path"] == pre200["path"].relative_to(root).as_posix()
+    assert excluded[1]["path"] == pre500["path"].relative_to(root).as_posix()
+    assert all(
+        entry["reason"] == "PRE_OPEN_SESSION_CAPTURE_AMBIGUOUS" for entry in excluded
+    )
+    rows = _session_map(out_csv)
+    assert rows[("nifty500", "2020-01-06")]["state"] == UNKNOWN
+    assert rows[("nifty200", "2020-01-06")]["state"] == RETRO
+    assert rows[("nifty200", "2020-01-06")]["reason"] == AFTER_REASON
+    assert rows[("nifty200", "2020-01-06")]["evidence_digest"] == after["body_sha256"]
+    assert data["third_party"]["valid_snapshots"] == 1
+
+
+@pytest.mark.parametrize(
+    ("captured_at", "expected_state", "expected_reason", "expected_pre_open"),
+    [
+        (datetime(2020, 1, 6, 3, 44, 59, tzinfo=UTC), UNKNOWN, UNKNOWN_REASON, 1),
+        (datetime(2020, 1, 6, 3, 45, 0, tzinfo=UTC), PROVEN, DIRECT_REASON, 0),
+        (datetime(2020, 1, 6, 10, 0, 0, tzinfo=UTC), PROVEN, DIRECT_REASON, 0),
+        (datetime(2020, 1, 6, 10, 0, 1, tzinfo=UTC), RETRO, AFTER_REASON, 0),
+    ],
+)
+def test_v2_nifty200_0915_and_1530_boundaries(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    captured_at: datetime,
+    expected_state: str,
+    expected_reason: str,
+    expected_pre_open: int,
+) -> None:
+    root, notices, sessions = _fixture(tmp_path)
+    capture = _write_v2_capture(
+        root,
+        index="nifty200",
+        captured_at=captured_at,
+        symbols=_symbols(200, start=5000),
+    )
+    _write_sessions(sessions, ["2020-01-06"])
+    out_json = tmp_path / "out" / "ledger.json"
+    out_csv = tmp_path / "out" / "ledger.csv"
+    code, _, err = _run(
+        _args(root, notices, sessions, out_json, output_csv=out_csv), capsys
+    )
+    assert code == 0 and err == ""
+    data = _read_output(out_json)
+    assert (
+        data["official_capture_counts"]["pre_open_session_captures_excluded"]
+        == expected_pre_open
+    )
+    row = _session_map(out_csv)[("nifty200", "2020-01-06")]
+    assert row["state"] == expected_state
+    assert row["reason"] == expected_reason
+    if expected_pre_open:
+        assert (
+            data["excluded_capture_evidence"][0]["path"]
+            == capture["path"].relative_to(root).as_posix()
+        )
+        assert data["excluded_capture_evidence"][0]["index"] == "nifty200"
+
+
+def test_nifty200_notice_reflection_required_and_index_isolated(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A Nifty 500 notice does not constrain a Nifty 200 capture.
+    root, notices, sessions = _fixture(tmp_path / "isolated")
+    _write_notices(
+        notices,
+        [
+            _notice_row(
+                index="nifty500",
+                state_change="remove",
+                symbol="S0499",
+                effective="2020-01-06",
+            )
+        ],
+    )
+    _write_v2_capture(
+        root,
+        index="nifty200",
+        captured_at=datetime(2020, 1, 6, 4, 30, tzinfo=UTC),
+        symbols=_symbols(200, start=5000),
+    )
+    _write_sessions(sessions, ["2020-01-06"])
+    out_json = tmp_path / "isolated" / "out.json"
+    out_csv = tmp_path / "isolated" / "out.csv"
+    code, _, err = _run(
+        _args(root, notices, sessions, out_json, output_csv=out_csv), capsys
+    )
+    assert code == 0 and err == ""
+    rows = _session_map(out_csv)
+    assert rows[("nifty200", "2020-01-06")]["state"] == PROVEN
+    assert rows[("nifty200", "2020-01-06")]["reason"] == DIRECT_REASON
+    assert rows[("nifty500", "2020-01-06")]["state"] == UNKNOWN
+
+    # Reflecting the Nifty 200 effective notice is direct proof.
+    reflected_root, reflected_notices, reflected_sessions = _fixture(
+        tmp_path / "reflected"
+    )
+    _write_notices(
+        reflected_notices,
+        [
+            _notice_row(
+                index="nifty200",
+                state_change="remove",
+                symbol="S5199",
+                effective="2020-01-06",
+            ),
+            _notice_row(
+                index="nifty200",
+                state_change="add",
+                symbol="NEW200",
+                effective="2020-01-06",
+            ),
+        ],
+    )
+    reflected_body = _v2_roster_bytes(_symbols(199, start=5000) + ["NEW200"])
+    _write_v2_capture(
+        reflected_root,
+        index="nifty200",
+        captured_at=datetime(2020, 1, 6, 4, 30, tzinfo=UTC),
+        raw_bytes_override=reflected_body,
+    )
+    _write_sessions(reflected_sessions, ["2020-01-06"])
+    reflected_csv = tmp_path / "reflected" / "out.csv"
+    code2, _, err2 = _run(
+        _args(
+            reflected_root,
+            reflected_notices,
+            reflected_sessions,
+            tmp_path / "reflected" / "out.json",
+            output_csv=reflected_csv,
+        ),
+        capsys,
+    )
+    assert code2 == 0 and err2 == ""
+    assert _session_map(reflected_csv)[("nifty200", "2020-01-06")]["state"] == PROVEN
+
+    # Missing an effective Nifty 200 add fails the run closed and sanitized.
+    bad_root, bad_notices, bad_sessions = _fixture(tmp_path / "bad_notice")
+    _write_notices(
+        bad_notices,
+        [
+            _notice_row(
+                index="nifty200",
+                state_change="add",
+                symbol="NEW200",
+                effective="2020-01-06",
+            )
+        ],
+    )
+    _write_v2_capture(
+        bad_root,
+        index="nifty200",
+        captured_at=datetime(2020, 1, 6, 4, 30, tzinfo=UTC),
+        symbols=_symbols(200, start=5000),
+    )
+    _write_sessions(bad_sessions, ["2020-01-06"])
+    bad_json = tmp_path / "bad_notice" / "out.json"
+    code3, out3, err3 = _run(
+        _args(bad_root, bad_notices, bad_sessions, bad_json), capsys
+    )
+    assert code3 != 0
+    assert out3 == ""
+    assert err3.startswith("error: ")
+    assert "NEW200" not in err3
+    assert not bad_json.exists()
+
+
+def test_nifty200_chain_cancellations_and_effective_bounds(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, notices, sessions = _fixture(tmp_path)
+    symbols = _symbols(200, start=5000)
+    _write_v2_capture(
+        root,
+        index="nifty200",
+        captured_at=datetime(2020, 1, 5, 4, 30, tzinfo=UTC),
+        symbols=symbols,
+    )
+    _write_v2_capture(
+        root,
+        index="nifty200",
+        captured_at=datetime(2020, 1, 10, 10, 30, tzinfo=UTC),
+        symbols=symbols,
+    )
+    _write_notices(
+        notices,
+        [
+            _notice_row(
+                index="nifty200",
+                state_change="remove",
+                symbol="S5199",
+                effective="2020-01-08",
+            ),
+            _notice_row(
+                index="nifty200",
+                state_change="cancel_remove",
+                symbol="S5199",
+                published="2020-01-02",
+                effective="2020-01-08",
+            ),
+            _notice_row(
+                index="nifty200",
+                state_change="add",
+                symbol="NEW200",
+                effective="2020-01-08",
+            ),
+            _notice_row(
+                index="nifty200",
+                state_change="cancel_add",
+                symbol="NEW200",
+                published="2020-01-02",
+                effective="2020-01-08",
+            ),
+        ],
+    )
+    _write_sessions(
+        sessions,
+        ["2020-01-06", "2020-01-07", "2020-01-08", "2020-01-09", "2020-01-10"],
+    )
+    out_json = tmp_path / "out" / "ledger.json"
+    out_csv = tmp_path / "out" / "ledger.csv"
+    code, _, err = _run(
+        _args(root, notices, sessions, out_json, output_csv=out_csv), capsys
+    )
+    assert code == 0 and err == ""
+    data = _read_output(out_json)
+    rows = _session_map(out_csv)
+    for day in ("2020-01-06", "2020-01-07", "2020-01-08", "2020-01-09"):
+        assert rows[("nifty200", day)]["state"] == PROVEN
+        assert rows[("nifty200", day)]["reason"] == CHAIN_REASON
+    assert data["notice_ledger"]["cancelled_by_index"] == {
+        "nifty200": 2,
+        "nifty500": 0,
+    }
+    assert (
+        data["official_checkpoint_counts"]["by_index"]["nifty200"]["reconciled_pairs"]
+        == 1
+    )
+
+
+@pytest.mark.parametrize(
+    ("index", "case"),
+    [
+        ("nifty500", "missing_schema"),
+        ("nifty500", "extra_field"),
+        ("nifty500", "wrong_schema"),
+        ("nifty500", "wrong_index"),
+        ("nifty500", "wrong_original_host"),
+        ("nifty500", "wrong_index_original"),
+        ("nifty500", "original_query"),
+        ("nifty500", "original_userinfo"),
+        ("nifty500", "original_uppercase"),
+        ("nifty500", "original_http"),
+        ("nifty500", "bad_archived_host"),
+        ("nifty500", "bad_archived_url"),
+        ("nifty500", "bad_memento"),
+        ("nifty500", "naive_captured"),
+        ("nifty500", "missing_raw"),
+        ("nifty500", "raw_traversal"),
+        ("nifty500", "raw_filename_mismatch"),
+        ("nifty500", "body_sha_shape"),
+        ("nifty500", "cdx_shape"),
+        ("nifty500", "cdx_mismatch"),
+        ("nifty500", "official_constituents_mismatch"),
+        ("nifty500", "official_constituents_bool"),
+        ("nifty500", "bad_gzip"),
+        ("nifty500", "roster_bad_header"),
+        ("nifty500", "roster_title_wrong_index"),
+        ("nifty500", "roster_non_ascii_title"),
+        ("nifty500", "roster_too_many_preamble"),
+        ("nifty500", "roster_interior_blank"),
+        ("nifty500", "roster_duplicate_symbol"),
+        ("nifty500", "roster_duplicate_isin"),
+        ("nifty500", "roster_invalid_series"),
+        ("nifty500", "roster_invalid_isin"),
+        ("nifty500", "roster_invalid_symbol"),
+        ("nifty500", "roster_empty_company"),
+        ("nifty500", "roster_nifty500_494"),
+        ("nifty500", "roster_nifty500_511"),
+        ("nifty200", "roster_nifty200_194"),
+        ("nifty200", "roster_nifty200_211"),
+        ("nifty200", "roster_nifty200_wrong_title"),
+    ],
+)
+def test_v2_receipt_validation_failures(  # noqa: C901
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    index: str,
+    case: str,
+) -> None:
+    root, notices, sessions = _fixture(tmp_path)
+    when = datetime(2024, 1, 15, 5, 0, tzinfo=UTC)
+    kwargs: dict[str, Any] = {
+        "index": index,
+        "captured_at": when,
+    }
+    post_rename: tuple[str, str] | None = None
+    if case == "missing_schema":
+        kwargs["omit_receipt_keys"] = {"schema"}
+    elif case == "extra_field":
+        kwargs["receipt_overrides"] = {"unexpected": 1}
+    elif case == "wrong_schema":
+        kwargs["receipt_overrides"] = {"schema": "wrong@v1"}
+    elif case == "wrong_index":
+        kwargs["receipt_overrides"] = {"index": "nifty200"}
+    elif case == "wrong_original_host":
+        kwargs["receipt_overrides"] = {
+            "original": "https://example.com/IndexConstituent/ind_nifty500list.csv"
+        }
+    elif case == "wrong_index_original":
+        kwargs["receipt_overrides"] = {"original": V2_ORIGINAL["nifty200"]}
+    elif case == "original_query":
+        kwargs["receipt_overrides"] = {"original": V2_ORIGINAL[index] + "?x=1"}
+    elif case == "original_userinfo":
+        kwargs["receipt_overrides"] = {
+            "original": (
+                "https://user:pass@www.niftyindices.com/"
+                "IndexConstituent/ind_nifty500list.csv"
+            )
+        }
+    elif case == "original_uppercase":
+        kwargs["receipt_overrides"] = {
+            "original": (
+                "https://WWW.NIFTYINDICES.COM/IndexConstituent/ind_nifty500list.csv"
+            )
+        }
+    elif case == "original_http":
+        kwargs["receipt_overrides"] = {
+            "original": (
+                "http://www.niftyindices.com/IndexConstituent/ind_nifty500list.csv"
+            )
+        }
+    elif case == "bad_archived_host":
+        kwargs["receipt_overrides"] = {
+            "archived_url": (
+                "https://web.archive.org.evil.example/web/"
+                "20240115050000id_/www.niftyindices.com/"
+                "IndexConstituent/ind_nifty500list.csv"
+            )
+        }
+    elif case == "bad_archived_url":
+        kwargs["receipt_overrides"] = {
+            "archived_url": "https://web.archive.org/web/20240115050000id_/evil.csv"
+        }
+    elif case == "bad_memento":
+        kwargs["receipt_overrides"] = {
+            "memento_datetime": "Mon, 15 Jan 2024 05:00:01 GMT"
+        }
+    elif case == "naive_captured":
+        kwargs["receipt_overrides"] = {"captured_at": "2024-01-15T05:00:00"}
+    elif case == "missing_raw":
+        kwargs["write_raw"] = False
+    elif case == "raw_traversal":
+        kwargs["receipt_overrides"] = {"raw_filename": "../outside.raw"}
+    elif case == "raw_filename_mismatch":
+        kwargs["receipt_overrides"] = {"raw_filename": "other.raw"}
+    elif case == "body_sha_shape":
+        kwargs["receipt_overrides"] = {"body_sha256": "not-hex"}
+    elif case == "cdx_shape":
+        kwargs["receipt_overrides"] = {"cdx_sha1_base32": "not-base32"}
+    elif case == "cdx_mismatch":
+        kwargs["receipt_overrides"] = {"cdx_sha1_base32": "A" * 32}
+    elif case == "official_constituents_mismatch":
+        kwargs["receipt_overrides"] = {"official_constituents": 499}
+    elif case == "official_constituents_bool":
+        kwargs["receipt_overrides"] = {"official_constituents": True}
+    elif case == "bad_gzip":
+        kwargs["raw_bytes_override"] = b"\x1f\x8bnot-a-gzip-stream"
+    elif case == "roster_bad_header":
+        kwargs["roster_kwargs"] = {"header": "Company,Industry,Symbol,Series,ISIN Code"}
+    elif case == "roster_title_wrong_index":
+        kwargs["roster_kwargs"] = {"title": "Constituents list of NIFTY 200"}
+    elif case == "roster_non_ascii_title":
+        kwargs["roster_kwargs"] = {
+            "title": "Constituents list of NIFTY 500 \u2013 test"
+        }
+    elif case == "roster_too_many_preamble":
+        kwargs["roster_kwargs"] = {"leading_blanks": 5}
+    elif case == "roster_interior_blank":
+        symbols = _symbols(500) if index == "nifty500" else _symbols(200, start=5000)
+        lines = _v2_roster_bytes(symbols).decode().splitlines()
+        header_index = lines.index("Company Name,Industry,Symbol,Series,ISIN Code")
+        lines.insert(header_index + 2, "")
+        kwargs["raw_bytes_override"] = ("\n".join(lines) + "\n").encode()
+    elif case == "roster_duplicate_symbol":
+        symbols = (
+            _symbols(499) + ["S0000"]
+            if index == "nifty500"
+            else _symbols(199, start=5000) + ["S5000"]
+        )
+        kwargs["symbols"] = symbols
+    elif case == "roster_duplicate_isin":
+        symbols = _symbols(500) if index == "nifty500" else _symbols(200, start=5000)
+        lines = _v2_roster_bytes(symbols).decode().splitlines()
+        header_index = lines.index("Company Name,Industry,Symbol,Series,ISIN Code")
+        first = lines[header_index + 1].split(",")
+        second = lines[header_index + 2].split(",")
+        second[4] = first[4]
+        lines[header_index + 2] = ",".join(second)
+        kwargs["raw_bytes_override"] = ("\n".join(lines) + "\n").encode()
+    elif case == "roster_invalid_series":
+        kwargs["roster_kwargs"] = {"series": "XX"}
+    elif case == "roster_invalid_isin":
+        symbols = _symbols(500) if index == "nifty500" else _symbols(200, start=5000)
+        raw = _v2_roster_bytes(symbols).replace(b"INE00000A01", b"12E00000A01", 1)
+        kwargs["raw_bytes_override"] = raw
+    elif case == "roster_invalid_symbol":
+        symbols = (
+            _symbols(499) + ["bad-symbol"]
+            if index == "nifty500"
+            else _symbols(199, start=5000) + ["bad-symbol"]
+        )
+        kwargs["symbols"] = symbols
+    elif case == "roster_empty_company":
+        symbols = _symbols(500) if index == "nifty500" else _symbols(200, start=5000)
+        raw = _v2_roster_bytes(symbols).replace(b"Company S0000", b"", 1)
+        kwargs["raw_bytes_override"] = raw
+    elif case == "roster_nifty500_494":
+        kwargs["symbols"] = _symbols(494)
+    elif case == "roster_nifty500_511":
+        kwargs["symbols"] = _symbols(511)
+    elif case == "roster_nifty200_194":
+        kwargs["symbols"] = _symbols(194, start=5000)
+    elif case == "roster_nifty200_211":
+        kwargs["symbols"] = _symbols(211, start=5000)
+    elif case == "roster_nifty200_wrong_title":
+        kwargs["roster_kwargs"] = {"title": "Constituents list of CNX 500"}
+    created = _write_v2_capture(root, **kwargs)
+    if post_rename is not None:
+        created["path"].rename(created["directory"] / post_rename)
+    _write_sessions(sessions, ["2024-01-15"])
+    out_json = tmp_path / "out" / "ledger.json"
+    tree_before = _tree(root)
+    code, out, err = _run(_args(root, notices, sessions, out_json), capsys)
+    assert code != 0, case
+    assert out == ""
+    assert err.startswith("error: ")
+    assert str(tmp_path) not in err
+    assert "S0000" not in err
+    assert "INE" not in err
+    assert not out_json.exists()
+    assert _tree(root) == tree_before
+
+
+def test_v2_raw_tamper_gzip_bomb_and_orphan_files_fail_closed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Tampered raw bytes no longer match the receipt body digest.
+    root, notices, sessions = _fixture(tmp_path / "tamper")
+    created = _write_v2_capture(
+        root,
+        index="nifty500",
+        captured_at=datetime(2024, 1, 15, 5, 0, tzinfo=UTC),
+    )
+    created["raw_path"].write_bytes(created["raw"] + b"tampered")
+    _write_sessions(sessions, ["2024-01-15"])
+    out_json = tmp_path / "tamper" / "out.json"
+    code, out, err = _run(_args(root, notices, sessions, out_json), capsys)
+    assert code != 0 and out == "" and err.startswith("error: ")
+    assert str(tmp_path) not in err
+    assert not out_json.exists()
+
+    # Bounded gzip decode rejects a high-expansion payload.
+    bomb_root, bomb_notices, bomb_sessions = _fixture(tmp_path / "bomb")
+    _write_v2_capture(
+        bomb_root,
+        index="nifty500",
+        captured_at=datetime(2024, 1, 15, 5, 0, tzinfo=UTC),
+        raw_bytes_override=gzip.compress(b"A" * 2_000_000),
+    )
+    _write_sessions(bomb_sessions, ["2024-01-15"])
+    code2, out2, err2 = _run(
+        _args(bomb_root, bomb_notices, bomb_sessions, tmp_path / "bomb" / "out.json"),
+        capsys,
+    )
+    assert code2 != 0 and out2 == "" and err2.startswith("error: ")
+
+    # Orphan raw file in a v2 index directory fails closed.
+    orphan_root, orphan_notices, orphan_sessions = _fixture(tmp_path / "orphan")
+    orphan = _write_v2_capture(
+        orphan_root,
+        index="nifty500",
+        captured_at=datetime(2024, 1, 15, 5, 0, tzinfo=UTC),
+    )
+    (orphan["directory"] / f"{'b' * 64}.raw").write_bytes(b"orphan")
+    _write_sessions(orphan_sessions, ["2024-01-15"])
+    code3, out3, err3 = _run(
+        _args(
+            orphan_root,
+            orphan_notices,
+            orphan_sessions,
+            tmp_path / "orphan" / "out.json",
+        ),
+        capsys,
+    )
+    assert code3 != 0 and out3 == "" and err3.startswith("error: ")
+
+    # Unexpected file in an index directory fails closed.
+    stray_root, stray_notices, stray_sessions = _fixture(tmp_path / "stray")
+    stray = _write_v2_capture(
+        stray_root,
+        index="nifty500",
+        captured_at=datetime(2024, 1, 15, 5, 0, tzinfo=UTC),
+    )
+    (stray["directory"] / "notes.txt").write_text("unexpected", encoding="utf-8")
+    _write_sessions(stray_sessions, ["2024-01-15"])
+    code4, out4, err4 = _run(
+        _args(
+            stray_root,
+            stray_notices,
+            stray_sessions,
+            tmp_path / "stray" / "out.json",
+        ),
+        capsys,
+    )
+    assert code4 != 0 and out4 == "" and err4.startswith("error: ")
+
+    # Unexpected v2 index directory fails closed.
+    unexpected_root, unexpected_notices, unexpected_sessions = _fixture(
+        tmp_path / "unexpected"
+    )
+    (
+        unexpected_root
+        / "universe_snapshots"
+        / "official-membership-captures-v2"
+        / "nifty50"
+    ).mkdir(parents=True)
+    _write_sessions(unexpected_sessions, ["2024-01-15"])
+    code5, out5, err5 = _run(
+        _args(
+            unexpected_root,
+            unexpected_notices,
+            unexpected_sessions,
+            tmp_path / "unexpected" / "out.json",
+        ),
+        capsys,
+    )
+    assert code5 != 0 and out5 == "" and err5.startswith("error: ")
+
+    # Two different captures at the same timestamp fail closed.
+    conflict_root, conflict_notices, conflict_sessions = _fixture(tmp_path / "conflict")
+    when = datetime(2024, 1, 15, 5, 0, tzinfo=UTC)
+    _write_v2_capture(
+        conflict_root,
+        index="nifty500",
+        captured_at=when,
+        symbols=_symbols(500),
+    )
+    _write_v2_capture(
+        conflict_root,
+        index="nifty500",
+        captured_at=when,
+        symbols=_symbols(499) + ["OTHER"],
+    )
+    _write_sessions(conflict_sessions, ["2024-01-15"])
+    code6, out6, err6 = _run(
+        _args(
+            conflict_root,
+            conflict_notices,
+            conflict_sessions,
+            tmp_path / "conflict" / "out.json",
+        ),
+        capsys,
+    )
+    assert code6 != 0 and out6 == "" and err6.startswith("error: ")
+
+
+def test_v2_accepts_legacy_preamble_bom_crlf_gzip_and_nifty200_201_rows(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, notices, sessions = _fixture(tmp_path)
+    when = datetime(2024, 1, 15, 4, 30, tzinfo=UTC)
+    _write_v2_capture(
+        root,
+        index="nifty500",
+        captured_at=when,
+        symbols=_symbols(500),
+        gzip_body=True,
+        roster_kwargs={
+            "title": "Constituents list of S&P CNX 500",
+            "leading_blanks": 1,
+            "trailing_blanks": 2,
+            "newline": "\r\n",
+            "bom": True,
+        },
+    )
+    _write_v2_capture(
+        root,
+        index="nifty200",
+        captured_at=when,
+        symbols=_symbols(201, start=6000),
+        roster_kwargs={
+            "title": "Constituents list of NIFTY 200",
+            "trailing_blanks": 1,
+        },
+    )
+    _write_sessions(sessions, ["2024-01-15"])
+    out_json = tmp_path / "out" / "ledger.json"
+    out_csv = tmp_path / "out" / "ledger.csv"
+    code, out, err = _run(
+        _args(root, notices, sessions, out_json, output_csv=out_csv), capsys
+    )
+    assert code == 0 and err == ""
+    data = _read_output(out_json)
+    rows = _session_map(out_csv)
+    assert rows[("nifty500", "2024-01-15")]["state"] == PROVEN
+    assert rows[("nifty200", "2024-01-15")]["state"] == PROVEN
+    assert data["official_capture_counts"]["v2_receipts_validated"] == 2
+    entries = {
+        entry["index"]: entry for entry in data["recovery_capture_digests"]["entries"]
+    }
+    assert entries["nifty500"]["official_constituents"] == 500
+    assert entries["nifty200"]["official_constituents"] == 201
+    for payload in (
+        out,
+        out_json.read_text(encoding="utf-8"),
+        out_csv.read_text(encoding="utf-8"),
+    ):
+        assert str(tmp_path) not in payload
+        assert "S0000" not in payload
+        assert "T6000" not in payload
+        assert "INE" not in payload
+
+
+def test_v2_output_determinism_manifest_sanitization_and_containment(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, notices, sessions = _fixture(tmp_path)
+    when = datetime(2020, 1, 6, 4, 30, tzinfo=UTC)
+    v500 = _write_v2_capture(
+        root,
+        index="nifty500",
+        captured_at=when,
+        symbols=_symbols(500),
+    )
+    v200 = _write_v2_capture(
+        root,
+        index="nifty200",
+        captured_at=when,
+        symbols=_symbols(200, start=5000),
+    )
+    _write_sessions(sessions, ["2020-01-06"])
+    tree_before = _tree(root)
+    outputs: list[tuple[bytes, bytes]] = []
+    for suffix in ("1", "2"):
+        out_json = tmp_path / "out" / f"ledger{suffix}.json"
+        out_csv = tmp_path / "out" / f"ledger{suffix}.csv"
+        code, out, err = _run(
+            _args(root, notices, sessions, out_json, output_csv=out_csv), capsys
+        )
+        assert code == 0 and err == ""
+        assert str(tmp_path) not in out
+        assert "S0000" not in out
+        assert "T5000" not in out
+        outputs.append((out_json.read_bytes(), out_csv.read_bytes()))
+    assert outputs[0] == outputs[1]
+    assert outputs[0][0].endswith(b"\n")
+    assert b"\r\n" not in outputs[0][0]
+    assert outputs[0][1].endswith(b"\n")
+    assert b"\r\n" not in outputs[0][1]
+    data = json.loads(outputs[0][0])
+    assert data["schema"] == SCHEMA
+    assert list(data) == sorted(data)
+    assert data["inputs"]["evidence_manifest_file_count"] == 4
+    assert len(data["inputs"]["evidence_manifest_sha256"]) == 64
+    assert data["recovery_capture_digests"]["count"] == 2
+    entries = data["recovery_capture_digests"]["entries"]
+    assert [entry["path"] for entry in entries] == [
+        v200["path"].relative_to(root).as_posix(),
+        v500["path"].relative_to(root).as_posix(),
+    ]
+    assert _tree(root) == tree_before
+    for family in ("recovery_capture_digests",):
+        text = json.dumps(data[family], sort_keys=True)
+        assert str(tmp_path) not in text
+        assert "S0000" not in text
+        assert "T5000" not in text
+        assert "INE" not in text
+    inside = root / "out.json"
+    code, out, err = _run(_args(root, notices, sessions, inside), capsys)
+    assert code != 0 and out == "" and err.startswith("error: ")
+    assert not inside.exists()
+    assert _tree(root) == tree_before
