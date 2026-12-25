@@ -1,0 +1,311 @@
+{
+  "action_term_conflict_group_count": 1,
+  "action_term_conflict_groups": [
+    {
+      "conflict_group_id": "13f83dcde9e5f4f75cf4bb8737cd7e0a8f02ee8201c56e41cf2b5f511d3e5001",
+      "differing_fields": [
+        "bcEndDate",
+        "bcStartDate",
+        "recDate"
+      ],
+      "key": {
+        "ex_date": "23-Dec-2024",
+        "normalized_isin": "INE369C01017",
+        "series": "EQ",
+        "subject": "Extra Ordinary General Meeting",
+        "symbol": "NORBTEAEXP"
+      },
+      "source_snapshot_indices": [
+        24,
+        25,
+        26,
+        27
+      ],
+      "variant_count": 2,
+      "variants": [
+        {
+          "differing_field_values": {
+            "bcEndDate": "30-Dec-2024",
+            "bcStartDate": "24-Dec-2024",
+            "recDate": "-"
+          },
+          "event_sha256": "1da39c1b2dc525804434cf197ba7b89a0b4676f9e1bb0463a0a701b321a3e344",
+          "face_value_observation_count": 1,
+          "face_value_observations": "10:24,25,26,27",
+          "source_snapshot_indices": [
+            24,
+            25,
+            26,
+            27
+          ]
+        },
+        {
+          "differing_field_values": {
+            "bcEndDate": "-",
+            "bcStartDate": "-",
+            "recDate": "23-Dec-2024"
+          },
+          "event_sha256": "b2d929f3fb22679f46b3cc9a7891b5955afa55a578946baa516f0171c3c57c65",
+          "face_value_observation_count": 1,
+          "face_value_observations": "10:24,25,26,27",
+          "source_snapshot_indices": [
+            24,
+            25,
+            26,
+            27
+          ]
+        }
+      ]
+    }
+  ],
+  "action_term_conflict_variant_count": 2,
+  "evidence": {
+    "action_label": "RETROSPECTIVE_OFFICIAL_ACTION_SNAPSHOT",
+    "decision_time_proven": false,
+    "retrospective_only": true,
+    "unit_factor_label": "RETROSPECTIVE_OFFICIAL_UNIT_FACTOR"
+  },
+  "gap_reasons": {
+    "ACTION_TERM_CONFLICT_GROUPS": 1,
+    "ACTION_TERM_CONFLICT_VARIANTS": 2,
+    "CAPITAL_RECONSTRUCTION_UNSUPPORTED": 7,
+    "CASH_DIVIDEND_ENTITLEMENT_NOT_ADMITTED": 17693,
+    "DELISTING_SUSPENSION_TERMINAL_EVIDENCE_UNAVAILABLE": 1,
+    "INVALID_UNIT_FACTOR_TERMS": 0,
+    "LAST_PRICE_NOT_TERMINAL_PROCEEDS": 1,
+    "MISSING_ISIN": 1,
+    "RESTRUCTURING_TERMS_AND_SUCCESSORS_UNRESOLVED": 163,
+    "RETROSPECTIVE_ONLY_NO_PUBLICATION_TIMESTAMPS": 30341,
+    "RIGHTS_ENTITLEMENT_NOT_ADMITTED": 311,
+    "SAME_DATE_UNIT_FACTOR_CONFLICTS": 0,
+    "SAME_DATE_UNIT_FACTOR_CONFLICT_EVENTS": 0,
+    "UNAVAILABLE_PRE_2013_CORPORATE_ACTIONS": 1,
+    "UNCLASSIFIED_ACTION_REQUIRES_REVIEW": 35,
+    "UNSUPPORTED_COMPOUND_ACTION": 40,
+    "UNSUPPORTED_NON_EQUITY_UNIT_ACTION": 11
+  },
+  "missing_isin": {
+    "canonical_event_count": 1,
+    "factor_candidate_event_count": 0,
+    "factor_quarantined_event_count": 0,
+    "nonfactor_event_count": 1,
+    "raw_event_count": 2
+  },
+  "multi_series_identity_group_count": 5,
+  "multi_series_identity_groups": [
+    {
+      "event_sha256s": [
+        "368ea164a58ea58cd8e4e346e585b6457860bce248bdd3e8401ad24b056a928b",
+        "401243a7987de0658e10a3d8167e70c40b35d3635dcd4b3af43bbd77d11fa72a"
+      ],
+      "ex_date": "24-Oct-2013",
+      "normalized_isin": "INE043D01016",
+      "series": [
+        "H1",
+        "H3"
+      ],
+      "series_count": 2,
+      "subject": "Interest Payment",
+      "symbol": "IDFC"
+    },
+    {
+      "event_sha256s": [
+        "54cfb30fa721d43510bde8445548bd60ac70d183380cdd98a50a558f76058478",
+        "60bc6f66d05a820a1d8561593a8096cb97577a9a15e092c2531af19186ff80e8"
+      ],
+      "ex_date": "27-Oct-2014",
+      "normalized_isin": "INE043D01016",
+      "series": [
+        "H1",
+        "H3"
+      ],
+      "series_count": 2,
+      "subject": "Interest Payment",
+      "symbol": "IDFC"
+    },
+    {
+      "event_sha256s": [
+        "15aeb18202e459d4d1cc03dff0a1b364b1ae8f0a15ea9fc1e66250a9ecbb1127",
+        "3a87fa025b6b982045afd8fe545a2d25c500735cf35d1d898ece99f63a5126d2",
+        "4653c25cee57eeeae6962b7491a74305260a931fa15ec69767f63cb5fc800d41",
+        "4d965294f2777dac359eddd191813498cfd96c60d1636d383741d9fe954f1d2b",
+        "5060914bdd609f57ba11c2833e102c210d17fe6980a35bb7e57943487ffaf924",
+        "6834ce732a9143f141d9b80fc1694ae3575da557722f54d2d7be185fb508100b",
+        "6b9c855db13d1824c2a3d00c30849c9842229dfb4944c721c10a2481ec866729",
+        "8a2cb4fc89b7a6982e4536257ccea1dae91ca10af5c1e450d9a220e4c7ec28cd",
+        "92b914045f2e31ff1fd3ecc583f7d4557f0074212871d05723057eb6e866e161",
+        "9d064086361541009f1846e0830f5ce92ccb98d777df94fdf2afd3065a58b330",
+        "a0be9a12a15865e2892cae71a8ba9d8db1b04cccadcd0fa242d2b9261c89c94a",
+        "a6c420fbfee8bf0cef1d491033bbe6a69a9f613486db3e90d249a1b5061a41f0",
+        "c617c626aaf4d9041abc0f7e6db3da456bc68213bcf72319aed936456dbc8b8a",
+        "deb737c36377adb5a175d08c18ba245342751f4c56571fd0edf00f5089fce771"
+      ],
+      "ex_date": "29-Sep-2015",
+      "normalized_isin": "INE043D01016",
+      "series": [
+        "H1",
+        "H2",
+        "H3",
+        "H4",
+        "H5",
+        "H6",
+        "H7",
+        "H8",
+        "H9",
+        "HA",
+        "HB",
+        "HC",
+        "HD",
+        "HE"
+      ],
+      "series_count": 14,
+      "subject": " Demerger",
+      "symbol": "IDFC"
+    },
+    {
+      "event_sha256s": [
+        "55d32903dc26412f87b4e748ceb7a586c4229392c14feffaf61a85af9b5c6a6a",
+        "c5463c90a929a94be857957d5bfe77f1f5995191fa505e87afd48293365c0d2f"
+      ],
+      "ex_date": "29-Oct-2015",
+      "normalized_isin": "INE092T01019",
+      "series": [
+        "H3",
+        "H4"
+      ],
+      "series_count": 2,
+      "subject": " Payment Of Amount Of Buyback To Bondholders",
+      "symbol": "IDFCFIRSTB"
+    },
+    {
+      "event_sha256s": [
+        "dc32731d189eb6a882112edc4946e060be63f92499e3d12283dbd1fe378dc4ac",
+        "f1070e792f64c3999a9157ad27aa38cec100b3e446e6e657ad427f0ab87df401"
+      ],
+      "ex_date": "16-Nov-2015",
+      "normalized_isin": "INE691I07126",
+      "series": [
+        "H1",
+        "H3"
+      ],
+      "series_count": 2,
+      "subject": " Interest Payment",
+      "symbol": "L&TINFRA"
+    }
+  ],
+  "pre2013_corporate_actions": {
+    "earliest_retained_ex_date": "2013-01-03",
+    "earliest_retained_year": 2013,
+    "note": "Pre-2013 annual NSE corporate-action snapshots are not retained; historical recovery is outside this evidence-only milestone.",
+    "observed_years": [
+      2013,
+      2014,
+      2015,
+      2016,
+      2017,
+      2018,
+      2019,
+      2020,
+      2021,
+      2022,
+      2023,
+      2024,
+      2025,
+      2026
+    ],
+    "pre2013_canonical_event_count": 0,
+    "pre2013_snapshot_count": 0,
+    "reason": "UNAVAILABLE_PRE_2013_CORPORATE_ACTIONS"
+  },
+  "publication_timestamps": {
+    "all_null": true,
+    "canonical_event_count": 30341,
+    "events_with_timestamp": 0,
+    "events_without_timestamp": 30341,
+    "gap_reason": "RETROSPECTIVE_ONLY_NO_PUBLICATION_TIMESTAMPS",
+    "note": "Retained annual snapshots are retrospective evidence; publication timestamps do not prove decision-time availability."
+  },
+  "same_date_unit_factor_conflict_event_count": 0,
+  "same_date_unit_factor_conflict_group_count": 0,
+  "same_date_unit_factor_conflict_groups": [],
+  "schema": "historical-corporate-action-gaps@v1",
+  "schema_version": 1,
+  "series_coverage": {
+    "in_scope_series": [
+      "BE",
+      "EQ"
+    ],
+    "note": "Only EQ and BE series are in equity scope; non-equity series remain evidence-only and out of scope.",
+    "observed_series": [
+      "DR",
+      "EQ",
+      "GS",
+      "H1",
+      "H2",
+      "H3",
+      "H4",
+      "H5",
+      "H6",
+      "H7",
+      "H8",
+      "H9",
+      "HA",
+      "HB",
+      "HC",
+      "HD",
+      "HE",
+      "IV",
+      "RR"
+    ],
+    "out_of_scope_canonical_event_count": 1430,
+    "out_of_scope_series": [
+      "DR",
+      "GS",
+      "H1",
+      "H2",
+      "H3",
+      "H4",
+      "H5",
+      "H6",
+      "H7",
+      "H8",
+      "H9",
+      "HA",
+      "HB",
+      "HC",
+      "HD",
+      "HE",
+      "IV",
+      "RR"
+    ],
+    "series_counts": {
+      "DR": 12,
+      "EQ": 28911,
+      "GS": 948,
+      "H1": 4,
+      "H2": 1,
+      "H3": 5,
+      "H4": 2,
+      "H5": 8,
+      "H6": 2,
+      "H7": 5,
+      "H8": 2,
+      "H9": 9,
+      "HA": 2,
+      "HB": 10,
+      "HC": 2,
+      "HD": 10,
+      "HE": 2,
+      "IV": 316,
+      "RR": 90
+    }
+  },
+  "terminal_event_count": 0,
+  "terminal_events": [],
+  "terminal_proceeds": {
+    "admitted_terminal_proceeds_count": 0,
+    "last_price_not_terminal_proceeds": true,
+    "observed_terminal_event_count": 0,
+    "terminal_proceeds_available": false
+  }
+}
