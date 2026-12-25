@@ -308,7 +308,7 @@
   "inputs": {
     "evidence_manifest_file_count": 377,
     "evidence_manifest_sha256": "0d9b2cb6f8dd159e4900d83ad9f2bba56020515ddd38b536e9c7a4771e8c8861",
-    "notice_ledger_sha256": "2ce41ea5760dbb50a82d46f8b0d31237a5f0469d13672a151e555a1890a6c370",
+    "notice_ledger_sha256": "2dfa09166943239e119222a7b8b0b2430994ffcc8108b05dc98060fe4476d157",
     "sessions_sha256": "4a599b7afc1b441fa86b60c896f787a9150e3f2bd23277d163a47ba7dd3549e3"
   },
   "missing_monthly_report_month_count": 80,
@@ -728,25 +728,25 @@
     "valid_reports_total": 106
   },
   "notice_ledger": {
-    "active_actions": 2077,
+    "active_actions": 2025,
     "active_by_index": {
-      "nifty200": 563,
-      "nifty500": 1514
+      "nifty200": 551,
+      "nifty500": 1474
     },
-    "cancelled_actions": 19,
+    "cancelled_actions": 73,
     "cancelled_by_index": {
-      "nifty200": 5,
-      "nifty500": 14
+      "nifty200": 18,
+      "nifty500": 55
     },
     "duplicate_rows_collapsed": 0,
     "nifty200_notices_admitted_as_proof": false,
     "raw_by_index": {
-      "nifty200": 573,
-      "nifty500": 1544
+      "nifty200": 587,
+      "nifty500": 1587
     },
-    "raw_rows": 2117,
-    "resolved_keys": 2096,
-    "source_documents": 120
+    "raw_rows": 2174,
+    "resolved_keys": 2098,
+    "source_documents": 122
   },
   "official_capture_counts": {
     "admissible_captures": 35,
@@ -819,11 +819,10 @@
         "empty_pairs": 7,
         "failed_pairs": 14,
         "pair_outcomes": {
-          "ADD_EXISTING_MEMBER": 1,
           "CHECKPOINT_SET_MISMATCH": 6,
           "EMPTY_CANDIDATE_INTERVAL": 7,
           "RECONCILED": 3,
-          "REMOVE_ABSENT_MEMBER": 7
+          "REMOVE_ABSENT_MEMBER": 8
         },
         "reconciled_pairs": 3
       }
@@ -834,11 +833,11 @@
     "empty_pairs": 7,
     "failed_pairs": 19,
     "pair_outcomes": {
-      "ADD_EXISTING_MEMBER": 2,
+      "ADD_EXISTING_MEMBER": 1,
       "CHECKPOINT_SET_MISMATCH": 7,
       "EMPTY_CANDIDATE_INTERVAL": 7,
       "RECONCILED": 7,
-      "REMOVE_ABSENT_MEMBER": 10
+      "REMOVE_ABSENT_MEMBER": 11
     },
     "reconciled_pairs": 7
   },
