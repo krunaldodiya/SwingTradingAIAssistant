@@ -161,8 +161,8 @@ OTHER_ACTION_RE: Final = re.compile(
     r"agm|egm|meeting|meeing|meeeting|meetig|meetin|meetng|meting|meteing|"
     r"general\s+meet\w*|e[-\s]?voting|postal\s+ballot|ballot|"
     r"scheme|sheme|arrangement|arangement|merger|demerger|de[-\s]?merger|"
-    r"amalgamat\w*|rights?|buy[-\s]?back|buyback|reconstruction|"
-    r"restructur\w*|capital\s+reduction|consolidat\w*"
+    r"amalgamat\w*|rights?|buy[-\s]?back|buyback|"
+    r"restructur\w*"
     r")\b",
     re.IGNORECASE | re.ASCII,
 )
@@ -824,6 +824,18 @@ def _terminal_markers(subject: str, company: str) -> tuple[str, ...]:
     return tuple(found)
 
 
+def _terminal_scan_records(
+    ordered_events: list[_CanonicalEvent],
+) -> list[tuple[_CanonicalEvent, tuple[str, ...]]]:
+    scanned: list[tuple[_CanonicalEvent, tuple[str, ...]]] = []
+    for record in ordered_events:
+        markers = _terminal_markers(record.identity["subject"], record.identity["comp"])
+        if markers:
+            scanned.append((record, markers))
+    scanned.sort(key=lambda item: item[0].event_sha256)
+    return scanned
+
+
 def _classify_event(record: _CanonicalEvent) -> None:  # noqa: C901
     identity = record.identity
     if identity["series"] not in EQUITY_SERIES:
@@ -1311,11 +1323,7 @@ def _build_payloads(  # noqa: C901
         "all_null": with_timestamp == 0,
     }
 
-    terminal_records = [
-        record
-        for record in ordered_events
-        if record.category == "TERMINAL_OR_SUSPENSION_EVENT"
-    ]
+    terminal_records = _terminal_scan_records(ordered_events)
     terminal_events = [
         {
             "event_sha256": record.event_sha256,
@@ -1328,9 +1336,10 @@ def _build_payloads(  # noqa: C901
             "subject": record.identity["subject"],
             "category": record.category,
             "status": record.status,
+            "markers": list(markers),
             "source_snapshot_indices": sorted(record.source_indices),
         }
-        for record in sorted(terminal_records, key=lambda item: item.event_sha256)
+        for record, markers in terminal_records
     ]
 
     gap_reasons = {
