@@ -111,11 +111,10 @@ def unfilled_reason(
         return "missing_open"
     if D(str(open_price)) > D(str(limit)):
         return "above_limit"
-    try:
-        reference = context.prior_reference(symbol, entry_day)
-    except Exception:
-        reference = None
-    if reference is None or not isfinite(float(reference)) or float(reference) <= 0:
+    reference = context.prior_reference(symbol, entry_day)
+    if reference is None or not isfinite(float(reference)):
+        return "other_unfilled"
+    if float(reference) <= 0:
         return "liquidity_capacity"
     capacity = int(0.005 * float(reference) / open_price)
     if capacity <= 0:
@@ -272,14 +271,23 @@ def _summarize_census_rows(
         if row["fill_state"] == "reserved_unfilled":
             reasons[str(row["reason"])] += 1
     active_rows = [row for row in rows if row["active"]]
+    active_shortfall = Counter(row["shortfall_state"] for row in active_rows)
     return {
         "requested_orders": len(rows),
         "active_requested_orders": len(active_rows),
         "censored_end_of_sample_orders": len(rows) - len(active_rows),
         "fill_states": fill_states,
         "shortfall_states": shortfall_states,
+        "active_shortfall_states": {
+            "fully_reserved": active_shortfall.get("fully_reserved", 0),
+            "partially_reserved": active_shortfall.get("partially_reserved", 0),
+            "unfunded": active_shortfall.get("unfunded", 0),
+        },
         "requested_gt_reserved_orders": sum(
             int(row["requested_qty"]) > int(row["reserved_qty"]) for row in rows
+        ),
+        "active_requested_gt_reserved_orders": sum(
+            int(row["requested_qty"]) > int(row["reserved_qty"]) for row in active_rows
         ),
         "reserved_unfilled_reasons": dict(sorted(reasons.items())),
         "shares": {
@@ -302,14 +310,7 @@ def _census_group_rows(rows: Sequence[Mapping[str, Any]], key: str) -> dict[str,
         groups[str(row[key])].append(row)
     result: dict[str, Any] = {}
     for value in sorted(groups):
-        rows_subset = groups[value]
-        summary = _summarize_census_rows(rows_subset)
-        result[value] = {
-            "requested_orders": summary["requested_orders"],
-            "active_requested_orders": summary["active_requested_orders"],
-            "fill_states": summary["fill_states"],
-            "shares": summary["shares"],
-        }
+        result[value] = _summarize_census_rows(groups[value])
     return result
 
 
@@ -575,7 +576,7 @@ def summarize_outcome_rows(
     }
 
 
-def build_missed_winners(
+def build_missed_winners(  # noqa: C901 - explicit detail/summary reconciliation
     context: Any,
     index: Mapping[date, int],
     census: Mapping[str, Any],
@@ -691,6 +692,16 @@ def build_missed_winners(
         ),
         "no_order_new_candidates": len(by_category["no_order"]),
     }
+    active_new_requested = denominators["active_requested_new_entry_orders"]
+    for horizon in HORIZONS:
+        key = str(horizon)
+        for kind in ("new_entry", "addition"):
+            stats = summary["missed_order_by_kind"][kind][key]
+            stats["share_of_active_requested_new_entry_orders_pct"] = (
+                100.0 * stats["winners"] / active_new_requested
+                if kind == "new_entry" and active_new_requested > 0
+                else None
+            )
     bootstrap = None
     observed_20 = [
         row
@@ -1233,6 +1244,106 @@ def entry_timing(  # noqa: C901 - explicit paired timing and confirmation audit
     }
 
 
+def reconcile_monthly_counters(
+    monthly_months: Sequence[Mapping[str, Any]], census_summary: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Reconcile census counters with retained #568 monthly attribution counters."""
+    monthly: Counter[str] = Counter()
+    for row in monthly_months:
+        for key, value in (row.get("missed_order_counts") or {}).items():
+            monthly[str(key)] += int(value)
+    checks = {
+        "unfunded_requested_orders": int(monthly["unfunded_requested_orders"])
+        == int(census_summary["fill_states"]["unfunded"]),
+        "unfilled_reserved_orders": int(monthly["unfilled_reserved_orders"])
+        == int(census_summary["fill_states"]["reserved_unfilled"]),
+        "end_of_sample_censored_orders": int(monthly["end_of_sample_censored_orders"])
+        == int(census_summary["censored_end_of_sample_orders"]),
+        "reservation_clipped_orders": int(monthly["reservation_clipped_orders"])
+        == int(census_summary["active_requested_gt_reserved_orders"]),
+    }
+    return {
+        "monthly_attribution_totals": dict(sorted(monthly.items())),
+        "census": {
+            "unfunded_requested_orders": int(census_summary["fill_states"]["unfunded"]),
+            "unfilled_reserved_orders": int(
+                census_summary["fill_states"]["reserved_unfilled"]
+            ),
+            "end_of_sample_censored_orders": int(
+                census_summary["censored_end_of_sample_orders"]
+            ),
+            "active_reservation_clipped_orders": int(
+                census_summary["active_requested_gt_reserved_orders"]
+            ),
+            "all_row_requested_gt_reserved_orders": int(
+                census_summary["requested_gt_reserved_orders"]
+            ),
+        },
+        "checks": checks,
+        "passed": all(checks.values()),
+    }
+
+
+def timing_screen(entry_timing_by_cost: Mapping[str, Any]) -> dict[str, Any]:
+    """Apply the predeclared matched-order T1/C1 promising screen."""
+    results: dict[str, Any] = {}
+    for arm in ("T1", "C1"):
+        metrics: dict[str, Any] = {}
+        for cost in ("25", "50"):
+            arm_block = entry_timing_by_cost[cost]["summary"]["20"][arm]["equal"]["arm"]
+            all_opp = arm_block["all_opportunity"]
+            filled = arm_block["filled"]
+            metrics[cost] = {
+                "rows": int(all_opp.get("rows") or 0),
+                "mean_delta_pp": all_opp.get("mean_delta_pp"),
+                "win_delta_pp": all_opp.get("win_delta_pp"),
+                "filled_rows": int(filled.get("rows") or 0),
+                "filled_mean_delta_pp": filled.get("mean_delta_pp"),
+                "filled_win_delta_pp": filled.get("win_delta_pp"),
+            }
+        a25 = metrics["25"]
+        a50 = metrics["50"]
+        count_ok = a25["rows"] >= 100 and a50["rows"] >= 100
+        mean25 = a25["mean_delta_pp"]
+        win25 = a25["win_delta_pp"]
+        screen25 = bool(
+            mean25 is not None
+            and win25 is not None
+            and (
+                (mean25 >= 0.25 and win25 >= -0.5) or (win25 >= 1.0 and mean25 >= -0.25)
+            )
+        )
+        mean50 = a50["mean_delta_pp"]
+        win50 = a50["win_delta_pp"]
+        directional50 = bool(
+            mean50 is not None
+            and win50 is not None
+            and mean50 >= -1.0
+            and win50 >= -1.0
+            and (mean50 > 0 or win50 > 0)
+        )
+        paired_ok = True
+        for cost in ("25", "50"):
+            fm = metrics[cost]["filled_mean_delta_pp"]
+            fw = metrics[cost]["filled_win_delta_pp"]
+            if (fm is not None and fm <= -1.0) or (fw is not None and fw <= -1.0):
+                paired_ok = False
+        passed = bool(count_ok and screen25 and directional50 and paired_ok)
+        results[arm] = {
+            "metrics": metrics,
+            "count_ok": count_ok,
+            "screen_25bps": screen25,
+            "directional_50bps": directional50,
+            "paired_fill_no_material_regression": paired_ok,
+            "passed": passed,
+            "disposition": "eligible_for_separate_validation"
+            if passed
+            else "rejected_for_this_milestone",
+            "promotion": "none; diagnostic screen only",
+        }
+    return results
+
+
 def summary_rows(rows: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
     """Return rows that resolved for the arm comparison (test/diagnostic helper)."""
     return [
@@ -1267,7 +1378,14 @@ def selection_evidence(artifact: Any) -> dict[str, Any]:  # noqa: C901 - explici
     phase1 = result.get("phase1") or {}
     groups = phase1.get("groups") or {}
     cohort_summary: dict[str, Any] = {}
-    for group_name in ("final_shortlist", "next_10_eligible_alternatives"):
+    for group_name in (
+        "final_shortlist",
+        "next_10_eligible_alternatives",
+        "raw_rank_1_10",
+        "raw_rank_11_20",
+        "raw_rank_21_50",
+        "raw_industry_displaced_top50",
+    ):
         group = groups.get(group_name) or {}
         cohort_summary[group_name] = {}
         for cost_key in ("25", "50"):
@@ -1357,6 +1475,7 @@ def selection_missed_winners(
     stress = cost_stress(cost)
     cache: dict[tuple[str, date, int, str], dict[str, Any]] = {}
     rows: list[dict[str, Any]] = []
+    overlap_with_final10 = 0
     for record in evening_records:
         if not record.get("valid", True):
             continue
@@ -1366,7 +1485,10 @@ def selection_missed_winners(
         decision_day = date.fromisoformat(day_string)
         if decision_day not in index:
             raise ValueError("evening record day outside context grid")
+        final10 = set(record.get("shortlist") or ())
         for symbol in record.get("next_10_eligible_alternatives") or []:
+            if str(symbol) in final10:
+                overlap_with_final10 += 1
             outcomes = {
                 str(horizon): normalized_forward_outcome(
                     context,
@@ -1400,4 +1522,8 @@ def selection_missed_winners(
         "summary": summary,
         "by_year": by_year,
         "evenings": len(evening_records),
+        "overlap_with_final10_rows": overlap_with_final10,
+        "overlap_with_final10_pct": (
+            100.0 * overlap_with_final10 / len(rows) if rows else None
+        ),
     }

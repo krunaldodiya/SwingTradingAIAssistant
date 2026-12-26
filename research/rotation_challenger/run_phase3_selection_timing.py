@@ -23,6 +23,14 @@ HERE = Path(__file__).resolve().parent
 PARTIAL_SCHEMA = report.PARTIAL_SCHEMA
 
 
+def _reject_constant(token: str) -> None:
+    raise ValueError(f"non-finite JSON constant rejected: {token}")
+
+
+def load_json_strict(path: Path) -> Any:
+    return json.loads(path.read_text(), parse_constant=_reject_constant)
+
+
 def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -75,9 +83,20 @@ def validate_recorded_fingerprints(
 
 
 def validate_retained_source_subset(recorded: Any, current: dict[str, str]) -> None:
+    expected = set(selection_cli.expected_source_files())
     if not isinstance(recorded, dict) or not recorded:
         raise ValueError("missing retained stock selection source fingerprints")
-    for name, digest in recorded.items():
+    if set(recorded) != expected:
+        missing = sorted(expected - set(recorded))
+        extra = sorted(set(recorded) - expected)
+        raise ValueError(
+            "retained stock selection source fingerprint set differs; "
+            f"missing={missing[:5]} extra={extra[:5]}"
+        )
+    for name in sorted(expected):
+        digest = recorded[name]
+        if not is_sha256(digest):
+            raise ValueError(f"invalid retained source fingerprint for {name}")
         if name not in current:
             raise ValueError(
                 f"retained source fingerprint absent from current set: {name}"
@@ -117,7 +136,10 @@ def _block_stats(blocks: dict[Any, frozenset[str]]) -> dict[str, int]:
 
 
 def _validate_baseline(
-    cost: int, replay: Any, retained: dict[str, Any]
+    cost: int,
+    replay: Any,
+    retained: dict[str, Any],
+    recomputed: dict[str, Any],
 ) -> dict[str, Any]:
     digests = replay_digests(replay)
     expected_nav = retained.get("nav_sha256")
@@ -130,6 +152,14 @@ def _validate_baseline(
     expected_equity = float(retained["ending_equity_inr"])
     if abs(ending_equity - expected_equity) > 0.01:
         raise ValueError(f"baseline ending equity mismatch at cost {cost}")
+    if recomputed.get("nav_sha256") != expected_nav:
+        raise ValueError(f"recomputed baseline nav digest mismatch at cost {cost}")
+    if recomputed.get("fills_sha256") != expected_fills:
+        raise ValueError(f"recomputed baseline fills digest mismatch at cost {cost}")
+    if backtest.compact_account_metrics(recomputed) != backtest.compact_account_metrics(
+        retained
+    ):
+        raise ValueError(f"recomputed baseline metrics differ at cost {cost}")
     return {
         "cost_bps": cost,
         "nav_sha256": digests["nav_sha256"],
@@ -143,10 +173,23 @@ def _validate_baseline(
     }
 
 
+def _validate_monthly_reconciliation(
+    cost_key: str, artifact: dict[str, Any], summary: dict[str, Any]
+) -> dict[str, Any]:
+    months = artifact["result"]["monthly_attribution"][cost_key]["months"]
+    reconciliation = phase3.reconcile_monthly_counters(months, summary)
+    if reconciliation["passed"] is not True:
+        raise ValueError(
+            f"monthly attribution reconciliation failed at cost {cost_key}: "
+            f"{reconciliation['checks']}"
+        )
+    return reconciliation
+
+
 def run(args: argparse.Namespace) -> int:
     started = time.perf_counter()
     evidence_path = args.stock_selection_evidence
-    artifact = json.loads(evidence_path.read_text())
+    artifact = load_json_strict(evidence_path)
     evidence_sha = sha256_file(evidence_path)
     selection = phase3.selection_evidence(artifact)
     current_fingerprints = source_fingerprints()
@@ -179,9 +222,11 @@ def run(args: argparse.Namespace) -> int:
         "selection_evidence": selection,
         "baseline_checks": {},
         "unfilled_orders": {},
+        "unfilled_order_reconciliation": {},
         "missed_winners": {},
         "selection_missed_winners": {},
         "entry_timing": {},
+        "timing_screen": {},
         "backtest_arms": {"baseline": {}, "arms": {}},
     }
     detail_rows: dict[str, list[dict[str, Any]]] = {"missed_winners": []}
@@ -200,14 +245,20 @@ def run(args: argparse.Namespace) -> int:
         print(f"baseline replay cost {cost} bps", file=sys.stderr, flush=True)
         baseline_state = selection_research.baseline_state(context, cost)
         baseline_replay = baseline_state["replay"]
-        result["baseline_checks"][cost_key] = _validate_baseline(
-            cost, baseline_replay, baseline_retained_by_cost[cost_key]
+        recomputed_baseline = selection_research.portfolio_metrics(
+            context, baseline_replay, cost
         )
-        retained_baseline = baseline_retained_by_cost[cost_key]
+        result["baseline_checks"][cost_key] = _validate_baseline(
+            cost,
+            baseline_replay,
+            baseline_retained_by_cost[cost_key],
+            recomputed_baseline,
+        )
+        retained_baseline = recomputed_baseline
         result["backtest_arms"]["baseline"][cost_key] = {
-            "metrics": backtest.compact_account_metrics(retained_baseline),
+            "metrics": backtest.compact_account_metrics(recomputed_baseline),
             "annual_thresholds": backtest.annual_thresholds(
-                retained_baseline.get("annual_return_pct", {})
+                recomputed_baseline.get("annual_return_pct", {})
             ),
             "bootstrap": backtest.bootstrap_curve_metrics(
                 baseline_replay.curve, baseline_replay.days
@@ -216,6 +267,9 @@ def run(args: argparse.Namespace) -> int:
         print(f"diagnostics cost {cost} bps", file=sys.stderr, flush=True)
         census = phase3.order_census(context, baseline_replay, cost)
         result["unfilled_orders"][cost_key] = census["summary"]
+        result["unfilled_order_reconciliation"][cost_key] = (
+            _validate_monthly_reconciliation(cost_key, artifact, census["summary"])
+        )
         missed = phase3.build_missed_winners(
             context,
             index,
@@ -274,6 +328,7 @@ def run(args: argparse.Namespace) -> int:
                 "status": "COMPLETE",
                 **evaluated,
             }
+    result["timing_screen"] = phase3.timing_screen(result["entry_timing"])
     for arm in backtest.ARM_NAMES:
         result["backtest_arms"]["arms"][arm]["summary"] = backtest.gate_summary(
             {
@@ -310,32 +365,20 @@ def run(args: argparse.Namespace) -> int:
 
 
 def render(args: argparse.Namespace) -> int:
-    partial = json.loads(args.input.read_text())
-    if partial.get("schema") != PARTIAL_SCHEMA:
-        raise ValueError("invalid Phase 3 partial schema")
+    partial = load_json_strict(args.input)
+    stock_selection_artifact = load_json_strict(args.stock_selection_evidence)
+    stock_selection_sha256 = sha256_file(args.stock_selection_evidence)
+    rotation_evidence = load_json_strict(args.rotation_evidence)
     current = source_fingerprints()
-    validate_recorded_fingerprints(
-        partial.get("source_fingerprints"), current, label="phase3 partial"
+    paths = report.write_artifacts(
+        partial,
+        args.output,
+        stock_selection_artifact=stock_selection_artifact,
+        rotation_evidence=rotation_evidence,
+        expected_source_fingerprints=current,
+        stock_selection_evidence_file=args.stock_selection_evidence.name,
+        stock_selection_evidence_sha256=stock_selection_sha256,
     )
-    evidence_meta = partial.get("stock_selection_evidence")
-    if not isinstance(evidence_meta, dict) or not is_sha256(
-        evidence_meta.get("sha256")
-    ):
-        raise ValueError("invalid stock selection evidence metadata")
-    result = partial.get("result")
-    if not isinstance(result, dict):
-        raise ValueError("missing Phase 3 partial result")
-    if (
-        result.get("panel_kind") != "corrected"
-        or result.get("universe") != "NIFTY_500"
-        or result.get("sessions") != 2961
-        or not is_sha256(result.get("context_sha256"))
-        or not is_sha256(result.get("data_content_sha256"))
-    ):
-        raise ValueError("invalid Phase 3 partial panel identity")
-    if set(result.get("backtest_arms", {}).get("arms", {})) != set(backtest.ARM_NAMES):
-        raise ValueError("missing Phase 3 full-account arms")
-    paths = report.write_artifacts(partial, args.output)
     print(json.dumps({key: str(value) for key, value in paths.items()}, indent=2))
     return 0
 
@@ -358,6 +401,16 @@ def main(argv: list[str] | None = None) -> int:
     run_p.set_defaults(func=run)
     render_p = sub.add_parser("render")
     render_p.add_argument("--input", type=Path, required=True)
+    render_p.add_argument(
+        "--stock-selection-evidence",
+        type=Path,
+        default=HERE / "stock_selection_research_v1.json",
+    )
+    render_p.add_argument(
+        "--rotation-evidence",
+        type=Path,
+        default=HERE / "selective_rotation_allocations_v1.json",
+    )
     render_p.add_argument(
         "--output",
         type=Path,

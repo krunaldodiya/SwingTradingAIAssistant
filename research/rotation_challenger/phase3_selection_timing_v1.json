@@ -5,16 +5,20 @@
     50
   ],
   "definitions": {
-    "entry_timing": "identical baseline R4 new-entry fills; T1 delays one session with refreshed 3% limit; C1 also requires T+1 close > decision close; resolved rule non-fills=0 in all-opportunity means; unknown/censored excluded; equal and common-calendar exits; row-weighted and non-overlapping date views",
-    "full_account_arms": "frozen R4 engine replayed with only next-open purchase pauses merged into existing entry_blocked dates; T_EXTENSION_PAUSE blocks close above trailing 20-session mean+2 population std; C_SMA20_CONFIRMATION blocks close <= 20-session SMA or unavailable history; sells/exits/rankings/sizing/cash unchanged; full portfolio_metrics and deterministic curve bootstrap reported with predeclared disposition and no promotion",
+    "entry_timing": "identical baseline R4 new-entry fills; T1 delays one session with refreshed 3% limit; C1 also requires T+1 close > decision close; resolved rule non-fills=0 in all-opportunity means; unknown/censored excluded; equal and common-calendar exits; row-weighted and non-overlapping date views; structured predeclared screen",
+    "full_account_arms": "frozen R4 engine replayed with only next-open purchase pauses merged into existing entry_blocked dates; T_EXTENSION_PAUSE blocks close above trailing 20-session mean+2 population std; C_SMA20_CONFIRMATION blocks close <= 20-session SMA or unavailable history; sells/exits/rankings/sizing/cash unchanged; full portfolio_metrics, deterministic curve bootstrap and recomputed predeclared gates with no promotion",
+    "methodology_deviation": "initial pre-registration b0885f14 described a one-share normalized outcome; independent review found fixed demat/brokerage charges distort a single share, so this regenerated artifact and corrected PRD use the phase-1-consistent 2.5%-equity sleeve slot budget with explicit deviation disclosure; counts/means remain the slot-budget results",
     "missed_winners": "active requested execution-missed order filled=0 with observed positive 20-session normalized next-open-to-open after-cost return; partial and no-order candidates separate; no rupee portfolio impact",
-    "normalized_outcome": "hypothetical T+1 open to T+1+H open one-share net return after modeled delivery costs; action/lock/missing/censored marked unknown/censored never zero; above-limit flagged separately",
-    "selection": "retained #568 E1-E4/matched controls carried and re-validated; no new selection arm",
-    "uncertainty": "deterministic circular block bootstrap, 20-session blocks, 1000 resamples, seed 20261226 over decision-day order",
-    "unfilled_orders": "disjoint fill states (filled_full/partial_filled/reserved_unfilled/unfunded) among active requested purchase orders; shortfall states reported separately; end-of-sample censored excluded from active fill states"
+    "normalized_outcome": "hypothetical T+1 open to T+1+H open return after modeled delivery costs on a 2.5%-of-baseline-equity sleeve slot budget (\u20b91,00,000 fallback without a curve); action/lock/missing/censored marked unknown/censored never zero; above-limit flagged separately",
+    "provenance_validation": "renderer anchors partial to retained stock-selection file SHA-256, context/data hashes, retained and rotation evidence, exact source fingerprints, baseline hashes/metrics, recomputed arm gates, detail/summary aggregates and CSV output hashes before atomic publication",
+    "selection": "retained #568 E1-E4/matched controls and raw-rank cohorts carried and re-validated; no new selection arm",
+    "selection_missed_overlap": "next-10 eligible alternatives overlap with the same-evening final-10 shortlist by construction; overlap rows/pct recorded explicitly",
+    "uncertainty": "deterministic circular block bootstrap, 20 observed decision days per block, 1000 resamples, seed 20261226 over decision-day order; point means are decision-day (evening-weighted) averages",
+    "unfilled_orders": "disjoint fill states (filled_full/partial_filled/reserved_unfilled/unfunded) among active requested purchase orders; all-row and active shortfall states and end-of-sample censoring reported and reconciled with retained #568 monthly counters; grouped rows carry group-specific totals"
   },
   "disclosures": {
     "corporate_actions": "partial retained action/lock evidence; in-window events censor normalized outcomes",
+    "deviation": "normalized outcome slot-budget definition corrected after independent review before final regeneration; pre-registration deviation explicitly disclosed",
     "membership": "reconstructed, incomplete dated membership; static October 2026 Industry proxy; not point-in-time or walk-forward",
     "no_portfolio_claim": "normalized opportunity diagnostics do not model cash, replacement, compounding or taxes",
     "partial_2026": "December 2026 through 14 December is partial and isolated",
@@ -24,7 +28,7 @@
   "evidence_files": [
     {
       "path": "phase3_unfilled_orders.csv",
-      "sha256": "2cadbc633f85a5680d63c7c1e8fc4e47b47f4f76d3a7ae7fb29f77a36a67e914"
+      "sha256": "06b41a37dec2b37ac47da26190fc65ee6be4af345977712bcb122c8dec056611"
     },
     {
       "path": "phase3_missed_winners.csv",
@@ -36,7 +40,7 @@
     },
     {
       "path": "phase3_selection_evidence.csv",
-      "sha256": "f4fd5c120abfa217eb43fa612495fc1acb44a48a132405e60193b4f4bd59039a"
+      "sha256": "a978c1db3f0414136100984157b2a14f24ca095dfdddc1e1bbe54fe5169b87b2"
     },
     {
       "path": "phase3_backtest_arms.csv",
@@ -102,9 +106,9 @@
       "industry_archive_audit.py": "a2f117eddc49c4d856f2e224bc8cde98566c0d6e88ab8cb043deaba29d48f042",
       "industry_month_end.py": "caddbdb962097e5f71a46e69497a52fcf2c604a8af4bf516ca311d0cd6385246",
       "legacy_asof_provider.py": "0b5bd7416b8dd873add66e6ae699bc6fd0540f7ed103eda5670c187b68689996",
-      "phase3_backtest.py": "cfe69ea09e28690c6eaa6fe24e1b97a32292610d94e862e81c4732f915b32402",
-      "phase3_selection_report.py": "71774b0b880a856b97ac8624e21953db8611f3d1355134c080ed87344cb300c4",
-      "phase3_selection_timing.py": "0599ecde2672fbe3898db85967d6eb67fe19d96085c340a689cab3b882fe2f2b",
+      "phase3_backtest.py": "ca6cb9a446513f14676d9f4f7b232f14c2917fb9a3c1250a1edaaeb7f0847384",
+      "phase3_selection_report.py": "8846b6ac02eedc4e440ab77c7f907b044f9920f07be424ccebaaf57f2122f4d5",
+      "phase3_selection_timing.py": "14d330ff5e52a4b2178b61d9ccd20bc2333a5d13af3ca163f82c78c5df287090",
       "portfolio_research.py": "c89dd2c8b904e070d9a76d09b694e7b7784cec39765beb73bfa60f36cd7dbb44",
       "portfolio_utilization.py": "bab3ccf53729773a39593c74d8bb23541eb1ac536b3e4f7baf83aaa61adb4a94",
       "practical_gates.py": "0afb8b08c2a72dad01c518f1c32c8385b58e448ee9d5059327a4670358a82622",
@@ -116,7 +120,7 @@
       "rotation_allocations.py": "0a7fda4b798d2cf3b022ff1a742ba3a0bf311f1edeed515fef3bf2178e12af69",
       "rotation_allocations_report.py": "4601afa5250ba6f818564915618b15eb1e39e52d14720a2a9074db23a0576da7",
       "round_trips.py": "d1935ed603345949951f163b5522414a3c630d4b3514c119fc4a541a7c2d5e7a",
-      "run_phase3_selection_timing.py": "1dfd5f52cce0be40b7ef83bf647e2e33de2bc2b969bb5759e9666e64219a1d08",
+      "run_phase3_selection_timing.py": "87c61a210484a38803fa7449cd5e84c62dbdb10909abf4dfd7c6de6ef9e585ca",
       "run_rotation_allocation_experiment.py": "2cbf7bb0007eebf75bf5c5f30940aa783d71cffa9d5b1ba0212b70dd8e8df3a7",
       "run_stock_selection_research.py": "2eb69c879053ae5c155655a766a654066f80689515da9eaa67eb9bc57b312a0c",
       "selective_corrected_comparison.py": "4b916a8e422881a33e992f19f8bdd5e4fc6458fdabbaaa6ae25df647b62bc751",
@@ -3786,6 +3790,7 @@
                 "median_return_pct": 1.068891332256813,
                 "observed": 404,
                 "rows": 416,
+                "share_of_active_requested_new_entry_orders_pct": null,
                 "statuses": {
                   "censored": 11,
                   "observed": 404,
@@ -3807,6 +3812,7 @@
                 "median_return_pct": 1.084895968061491,
                 "observed": 395,
                 "rows": 416,
+                "share_of_active_requested_new_entry_orders_pct": null,
                 "statuses": {
                   "censored": 20,
                   "observed": 395,
@@ -3828,6 +3834,7 @@
                 "median_return_pct": 0.6552139329204831,
                 "observed": 408,
                 "rows": 416,
+                "share_of_active_requested_new_entry_orders_pct": null,
                 "statuses": {
                   "censored": 7,
                   "observed": 408,
@@ -3851,6 +3858,7 @@
                 "median_return_pct": -0.11502171772638045,
                 "observed": 1624,
                 "rows": 1634,
+                "share_of_active_requested_new_entry_orders_pct": 13.501683501683502,
                 "statuses": {
                   "censored": 8,
                   "observed": 1624,
@@ -3872,6 +3880,7 @@
                 "median_return_pct": -0.4584480926160337,
                 "observed": 1600,
                 "rows": 1634,
+                "share_of_active_requested_new_entry_orders_pct": 12.912457912457912,
                 "statuses": {
                   "censored": 32,
                   "observed": 1600,
@@ -3893,6 +3902,7 @@
                 "median_return_pct": -0.3297171676449916,
                 "observed": 1628,
                 "rows": 1634,
+                "share_of_active_requested_new_entry_orders_pct": 12.946127946127946,
                 "statuses": {
                   "censored": 4,
                   "observed": 1628,
@@ -4840,6 +4850,7 @@
                 "median_return_pct": 0.4802784100055829,
                 "observed": 413,
                 "rows": 425,
+                "share_of_active_requested_new_entry_orders_pct": null,
                 "statuses": {
                   "censored": 11,
                   "observed": 413,
@@ -4861,6 +4872,7 @@
                 "median_return_pct": 0.21764090141472048,
                 "observed": 404,
                 "rows": 425,
+                "share_of_active_requested_new_entry_orders_pct": null,
                 "statuses": {
                   "censored": 20,
                   "observed": 404,
@@ -4882,6 +4894,7 @@
                 "median_return_pct": 0.20860295416547653,
                 "observed": 418,
                 "rows": 425,
+                "share_of_active_requested_new_entry_orders_pct": null,
                 "statuses": {
                   "censored": 6,
                   "observed": 418,
@@ -4905,6 +4918,7 @@
                 "median_return_pct": -0.3711323156406523,
                 "observed": 1604,
                 "rows": 1614,
+                "share_of_active_requested_new_entry_orders_pct": 13.014046369944152,
                 "statuses": {
                   "censored": 8,
                   "observed": 1604,
@@ -4926,6 +4940,7 @@
                 "median_return_pct": -0.5828231978802325,
                 "observed": 1581,
                 "rows": 1614,
+                "share_of_active_requested_new_entry_orders_pct": 12.6586562870198,
                 "statuses": {
                   "censored": 31,
                   "observed": 1581,
@@ -4947,6 +4962,7 @@
                 "median_return_pct": -0.6024388131894325,
                 "observed": 1608,
                 "rows": 1614,
+                "share_of_active_requested_new_entry_orders_pct": 12.40480622778812,
                 "statuses": {
                   "censored": 4,
                   "observed": 1608,
@@ -10728,6 +10744,366 @@
               "win_rate_pct": 46.12490197669073
             }
           }
+        },
+        "raw_industry_displaced_top50": {
+          "25": {
+            "10": {
+              "evenings": 2949,
+              "mean_return_pct": 0.3371665610434089,
+              "median_return_pct": 0.6595373645274567,
+              "observations": 67303,
+              "partial_fill_pct": 0.0,
+              "reservation_below_close_target_pct": 84.60914454277287,
+              "status_counts": {
+                "censored": 522,
+                "missed": 997,
+                "observed": 67303
+              },
+              "win_rate_pct": 51.043154091136834
+            },
+            "20": {
+              "evenings": 2939,
+              "mean_return_pct": 0.9948907679981327,
+              "median_return_pct": 1.5895329272432859,
+              "observations": 66832,
+              "partial_fill_pct": 0.0,
+              "reservation_below_close_target_pct": 84.60914454277287,
+              "status_counts": {
+                "censored": 993,
+                "missed": 997,
+                "observed": 66832
+              },
+              "win_rate_pct": 52.98866096414024
+            },
+            "5": {
+              "evenings": 2954,
+              "mean_return_pct": -0.018925205643095827,
+              "median_return_pct": 0.19648731897941496,
+              "observations": 67537,
+              "partial_fill_pct": 0.0,
+              "reservation_below_close_target_pct": 84.60914454277287,
+              "status_counts": {
+                "censored": 288,
+                "missed": 997,
+                "observed": 67537
+              },
+              "win_rate_pct": 48.638814127427175
+            }
+          },
+          "50": {
+            "10": {
+              "evenings": 2949,
+              "mean_return_pct": 0.0692622851870028,
+              "median_return_pct": 0.39065781132553323,
+              "observations": 67293,
+              "partial_fill_pct": 0.0,
+              "reservation_below_close_target_pct": 83.55214633426759,
+              "status_counts": {
+                "censored": 522,
+                "missed": 1007,
+                "observed": 67293
+              },
+              "win_rate_pct": 49.23243015265705
+            },
+            "20": {
+              "evenings": 2939,
+              "mean_return_pct": 0.7253895757915428,
+              "median_return_pct": 1.3239582860667827,
+              "observations": 66822,
+              "partial_fill_pct": 0.0,
+              "reservation_below_close_target_pct": 83.55214633426759,
+              "status_counts": {
+                "censored": 993,
+                "missed": 1007,
+                "observed": 66822
+              },
+              "win_rate_pct": 51.840825831997975
+            },
+            "5": {
+              "evenings": 2954,
+              "mean_return_pct": -0.285902796315522,
+              "median_return_pct": -0.07522666086350477,
+              "observations": 67527,
+              "partial_fill_pct": 0.0,
+              "reservation_below_close_target_pct": 83.55214633426759,
+              "status_counts": {
+                "censored": 288,
+                "missed": 1007,
+                "observed": 67527
+              },
+              "win_rate_pct": 46.07500992520511
+            }
+          }
+        },
+        "raw_rank_11_20": {
+          "25": {
+            "10": {
+              "evenings": 2948,
+              "mean_return_pct": 0.45548197747331265,
+              "median_return_pct": 0.7434200129757713,
+              "observations": 28826,
+              "partial_fill_pct": 0.0,
+              "reservation_below_close_target_pct": 85.40948573004275,
+              "status_counts": {
+                "censored": 196,
+                "missed": 443,
+                "observed": 28826
+              },
+              "win_rate_pct": 51.26035138162004
+            },
+            "20": {
+              "evenings": 2938,
+              "mean_return_pct": 1.2129185612214095,
+              "median_return_pct": 1.6566790359874617,
+              "observations": 28654,
+              "partial_fill_pct": 0.0,
+              "reservation_below_close_target_pct": 85.40948573004275,
+              "status_counts": {
+                "censored": 368,
+                "missed": 443,
+                "observed": 28654
+              },
+              "win_rate_pct": 53.35884739645802
+            },
+            "5": {
+              "evenings": 2953,
+              "mean_return_pct": 0.02441929586019157,
+              "median_return_pct": 0.2668233023327793,
+              "observations": 28914,
+              "partial_fill_pct": 0.0,
+              "reservation_below_close_target_pct": 85.40948573004275,
+              "status_counts": {
+                "censored": 108,
+                "missed": 443,
+                "observed": 28914
+              },
+              "win_rate_pct": 48.8846155913545
+            }
+          },
+          "50": {
+            "10": {
+              "evenings": 2948,
+              "mean_return_pct": 0.18641649306922828,
+              "median_return_pct": 0.47408166735804813,
+              "observations": 28819,
+              "partial_fill_pct": 0.0,
+              "reservation_below_close_target_pct": 84.26478193414928,
+              "status_counts": {
+                "censored": 196,
+                "missed": 450,
+                "observed": 28819
+              },
+              "win_rate_pct": 49.5455622321294
+            },
+            "20": {
+              "evenings": 2938,
+              "mean_return_pct": 0.9410459703691205,
+              "median_return_pct": 1.384487183168974,
+              "observations": 28647,
+              "partial_fill_pct": 0.0,
+              "reservation_below_close_target_pct": 84.26478193414928,
+              "status_counts": {
+                "censored": 368,
+                "missed": 450,
+                "observed": 28647
+              },
+              "win_rate_pct": 52.26391725285531
+            },
+            "5": {
+              "evenings": 2953,
+              "mean_return_pct": -0.24327959454952994,
+              "median_return_pct": -0.00293097036892509,
+              "observations": 28907,
+              "partial_fill_pct": 0.0,
+              "reservation_below_close_target_pct": 84.26478193414928,
+              "status_counts": {
+                "censored": 108,
+                "missed": 450,
+                "observed": 28907
+              },
+              "win_rate_pct": 46.53306564752552
+            }
+          }
+        },
+        "raw_rank_1_10": {
+          "25": {
+            "10": {
+              "evenings": 2949,
+              "mean_return_pct": 0.5340207100842805,
+              "median_return_pct": 0.7420896649883194,
+              "observations": 28726,
+              "partial_fill_pct": 0.0,
+              "reservation_below_close_target_pct": 85.4370936113118,
+              "status_counts": {
+                "censored": 351,
+                "missed": 529,
+                "observed": 28726
+              },
+              "win_rate_pct": 50.04530726046494
+            },
+            "20": {
+              "evenings": 2939,
+              "mean_return_pct": 1.4549489407820886,
+              "median_return_pct": 1.6329752025225894,
+              "observations": 28420,
+              "partial_fill_pct": 0.0,
+              "reservation_below_close_target_pct": 85.4370936113118,
+              "status_counts": {
+                "censored": 657,
+                "missed": 529,
+                "observed": 28420
+              },
+              "win_rate_pct": 52.086270030298614
+            },
+            "5": {
+              "evenings": 2954,
+              "mean_return_pct": 0.07789694371884798,
+              "median_return_pct": 0.2545852910718722,
+              "observations": 28889,
+              "partial_fill_pct": 0.0,
+              "reservation_below_close_target_pct": 85.4370936113118,
+              "status_counts": {
+                "censored": 188,
+                "missed": 529,
+                "observed": 28889
+              },
+              "win_rate_pct": 48.59497748546496
+            }
+          },
+          "50": {
+            "10": {
+              "evenings": 2949,
+              "mean_return_pct": 0.2627067671311375,
+              "median_return_pct": 0.4711014016314477,
+              "observations": 28701,
+              "partial_fill_pct": 0.0,
+              "reservation_below_close_target_pct": 84.50175607740513,
+              "status_counts": {
+                "censored": 351,
+                "missed": 554,
+                "observed": 28701
+              },
+              "win_rate_pct": 48.46729049933526
+            },
+            "20": {
+              "evenings": 2939,
+              "mean_return_pct": 1.1823227615540097,
+              "median_return_pct": 1.3679284353526222,
+              "observations": 28395,
+              "partial_fill_pct": 0.0,
+              "reservation_below_close_target_pct": 84.50175607740513,
+              "status_counts": {
+                "censored": 657,
+                "missed": 554,
+                "observed": 28395
+              },
+              "win_rate_pct": 50.97171589515924
+            },
+            "5": {
+              "evenings": 2954,
+              "mean_return_pct": -0.19092048136345163,
+              "median_return_pct": -0.024087376624320495,
+              "observations": 28864,
+              "partial_fill_pct": 0.0,
+              "reservation_below_close_target_pct": 84.50175607740513,
+              "status_counts": {
+                "censored": 188,
+                "missed": 554,
+                "observed": 28864
+              },
+              "win_rate_pct": 46.29629181846514
+            }
+          }
+        },
+        "raw_rank_21_50": {
+          "25": {
+            "10": {
+              "evenings": 2910,
+              "mean_return_pct": 0.32462279462596116,
+              "median_return_pct": 0.649807700509581,
+              "observations": 80327,
+              "partial_fill_pct": 0.0,
+              "reservation_below_close_target_pct": 86.19913419913419,
+              "status_counts": {
+                "censored": 553,
+                "missed": 1091,
+                "observed": 80327
+              },
+              "win_rate_pct": 50.99758636094355
+            },
+            "20": {
+              "evenings": 2900,
+              "mean_return_pct": 0.9749014011192569,
+              "median_return_pct": 1.5090866790291009,
+              "observations": 79802,
+              "partial_fill_pct": 0.0,
+              "reservation_below_close_target_pct": 86.19913419913419,
+              "status_counts": {
+                "censored": 1078,
+                "missed": 1091,
+                "observed": 79802
+              },
+              "win_rate_pct": 53.02057637767358
+            },
+            "5": {
+              "evenings": 2915,
+              "mean_return_pct": -0.018649176380764916,
+              "median_return_pct": 0.1835594478654174,
+              "observations": 80583,
+              "partial_fill_pct": 0.0,
+              "reservation_below_close_target_pct": 86.19913419913419,
+              "status_counts": {
+                "censored": 297,
+                "missed": 1091,
+                "observed": 80583
+              },
+              "win_rate_pct": 48.62473350722904
+            }
+          },
+          "50": {
+            "10": {
+              "evenings": 2910,
+              "mean_return_pct": 0.056840092003768085,
+              "median_return_pct": 0.38336609413716605,
+              "observations": 80307,
+              "partial_fill_pct": 0.0,
+              "reservation_below_close_target_pct": 85.15897562786094,
+              "status_counts": {
+                "censored": 553,
+                "missed": 1111,
+                "observed": 80307
+              },
+              "win_rate_pct": 49.100835610243884
+            },
+            "20": {
+              "evenings": 2900,
+              "mean_return_pct": 0.7055529662482014,
+              "median_return_pct": 1.2375456004298602,
+              "observations": 79782,
+              "partial_fill_pct": 0.0,
+              "reservation_below_close_target_pct": 85.15897562786094,
+              "status_counts": {
+                "censored": 1078,
+                "missed": 1111,
+                "observed": 79782
+              },
+              "win_rate_pct": 51.773476012637374
+            },
+            "5": {
+              "evenings": 2915,
+              "mean_return_pct": -0.2856103643515389,
+              "median_return_pct": -0.08149277507203936,
+              "observations": 80563,
+              "partial_fill_pct": 0.0,
+              "reservation_below_close_target_pct": 85.15897562786094,
+              "status_counts": {
+                "censored": 297,
+                "missed": 1111,
+                "observed": 80563
+              },
+              "win_rate_pct": 45.8746977043284
+            }
+          }
         }
       },
       "matched_final_minus_next": {
@@ -11061,6 +11437,8 @@
         },
         "cost_bps": 25,
         "evenings": 2961,
+        "overlap_with_final10_pct": 0.0,
+        "overlap_with_final10_rows": 0,
         "summary": {
           "10": {
             "above_limit_observed": 242,
@@ -11371,6 +11749,8 @@
         },
         "cost_bps": 50,
         "evenings": 2961,
+        "overlap_with_final10_pct": 0.0,
+        "overlap_with_final10_rows": 0,
         "summary": {
           "10": {
             "above_limit_observed": 242,
@@ -11439,301 +11819,694 @@
       }
     },
     "sessions": 2961,
+    "timing_screen": {
+      "C1": {
+        "count_ok": true,
+        "directional_50bps": false,
+        "disposition": "rejected_for_this_milestone",
+        "metrics": {
+          "25": {
+            "filled_mean_delta_pp": -1.7812634419365903,
+            "filled_rows": 2080,
+            "filled_win_delta_pp": -6.105769230769226,
+            "mean_delta_pp": -0.4507349435261792,
+            "rows": 4222,
+            "win_delta_pp": -25.98294647086689
+          },
+          "50": {
+            "filled_mean_delta_pp": -1.8353468365747008,
+            "filled_rows": 2074,
+            "filled_win_delta_pp": -6.268081002892963,
+            "mean_delta_pp": -0.40260067619970596,
+            "rows": 4211,
+            "win_delta_pp": -25.74210401329851
+          }
+        },
+        "paired_fill_no_material_regression": false,
+        "passed": false,
+        "promotion": "none; diagnostic screen only",
+        "screen_25bps": false
+      },
+      "T1": {
+        "count_ok": true,
+        "directional_50bps": false,
+        "disposition": "rejected_for_this_milestone",
+        "metrics": {
+          "25": {
+            "filled_mean_delta_pp": 0.07625711543872793,
+            "filled_rows": 4163,
+            "filled_win_delta_pp": 0.36031707902954935,
+            "mean_delta_pp": -0.027670946064722424,
+            "rows": 4219,
+            "win_delta_pp": -0.5688551789523544
+          },
+          "50": {
+            "filled_mean_delta_pp": 0.05566514835332423,
+            "filled_rows": 4150,
+            "filled_win_delta_pp": 0.45783132530120696,
+            "mean_delta_pp": -0.03627075694491949,
+            "rows": 4207,
+            "win_delta_pp": -0.49916805324459546
+          }
+        },
+        "paired_fill_no_material_regression": true,
+        "passed": false,
+        "promotion": "none; diagnostic screen only",
+        "screen_25bps": false
+      }
+    },
+    "unfilled_order_reconciliation": {
+      "25": {
+        "census": {
+          "active_reservation_clipped_orders": 3931,
+          "all_row_requested_gt_reserved_orders": 3932,
+          "end_of_sample_censored_orders": 2,
+          "unfilled_reserved_orders": 126,
+          "unfunded_requested_orders": 1924
+        },
+        "checks": {
+          "end_of_sample_censored_orders": true,
+          "reservation_clipped_orders": true,
+          "unfilled_reserved_orders": true,
+          "unfunded_requested_orders": true
+        },
+        "monthly_attribution_totals": {
+          "end_of_sample_censored_orders": 2,
+          "reservation_clipped_orders": 3931,
+          "unfilled_reserved_orders": 126,
+          "unfunded_requested_orders": 1924
+        },
+        "passed": true
+      },
+      "50": {
+        "census": {
+          "active_reservation_clipped_orders": 3893,
+          "all_row_requested_gt_reserved_orders": 3894,
+          "end_of_sample_censored_orders": 2,
+          "unfilled_reserved_orders": 126,
+          "unfunded_requested_orders": 1913
+        },
+        "checks": {
+          "end_of_sample_censored_orders": true,
+          "reservation_clipped_orders": true,
+          "unfilled_reserved_orders": true,
+          "unfunded_requested_orders": true
+        },
+        "monthly_attribution_totals": {
+          "end_of_sample_censored_orders": 2,
+          "reservation_clipped_orders": 3893,
+          "unfilled_reserved_orders": 126,
+          "unfunded_requested_orders": 1913
+        },
+        "passed": true
+      }
+    },
     "unfilled_orders": {
       "25": {
+        "active_requested_gt_reserved_orders": 3931,
         "active_requested_orders": 9077,
+        "active_shortfall_states": {
+          "fully_reserved": 5146,
+          "partially_reserved": 2007,
+          "unfunded": 1924
+        },
         "by_kind": {
           "addition": {
+            "active_requested_gt_reserved_orders": 779,
             "active_requested_orders": 3137,
+            "active_shortfall_states": {
+              "fully_reserved": 2358,
+              "partially_reserved": 406,
+              "unfunded": 373
+            },
+            "censored_end_of_sample_orders": 2,
             "fill_states": {
               "filled_full": 2721,
               "partial_filled": 0,
               "reserved_unfilled": 43,
               "unfunded": 373
             },
+            "requested_gt_reserved_orders": 780,
             "requested_orders": 3139,
+            "reserved_unfilled_reasons": {
+              "above_limit": 36,
+              "vetoed": 7
+            },
             "shares": {
               "clipped_before_reservation": 72143,
               "filled": 221407,
               "requested": 299593,
               "reserved": 227450,
               "unfilled": 78186
+            },
+            "shortfall_states": {
+              "fully_reserved": 2359,
+              "partially_reserved": 407,
+              "unfunded": 373
             }
           },
           "new_entry": {
+            "active_requested_gt_reserved_orders": 3152,
             "active_requested_orders": 5940,
+            "active_shortfall_states": {
+              "fully_reserved": 2788,
+              "partially_reserved": 1601,
+              "unfunded": 1551
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 4306,
               "partial_filled": 0,
               "reserved_unfilled": 83,
               "unfunded": 1551
             },
+            "requested_gt_reserved_orders": 3152,
             "requested_orders": 5940,
+            "reserved_unfilled_reasons": {
+              "above_limit": 70,
+              "other_unfilled": 1,
+              "vetoed": 12
+            },
             "shares": {
               "clipped_before_reservation": 364770,
               "filled": 351565,
               "requested": 726414,
               "reserved": 361644,
               "unfilled": 374849
+            },
+            "shortfall_states": {
+              "fully_reserved": 2788,
+              "partially_reserved": 1601,
+              "unfunded": 1551
             }
           }
         },
         "by_regime": {
           "bear": {
+            "active_requested_gt_reserved_orders": 76,
             "active_requested_orders": 1068,
+            "active_shortfall_states": {
+              "fully_reserved": 992,
+              "partially_reserved": 49,
+              "unfunded": 27
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 1006,
               "partial_filled": 0,
               "reserved_unfilled": 35,
               "unfunded": 27
             },
+            "requested_gt_reserved_orders": 76,
             "requested_orders": 1068,
+            "reserved_unfilled_reasons": {
+              "above_limit": 27,
+              "vetoed": 8
+            },
             "shares": {
               "clipped_before_reservation": 4732,
               "filled": 48955,
               "requested": 56016,
               "reserved": 51284,
               "unfilled": 7061
+            },
+            "shortfall_states": {
+              "fully_reserved": 992,
+              "partially_reserved": 49,
+              "unfunded": 27
             }
           },
           "rally": {
+            "active_requested_gt_reserved_orders": 3002,
             "active_requested_orders": 5438,
+            "active_shortfall_states": {
+              "fully_reserved": 2436,
+              "partially_reserved": 1468,
+              "unfunded": 1534
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 3850,
               "partial_filled": 0,
               "reserved_unfilled": 54,
               "unfunded": 1534
             },
+            "requested_gt_reserved_orders": 3002,
             "requested_orders": 5438,
+            "reserved_unfilled_reasons": {
+              "above_limit": 46,
+              "other_unfilled": 1,
+              "vetoed": 7
+            },
             "shares": {
               "clipped_before_reservation": 348734,
               "filled": 349577,
               "requested": 708564,
               "reserved": 359830,
               "unfilled": 358987
+            },
+            "shortfall_states": {
+              "fully_reserved": 2436,
+              "partially_reserved": 1468,
+              "unfunded": 1534
             }
           },
           "sideways": {
+            "active_requested_gt_reserved_orders": 853,
             "active_requested_orders": 2571,
+            "active_shortfall_states": {
+              "fully_reserved": 1718,
+              "partially_reserved": 490,
+              "unfunded": 363
+            },
+            "censored_end_of_sample_orders": 2,
             "fill_states": {
               "filled_full": 2171,
               "partial_filled": 0,
               "reserved_unfilled": 37,
               "unfunded": 363
             },
+            "requested_gt_reserved_orders": 854,
             "requested_orders": 2573,
+            "reserved_unfilled_reasons": {
+              "above_limit": 33,
+              "vetoed": 4
+            },
             "shares": {
               "clipped_before_reservation": 83447,
               "filled": 174440,
               "requested": 261427,
               "reserved": 177980,
               "unfilled": 86987
+            },
+            "shortfall_states": {
+              "fully_reserved": 1719,
+              "partially_reserved": 491,
+              "unfunded": 363
             }
           }
         },
         "by_year": {
           "2015": {
+            "active_requested_gt_reserved_orders": 177,
             "active_requested_orders": 699,
+            "active_shortfall_states": {
+              "fully_reserved": 522,
+              "partially_reserved": 100,
+              "unfunded": 77
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 619,
               "partial_filled": 0,
               "reserved_unfilled": 3,
               "unfunded": 77
             },
+            "requested_gt_reserved_orders": 177,
             "requested_orders": 699,
+            "reserved_unfilled_reasons": {
+              "above_limit": 3
+            },
             "shares": {
               "clipped_before_reservation": 6461,
               "filled": 25058,
               "requested": 31554,
               "reserved": 25093,
               "unfilled": 6496
+            },
+            "shortfall_states": {
+              "fully_reserved": 522,
+              "partially_reserved": 100,
+              "unfunded": 77
             }
           },
           "2016": {
+            "active_requested_gt_reserved_orders": 302,
             "active_requested_orders": 694,
+            "active_shortfall_states": {
+              "fully_reserved": 392,
+              "partially_reserved": 161,
+              "unfunded": 141
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 553,
               "partial_filled": 0,
               "reserved_unfilled": 0,
               "unfunded": 141
             },
+            "requested_gt_reserved_orders": 302,
             "requested_orders": 694,
+            "reserved_unfilled_reasons": {},
             "shares": {
               "clipped_before_reservation": 15059,
               "filled": 29934,
               "requested": 44993,
               "reserved": 29934,
               "unfilled": 15059
+            },
+            "shortfall_states": {
+              "fully_reserved": 392,
+              "partially_reserved": 161,
+              "unfunded": 141
             }
           },
           "2017": {
+            "active_requested_gt_reserved_orders": 338,
             "active_requested_orders": 770,
+            "active_shortfall_states": {
+              "fully_reserved": 432,
+              "partially_reserved": 199,
+              "unfunded": 139
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 625,
               "partial_filled": 0,
               "reserved_unfilled": 6,
               "unfunded": 139
             },
+            "requested_gt_reserved_orders": 338,
             "requested_orders": 770,
+            "reserved_unfilled_reasons": {
+              "above_limit": 6
+            },
             "shares": {
               "clipped_before_reservation": 25783,
               "filled": 40905,
               "requested": 67400,
               "reserved": 41617,
               "unfilled": 26495
+            },
+            "shortfall_states": {
+              "fully_reserved": 432,
+              "partially_reserved": 199,
+              "unfunded": 139
             }
           },
           "2018": {
+            "active_requested_gt_reserved_orders": 168,
             "active_requested_orders": 569,
+            "active_shortfall_states": {
+              "fully_reserved": 401,
+              "partially_reserved": 90,
+              "unfunded": 78
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 483,
               "partial_filled": 0,
               "reserved_unfilled": 8,
               "unfunded": 78
             },
+            "requested_gt_reserved_orders": 168,
             "requested_orders": 569,
+            "reserved_unfilled_reasons": {
+              "above_limit": 6,
+              "other_unfilled": 1,
+              "vetoed": 1
+            },
             "shares": {
               "clipped_before_reservation": 6885,
               "filled": 19116,
               "requested": 26072,
               "reserved": 19187,
               "unfilled": 6956
+            },
+            "shortfall_states": {
+              "fully_reserved": 401,
+              "partially_reserved": 90,
+              "unfunded": 78
             }
           },
           "2019": {
+            "active_requested_gt_reserved_orders": 230,
             "active_requested_orders": 673,
+            "active_shortfall_states": {
+              "fully_reserved": 443,
+              "partially_reserved": 123,
+              "unfunded": 107
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 563,
               "partial_filled": 0,
               "reserved_unfilled": 3,
               "unfunded": 107
             },
+            "requested_gt_reserved_orders": 230,
             "requested_orders": 673,
+            "reserved_unfilled_reasons": {
+              "above_limit": 3
+            },
             "shares": {
               "clipped_before_reservation": 10033,
               "filled": 25715,
               "requested": 35897,
               "reserved": 25864,
               "unfilled": 10182
+            },
+            "shortfall_states": {
+              "fully_reserved": 443,
+              "partially_reserved": 123,
+              "unfunded": 107
             }
           },
           "2020": {
+            "active_requested_gt_reserved_orders": 322,
             "active_requested_orders": 797,
+            "active_shortfall_states": {
+              "fully_reserved": 475,
+              "partially_reserved": 185,
+              "unfunded": 137
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 633,
               "partial_filled": 0,
               "reserved_unfilled": 27,
               "unfunded": 137
             },
+            "requested_gt_reserved_orders": 322,
             "requested_orders": 797,
+            "reserved_unfilled_reasons": {
+              "above_limit": 26,
+              "vetoed": 1
+            },
             "shares": {
               "clipped_before_reservation": 15904,
               "filled": 20879,
               "requested": 38060,
               "reserved": 22156,
               "unfilled": 17181
+            },
+            "shortfall_states": {
+              "fully_reserved": 475,
+              "partially_reserved": 185,
+              "unfunded": 137
             }
           },
           "2021": {
+            "active_requested_gt_reserved_orders": 656,
             "active_requested_orders": 954,
+            "active_shortfall_states": {
+              "fully_reserved": 298,
+              "partially_reserved": 239,
+              "unfunded": 417
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 526,
               "partial_filled": 0,
               "reserved_unfilled": 11,
               "unfunded": 417
             },
+            "requested_gt_reserved_orders": 656,
             "requested_orders": 954,
+            "reserved_unfilled_reasons": {
+              "above_limit": 10,
+              "vetoed": 1
+            },
             "shares": {
               "clipped_before_reservation": 76990,
               "filled": 46820,
               "requested": 126577,
               "reserved": 49587,
               "unfilled": 79757
+            },
+            "shortfall_states": {
+              "fully_reserved": 298,
+              "partially_reserved": 239,
+              "unfunded": 417
             }
           },
           "2022": {
+            "active_requested_gt_reserved_orders": 479,
             "active_requested_orders": 983,
+            "active_shortfall_states": {
+              "fully_reserved": 504,
+              "partially_reserved": 211,
+              "unfunded": 268
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 706,
               "partial_filled": 0,
               "reserved_unfilled": 9,
               "unfunded": 268
             },
+            "requested_gt_reserved_orders": 479,
             "requested_orders": 983,
+            "reserved_unfilled_reasons": {
+              "above_limit": 4,
+              "vetoed": 5
+            },
             "shares": {
               "clipped_before_reservation": 62405,
               "filled": 92701,
               "requested": 156654,
               "reserved": 94249,
               "unfilled": 63953
+            },
+            "shortfall_states": {
+              "fully_reserved": 504,
+              "partially_reserved": 211,
+              "unfunded": 268
             }
           },
           "2023": {
+            "active_requested_gt_reserved_orders": 380,
             "active_requested_orders": 777,
+            "active_shortfall_states": {
+              "fully_reserved": 397,
+              "partially_reserved": 202,
+              "unfunded": 178
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 589,
               "partial_filled": 0,
               "reserved_unfilled": 10,
               "unfunded": 178
             },
+            "requested_gt_reserved_orders": 380,
             "requested_orders": 777,
+            "reserved_unfilled_reasons": {
+              "above_limit": 8,
+              "vetoed": 2
+            },
             "shares": {
               "clipped_before_reservation": 89519,
               "filled": 101297,
               "requested": 194479,
               "reserved": 104960,
               "unfilled": 93182
+            },
+            "shortfall_states": {
+              "fully_reserved": 397,
+              "partially_reserved": 202,
+              "unfunded": 178
             }
           },
           "2024": {
+            "active_requested_gt_reserved_orders": 421,
             "active_requested_orders": 808,
+            "active_shortfall_states": {
+              "fully_reserved": 387,
+              "partially_reserved": 216,
+              "unfunded": 205
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 588,
               "partial_filled": 0,
               "reserved_unfilled": 15,
               "unfunded": 205
             },
+            "requested_gt_reserved_orders": 421,
             "requested_orders": 808,
+            "reserved_unfilled_reasons": {
+              "above_limit": 15
+            },
             "shares": {
               "clipped_before_reservation": 82949,
               "filled": 95406,
               "requested": 180145,
               "reserved": 97196,
               "unfilled": 84739
+            },
+            "shortfall_states": {
+              "fully_reserved": 387,
+              "partially_reserved": 216,
+              "unfunded": 205
             }
           },
           "2025": {
+            "active_requested_gt_reserved_orders": 231,
             "active_requested_orders": 705,
+            "active_shortfall_states": {
+              "fully_reserved": 474,
+              "partially_reserved": 138,
+              "unfunded": 93
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 598,
               "partial_filled": 0,
               "reserved_unfilled": 14,
               "unfunded": 93
             },
+            "requested_gt_reserved_orders": 231,
             "requested_orders": 705,
+            "reserved_unfilled_reasons": {
+              "above_limit": 10,
+              "vetoed": 4
+            },
             "shares": {
               "clipped_before_reservation": 21236,
               "filled": 37235,
               "requested": 59209,
               "reserved": 37973,
               "unfilled": 21974
+            },
+            "shortfall_states": {
+              "fully_reserved": 474,
+              "partially_reserved": 138,
+              "unfunded": 93
             }
           },
           "2026": {
+            "active_requested_gt_reserved_orders": 227,
             "active_requested_orders": 648,
+            "active_shortfall_states": {
+              "fully_reserved": 421,
+              "partially_reserved": 143,
+              "unfunded": 84
+            },
+            "censored_end_of_sample_orders": 2,
             "fill_states": {
               "filled_full": 544,
               "partial_filled": 0,
               "reserved_unfilled": 20,
               "unfunded": 84
             },
+            "requested_gt_reserved_orders": 228,
             "requested_orders": 650,
+            "reserved_unfilled_reasons": {
+              "above_limit": 15,
+              "vetoed": 5
+            },
             "shares": {
               "clipped_before_reservation": 23689,
               "filled": 37906,
               "requested": 64967,
               "reserved": 41278,
               "unfilled": 27061
+            },
+            "shortfall_states": {
+              "fully_reserved": 422,
+              "partially_reserved": 144,
+              "unfunded": 84
             }
           }
         },
@@ -11766,299 +12539,591 @@
         }
       },
       "50": {
+        "active_requested_gt_reserved_orders": 3893,
         "active_requested_orders": 9047,
+        "active_shortfall_states": {
+          "fully_reserved": 5154,
+          "partially_reserved": 1980,
+          "unfunded": 1913
+        },
         "by_kind": {
           "addition": {
+            "active_requested_gt_reserved_orders": 775,
             "active_requested_orders": 3138,
+            "active_shortfall_states": {
+              "fully_reserved": 2363,
+              "partially_reserved": 393,
+              "unfunded": 382
+            },
+            "censored_end_of_sample_orders": 2,
             "fill_states": {
               "filled_full": 2713,
               "partial_filled": 0,
               "reserved_unfilled": 43,
               "unfunded": 382
             },
+            "requested_gt_reserved_orders": 776,
             "requested_orders": 3140,
+            "reserved_unfilled_reasons": {
+              "above_limit": 36,
+              "vetoed": 7
+            },
             "shares": {
               "clipped_before_reservation": 64786,
               "filled": 191518,
               "requested": 261064,
               "reserved": 196278,
               "unfilled": 69546
+            },
+            "shortfall_states": {
+              "fully_reserved": 2364,
+              "partially_reserved": 394,
+              "unfunded": 382
             }
           },
           "new_entry": {
+            "active_requested_gt_reserved_orders": 3118,
             "active_requested_orders": 5909,
+            "active_shortfall_states": {
+              "fully_reserved": 2791,
+              "partially_reserved": 1587,
+              "unfunded": 1531
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 4295,
               "partial_filled": 0,
               "reserved_unfilled": 83,
               "unfunded": 1531
             },
+            "requested_gt_reserved_orders": 3118,
             "requested_orders": 5909,
+            "reserved_unfilled_reasons": {
+              "above_limit": 69,
+              "other_unfilled": 1,
+              "vetoed": 13
+            },
             "shares": {
               "clipped_before_reservation": 310317,
               "filled": 302474,
               "requested": 621230,
               "reserved": 310913,
               "unfilled": 318756
+            },
+            "shortfall_states": {
+              "fully_reserved": 2791,
+              "partially_reserved": 1587,
+              "unfunded": 1531
             }
           }
         },
         "by_regime": {
           "bear": {
+            "active_requested_gt_reserved_orders": 76,
             "active_requested_orders": 1065,
+            "active_shortfall_states": {
+              "fully_reserved": 989,
+              "partially_reserved": 48,
+              "unfunded": 28
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 1000,
               "partial_filled": 0,
               "reserved_unfilled": 37,
               "unfunded": 28
             },
+            "requested_gt_reserved_orders": 76,
             "requested_orders": 1065,
+            "reserved_unfilled_reasons": {
+              "above_limit": 29,
+              "vetoed": 8
+            },
             "shares": {
               "clipped_before_reservation": 3861,
               "filled": 42987,
               "requested": 49161,
               "reserved": 45300,
               "unfilled": 6174
+            },
+            "shortfall_states": {
+              "fully_reserved": 989,
+              "partially_reserved": 48,
+              "unfunded": 28
             }
           },
           "rally": {
+            "active_requested_gt_reserved_orders": 2982,
             "active_requested_orders": 5433,
+            "active_shortfall_states": {
+              "fully_reserved": 2451,
+              "partially_reserved": 1466,
+              "unfunded": 1516
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 3867,
               "partial_filled": 0,
               "reserved_unfilled": 50,
               "unfunded": 1516
             },
+            "requested_gt_reserved_orders": 2982,
             "requested_orders": 5433,
+            "reserved_unfilled_reasons": {
+              "above_limit": 42,
+              "other_unfilled": 1,
+              "vetoed": 7
+            },
             "shares": {
               "clipped_before_reservation": 300114,
               "filled": 303281,
               "requested": 611542,
               "reserved": 311428,
               "unfilled": 308261
+            },
+            "shortfall_states": {
+              "fully_reserved": 2451,
+              "partially_reserved": 1466,
+              "unfunded": 1516
             }
           },
           "sideways": {
+            "active_requested_gt_reserved_orders": 835,
             "active_requested_orders": 2549,
+            "active_shortfall_states": {
+              "fully_reserved": 1714,
+              "partially_reserved": 466,
+              "unfunded": 369
+            },
+            "censored_end_of_sample_orders": 2,
             "fill_states": {
               "filled_full": 2141,
               "partial_filled": 0,
               "reserved_unfilled": 39,
               "unfunded": 369
             },
+            "requested_gt_reserved_orders": 836,
             "requested_orders": 2551,
+            "reserved_unfilled_reasons": {
+              "above_limit": 34,
+              "vetoed": 5
+            },
             "shares": {
               "clipped_before_reservation": 71128,
               "filled": 147724,
               "requested": 221591,
               "reserved": 150463,
               "unfilled": 73867
+            },
+            "shortfall_states": {
+              "fully_reserved": 1715,
+              "partially_reserved": 467,
+              "unfunded": 369
             }
           }
         },
         "by_year": {
           "2015": {
+            "active_requested_gt_reserved_orders": 175,
             "active_requested_orders": 692,
+            "active_shortfall_states": {
+              "fully_reserved": 517,
+              "partially_reserved": 96,
+              "unfunded": 79
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 610,
               "partial_filled": 0,
               "reserved_unfilled": 3,
               "unfunded": 79
             },
+            "requested_gt_reserved_orders": 175,
             "requested_orders": 692,
+            "reserved_unfilled_reasons": {
+              "above_limit": 3
+            },
             "shares": {
               "clipped_before_reservation": 6432,
               "filled": 24833,
               "requested": 31303,
               "reserved": 24871,
               "unfilled": 6470
+            },
+            "shortfall_states": {
+              "fully_reserved": 517,
+              "partially_reserved": 96,
+              "unfunded": 79
             }
           },
           "2016": {
+            "active_requested_gt_reserved_orders": 298,
             "active_requested_orders": 701,
+            "active_shortfall_states": {
+              "fully_reserved": 403,
+              "partially_reserved": 159,
+              "unfunded": 139
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 562,
               "partial_filled": 0,
               "reserved_unfilled": 0,
               "unfunded": 139
             },
+            "requested_gt_reserved_orders": 298,
             "requested_orders": 701,
+            "reserved_unfilled_reasons": {},
             "shares": {
               "clipped_before_reservation": 14613,
               "filled": 29149,
               "requested": 43762,
               "reserved": 29149,
               "unfilled": 14613
+            },
+            "shortfall_states": {
+              "fully_reserved": 403,
+              "partially_reserved": 159,
+              "unfunded": 139
             }
           },
           "2017": {
+            "active_requested_gt_reserved_orders": 342,
             "active_requested_orders": 770,
+            "active_shortfall_states": {
+              "fully_reserved": 428,
+              "partially_reserved": 201,
+              "unfunded": 141
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 623,
               "partial_filled": 0,
               "reserved_unfilled": 6,
               "unfunded": 141
             },
+            "requested_gt_reserved_orders": 342,
             "requested_orders": 770,
+            "reserved_unfilled_reasons": {
+              "above_limit": 6
+            },
             "shares": {
               "clipped_before_reservation": 24446,
               "filled": 38998,
               "requested": 64123,
               "reserved": 39677,
               "unfilled": 25125
+            },
+            "shortfall_states": {
+              "fully_reserved": 428,
+              "partially_reserved": 201,
+              "unfunded": 141
             }
           },
           "2018": {
+            "active_requested_gt_reserved_orders": 160,
             "active_requested_orders": 567,
+            "active_shortfall_states": {
+              "fully_reserved": 407,
+              "partially_reserved": 90,
+              "unfunded": 70
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 489,
               "partial_filled": 0,
               "reserved_unfilled": 8,
               "unfunded": 70
             },
+            "requested_gt_reserved_orders": 160,
             "requested_orders": 567,
+            "reserved_unfilled_reasons": {
+              "above_limit": 6,
+              "other_unfilled": 1,
+              "vetoed": 1
+            },
             "shares": {
               "clipped_before_reservation": 6336,
               "filled": 17737,
               "requested": 24140,
               "reserved": 17804,
               "unfilled": 6403
+            },
+            "shortfall_states": {
+              "fully_reserved": 407,
+              "partially_reserved": 90,
+              "unfunded": 70
             }
           },
           "2019": {
+            "active_requested_gt_reserved_orders": 231,
             "active_requested_orders": 670,
+            "active_shortfall_states": {
+              "fully_reserved": 439,
+              "partially_reserved": 122,
+              "unfunded": 109
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 558,
               "partial_filled": 0,
               "reserved_unfilled": 3,
               "unfunded": 109
             },
+            "requested_gt_reserved_orders": 231,
             "requested_orders": 670,
+            "reserved_unfilled_reasons": {
+              "above_limit": 3
+            },
             "shares": {
               "clipped_before_reservation": 8973,
               "filled": 23332,
               "requested": 32441,
               "reserved": 23468,
               "unfilled": 9109
+            },
+            "shortfall_states": {
+              "fully_reserved": 439,
+              "partially_reserved": 122,
+              "unfunded": 109
             }
           },
           "2020": {
+            "active_requested_gt_reserved_orders": 309,
             "active_requested_orders": 789,
+            "active_shortfall_states": {
+              "fully_reserved": 480,
+              "partially_reserved": 183,
+              "unfunded": 126
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 636,
               "partial_filled": 0,
               "reserved_unfilled": 27,
               "unfunded": 126
             },
+            "requested_gt_reserved_orders": 309,
             "requested_orders": 789,
+            "reserved_unfilled_reasons": {
+              "above_limit": 26,
+              "vetoed": 1
+            },
             "shares": {
               "clipped_before_reservation": 13990,
               "filled": 18834,
               "requested": 33963,
               "reserved": 19973,
               "unfilled": 15129
+            },
+            "shortfall_states": {
+              "fully_reserved": 480,
+              "partially_reserved": 183,
+              "unfunded": 126
             }
           },
           "2021": {
+            "active_requested_gt_reserved_orders": 657,
             "active_requested_orders": 955,
+            "active_shortfall_states": {
+              "fully_reserved": 298,
+              "partially_reserved": 238,
+              "unfunded": 419
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 524,
               "partial_filled": 0,
               "reserved_unfilled": 12,
               "unfunded": 419
             },
+            "requested_gt_reserved_orders": 657,
             "requested_orders": 955,
+            "reserved_unfilled_reasons": {
+              "above_limit": 11,
+              "vetoed": 1
+            },
             "shares": {
               "clipped_before_reservation": 68197,
               "filled": 39701,
               "requested": 110634,
               "reserved": 42437,
               "unfilled": 70933
+            },
+            "shortfall_states": {
+              "fully_reserved": 298,
+              "partially_reserved": 238,
+              "unfunded": 419
             }
           },
           "2022": {
+            "active_requested_gt_reserved_orders": 481,
             "active_requested_orders": 985,
+            "active_shortfall_states": {
+              "fully_reserved": 504,
+              "partially_reserved": 206,
+              "unfunded": 275
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 701,
               "partial_filled": 0,
               "reserved_unfilled": 9,
               "unfunded": 275
             },
+            "requested_gt_reserved_orders": 481,
             "requested_orders": 985,
+            "reserved_unfilled_reasons": {
+              "above_limit": 4,
+              "vetoed": 5
+            },
             "shares": {
               "clipped_before_reservation": 54825,
               "filled": 80584,
               "requested": 136740,
               "reserved": 81915,
               "unfilled": 56156
+            },
+            "shortfall_states": {
+              "fully_reserved": 504,
+              "partially_reserved": 206,
+              "unfunded": 275
             }
           },
           "2023": {
+            "active_requested_gt_reserved_orders": 378,
             "active_requested_orders": 778,
+            "active_shortfall_states": {
+              "fully_reserved": 400,
+              "partially_reserved": 211,
+              "unfunded": 167
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 600,
               "partial_filled": 0,
               "reserved_unfilled": 11,
               "unfunded": 167
             },
+            "requested_gt_reserved_orders": 378,
             "requested_orders": 778,
+            "reserved_unfilled_reasons": {
+              "above_limit": 9,
+              "vetoed": 2
+            },
             "shares": {
               "clipped_before_reservation": 74672,
               "filled": 83518,
               "requested": 161192,
               "reserved": 86520,
               "unfilled": 77674
+            },
+            "shortfall_states": {
+              "fully_reserved": 400,
+              "partially_reserved": 211,
+              "unfunded": 167
             }
           },
           "2024": {
+            "active_requested_gt_reserved_orders": 413,
             "active_requested_orders": 809,
+            "active_shortfall_states": {
+              "fully_reserved": 396,
+              "partially_reserved": 204,
+              "unfunded": 209
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 587,
               "partial_filled": 0,
               "reserved_unfilled": 13,
               "unfunded": 209
             },
+            "requested_gt_reserved_orders": 413,
             "requested_orders": 809,
+            "reserved_unfilled_reasons": {
+              "above_limit": 12,
+              "vetoed": 1
+            },
             "shares": {
               "clipped_before_reservation": 68522,
               "filled": 78248,
               "requested": 148256,
               "reserved": 79734,
               "unfilled": 70008
+            },
+            "shortfall_states": {
+              "fully_reserved": 396,
+              "partially_reserved": 204,
+              "unfunded": 209
             }
           },
           "2025": {
+            "active_requested_gt_reserved_orders": 225,
             "active_requested_orders": 695,
+            "active_shortfall_states": {
+              "fully_reserved": 470,
+              "partially_reserved": 131,
+              "unfunded": 94
+            },
+            "censored_end_of_sample_orders": 0,
             "fill_states": {
               "filled_full": 587,
               "partial_filled": 0,
               "reserved_unfilled": 14,
               "unfunded": 94
             },
+            "requested_gt_reserved_orders": 225,
             "requested_orders": 695,
+            "reserved_unfilled_reasons": {
+              "above_limit": 10,
+              "vetoed": 4
+            },
             "shares": {
               "clipped_before_reservation": 16298,
               "filled": 29841,
               "requested": 46728,
               "reserved": 30430,
               "unfilled": 16887
+            },
+            "shortfall_states": {
+              "fully_reserved": 470,
+              "partially_reserved": 131,
+              "unfunded": 94
             }
           },
           "2026": {
+            "active_requested_gt_reserved_orders": 224,
             "active_requested_orders": 636,
+            "active_shortfall_states": {
+              "fully_reserved": 412,
+              "partially_reserved": 139,
+              "unfunded": 85
+            },
+            "censored_end_of_sample_orders": 2,
             "fill_states": {
               "filled_full": 531,
               "partial_filled": 0,
               "reserved_unfilled": 20,
               "unfunded": 85
             },
+            "requested_gt_reserved_orders": 225,
             "requested_orders": 638,
+            "reserved_unfilled_reasons": {
+              "above_limit": 15,
+              "vetoed": 5
+            },
             "shares": {
               "clipped_before_reservation": 17799,
               "filled": 29217,
               "requested": 49012,
               "reserved": 31213,
               "unfilled": 19795
+            },
+            "shortfall_states": {
+              "fully_reserved": 413,
+              "partially_reserved": 140,
+              "unfunded": 85
             }
           }
         },

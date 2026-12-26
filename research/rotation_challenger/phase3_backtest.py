@@ -431,22 +431,11 @@ def gate_summary(
 ) -> dict[str, Any]:
     """Compute pre-registered full-account arm gates without promotion."""
     blocked = dict(blocked_reasons or {})
-    if blocked:
-        return {
-            "per_cost": {
-                cost: {"status": "BLOCKED", "reason": blocked[cost]}
-                for cost in sorted(blocked)
-            },
-            "continuation_candidate": False,
-            "disposition": "blocked_unverified_marks",
-            "failed_gates": [
-                f"{cost}:blocked_unverified_mark" for cost in sorted(blocked)
-            ],
-            "blocked_reasons": dict(sorted(blocked.items())),
-            "promotion": "none; BLOCKED path reported fail-closed, never treated as zero",
-        }
     per_cost: dict[str, Any] = {}
     for cost in ("25", "50"):
+        if cost in blocked:
+            per_cost[cost] = {"status": "BLOCKED", "reason": blocked[cost]}
+            continue
         base = baseline_by_cost[cost]
         arm = arm_by_cost[cost]
         base_cagr = float(base["net_cagr_pct"])
@@ -474,6 +463,17 @@ def gate_summary(
             "material_win_improvement": win_delta >= 1.0,
             "material_cagr_regression": cagr_delta <= -1.0,
             "material_win_regression": win_delta <= -1.0,
+        }
+    if blocked:
+        return {
+            "per_cost": per_cost,
+            "continuation_candidate": False,
+            "disposition": "blocked_unverified_marks",
+            "failed_gates": [
+                f"{cost}:blocked_unverified_mark" for cost in sorted(blocked)
+            ],
+            "blocked_reasons": dict(sorted(blocked.items())),
+            "promotion": "none; BLOCKED path reported fail-closed, never treated as zero",
         }
     c25 = per_cost["25"]
     c50 = per_cost["50"]

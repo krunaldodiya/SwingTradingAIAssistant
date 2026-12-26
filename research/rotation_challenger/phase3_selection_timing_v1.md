@@ -134,14 +134,16 @@ Execution-missed winner = active selected purchase order with filled=0 and obser
 
 Selection-missed next-10 alternatives (not unfilled orders):
 
-| Cost bps | H | Rows | Observed | Winners | Win % | Mean net % | Distinct symbols |
-|---:|---:|---:|---:|---:|---:|---:|---:|
-| 25 | 5 | 28,481 | 28,407 | 13,827 | 48.6746 | -0.0018 | 387 |
-| 25 | 10 | 28,481 | 28,345 | 14,423 | 50.8838 | 0.4282 | 387 |
-| 25 | 20 | 28,481 | 28,193 | 15,066 | 53.4388 | 1.2421 | 387 |
-| 50 | 5 | 28,481 | 28,407 | 13,091 | 46.0837 | -0.2678 | 387 |
-| 50 | 10 | 28,481 | 28,345 | 13,942 | 49.1868 | 0.1612 | 387 |
-| 50 | 20 | 28,481 | 28,193 | 14,721 | 52.2151 | 0.9730 | 387 |
+| Cost bps | H | Rows | Observed | Winners | Win % | Mean net % | Median net % | Distinct symbols |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 25 | 5 | 28,481 | 28,407 | 13,827 | 48.6746 | -0.0018 | -0.1437 | 387 |
+| 25 | 10 | 28,481 | 28,345 | 14,423 | 50.8838 | 0.4282 | 0.1446 | 387 |
+| 25 | 20 | 28,481 | 28,193 | 15,066 | 53.4388 | 1.2421 | 0.7507 | 387 |
+| 50 | 5 | 28,481 | 28,407 | 13,091 | 46.0837 | -0.2678 | -0.4087 | 387 |
+| 50 | 10 | 28,481 | 28,345 | 13,942 | 49.1868 | 0.1612 | -0.1224 | 387 |
+| 50 | 20 | 28,481 | 28,193 | 14,721 | 52.2151 | 0.9730 | 0.4873 | 387 |
+
+Selection-missed next-10 rows are disjoint from the same-evening final-10 shortlist by construction (overlap rows: 0); they are not unfilled orders.
 
 ## Entry timing and confirmation matched-order tests
 
@@ -185,18 +187,27 @@ Identical baseline R4 new-entry fills; T1 waits one session, C1 also requires T+
 | 20 | C1 | equal | 4,211 | 4,211 | -0.0990 | 0.3036 | -0.4026 | 23.3674 | 49.1095 | 2,074 | {"missed_above_limit": 26, "no_confirmation": 2110, "vetoed": 1} | 0 | 0 |
 | 20 | C1 | common | 4,211 | 4,211 | -0.1109 | 0.3036 | -0.4145 | 23.1774 | 49.1095 | 2,074 | {"missed_above_limit": 26, "no_confirmation": 2110, "vetoed": 1} | 0 | 0 |
 
+Predeclared matched-order T1/C1 screen (20-session equal-hold, 25/50 bps):
+
+| Arm | Count ok | 25 bps screen | 50 bps directional | Paired no material regression | Disposition |
+|---|---|---|---|---|---|
+| T1 | True | False | False | True | rejected_for_this_milestone |
+| C1 | True | False | False | False | rejected_for_this_milestone |
+
 ## Uncertainty and limitations
 
 Deterministic circular block bootstrap over decision-day order (20-session blocks, 1,000 resamples, seed 20261226) is reported in JSON/CSV for primary 20-session missed-winner means and timing deltas.
 
 - Exploratory reconstructed corrected Nifty 500 history; incomplete point-in-time membership/identity/actions/calendar and static October 2026 Industry proxy; no unseen walk-forward validation.
+- Bootstrap intervals resample decision-day order (20 observed decision days per block, not necessarily 20 consecutive exchange sessions); point estimates are evening-weighted day means and are descriptive, not row-weighted deltas.
+- Normalized missed-winner outcomes use a sleeve slot budget of 2.5% of baseline equity (₹1,00,000 fallback in isolated fixtures) rather than one share, because fixed delivery charges distort a single-share return. This is a disclosed post-review methodology correction; see the PRD deviation note.
 - Missed-winner and timing figures are normalized opportunity diagnostics, not portfolio P&L, not avoidable profit and not a promotion signal. No cash, replacement, compounding or tax modeling is performed.
 - Partial 2026 is isolated in year tables; benchmarks/alpha are out of scope and remain owned by backtest reporting. No scheduled/paper/broker/live change.
 
 ## Evidence files
 
-- `phase3_unfilled_orders.csv` — SHA-256 `2cadbc633f85a5680d63c7c1e8fc4e47b47f4f76d3a7ae7fb29f77a36a67e914`
+- `phase3_unfilled_orders.csv` — SHA-256 `06b41a37dec2b37ac47da26190fc65ee6be4af345977712bcb122c8dec056611`
 - `phase3_missed_winners.csv` — SHA-256 `3751eb633d4e7b01aa9ea3badf25b8945b59bd6acda83dae4d1684b8ffd7e075`
 - `phase3_entry_timing.csv` — SHA-256 `69961ea6cc0b05fa642208a14b1e6fc519fdcbb4e1d679ce82dc8194b6823dcf`
-- `phase3_selection_evidence.csv` — SHA-256 `f4fd5c120abfa217eb43fa612495fc1acb44a48a132405e60193b4f4bd59039a`
+- `phase3_selection_evidence.csv` — SHA-256 `a978c1db3f0414136100984157b2a14f24ca095dfdddc1e1bbe54fe5169b87b2`
 - `phase3_backtest_arms.csv` — SHA-256 `0ddcba5600113c22af4ad11cd60a84a59ede8a7dc9f49eb50e13a19aef784b8a`

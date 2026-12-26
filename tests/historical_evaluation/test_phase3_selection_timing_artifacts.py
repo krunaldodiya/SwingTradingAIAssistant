@@ -89,10 +89,32 @@ def test_phase3_artifact_contract_and_source_provenance() -> None:
         "unfunded": 1924,
     }
     assert result["unfilled_orders"]["50"]["review_events"] == 2961
+    assert (
+        result["unfilled_orders"]["25"]["active_requested_gt_reserved_orders"] == 3931
+    )
+    assert (
+        result["unfilled_orders"]["50"]["active_requested_gt_reserved_orders"] == 3893
+    )
+    assert result["unfilled_order_reconciliation"]["25"]["passed"] is True
+    assert result["unfilled_order_reconciliation"]["50"]["passed"] is True
     assert result["unfilled_orders"]["25"]["requested_orders"] > 0
     assert result["unfilled_orders"]["50"]["requested_orders"] > 0
     assert result["selection_missed_winners"]["25"]["summary"]["20"]["rows"] > 0
     assert result["selection_missed_winners"]["25"]["summary"]["20"]["winners"] == 15066
+    assert result["selection_missed_winners"]["25"]["overlap_with_final10_rows"] == 0
+    assert result["selection_missed_winners"]["50"]["overlap_with_final10_rows"] == 0
+    assert {
+        "final_shortlist",
+        "next_10_eligible_alternatives",
+        "raw_rank_1_10",
+        "raw_rank_11_20",
+        "raw_rank_21_50",
+        "raw_industry_displaced_top50",
+    } <= set(result["selection_evidence"]["cohorts"])
+    assert "2.5%" in evidence["definitions"]["normalized_outcome"]
+    assert "slot budget" in evidence["definitions"]["methodology_deviation"]
+    assert result["timing_screen"]["T1"]["disposition"] == "rejected_for_this_milestone"
+    assert result["timing_screen"]["C1"]["disposition"] == "rejected_for_this_milestone"
     assert (
         result["missed_winners"]["25"]["summary"]["missed_order"]["20"]["winners"]
         == 980
@@ -101,7 +123,7 @@ def test_phase3_artifact_contract_and_source_provenance() -> None:
     assert result["entry_timing"]["50"]["counts"]["baseline_new_entry_fills"] == 4295
 
 
-def test_phase3_artifact_reconciles_census_missed_winners_and_full_arms() -> None:
+def test_phase3_artifact_reconciles_census_missed_winners_and_full_arms() -> None:  # noqa: C901 - artifact reconciliation audit
     evidence = _load()
     result = evidence["result"]
     for cost in ("25", "50"):
@@ -125,6 +147,20 @@ def test_phase3_artifact_reconciles_census_missed_winners_and_full_arms() -> Non
             == census["shortfall_states"]["partially_reserved"]
             + census["shortfall_states"]["unfunded"]
         )
+        assert (
+            census["active_requested_gt_reserved_orders"]
+            == census["active_shortfall_states"]["partially_reserved"]
+            + census["active_shortfall_states"]["unfunded"]
+        )
+        for dimension in ("by_kind", "by_year", "by_regime"):
+            groups = census[dimension]
+            for field in ("requested_orders", "active_requested_orders"):
+                assert sum(group[field] for group in groups.values()) == census[field]
+            for field in ("fully_reserved", "partially_reserved", "unfunded"):
+                assert (
+                    sum(group["shortfall_states"][field] for group in groups.values())
+                    == census["shortfall_states"][field]
+                )
         shares = census["shares"]
         assert shares["unfilled"] == shares["requested"] - shares["filled"]
         assert (
@@ -227,3 +263,32 @@ def test_phase3_artifact_csvs_and_markdown_match_recorded_hashes() -> None:
     assert {"cost_bps", "category", "symbol", "outcome_20_status"} <= set(
         missed_rows[0]
     )
+    unfilled_rows = list(
+        csv.DictReader((ARTIFACT.parent / report.UNFILLED_FILE).open(encoding="utf-8"))
+    )
+    for cost in ("25", "50"):
+        cost_rows = [row for row in unfilled_rows if row["cost_bps"] == cost]
+        overall = next(
+            row
+            for row in cost_rows
+            if row["dimension"] == "overall" and row["value"] == "all"
+        )
+        by_kind = [row for row in cost_rows if row["dimension"] == "by_kind"]
+        assert {row["value"] for row in by_kind} == {"addition", "new_entry"}
+        for field in (
+            "requested_orders",
+            "active_requested_orders",
+            "fully_reserved",
+            "partially_reserved",
+            "unfunded_shortfall",
+            "requested_gt_reserved",
+            "requested_shares",
+            "filled_shares",
+        ):
+            assert sum(int(row[field]) for row in by_kind) == int(overall[field]), (
+                cost,
+                field,
+            )
+        for row in by_kind:
+            assert int(row["fully_reserved"]) <= int(row["requested_orders"])
+            assert int(row["requested_gt_reserved"]) <= int(row["requested_orders"])

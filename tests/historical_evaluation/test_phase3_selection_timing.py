@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import json
+import tempfile
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -19,6 +22,7 @@ import phase3_selection_timing as phase3  # noqa: E402
 import precommitted  # noqa: E402
 import rotation  # noqa: E402
 import rotation_allocations as allocation  # noqa: E402
+import run_phase3_selection_timing as runner  # noqa: E402
 import stock_selection_research as selection_research  # noqa: E402
 import study  # noqa: E402
 
@@ -183,8 +187,23 @@ def test_order_census_disjoint_fill_states_shortfall_and_shares():
         "partially_reserved": 1,
         "unfunded": 2,
     }
+    assert summary["active_shortfall_states"] == {
+        "fully_reserved": 2,
+        "partially_reserved": 1,
+        "unfunded": 2,
+    }
     assert summary["requested_gt_reserved_orders"] == 3
+    assert summary["active_requested_gt_reserved_orders"] == 3
     assert summary["reserved_unfilled_reasons"] == {"above_limit": 1}
+    addition_group = summary["by_kind"]["addition"]
+    assert addition_group["requested_orders"] == 1
+    assert addition_group["shortfall_states"] == {
+        "fully_reserved": 1,
+        "partially_reserved": 0,
+        "unfunded": 0,
+    }
+    assert addition_group["requested_gt_reserved_orders"] == 0
+    assert summary["by_year"]["2025"]["requested_orders"] == 6
     assert summary["shares"] == {
         "requested": 53,
         "reserved": 28,
@@ -269,6 +288,15 @@ def test_missed_winners_separates_missed_partial_no_order_and_selection_alternat
     assert summary["no_order"]["20"]["winners"] == 1
     assert summary["missed_order_by_kind"]["new_entry"]["20"]["winners"] == 1
     assert summary["missed_order_by_kind"]["addition"]["20"]["winners"] == 1
+    assert summary["missed_order_by_kind"]["new_entry"]["20"][
+        "share_of_active_requested_new_entry_orders_pct"
+    ] == pytest.approx(100.0 / 3)
+    assert (
+        summary["missed_order_by_kind"]["addition"]["20"][
+            "share_of_active_requested_new_entry_orders_pct"
+        ]
+        is None
+    )
     assert missed["denominators"]["active_requested_new_entry_orders"] == 3
     assert missed["denominators"]["missed_new_entry_orders"] == 2
     assert missed["denominators"]["partial_new_entry_orders"] == 1
@@ -294,6 +322,8 @@ def test_missed_winners_separates_missed_partial_no_order_and_selection_alternat
     assert selection["summary"]["20"]["winners"] == 1
     assert selection["summary"]["20"]["distinct_symbols"] == 1
     assert selection["summary"]["20"]["mean_return_pct"] > 0
+    assert selection["overlap_with_final10_rows"] == 0
+    assert selection["overlap_with_final10_pct"] == 0.0
 
 
 def test_block_bootstrap_deterministic_bounds_and_sensitivity():
@@ -457,6 +487,20 @@ def test_entry_timing_summary_counts_arms_additions_and_horizons():
     assert h20["C1"]["equal"]["arm"]["resolved_nonfill_counts"] == {
         "no_confirmation": 1
     }
+    screen = phase3.timing_screen({"25": result, "50": result})
+    assert set(screen) == {"T1", "C1"}
+    for arm_name in ("T1", "C1"):
+        assert screen[arm_name]["promotion"].startswith("none")
+        assert screen[arm_name]["disposition"] in {
+            "eligible_for_separate_validation",
+            "rejected_for_this_milestone",
+        }
+        assert screen[arm_name]["passed"] == (
+            screen[arm_name]["count_ok"]
+            and screen[arm_name]["screen_25bps"]
+            and screen[arm_name]["directional_50bps"]
+            and screen[arm_name]["paired_fill_no_material_regression"]
+        )
     # Common-calendar exit is present for all horizons and arms.
     assert "common" in result["summary"]["5"]["T1"]
     assert "common" in result["summary"]["5"]["C1"]
@@ -544,6 +588,193 @@ def test_report_csv_serialization_handles_nested_cells(tmp_path):
     assert text.endswith("\n")
 
 
+def test_unfilled_csv_groups_use_group_totals_and_monthly_reconciliation():
+    days = _days(5)
+    context = _context(
+        {
+            "A": [100.0] * 5,
+            "B": [100.0] * 5,
+            "C": [100.0] * 5,
+            "D": [100.0] * 5,
+            "E": [100.0, 100.0, 100.0, 104.0, 100.0],
+            "F": [100.0] * 5,
+        }
+    )
+    events = [
+        _event(
+            days[0],
+            0,
+            ["A"],
+            ["A", "B", "C"],
+            {"A": 10, "B": 20, "C": 5},
+            {"A": 10, "B": 10},
+        ),
+        _event(days[1], 5, [], ["D"], {"D": 10}, {}),
+        _event(days[2], 10, [], ["E"], {"E": 5}, {"E": 5}),
+        _event(days[4], 15, [], ["F"], {"F": 3}, {"F": 3}),
+    ]
+    fills = [
+        _fill(days[1], 0, "A", 10, 100.0, 1.0),
+        _fill(days[1], 0, "B", 10, 100.0, 1.0),
+    ]
+    replay = _replay(events, fills, days)
+    census = phase3.order_census(context, replay, 25)
+    summary = census["summary"]
+    rows = report.unfilled_csv_rows({"unfilled_orders": {"25": summary, "50": summary}})
+    addition = next(
+        row
+        for row in rows
+        if row["cost_bps"] == 25
+        and row["dimension"] == "by_kind"
+        and row["value"] == "addition"
+    )
+    assert addition["requested_orders"] == 1
+    assert addition["fully_reserved"] == 1
+    assert addition["partially_reserved"] == 0
+    assert addition["unfunded_shortfall"] == 0
+    assert addition["requested_gt_reserved"] == 0
+    assert addition["reserved_unfilled_reasons"] == {}
+    year_row = next(
+        row
+        for row in rows
+        if row["cost_bps"] == 25
+        and row["dimension"] == "by_year"
+        and row["value"] == "2025"
+    )
+    assert year_row["requested_orders"] == 6
+    assert year_row["censored_end_of_sample_orders"] == 1
+    assert year_row["fully_reserved"] == 3
+    months = [
+        {
+            "missed_order_counts": {
+                "unfunded_requested_orders": 2,
+                "unfilled_reserved_orders": 1,
+                "end_of_sample_censored_orders": 1,
+                "reservation_clipped_orders": 3,
+            }
+        }
+    ]
+    reconciled = phase3.reconcile_monthly_counters(months, summary)
+    assert reconciled["passed"] is True
+    assert all(reconciled["checks"].values())
+    bad_months = [{"missed_order_counts": {"unfunded_requested_orders": 9}}]
+    assert phase3.reconcile_monthly_counters(bad_months, summary)["passed"] is False
+
+
+def test_retained_source_subset_requires_exact_78_modules_and_strict_json(tmp_path):
+    current = runner.source_fingerprints()
+    expected = {
+        name: current[name] for name in runner.selection_cli.expected_source_files()
+    }
+    assert len(expected) == 78
+    runner.validate_retained_source_subset(expected, current)
+    one_key = {next(iter(expected)): expected[next(iter(expected))]}
+    with pytest.raises(ValueError, match="fingerprint set differs"):
+        runner.validate_retained_source_subset(one_key, current)
+    nan_file = tmp_path / "nan.json"
+    nan_file.write_text('{"x": NaN}\n')
+    with pytest.raises(ValueError, match="non-finite JSON"):
+        runner.load_json_strict(nan_file)
+
+
+def test_renderer_rejects_forged_partial_without_writing_and_mixed_blocked_csv():
+    research = Path(__file__).resolve().parents[2] / "research" / "rotation_challenger"
+    stock_path = research / "stock_selection_research_v1.json"
+    rotation_path = research / "selective_rotation_allocations_v1.json"
+    stock = json.loads(stock_path.read_text())
+    rotation = json.loads(rotation_path.read_text())
+    expected = runner.source_fingerprints()
+    stock_sha = runner.sha256_file(stock_path)
+    forged = {
+        "schema": report.PARTIAL_SCHEMA,
+        "source_fingerprints": expected,
+        "stock_selection_evidence": {
+            "file": stock_path.name,
+            "sha256": stock_sha,
+            "schema": stock["schema"],
+        },
+        "result": {
+            "panel_kind": "corrected",
+            "universe": "NIFTY_500",
+            "sessions": 2961,
+            "context_sha256": "0" * 64,
+            "data_content_sha256": "0" * 64,
+            "selection_evidence": phase3.selection_evidence(stock),
+        },
+    }
+    with pytest.raises(ValueError, match="context_sha256"):
+        report.validate_partial(
+            forged,
+            stock_selection_artifact=stock,
+            rotation_evidence=rotation,
+            expected_source_fingerprints=expected,
+            stock_selection_evidence_file=stock_path.name,
+            stock_selection_evidence_sha256=stock_sha,
+        )
+    with tempfile.TemporaryDirectory() as directory:
+        output = Path(directory) / "out.json"
+        with pytest.raises(ValueError, match="context_sha256"):
+            report.write_artifacts(
+                forged,
+                output,
+                stock_selection_artifact=stock,
+                rotation_evidence=rotation,
+                expected_source_fingerprints=expected,
+                stock_selection_evidence_file=stock_path.name,
+                stock_selection_evidence_sha256=stock_sha,
+            )
+        assert list(Path(directory).iterdir()) == []
+    mixed = {
+        "backtest_arms": {
+            "baseline": {
+                cost: {
+                    "metrics": {},
+                    "annual_thresholds": {},
+                    "bootstrap": {},
+                }
+                for cost in ("25", "50")
+            },
+            "arms": {
+                "T_EXTENSION_PAUSE": {
+                    "block_stats": {"blocked_dates": 1, "blocked_symbol_days": 2},
+                    "costs": {
+                        "25": {
+                            "status": "COMPLETE",
+                            "metrics": {},
+                            "annual_thresholds": {},
+                            "bootstrap": {},
+                        },
+                        "50": {
+                            "status": "BLOCKED",
+                            "reason": "UnverifiedMark: gap",
+                        },
+                    },
+                    "summary": {
+                        "per_cost": {
+                            "25": {
+                                "net_cagr_delta_pp": 0.0,
+                                "win_rate_delta_pp": 0.0,
+                                "drawdown_improvement_pp": 0.0,
+                            },
+                            "50": {
+                                "status": "BLOCKED",
+                                "reason": "UnverifiedMark: gap",
+                            },
+                        },
+                        "disposition": "blocked_unverified_marks",
+                        "continuation_candidate": False,
+                        "failed_gates": ["50:blocked_unverified_mark"],
+                    },
+                }
+            },
+        }
+    }
+    rows = report.backtest_csv_rows(mixed)
+    blocked = [row for row in rows if row["arm"] == "T_EXTENSION_PAUSE"]
+    assert {row["status"] for row in blocked} == {"COMPLETE", "BLOCKED"}
+    assert blocked[0]["cost_bps"] == 25 or blocked[1]["cost_bps"] == 25
+
+
 def test_delivery_cost_reference_matches_used_stress_definition():
     stress = phase3.COST_STRESS["50"]
     assert stress == Decimal(25) / Decimal(20000)
@@ -574,7 +805,7 @@ def test_purchase_pause_blocks_and_merged_entry_blocked():
         context, index, "C_SMA20_CONFIRMATION"
     )
     assert timing_blocks == {days[21]: frozenset({"B"})}
-    # D lacks 20 sessions; timing leaves unchanged, confirmation blocks.
+    # D blocks confirmation because close == mean; T timing leaves it unblocked.
     assert confirmation_blocks == {days[21]: frozenset({"A", "C", "D"})}
     merged = backtest.merged_entry_blocked(context, timing_blocks)
     assert merged == {days[21]: {"X", "B"}}
@@ -632,11 +863,21 @@ def test_gate_summary_requires_both_costs_and_no_material_regression():
     assert bad_dd["disposition"] == "rejected_for_this_milestone"
     assert "25:drawdown_above_25pct" in bad_dd["failed_gates"]
     blocked = backtest.gate_summary(
-        baseline, {}, blocked_reasons={"25": "UnverifiedMark: gap"}
+        baseline,
+        {
+            "50": {
+                "net_cagr_pct": 15.2,
+                "win_rate_pct": 46.0,
+                "max_drawdown_pct": 24.8,
+            }
+        },
+        blocked_reasons={"25": "UnverifiedMark: gap"},
     )
     assert blocked["disposition"] == "blocked_unverified_marks"
     assert blocked["continuation_candidate"] is False
     assert blocked["failed_gates"] == ["25:blocked_unverified_mark"]
+    assert blocked["per_cost"]["25"]["status"] == "BLOCKED"
+    assert "net_cagr_pct" in blocked["per_cost"]["50"]
 
 
 def test_bootstrap_curve_metrics_deterministic_and_annual_thresholds():
