@@ -376,3 +376,42 @@ PYTHONPATH=research/rotation_challenger:src:. \
   tests/historical_evaluation/test_phase3_exit_retention.py \
   tests/historical_evaluation/test_phase3_exit_retention_artifacts.py
 ```
+
+## Phase 3.6–3.8 risk-aware sizing, matched pooled deployment, financial boundary and V5 gate
+
+This research milestone measures one pre-registered risk-aware sizing transform
+on the frozen corrected Nifty 500 Rotation-4 Selective Sizing baseline
+(`RISK_VOL_TARGET_20`: scale each baseline target by `min(1, 20% / trailing
+20-session annualized adjusted-close population volatility)`; no weight
+increase, no redistribution, fail-closed unavailable/zero-volatility handling),
+validates and compares the retained corrected pooled Selective Sizing
+full-account evidence against the rotating baseline at matched 25/50 bps costs
+(no new pooled replay; exposure reported not equalized), records the retained
+company-financial coverage boundary as insufficient for active swing scoring,
+and preserves the V5 `#560` gate without revisiting V5. Both risk and pooled
+comparisons were rejected for this milestone; no promotion.
+
+```sh
+# Single-step real computation and atomic artifact publication (about 11 minutes);
+# writes JSON/Markdown/CSV evidence only after in-process retained-evidence validation
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/python research/rotation_challenger/run_phase3_risk_pooled.py \
+  run \
+  --stock-selection-evidence research/rotation_challenger/stock_selection_research_v1.json \
+  --rotation-evidence research/rotation_challenger/selective_rotation_allocations_v1.json \
+  --pooled-evidence research/rotation_challenger/selective_sizing_corrected_comparison_v1.json \
+  --output research/rotation_challenger/phase3_risk_pooled_financial_v1.json
+```
+
+Artifacts: `phase3_risk_pooled_financial_v1.{json,md}` plus
+`phase3_risk_arm_summary.csv`, `phase3_pooled_comparison.csv` and
+`phase3_financial_evidence_boundary.csv`.
+
+Focused checks:
+
+```sh
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/pytest -q --no-cov \
+  tests/historical_evaluation/test_phase3_risk_pooled.py \
+  tests/historical_evaluation/test_phase3_risk_pooled_artifacts.py
+```
