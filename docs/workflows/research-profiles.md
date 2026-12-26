@@ -327,3 +327,52 @@ PYTHONPATH=research/rotation_challenger:src:. \
   tests/historical_evaluation/test_phase3_selection_timing.py \
   tests/historical_evaluation/test_phase3_selection_timing_artifacts.py
 ```
+
+## Phase 3.3–3.5 exit, trim, retention/replacement and losing-month attribution
+
+This research milestone builds on the frozen corrected Nifty 500 Rotation-4
+Selective Sizing baseline and tests three pre-registered single-change
+review-target transforms on the unchanged engine (₹10,00,000, 2,961 sessions,
+25/50 bps, adjusted feature-panel closes with complete aligned 21-session spans;
+missing/misaligned history or retained uncertain corporate-action evidence
+leaves the baseline target unchanged and is counted as unavailable):
+
+- `PROFIT_TRIM_TRAIL20_15`: cap a held target at 5% when its trailing
+  20-session adjusted return is at least +15%;
+- `EXIT_TRAIL20_LOSS_10`: remove a held target when its trailing 20-session
+  adjusted return is at most −10%;
+- `RETAIN_TOP20_REPLACEMENT`: replace the lowest-ranked new target with the
+  highest-ranked held raw rank 11–20 incumbent at the same weight.
+
+It reports ending equity, net CAGR, closed-round-trip win rate, maximum
+drawdown window, recovery, exposure, fees, turnover, closed trips, annual
+counts, deterministic 20-session block-bootstrap intervals (1,000 draws, seed
+`20261226`), predeclared continuation/rejection gates and FIFO losing-month
+attribution including open holdings, month-end positions/invested value,
+realized/unrealized splits and recovery sessions. All three arms were rejected
+for this milestone; no promotion and no baseline, default, scheduled-paper,
+broker, order/GTT or live change.
+
+```sh
+# Single-step real computation and atomic artifact publication (about 10 minutes);
+# writes JSON/Markdown/CSV evidence only after in-process retained-evidence validation
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/python research/rotation_challenger/run_phase3_exit_retention.py \
+  run \
+  --stock-selection-evidence research/rotation_challenger/stock_selection_research_v1.json \
+  --rotation-evidence research/rotation_challenger/selective_rotation_allocations_v1.json \
+  --output research/rotation_challenger/phase3_exit_retention_v1.json
+```
+
+Artifacts: `phase3_exit_retention_v1.{json,md}` plus
+`phase3_exit_arm_summary.csv`, `phase3_exit_transform_stats.csv` and
+`phase3_losing_month_attribution.csv`.
+
+Focused checks:
+
+```sh
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/pytest -q --no-cov \
+  tests/historical_evaluation/test_phase3_exit_retention.py \
+  tests/historical_evaluation/test_phase3_exit_retention_artifacts.py
+```
