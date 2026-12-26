@@ -1,6 +1,6 @@
 # Daily scheduled Rotation-4 review from the verified private ledger
 
-25 December 2026 IST · Status: planned (PRD only; no implementation yet)
+25–26 December 2026 IST · Status: implemented (code PR pending release verification)
 
 Governing context: [delivery roadmap](../roadmap.md), [Rotation-4 portfolio readiness PRD](2026-12-21-rotation4-portfolio-readiness.md), [long-horizon swing research PRD](2026-12-15-long-horizon-swing-research-prd.md), and [research findings ledger](../notes/2026-12-25-research-findings-ledger.md). Owner direction (25 December 2026): rewire the scheduled daily after-close job so validated quantities come exclusively from the Phase 1 Rotation-4 readiness review and its verified private ledger under owner-attested settings, enforce cash-allocation and custody rules, and retire the legacy scheduled paper-simulation path and its conflicting null/BLOCKED placeholders. No broker, order, GTT, ledger or scheduled-strategy mutation is authorized; research quantities remain manual-entry only.
 
@@ -95,4 +95,8 @@ Out of scope / unchanged:
 
 ## Verification record
 
-Implementation and tests-first verification pending in the code PR; no live broker/order/GTT/ledger mutation or scheduled trigger performed.
+- **PRD release:** PR #604 merged as `124cb80d` (tree/base `c1594d3aa4069bc62119f4ba00a0f90ef2bb8035` + merge) after two fresh independent approvals on exact candidate `bc24625a`; Markdown-only CI/GitGuardian passed, heavy CI/OCI skipped as governed.
+- **Implementation candidate:** branch `feature/daily-rotation4-review` (code PR pending). Files: new `scripts/check_rotation4_daily_review.py`, `scripts/seal_rotation4_ranking.py`, `tests/test_rotation4_daily_review.py`, `tests/test_rotation4_ranking_seal.py`; updated runner/wrappers/units/installer, `research/rotation_challenger/broker_now.py` (+ tests/docstrings), `rotation4_readiness.py` CLI summary `json_sha256`/`text_sha256`, and workflow/roadmap/findings docs. No broker/order/GTT/ledger mutation, no live trigger, no paid provider.
+- **Tests-first and local verification:** RED log retained in private cache (100 failed / 60 passed before implementation; focused RED/GREEN logs retained privately). Final focused + portfolio run **4,026 passed** before the last checker/seal tightening; after that tightening the affected focused suites **337 passed** and `tests/test_rotation4_daily_review.py`/`tests/test_rotation4_ranking_seal.py` **133 passed**. Full pre-review repository suite (before the final small checker changes) **14,307 passed**. Repo-wide `ruff format --check`, `ruff check`, `git diff --check`, shell syntax checks and `vulture` clean; local Pyright had only pre-existing worktree environment import-resolution errors, so hosted CI is authoritative.
+- **Retained real report verification:** the final checker validated a private wrapper summary over the retained real 2026-12-24 owner-attested report and its sibling text (`rotation4_review.json`/`.txt`, hashes and rendered manual table included) read-only, returning sanitized `VERIFIED`, exit `0`, empty stderr, with no private values printed. No new live review, no backdating, no broker/ledger/GTT change.
+- **Pending prospective observation:** the first real scheduled pass (including host-unit refresh via `scripts/install_research_schedule.sh --refresh`, expected next eligible after-close trading session `2026-12-28`) remains external/time-gated and will be recorded in closeout.
