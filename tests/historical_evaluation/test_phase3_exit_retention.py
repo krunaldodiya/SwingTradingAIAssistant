@@ -807,6 +807,23 @@ def test_internal_transform_validation_rejects_inconsistent_stats():
         }
     )
     exit_report._validate_transform_stats(stats, "fixture", "PROFIT_TRIM_TRAIL20_15")
+    unsorted = dict(stats)
+    unsorted.update(
+        {
+            "triggers": 2,
+            "changed_days": ["2025-01-03", "2025-01-02"],
+            "by_year": {"2025": 2},
+        }
+    )
+    exit_report._validate_transform_stats(unsorted, "fixture", "PROFIT_TRIM_TRAIL20_15")
+    duplicate = dict(stats)
+    duplicate["changed_days"] = ["2025-01-02", "2025-01-02"]
+    duplicate["triggers"] = 2
+    duplicate["by_year"] = {"2025": 2}
+    with pytest.raises(ValueError, match="invalid changed_days"):
+        exit_report._validate_transform_stats(
+            duplicate, "fixture", "PROFIT_TRIM_TRAIL20_15"
+        )
     bad = dict(stats)
     bad["changed_days"] = []
     with pytest.raises(ValueError, match="trigger/changed-day"):

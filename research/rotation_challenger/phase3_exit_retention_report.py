@@ -161,7 +161,7 @@ def _validate_transform_stats(stats: Any, label: str, arm: str) -> None:
     _require(
         isinstance(changed_days, list)
         and all(isinstance(day, str) for day in changed_days)
-        and changed_days == sorted(set(changed_days)),
+        and len(changed_days) == len(set(changed_days)),
         f"{label}: invalid changed_days",
     )
     parsed = []
