@@ -60,11 +60,17 @@ def _private_cache_root() -> Path:
 def _require_cache_path(
     path_value: Any, outside_code: str, unsafe_code: str | None = None
 ) -> Path:
-    if not isinstance(path_value, str) or not path_value:
+    if (
+        not isinstance(path_value, str)
+        or not path_value.startswith("/")
+        or path_value.endswith("/")
+        or "//" in path_value
+    ):
+        _fail(outside_code)
+    raw_parts = path_value.split("/")[1:]
+    if any(part in {"", ".", ".."} for part in raw_parts):
         _fail(outside_code)
     candidate = Path(path_value)
-    if not candidate.is_absolute() or ".." in candidate.parts or "." in candidate.parts:
-        _fail(outside_code)
     root = _private_cache_root()
     normalized = Path(os.path.abspath(str(candidate)))
     if normalized.parts[: len(root.parts)] != root.parts or normalized == root:

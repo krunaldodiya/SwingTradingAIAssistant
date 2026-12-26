@@ -1212,3 +1212,16 @@ def test_overdrawn_sell_gtt_is_unresolved(tmp_path: Path) -> None:
         "status": "REJECTED",
         "error": "UNRESOLVED_ACTIVITY",
     }
+
+
+def test_cache_path_with_raw_dot_component_is_rejected(tmp_path: Path) -> None:
+    report_path, _ = _cache_report(tmp_path)
+    summary_doc = _summary(report_path)
+    summary_doc["json"] = f"{report_path.parent}/./{report_path.name}"
+    summary = _write_private(tmp_path / "summary-dot.json", summary_doc)
+    result = _run_cli(tmp_path, "--summary", summary, "--expected-session", SESSION)
+    assert result.returncode == 3
+    assert json.loads(result.stdout) == {
+        "status": "REJECTED",
+        "error": "REPORT_OUTSIDE_CACHE",
+    }

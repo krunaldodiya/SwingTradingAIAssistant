@@ -35,6 +35,7 @@ set -u
 REPO=${SWING_REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 STORE=${SWING_STORAGE_ROOT:-$HOME/SwingTradingAIAssistantData}
 LOG=${SWING_LOG_DIR:-$STORE/daily-scan}
+while [ "$LOG" != "/" ] && [ "${LOG%/}" != "$LOG" ]; do LOG=${LOG%/}; done
 # Resolve Doppler without assuming a user-local install path. DOPPLER_BIN still
 # wins for an explicit override or a test stub.
 DOPPLER=${DOPPLER_BIN:-$(command -v doppler || true)}
@@ -74,16 +75,32 @@ import os
 import stat
 import sys
 
-try:
-    info = os.lstat(sys.argv[1])
-except OSError:
+raw = sys.argv[1]
+if not raw.startswith("/") or raw.endswith("/") or "//" in raw:
     raise SystemExit(1)
-ok = (
-    stat.S_ISDIR(info.st_mode)
-    and info.st_uid == os.getuid()
-    and not info.st_mode & 0o022
-)
-raise SystemExit(0 if ok else 1)
+parts = raw.split("/")[1:]
+if any(part in {"", ".", ".."} for part in parts):
+    raise SystemExit(1)
+current = ""
+info = None
+for index, part in enumerate(parts):
+    current += "/" + part
+    try:
+        info = os.lstat(current)
+    except OSError:
+        raise SystemExit(1)
+    if stat.S_ISLNK(info.st_mode):
+        raise SystemExit(1)
+    if index < len(parts) - 1 and not stat.S_ISDIR(info.st_mode):
+        raise SystemExit(1)
+if (
+    info is None
+    or not stat.S_ISDIR(info.st_mode)
+    or info.st_uid != os.getuid()
+    or info.st_mode & 0o022
+):
+    raise SystemExit(1)
+raise SystemExit(0)
 PY
 }
 

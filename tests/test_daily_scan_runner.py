@@ -2194,3 +2194,28 @@ def test_review_mode_unknown_universe_is_sanitized_and_clears_pointers(
     assert "universe_provider" in error
     assert "nifty999" not in error
     assert "nifty999" not in result.stderr
+
+
+def test_review_mode_rejects_symlink_log_with_trailing_slash(tmp_path: Path) -> None:
+    script = Path(__file__).parents[1] / "scripts" / "daily_after_close_scan.sh"
+    _schedule(tmp_path, closed=None)
+    real_log = tmp_path / "real-log"
+    real_log.mkdir()
+    log_link = tmp_path / "log-link"
+    log_link.symlink_to(real_log, target_is_directory=True)
+    env = os.environ | {
+        "SWING_STORAGE_ROOT": str(tmp_path),
+        "SWING_LOG_DIR": str(log_link) + "/",
+        "SWING_DATE_OVERRIDE": "2026-10-23",
+        "SWING_REPO": str(script.parents[1]),
+        "SWING_ENSURE_ENVIRONMENT": "0",
+        "SWING_ROTATION4_REVIEW": "1",
+        "SWING_OWNER_ATTESTATION": str(tmp_path / "private" / "owner.json"),
+        "DOPPLER_BIN": str(tmp_path / "absent-doppler"),
+    }
+    result = subprocess.run(  # noqa: S603 - trusted repository test script
+        [str(script)], env=env, capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 75
+    assert "unsafe_log_directory" in result.stderr
+    assert not list(real_log.iterdir())
