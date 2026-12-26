@@ -379,6 +379,8 @@ def _parse_daily_rows(  # noqa: C901 - explicit row validation
         cash = _finite(row.get("cash_inr"), "cash_inr")
         if invested < 0:
             raise ValueError("invested_inr must be non-negative")
+        if abs(cash - (nav - invested)) > 0.02:
+            raise ValueError("cash_inr must equal nav_inr - invested_inr")
         raw_exposure = row.get("exposure_pct")
         if raw_exposure is not None:
             provided_exposure = _finite(raw_exposure, "exposure_pct")

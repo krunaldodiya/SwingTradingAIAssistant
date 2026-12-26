@@ -157,9 +157,10 @@ A contract object has `schema = "backtest-performance@v1"`, `scope`, `status`,
   strictly increasing `session_dates`, `nav_inr`, `invested_inr`, `cash_inr`,
   `exposure_pct` (invested/NAV at close) and signed non-positive
   `drawdown_pct` from the running peak including NAV_0. `cash_inr` is residual
-  `nav_inr - invested_inr`; negative cash and exposure above 100% are preserved
-  without clamping when unconstrained fixed-risk sizing exceeds NAV, while
-  invested value remains non-negative. A held position with a missing verified
+  `nav_inr - invested_inr` (the core rejects rows differing by more than 0.02
+  INR and adapters derive residual cash); negative cash and exposure above 100%
+  are preserved without clamping when unconstrained fixed-risk sizing exceeds
+  NAV, while invested value remains non-negative. A held position with a missing verified
   close on any evaluated session makes the entire series and all daily-derived
   fields null with `MISSING_MARK` (missing count recorded); there is no partial
   array and no entry-price/previous-close/zero fallback.
@@ -228,9 +229,9 @@ A contract object has `schema = "backtest-performance@v1"`, `scope`, `status`,
   purchase through final sale (including partial exits) net of modeled costs;
   open positions are reported separately as `open_positions` and never counted
   as wins/losses. Trade order is exit session, entry session, symbol, then
-  stable engine identifier. Net P&L is classified after rounding to paisa and
-  net R after rounding to 4 decimals; strictly positive is a win, negative a
-  loss, zero breakeven. Breakevens count in `closed_trades`, `win_rate_pct`
+  stable engine identifier. Net P&L is classified after Decimal
+  `ROUND_HALF_EVEN` rounding to paisa and net R after half-even rounding to 4
+  decimals; strictly positive is a win, negative a loss, zero breakeven. Breakevens count in `closed_trades`, `win_rate_pct`
   (`100 * winning_trades / closed_trades`) and expectancy, but break both
   streaks and are excluded from both profit-factor sums.
   `average/median/largest` winning/losing values are signed; `payoff_ratio =
@@ -327,10 +328,13 @@ A contract object has `schema = "backtest-performance@v1"`, `scope`, `status`,
   while closed-trade metrics remain. Walk-forward portfolio `fills`,
   `fees_inr` and `turnover_inr` are not tracked by that simulator and are null
   with `MISSING_LEDGER_FIELD`; benchmark fields are unavailable unless a
-  verified series is supplied. Strategy summaries inherit the run's configured
-  `rf_annual_pct`/basis and note so strategy and portfolio rows cannot
-  disagree. The compact table prints canonical key metrics, benchmark status,
-  RF value/basis and a definitions footer; JSON contains the full contract.
+  verified series is supplied; requested-universe unavailable metadata is
+  explicit (`NIFTY_200_TOTAL_RETURN`/`NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE`
+  for Nifty 200, `NIFTY_500_TOTAL_RETURN`/`BENCHMARK_UNAVAILABLE` for Nifty 500).
+  Strategy summaries inherit the run's configured `rf_annual_pct`/basis and
+  note so strategy and portfolio rows cannot disagree. The compact table prints
+  canonical key metrics, benchmark status, RF value/basis (or `n/a`) and a
+  definitions footer; JSON contains the full contract.
 - **Rotation allocations and comparison:** `compact_account_metrics` attaches
   `performance_contract` to each account; full-period accounts, independent
   annual resets, gross-before-cost rows and historical comparison accounts
@@ -416,10 +420,11 @@ NAV/fill hashes matching, exact 2,961-session Nifty 500 TRI coverage `AVAILABLE`
 paired returns, annualized alpha 6.0623%/3.9110% and beta 0.7279/0.7273) and
 profile artifact payload SHA-256 `20a4325c0f8fb5ddb29619e1a318045ed4bef818d23d2d0eadd2a4f443e78bc3`
 (standard 25 bps `COMPLETE` ACCOUNT contract, exact 2,961-session benchmark
-coverage `AVAILABLE`, annualized alpha 6.3695% and beta 0.7089). The 18
+coverage `AVAILABLE`, annualized alpha 6.3695% and beta 0.7089). The 19
 hand-computed core fixtures passed (17 original plus the >100% exposure/negative
-cash correction); the full `tests/historical_evaluation` suite passed (1,234
-tests). Both retained artifacts are sanitized and mode
+cash and residual-cash reconciliation corrections); the full
+`tests/historical_evaluation` suite passed (1,237 tests) and retained
+`tests/portfolio` passed (3,694 tests). Both retained artifacts are sanitized and mode
 `0644`; detailed counts and formulas are recorded in the PRD and audit note.
 Clean checkouts without the locally retained gitignored TRI file still produce
 a complete account contract with benchmark fields unavailable and

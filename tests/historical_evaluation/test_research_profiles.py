@@ -448,6 +448,17 @@ def test_fixture_rotation_profiles_expose_canonical_contract(profile_id: str) ->
         "SYNTHETIC_FIXTURE_NOT_HISTORICAL_EVIDENCE"
     )
     assert len(provenance["data_fingerprint"]["sha256"]) == 64
+    series = contract["series"]
+    assert isinstance(series, dict)
+    assert all(
+        abs(float(cash) - (float(nav) - float(invested))) <= 0.02
+        for nav, invested, cash in zip(
+            series["nav_inr"],
+            series["invested_inr"],
+            series["cash_inr"],
+            strict=True,
+        )
+    )
     # Compatibility keys remain unchanged in the legacy adapter shape.
     assert set(legacy) >= {
         "start",
@@ -610,6 +621,28 @@ def test_nifty200_fixture_contract_keeps_explicit_unavailable_benchmark(
         "r_squared",
         "tracking_error_annualized_pct",
     ):
+        assert benchmark[field] is None
+        assert contract["unavailable"][f"benchmark_relative.{field}"] == [
+            "NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE"
+        ]
+
+
+@pytest.mark.parametrize("profile_id", ("swing-growth-v3", "swing-growth-v4"))
+def test_nifty200_walkforward_fixture_contract_keeps_explicit_unavailable_benchmark(
+    profile_id: str,
+) -> None:
+    report = profiles.run_profile(profile_id, universe="NIFTY_200", fixture=True)
+    contract = report["performance_contract"]
+    assert contract["scope"] == "ACCOUNT"
+    benchmark = contract["benchmark_relative"]
+    assert benchmark["status"] == "UNAVAILABLE"
+    assert benchmark["reason"] == "NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE"
+    metadata = benchmark["metadata"]
+    assert metadata["benchmark_id"] == "NIFTY_200_TOTAL_RETURN"
+    assert metadata["availability"] == "UNAVAILABLE"
+    assert metadata["reason"] == "NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE"
+    assert metadata["synthetic_fixture"] is True
+    for field in ("benchmark_total_return_pct", "alpha_annualized_pct", "beta"):
         assert benchmark[field] is None
         assert contract["unavailable"][f"benchmark_relative.{field}"] == [
             "NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE"

@@ -781,6 +781,8 @@ def _fallback_performance_contract(
         return compute_performance(
             scope="STRATEGY_TRADES_ONLY",
             trades=None,
+            rf_annual_pct=6.5,
+            rf_basis="CONFIGURED_ASSUMPTION",
             provenance={
                 "engine": "walkforward_eval",
                 "engine_profile": p.engine_profile,

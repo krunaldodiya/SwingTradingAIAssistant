@@ -2302,6 +2302,29 @@ def _mtm_mc_blocks(
     return mtm_block, monte_carlo_block
 
 
+def _unavailable_benchmark_metadata(
+    universe: str | None,
+) -> tuple[dict[str, object] | None, str]:
+    if universe == "NIFTY_200":
+        reason = "NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE"
+        benchmark_id = "NIFTY_200_TOTAL_RETURN"
+    elif universe == "NIFTY_500":
+        reason = "BENCHMARK_UNAVAILABLE"
+        benchmark_id = "NIFTY_500_TOTAL_RETURN"
+    else:
+        return None, "BENCHMARK_UNAVAILABLE"
+    return (
+        {
+            "benchmark_id": benchmark_id,
+            "basis": "TOTAL_RETURN",
+            "portfolio_basis": "PRICE_RETURN_EXCLUDING_CASH_DIVIDENDS",
+            "availability": "UNAVAILABLE",
+            "reason": reason,
+        },
+        reason,
+    )
+
+
 def _portfolio_performance_contract(
     *,
     released_ledger: Sequence[tuple[SimulatedTrade, float, float]],
@@ -2313,6 +2336,7 @@ def _portfolio_performance_contract(
     capital_inr: float,
     rf_annual_pct: float,
     provenance: Mapping[str, object] | None,
+    benchmark_universe: str | None,
 ) -> dict[str, object]:
     session_index = (
         {day: idx for idx, day in enumerate(sorted(set(all_sessions)))}
@@ -2342,15 +2366,12 @@ def _portfolio_performance_contract(
     if reporting_rows and missing_mark_sessions == 0:
         daily_rows = []
         for day, nav, invested, cash in reporting_rows:
-            cash_inr = cash * capital_inr
-            if -1e-6 <= cash_inr < 0:
-                cash_inr = 0.0
             daily_rows.append(
                 {
                     "session_date": day,
                     "nav_inr": nav * capital_inr,
                     "invested_inr": invested * capital_inr,
-                    "cash_inr": cash_inr,
+                    "cash_inr": cash * capital_inr,
                 }
             )
     base: dict[str, object] = {
@@ -2362,6 +2383,9 @@ def _portfolio_performance_contract(
     if provenance:
         base.update(provenance)
     rf_basis = "ZERO_RATE" if rf_annual_pct == 0 else "CONFIGURED_ASSUMPTION"
+    benchmark_metadata, benchmark_reason = _unavailable_benchmark_metadata(
+        benchmark_universe
+    )
     return compute_performance(
         scope="ACCOUNT",
         starting_capital_inr=capital_inr if daily_rows is not None else None,
@@ -2371,6 +2395,8 @@ def _portfolio_performance_contract(
         fills=None,
         fees_inr=None,
         turnover_inr=None,
+        benchmark_metadata=benchmark_metadata,
+        benchmark_reason=benchmark_reason,
         rf_annual_pct=rf_annual_pct,
         rf_basis=rf_basis,
         provenance=base,
@@ -2399,6 +2425,7 @@ def simulate_portfolio(
     window_start: date | None = None,
     window_end: date | None = None,
     performance_provenance: Mapping[str, object] | None = None,
+    benchmark_universe: str | None = None,
 ) -> dict[str, object]:
     """Simulate a slot-capped portfolio with fixed fractional risk.
 
@@ -2511,6 +2538,7 @@ def simulate_portfolio(
         capital_inr=capital_inr,
         rf_annual_pct=rf_annual_pct,
         provenance=performance_provenance,
+        benchmark_universe=benchmark_universe,
     )
 
     return {
@@ -3786,6 +3814,7 @@ def run_walkforward_evaluation(
                         ),
                     },
                 },
+                benchmark_universe=universe,
             )
             funnel = cast(
                 dict[str, object],
@@ -3968,7 +3997,8 @@ def _canonical_metric_lines(name: str, contract: dict[str, object]) -> list[str]
         f"{_fmt_optional(metrics.get('expectancy_r'), 3)} largestLossR "
         f"{_fmt_optional(metrics.get('largest_losing_trade_r'), 3)} lossStreak "
         f"{_fmt_optional(metrics.get('longest_losing_streak_trades'), 0)} | "
-        f"RF {rf.get('rf_annual_pct')}% basis {rf.get('rf_basis')}{active}"
+        f"RF {_fmt_optional(rf.get('rf_annual_pct'), 1, '%')} "
+        f"basis {rf.get('rf_basis') or 'n/a'}{active}"
     )
     missing_daily = [
         key

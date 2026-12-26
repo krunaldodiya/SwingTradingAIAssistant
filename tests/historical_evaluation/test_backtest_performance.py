@@ -257,6 +257,21 @@ def test_basic_account_path_formulas_drawdown_exposure_and_partial_period():
     }
 
 
+def test_daily_rows_reject_inconsistent_residual_cash() -> None:
+    with pytest.raises(ValueError, match="cash_inr must equal nav_inr - invested_inr"):
+        bp.compute_performance(
+            scope="ACCOUNT",
+            starting_capital_inr=1000.0,
+            daily_rows=_daily([1000.0], invested=[500.0], cash=[600.0]),
+            trades=[],
+            open_positions=0,
+            fills=0,
+            fees_inr=0.0,
+            turnover_inr=0.0,
+            rf_annual_pct=0.0,
+        )
+
+
 def test_over_100_percent_exposure_preserves_negative_residual_cash() -> None:
     result = bp.compute_performance(
         scope="ACCOUNT",

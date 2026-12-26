@@ -137,15 +137,20 @@ def account_performance_contract(
     benchmark_reason: str | None = None,
     resolve_benchmark: bool = True,
 ) -> dict[str, Any]:
-    daily_rows = [
-        {
-            "session_date": row["day"],
-            "nav_inr": row["nav"],
-            "invested_inr": row["invested"],
-            "cash_inr": row["cash"],
-        }
-        for row in daily
-    ]
+    daily_rows = []
+    for row in daily:
+        nav = float(row["nav"])
+        invested = float(row["invested"])
+        daily_rows.append(
+            {
+                "session_date": row["day"],
+                "nav_inr": nav,
+                "invested_inr": invested,
+                # Canonical residual cash must reconcile to nav - invested;
+                # fixture reconstruction may carry a cost haircut in nav.
+                "cash_inr": nav - invested,
+            }
+        )
     session_index = {day.isoformat(): idx for idx, day in enumerate(days)}
     trade_rows: list[dict[str, Any]] = []
     for trip in trips:
