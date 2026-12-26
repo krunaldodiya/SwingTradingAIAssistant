@@ -1449,6 +1449,7 @@ def _strategy_performance_contract(
     trades: Sequence[SimulatedTrade],
     *,
     provenance: Mapping[str, object] | None = None,
+    rf_annual_pct: float = 6.5,
 ) -> dict[str, object]:
     """Build the canonical ``STRATEGY_TRADES_ONLY`` contract from closed R rows."""
     rows = [
@@ -1469,10 +1470,13 @@ def _strategy_performance_contract(
     }
     if provenance:
         base.update(provenance)
+    rf_basis = "ZERO_RATE" if rf_annual_pct == 0 else "CONFIGURED_ASSUMPTION"
     return compute_performance(
         scope="STRATEGY_TRADES_ONLY",
         trades=rows,
         provenance=base,
+        rf_annual_pct=rf_annual_pct,
+        rf_basis=rf_basis,
     )
 
 
@@ -1480,6 +1484,7 @@ def summarize_trades(
     trades: Sequence[SimulatedTrade],
     *,
     provenance: Mapping[str, object] | None = None,
+    rf_annual_pct: float = 6.5,
 ) -> dict[str, object]:
     if not trades:
         return {
@@ -1501,7 +1506,7 @@ def summarize_trades(
                 "canonical net_r_to_max_drawdown_r is in performance_contract"
             ),
             "performance_contract": _strategy_performance_contract(
-                trades, provenance=provenance
+                trades, provenance=provenance, rf_annual_pct=rf_annual_pct
             ),
         }
     wins = sum(1 for t in trades if t.net_r > 0)
@@ -1540,7 +1545,7 @@ def summarize_trades(
             "canonical net_r_to_max_drawdown_r is in performance_contract"
         ),
         "performance_contract": _strategy_performance_contract(
-            trades, provenance=provenance
+            trades, provenance=provenance, rf_annual_pct=rf_annual_pct
         ),
     }
 
@@ -3136,6 +3141,7 @@ def _evaluate_strategy(
     bear_sitout_regime: bool = False,
     bear_sitout_slope_regime: bool = False,
     performance_provenance: Mapping[str, object] | None = None,
+    rf_annual_pct: float = 6.5,
 ) -> dict[str, object]:
     intrabar_stats = IntrabarStats()
     trades = _collect_strategy_trades(
@@ -3177,6 +3183,7 @@ def _evaluate_strategy(
     overall = summarize_trades(
         trades,
         provenance={**base_provenance, "summary_split": "overall"},
+        rf_annual_pct=rf_annual_pct,
     )
     return {
         "strategy": strategy_name,
@@ -3185,10 +3192,12 @@ def _evaluate_strategy(
         "in_sample": summarize_trades(
             is_trades,
             provenance={**base_provenance, "summary_split": "in_sample"},
+            rf_annual_pct=rf_annual_pct,
         ),
         "out_of_sample": summarize_trades(
             oos_trades,
             provenance={**base_provenance, "summary_split": "out_of_sample"},
+            rf_annual_pct=rf_annual_pct,
         ),
         "by_regime": {
             label: summarize_trades(
@@ -3197,6 +3206,7 @@ def _evaluate_strategy(
                     **base_provenance,
                     "summary_split": f"regime:{label}",
                 },
+                rf_annual_pct=rf_annual_pct,
             )
             for label, group in sorted(regime_groups.items())
         },
@@ -3663,6 +3673,7 @@ def run_walkforward_evaluation(
             "trail_ema": trail_ema,
             "trail_mode": trail_mode,
             "breakeven_at_r": breakeven_at_r,
+            "rf_annual_pct": rf_annual_pct,
         },
     }
     strategy_reports: dict[str, object] = {}
@@ -3693,6 +3704,7 @@ def run_walkforward_evaluation(
                 **base_perf_provenance,
                 "strategy": name,
             },
+            rf_annual_pct=rf_annual_pct,
         )
         if max_slots is not None:
             trades, collect_counts = _collect_strategy_trades_with_counts(

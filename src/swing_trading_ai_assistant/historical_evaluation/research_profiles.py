@@ -749,6 +749,25 @@ def _run_rotation(
         raise ProfileError(str(exc)) from exc
 
 
+def _fallback_benchmark(universe: str) -> tuple[dict[str, Any], str]:
+    if universe == "NIFTY_200":
+        reason = "NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE"
+        benchmark_id = "NIFTY_200_TOTAL_RETURN"
+    else:
+        reason = "BENCHMARK_UNAVAILABLE"
+        benchmark_id = f"{universe}_TOTAL_RETURN"
+    return (
+        {
+            "benchmark_id": benchmark_id,
+            "basis": "TOTAL_RETURN",
+            "portfolio_basis": "PRICE_RETURN_EXCLUDING_CASH_DIVIDENDS",
+            "availability": "UNAVAILABLE",
+            "reason": reason,
+        },
+        reason,
+    )
+
+
 def _fallback_performance_contract(
     p: ResearchProfile,
     *,
@@ -778,11 +797,13 @@ def _fallback_performance_contract(
                 "research_only": True,
             },
         )
+    benchmark_metadata, benchmark_reason = _fallback_benchmark(universe)
     return compute_performance(
         scope="ACCOUNT",
         daily_rows=None,
         trades=None,
-        benchmark_reason="BENCHMARK_UNAVAILABLE",
+        benchmark_metadata=benchmark_metadata,
+        benchmark_reason=benchmark_reason,
         provenance={
             "engine": "rotation_challenger",
             "engine_profile": p.engine_profile,

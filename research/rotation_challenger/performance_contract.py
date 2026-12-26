@@ -69,7 +69,7 @@ def _resolve_nifty500_benchmark_cached(
             values = research.official_nifty500_total_return(
                 list(days_tuple), source, allowed_extra=allowed
             )
-        except (ValueError, OSError, json.JSONDecodeError) as exc:
+        except (ValueError, OSError, json.JSONDecodeError, KeyError, TypeError) as exc:
             last_error = exc
             continue
         closes = dict(zip(days_tuple, (float(value) for value in values), strict=True))
@@ -90,7 +90,7 @@ def _resolve_nifty500_benchmark_cached(
         "end": days_tuple[-1].isoformat() if days_tuple else None,
         "sessions": len(days_tuple),
         "exact_sessions": False,
-        "error": str(last_error)[:240] if last_error is not None else None,
+        "error_type": type(last_error).__name__ if last_error is not None else None,
     }
     return None, metadata, "BENCHMARK_COVERAGE_MISMATCH"
 

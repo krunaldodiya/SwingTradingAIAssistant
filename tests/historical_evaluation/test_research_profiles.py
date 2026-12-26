@@ -447,6 +447,7 @@ def test_fixture_rotation_profiles_expose_canonical_contract(profile_id: str) ->
     assert provenance["evidence_classification"] == (
         "SYNTHETIC_FIXTURE_NOT_HISTORICAL_EVIDENCE"
     )
+    assert len(provenance["data_fingerprint"]["sha256"]) == 64
     # Compatibility keys remain unchanged in the legacy adapter shape.
     assert set(legacy) >= {
         "start",
@@ -494,12 +495,27 @@ def test_walkforward_fixture_profiles_expose_synthetic_contract(
         strategy_contract = overall["performance_contract"]
         assert strategy_contract["scope"] == "STRATEGY_TRADES_ONLY"
         assert strategy_contract["provenance"]["synthetic"] is True
+        assert strategy_contract["provenance"]["risk_free"] == {
+            "rf_annual_pct": 6.5,
+            "rf_basis": "CONFIGURED_ASSUMPTION",
+            "basis": "scalar_annual_rate_converted_to_daily",
+        }
+        assert "legacy" in strategy_contract["provenance"]["risk_free_note"]
+        assert len(strategy_contract["provenance"]["data_fingerprint"]["sha256"]) == 64
         found_strategy_contract = True
         portfolio = strategy.get("portfolio")
         if portfolio is not None:
             portfolio_contract = portfolio["performance_contract"]
             assert portfolio_contract["scope"] == "ACCOUNT"
             assert portfolio_contract["provenance"]["synthetic"] is True
+            assert (
+                portfolio_contract["provenance"]["risk_free"]
+                == (strategy_contract["provenance"]["risk_free"])
+            )
+            assert (
+                len(portfolio_contract["provenance"]["data_fingerprint"]["sha256"])
+                == 64
+            )
             found_portfolio_contract = True
     assert found_strategy_contract
     assert found_portfolio_contract
@@ -548,7 +564,53 @@ def test_historical_profile_fallback_contract_is_explicit_unavailable(
     assert contract["status"] == "UNAVAILABLE"
     assert contract["series"] is None
     assert contract["unavailable"]["series"] == ["MISSING_DAILY_SERIES"]
+    assert len(contract["provenance"]["data_fingerprint"]["sha256"]) == 64
     assert report["result"]["performance_contract"] == contract
     assert report["result"]["metrics"]["net_cagr_pct"] == float(
         len("selective-sizing-pooled")
     )
+    n200 = profiles.run_profile(
+        "selective-sizing-pooled",
+        universe="NIFTY_200",
+        storage_root=tmp_path,
+        cost_bps=25,
+        capital_inr=1_000_000,
+    )
+    n200_benchmark = n200["performance_contract"]["benchmark_relative"]
+    assert n200_benchmark["reason"] == "MISSING_DAILY_SERIES"
+    assert n200_benchmark["metadata"]["reason"] == (
+        "NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE"
+    )
+    assert n200_benchmark["metadata"]["benchmark_id"] == "NIFTY_200_TOTAL_RETURN"
+    assert n200_benchmark["metadata"]["availability"] == "UNAVAILABLE"
+    assert (
+        len(n200["performance_contract"]["provenance"]["data_fingerprint"]["sha256"])
+        == 64
+    )
+
+
+@pytest.mark.parametrize("profile_id", ("fast", "selective-sizing-pooled"))
+def test_nifty200_fixture_contract_keeps_explicit_unavailable_benchmark(
+    profile_id: str,
+) -> None:
+    report = profiles.run_profile(profile_id, universe="NIFTY_200", fixture=True)
+    contract = report["performance_contract"]
+    benchmark = contract["benchmark_relative"]
+    assert benchmark["status"] == "UNAVAILABLE"
+    assert benchmark["reason"] == "NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE"
+    metadata = benchmark["metadata"]
+    assert metadata["benchmark_id"] == "NIFTY_200_TOTAL_RETURN"
+    assert metadata["availability"] == "UNAVAILABLE"
+    assert metadata["reason"] == "NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE"
+    assert metadata["synthetic_fixture"] is True
+    for field in (
+        "benchmark_total_return_pct",
+        "alpha_annualized_pct",
+        "beta",
+        "r_squared",
+        "tracking_error_annualized_pct",
+    ):
+        assert benchmark[field] is None
+        assert contract["unavailable"][f"benchmark_relative.{field}"] == [
+            "NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE"
+        ]

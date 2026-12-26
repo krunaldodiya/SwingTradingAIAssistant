@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any, cast
 
@@ -278,3 +279,85 @@ def test_portfolio_without_daily_history_is_partial_with_trade_metrics() -> None
     assert metrics["closed_trades"] == 1
     assert metrics["winning_trades"] == 1
     assert metrics["total_net_r"] == 1.0
+
+
+def test_fixed_risk_reporting_series_handles_over_100pct_exposure_without_abort() -> (
+    None
+):
+    sessions = _sessions()
+    tight_trade = replace(
+        _trade("AAA", sessions[0], sessions[3], 2.0),
+        stop_price=99.5,
+        exit_price=101.0,
+        gross_r=2.0,
+    )
+    closes = {"AAA": dict.fromkeys(sessions, 100.0)}
+    legacy = wf.simulate_portfolio(
+        [tight_trade],
+        max_slots=1,
+        risk_per_trade_pct=1.0,
+        ranking_key="fifo",
+    )
+    reported = wf.simulate_portfolio(
+        [tight_trade],
+        max_slots=1,
+        risk_per_trade_pct=1.0,
+        ranking_key="fifo",
+        closes_by_symbol=closes,
+        all_sessions=sessions,
+    )
+    for key, value in legacy.items():
+        if key != "performance_contract":
+            assert reported[key] == value, key
+    contract = cast(dict[str, Any], reported["performance_contract"])
+    assert contract["status"] == "COMPLETE"
+    series = cast(dict[str, Any], contract["series"])
+    assert series["cash_inr"][0] == pytest.approx(-1_000_000.0)
+    assert series["exposure_pct"][0] == pytest.approx(200.0)
+    metrics = cast(dict[str, Any], contract["metrics"])
+    assert metrics["maximum_exposure_pct"] == pytest.approx(200.0)
+    assert metrics["mean_exposure_pct"] == pytest.approx(120.0)
+    assert metrics["mean_idle_cash_pct"] == pytest.approx(-20.0)
+
+
+def test_strategy_and_portfolio_contracts_share_configured_rf_basis() -> None:
+    sessions = _sessions()
+    trades = [_trade("AAA", sessions[0], sessions[3], 1.0)]
+    default_summary = wf.summarize_trades(trades)
+    default_contract = cast(dict[str, Any], default_summary["performance_contract"])
+    default_prov = cast(dict[str, Any], default_contract["provenance"])
+    assert default_prov["risk_free"] == {
+        "rf_annual_pct": 6.5,
+        "rf_basis": "CONFIGURED_ASSUMPTION",
+        "basis": "scalar_annual_rate_converted_to_daily",
+    }
+    note = default_prov["risk_free_note"]
+    assert isinstance(note, str)
+    assert "legacy" in note
+    assert "unsourced" in note
+    portfolio = wf.simulate_portfolio(
+        trades,
+        max_slots=2,
+        risk_per_trade_pct=1.0,
+        ranking_key="fifo",
+        closes_by_symbol={"AAA": dict.fromkeys(sessions, 100.0)},
+        all_sessions=sessions,
+    )
+    portfolio_contract = cast(dict[str, Any], portfolio["performance_contract"])
+    assert (
+        cast(dict[str, Any], portfolio_contract["provenance"])["risk_free"]
+        == default_prov["risk_free"]
+    )
+    zero_summary = wf.summarize_trades(trades, rf_annual_pct=0.0)
+    zero_contract = cast(dict[str, Any], zero_summary["performance_contract"])
+    zero_prov = cast(dict[str, Any], zero_contract["provenance"])
+    assert zero_prov["risk_free"] == {
+        "rf_annual_pct": 0.0,
+        "rf_basis": "ZERO_RATE",
+        "basis": "scalar_annual_rate_converted_to_daily",
+    }
+    assert zero_prov["risk_free_note"] is None
+    for contract in (default_contract, portfolio_contract, zero_contract):
+        fingerprint = cast(dict[str, Any], contract["provenance"])["data_fingerprint"]
+        assert fingerprint["basis"] == "CANONICAL_CONTRACT_INPUTS_SHA256"
+        assert len(fingerprint["sha256"]) == 64

@@ -257,6 +257,32 @@ def test_basic_account_path_formulas_drawdown_exposure_and_partial_period():
     }
 
 
+def test_over_100_percent_exposure_preserves_negative_residual_cash() -> None:
+    result = bp.compute_performance(
+        scope="ACCOUNT",
+        starting_capital_inr=1000.0,
+        daily_rows=_daily(
+            [1000.0, 1100.0],
+            invested=[1500.0, 0.0],
+            cash=[-500.0, 1100.0],
+        ),
+        trades=[],
+        open_positions=0,
+        fills=0,
+        fees_inr=0.0,
+        turnover_inr=0.0,
+        rf_annual_pct=0.0,
+    )
+    assert result["status"] == "COMPLETE"
+    series = result["series"]
+    assert series["cash_inr"] == [-500.0, 1100.0]
+    assert series["exposure_pct"] == pytest.approx([150.0, 0.0])
+    metrics = result["metrics"]
+    assert metrics["maximum_exposure_pct"] == pytest.approx(150.0)
+    assert metrics["mean_exposure_pct"] == pytest.approx(75.0)
+    assert metrics["mean_idle_cash_pct"] == pytest.approx(25.0)
+
+
 def test_initial_capital_peak_unrecovered_drawdown():
     result = bp.compute_performance(
         scope="ACCOUNT",
@@ -1390,6 +1416,10 @@ def test_research_context_and_provenance_merge_without_nan():
     assert prov["cost_arm"] == "25bps_standard"
     assert prov["returns_after_cost_arm"] is True
     assert prov["legacy_compatibility"]
+    fingerprint = prov["data_fingerprint"]
+    assert fingerprint["basis"] == "CANONICAL_CONTRACT_INPUTS_SHA256"
+    assert len(fingerprint["sha256"]) == 64
+    assert all(ch in "0123456789abcdef" for ch in fingerprint["sha256"])
     assert result["research_context"]["protocol_family_id"] == "PF-1"
     assert result["research_context"]["trials_disclosed"] == 3
     assert result["research_context"]["selection_note"] == "pre-registered family"
@@ -1435,6 +1465,10 @@ def test_determinism_and_all_nulls_have_reasons():
         turnover_inr=0.0,
     )
     assert first == reordered
+    assert (
+        first["provenance"]["data_fingerprint"]
+        == reordered["provenance"]["data_fingerprint"]
+    )
     metrics = first["metrics"]
     for key, value in metrics.items():
         if value is None:

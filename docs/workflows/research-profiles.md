@@ -143,18 +143,26 @@ A contract object has `schema = "backtest-performance@v1"`, `scope`, `status`,
   "SESSION"`, `periods_per_year = 252`, `requested_window`,
   `effective_window`, `starting_capital_inr`, `evaluation_sessions`,
   `first_evaluated_date`, `last_evaluated_date`, `partial_period`,
-  `risk_free = {rf_annual_pct, rf_basis, basis}`, `benchmark` (metadata when
-  available, else null), `benchmark_unavailable_reason`,
-  `trade_unit_definition`, `legacy_compatibility`,
-  `missing_mark_session_count` and `missing_mark_reason`.
+  `risk_free = {rf_annual_pct, rf_basis, basis}`, `risk_free_note` (explicit
+  unsourced/legacy-default note for configured assumptions, null for zero
+  rate/unavailable), `benchmark` (metadata when available, else null),
+  `benchmark_unavailable_reason`, `trade_unit_definition`,
+  `legacy_compatibility`, `missing_mark_session_count` and
+  `missing_mark_reason`. Every contract has `data_fingerprint`: adapters with
+  source context/NAV/fill digests preserve those digests; otherwise the core
+  records deterministic `{basis: CANONICAL_CONTRACT_INPUTS_SHA256, sha256}`
+  over canonical validated inputs and supplied provenance context.
 - `series` is non-null only for a valid ACCOUNT path: `basis =
   "CLOSE_MARK_TO_MARKET"`, `starting_capital_inr` (NAV_0, not a row),
   strictly increasing `session_dates`, `nav_inr`, `invested_inr`, `cash_inr`,
   `exposure_pct` (invested/NAV at close) and signed non-positive
-  `drawdown_pct` from the running peak including NAV_0. A held position with a
-  missing verified close on any evaluated session makes the entire series and
-  all daily-derived fields null with `MISSING_MARK` (missing count recorded);
-  there is no partial array and no entry-price/previous-close/zero fallback.
+  `drawdown_pct` from the running peak including NAV_0. `cash_inr` is residual
+  `nav_inr - invested_inr`; negative cash and exposure above 100% are preserved
+  without clamping when unconstrained fixed-risk sizing exceeds NAV, while
+  invested value remains non-negative. A held position with a missing verified
+  close on any evaluated session makes the entire series and all daily-derived
+  fields null with `MISSING_MARK` (missing count recorded); there is no partial
+  array and no entry-price/previous-close/zero fallback.
 - `period_returns.monthly_returns` and `annual_returns` rows contain `period`,
   `start_date`, `end_date`, `sessions`, compounded `return_pct` and
   `partial_period`; the first/last touched calendar month/year is marked
@@ -212,8 +220,10 @@ A contract object has `schema = "backtest-performance@v1"`, `scope`, `status`,
   downside is `NO_DOWNSIDE_DEVIATION`). `calmar_ratio = cagr_pct /
   abs(max_drawdown_pct)` (zero drawdown is `NO_DRAWDOWN`). The legacy
   walk-forward CLI default `6.5%` is reported as the unsourced configured
-  assumption, never as verified series; rotation uses explicit `0%`/`ZERO_RATE`.
-  Per-session verified RF series remain a future extension.
+  assumption (with an explicit `risk_free_note`), never as verified series;
+  strategy and portfolio contracts in one walk-forward report share the run's
+  RF value/basis, and rotation uses explicit `0%`/`ZERO_RATE`. Per-session
+  verified RF series remain a future extension.
 - **Trades:** a closed trade is a completed round-trip episode from first
   purchase through final sale (including partial exits) net of modeled costs;
   open positions are reported separately as `open_positions` and never counted
@@ -317,9 +327,10 @@ A contract object has `schema = "backtest-performance@v1"`, `scope`, `status`,
   while closed-trade metrics remain. Walk-forward portfolio `fills`,
   `fees_inr` and `turnover_inr` are not tracked by that simulator and are null
   with `MISSING_LEDGER_FIELD`; benchmark fields are unavailable unless a
-  verified series is supplied. The compact table prints canonical key metrics,
-  benchmark status, RF value/basis and a definitions footer; JSON contains the
-  full contract.
+  verified series is supplied. Strategy summaries inherit the run's configured
+  `rf_annual_pct`/basis and note so strategy and portfolio rows cannot
+  disagree. The compact table prints canonical key metrics, benchmark status,
+  RF value/basis and a definitions footer; JSON contains the full contract.
 - **Rotation allocations and comparison:** `compact_account_metrics` attaches
   `performance_contract` to each account; full-period accounts, independent
   annual resets, gross-before-cost rows and historical comparison accounts
@@ -334,8 +345,9 @@ A contract object has `schema = "backtest-performance@v1"`, `scope`, `status`,
   negative. Dashboard embedded data carries the trimmed contract (metrics,
   benchmark, unavailable, provenance) while the JSON account carries full
   series/period returns. Nifty 500 uses the retained official TRI only on exact
-  coverage; Nifty 200 reports benchmark fields unavailable with its explicit
-  reason.
+  coverage; Nifty 200 reports benchmark metadata `NIFTY_200_TOTAL_RETURN` with
+  availability `UNAVAILABLE` and its explicit
+  `NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE` reason.
 - **`profile_backtest` and `research-profiles`:** fixture reports expose
   `performance_contract` (scope ACCOUNT) with `synthetic=true`,
   `fixture=true`, `evidence_classification =
@@ -345,7 +357,10 @@ A contract object has `schema = "backtest-performance@v1"`, `scope`, `status`,
   which now attaches `performance_contract` from the verified daily/trip
   ledger; if an injected engine returns only the older summary payload, the
   wrapper emits an explicit `UNAVAILABLE` contract rather than inventing
-  fields. Walk-forward profile reports expose contracts inside strategy/portfolio
+  fields. Nifty 200 fixture/unavailable contracts likewise name
+  `NIFTY_200_TOTAL_RETURN` with `NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE`,
+  never Nifty 500 benchmark metadata. Walk-forward profile reports expose
+  contracts inside strategy/portfolio
   summaries and the wrapper copies the first portfolio contract (scope ACCOUNT)
   or else the first strategy overall contract (scope STRATEGY_TRADES_ONLY) to
   `result.performance_contract` and top-level `performance_contract`; fixture
@@ -371,8 +386,9 @@ broker/order/GTT/ledger, credentials/private-data or web-dashboard behavior.
 `research/rotation_challenger/verify_backtest_performance.py` replays the
 frozen corrected Nifty 500 Rotation-4 baseline at 25 bps standard and 50 bps
 stress from the owner data root without writing to that root or rewriting
-retained artifacts, checks exact parity of NAV/fill hashes and legacy metrics
-against `selective_rotation_allocations_v1.json`, validates canonical
+retained artifacts, checks parity of NAV/fill hashes, ending equity and the
+recorded legacy metric fields (CAGR, win rate, drawdown, mean exposure, fees,
+turnover) against `selective_rotation_allocations_v1.json`, validates canonical
 reconciliation and benchmark coverage, and writes a deterministic sanitized
 JSON summary:
 
@@ -395,23 +411,24 @@ PYTHONPATH=research/rotation_challenger:src:. \
 
 The recorded 26 December 2026 runs matched retained evidence exactly:
 baseline artifact payload SHA-256 `070fe95b10aa64f21afbdc15b3b6612b8c2516cf171185fbcb0dda758592d74d`
-(25/50 bps `COMPLETE` ACCOUNT contracts, all legacy metrics and NAV/fill hashes
-matching, exact 2,961-session Nifty 500 TRI coverage `AVAILABLE` with 2,960
+(25/50 bps `COMPLETE` ACCOUNT contracts, recorded legacy metric fields and
+NAV/fill hashes matching, exact 2,961-session Nifty 500 TRI coverage `AVAILABLE` with 2,960
 paired returns, annualized alpha 6.0623%/3.9110% and beta 0.7279/0.7273) and
 profile artifact payload SHA-256 `20a4325c0f8fb5ddb29619e1a318045ed4bef818d23d2d0eadd2a4f443e78bc3`
 (standard 25 bps `COMPLETE` ACCOUNT contract, exact 2,961-session benchmark
-coverage `AVAILABLE`, annualized alpha 6.3695% and beta 0.7089). The 17
-hand-computed core fixtures passed; the full `tests/historical_evaluation`
-suite passed (1,229 tests). Both retained artifacts are sanitized and mode
+coverage `AVAILABLE`, annualized alpha 6.3695% and beta 0.7089). The 18
+hand-computed core fixtures passed (17 original plus the >100% exposure/negative
+cash correction); the full `tests/historical_evaluation` suite passed (1,234
+tests). Both retained artifacts are sanitized and mode
 `0644`; detailed counts and formulas are recorded in the PRD and audit note.
 Clean checkouts without the locally retained gitignored TRI file still produce
 a complete account contract with benchmark fields unavailable and
 `BENCHMARK_UNAVAILABLE`; passing `--require-benchmark` fails closed unless
 exact local TRI evidence is present. The historical profile route uses the
 generic matched comparison runner's symmetric reconstructed Nifty 500 panel;
-its legacy metrics and NAV/fill hashes match the retained symmetric Rotation-4
-account and are kept separate from the corrected-panel standard/stress
-baseline verification.
+its recorded legacy metrics and NAV/fill hashes match the retained symmetric
+Rotation-4 account and are kept separate from the corrected-panel
+standard/stress baseline verification.
 
 ## Fresh matched universe comparison
 

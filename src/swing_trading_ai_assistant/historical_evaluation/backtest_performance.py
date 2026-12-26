@@ -8,6 +8,8 @@ or undefined inputs stay ``null`` with machine-readable reasons.
 from __future__ import annotations
 
 import calendar
+import hashlib
+import json
 import math
 import statistics
 from collections import defaultdict
@@ -188,6 +190,40 @@ def _finite(value: Any, label: str) -> float:
     return float(value)
 
 
+def _canonical_fingerprint_value(value: object) -> object:
+    if value is None or isinstance(value, (str, bool)):
+        return value
+    if isinstance(value, datetime):
+        return value.isoformat()
+    if isinstance(value, date):
+        return value.isoformat()
+    if isinstance(value, (int, float)):
+        if not math.isfinite(float(value)):
+            raise ValueError(f"non-finite fingerprint value: {value!r}")
+        return value
+    if isinstance(value, Mapping):
+        return {
+            str(key): _canonical_fingerprint_value(item)
+            for key, item in cast("Mapping[object, object]", value).items()
+        }
+    if isinstance(value, (list, tuple)):
+        return [
+            _canonical_fingerprint_value(item)
+            for item in cast("Sequence[object]", value)
+        ]
+    return f"<{type(value).__name__}>"
+
+
+def _canonical_fingerprint_sha256(payload: Mapping[str, object]) -> str:
+    canonical = json.dumps(
+        _canonical_fingerprint_value(payload),
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 def _ensure_finite_payload(value: object, path: str) -> None:
     if value is None or isinstance(value, (str, bool)):
         return
@@ -343,8 +379,6 @@ def _parse_daily_rows(  # noqa: C901 - explicit row validation
         cash = _finite(row.get("cash_inr"), "cash_inr")
         if invested < 0:
             raise ValueError("invested_inr must be non-negative")
-        if cash < 0:
-            raise ValueError("cash_inr must be non-negative")
         raw_exposure = row.get("exposure_pct")
         if raw_exposure is not None:
             provided_exposure = _finite(raw_exposure, "exposure_pct")
@@ -1241,6 +1275,7 @@ def compute_performance(  # noqa: C901 - public contract assembly
     metrics: dict[str, Any] = dict.fromkeys(METRIC_KEYS)
     unavailable: dict[str, list[str]] = {}
     daily: list[_DailyRow] | None = None
+    parsed_input_daily: list[_DailyRow] | None = None
     daily_series: _AccountSeries | None = None
     daily_reason: str | None = None
     starting: float | None = None
@@ -1253,6 +1288,7 @@ def compute_performance(  # noqa: C901 - public contract assembly
             parsed_rows, parsed_starting = _parse_daily_rows(
                 daily_rows, starting_capital_inr
             )
+            parsed_input_daily = parsed_rows
             if parsed_starting <= 0 or any(row.nav <= 0 for row in parsed_rows):
                 daily_reason = "NON_POSITIVE_NAV"
             else:
@@ -1311,6 +1347,63 @@ def compute_performance(  # noqa: C901 - public contract assembly
         for key in ACCOUNT_DAILY_KEYS:
             if metrics.get(key) is None:
                 _set_null(metrics, unavailable, key, "SCOPE_TRADES_ONLY")
+    if (
+        "data_fingerprint" not in provenance_mapping
+        or provenance_mapping["data_fingerprint"] is None
+    ):
+        fingerprint_payload: dict[str, object] = {
+            "scope": scope,
+            "starting_capital_inr": starting_capital_inr,
+            "daily_rows": (
+                [
+                    [row.day.isoformat(), row.nav, row.invested, row.cash]
+                    for row in parsed_input_daily
+                ]
+                if parsed_input_daily is not None
+                else None
+            ),
+            "trades": (
+                [
+                    {
+                        "net_pnl_inr": row.net_pnl,
+                        "net_r": row.net_r,
+                        "entry_session": (
+                            row.entry.isoformat() if row.entry is not None else None
+                        ),
+                        "exit_session": (
+                            row.exit.isoformat() if row.exit is not None else None
+                        ),
+                        "symbol": row.symbol,
+                        "trade_id": row.trade_id,
+                        "holding_sessions": row.holding_sessions,
+                    }
+                    for row in trade_rows
+                ]
+                if trade_rows is not None
+                else None
+            ),
+            "open_positions": open_positions,
+            "fills": fills,
+            "fees_inr": fees_inr,
+            "turnover_inr": turnover_inr,
+            "benchmark_closes": benchmark_closes,
+            "benchmark_metadata": benchmark_metadata,
+            "benchmark_reason": benchmark_reason_text,
+            "rf_annual_pct": rf_annual_pct,
+            "rf_basis": rf_basis,
+            "missing_mark_session_count": missing_marks,
+            "missing_mark_reason": missing_mark_reason_text,
+            "research_context": research_context,
+            "provenance_context": {
+                key: value
+                for key, value in provenance_mapping.items()
+                if key != "data_fingerprint"
+            },
+        }
+        provenance_mapping["data_fingerprint"] = {
+            "basis": "CANONICAL_CONTRACT_INPUTS_SHA256",
+            "sha256": _canonical_fingerprint_sha256(fingerprint_payload),
+        }
     _compute_trade_metrics(scope, trade_rows, metrics, unavailable)
     benchmark_block = _compute_benchmark_relative(
         scope=scope,
@@ -1340,6 +1433,13 @@ def compute_performance(  # noqa: C901 - public contract assembly
         if daily_series is not None
         else None
     )
+    risk_free_note = provenance_mapping.get("risk_free_note")
+    if risk_free_note is None and rf_basis_value == "CONFIGURED_ASSUMPTION":
+        risk_free_note = (
+            "CONFIGURED_ASSUMPTION (unsourced); walk-forward legacy CLI default "
+            "is 6.5% unless explicitly overridden; not a verified historical "
+            "risk-free series"
+        )
     provision.update(
         {
             "metric_contract_version": CONTRACT_VERSION,
@@ -1366,6 +1466,7 @@ def compute_performance(  # noqa: C901 - public contract assembly
                 "rf_basis": rf_basis_value,
                 "basis": "scalar_annual_rate_converted_to_daily",
             },
+            "risk_free_note": risk_free_note,
             "benchmark": (
                 benchmark_block.get("metadata")
                 if benchmark_block["status"] == "AVAILABLE"

@@ -164,6 +164,27 @@ def _metrics(dates, curve, fills):
     }
 
 
+def _unavailable_benchmark(
+    universe: str, *, synthetic_fixture: bool
+) -> tuple[dict[str, Any], str]:
+    if universe == "NIFTY_200":
+        reason = "NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE"
+        benchmark_id = "NIFTY_200_TOTAL_RETURN"
+    else:
+        reason = "BENCHMARK_UNAVAILABLE"
+        benchmark_id = f"{universe}_TOTAL_RETURN"
+    metadata: dict[str, Any] = {
+        "benchmark_id": benchmark_id,
+        "basis": "TOTAL_RETURN",
+        "portfolio_basis": "PRICE_RETURN_EXCLUDING_CASH_DIVIDENDS",
+        "availability": "UNAVAILABLE",
+        "reason": reason,
+    }
+    if synthetic_fixture:
+        metadata["synthetic_fixture"] = True
+    return metadata, reason
+
+
 def _fixture_performance_contract(
     engine_profile: str,
     panel: Any,
@@ -251,6 +272,9 @@ def _fixture_performance_contract(
         "requested_window": [str(dates[0]), str(dates[-1])],
         "research_only": True,
     }
+    benchmark_metadata, benchmark_reason = _unavailable_benchmark(
+        universe, synthetic_fixture=True
+    )
     return perf_contract.account_performance_contract(
         universe=universe,
         days=dates,
@@ -263,14 +287,8 @@ def _fixture_performance_contract(
         turnover_inr=turnover,
         provenance=provenance,
         benchmark_closes=None,
-        benchmark_metadata={
-            "benchmark_id": "NIFTY_500_TOTAL_RETURN",
-            "basis": "TOTAL_RETURN",
-            "availability": "UNAVAILABLE",
-            "reason": "BENCHMARK_UNAVAILABLE",
-            "synthetic_fixture": True,
-        },
-        benchmark_reason="BENCHMARK_UNAVAILABLE",
+        benchmark_metadata=benchmark_metadata,
+        benchmark_reason=benchmark_reason,
         resolve_benchmark=False,
     )
 
@@ -282,11 +300,15 @@ def _unavailable_rotation_contract(
     cost_bps: float,
     extra_round_trip_bps: int,
 ) -> dict[str, Any]:
+    benchmark_metadata, benchmark_reason = _unavailable_benchmark(
+        universe, synthetic_fixture=False
+    )
     return compute_performance(
         scope="ACCOUNT",
         daily_rows=None,
         trades=None,
-        benchmark_reason="BENCHMARK_UNAVAILABLE",
+        benchmark_metadata=benchmark_metadata,
+        benchmark_reason=benchmark_reason,
         provenance={
             "engine": "rotation_challenger",
             "engine_profile": engine_profile,
