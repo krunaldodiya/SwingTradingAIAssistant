@@ -2219,3 +2219,31 @@ def test_review_mode_rejects_symlink_log_with_trailing_slash(tmp_path: Path) -> 
     assert result.returncode == 75
     assert "unsafe_log_directory" in result.stderr
     assert not list(real_log.iterdir())
+
+
+def test_review_mode_rejects_missing_log_under_symlinked_ancestor(
+    tmp_path: Path,
+) -> None:
+    script = Path(__file__).parents[1] / "scripts" / "daily_after_close_scan.sh"
+    _schedule(tmp_path, closed=None)
+    real_parent = tmp_path / "real-parent"
+    real_parent.mkdir()
+    alias = tmp_path / "alias"
+    alias.symlink_to(real_parent, target_is_directory=True)
+    missing_log = real_parent / "missing-log"
+    env = os.environ | {
+        "SWING_STORAGE_ROOT": str(tmp_path),
+        "SWING_LOG_DIR": str(alias / "missing-log"),
+        "SWING_DATE_OVERRIDE": "2026-10-23",
+        "SWING_REPO": str(script.parents[1]),
+        "SWING_ENSURE_ENVIRONMENT": "0",
+        "SWING_ROTATION4_REVIEW": "1",
+        "SWING_OWNER_ATTESTATION": str(tmp_path / "private" / "owner.json"),
+        "DOPPLER_BIN": str(tmp_path / "absent-doppler"),
+    }
+    result = subprocess.run(  # noqa: S603 - trusted repository test script
+        [str(script)], env=env, capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 75
+    assert "unsafe_log_directory" in result.stderr
+    assert not missing_log.exists()

@@ -69,7 +69,7 @@ run_with_secrets() {
   "$DOPPLER" run --project "$DOPPLER_PROJECT_NAME" --config "$DOPPLER_CONFIG_NAME" -- "$@"
 }
 
-private_log_directory() {
+ensure_private_log_directory() {
   python3 - "$LOG" <<'PY'
 import os
 import stat
@@ -79,7 +79,7 @@ raw = sys.argv[1]
 if not raw.startswith("/") or raw.endswith("/") or "//" in raw:
     raise SystemExit(1)
 parts = raw.split("/")[1:]
-if any(part in {"", ".", ".."} for part in parts):
+if not parts or any(part in {"", ".", ".."} for part in parts):
     raise SystemExit(1)
 current = ""
 info = None
@@ -87,6 +87,15 @@ for index, part in enumerate(parts):
     current += "/" + part
     try:
         info = os.lstat(current)
+    except FileNotFoundError:
+        if index == len(parts) - 1:
+            try:
+                os.mkdir(current, 0o700)
+            except OSError:
+                raise SystemExit(1)
+            info = os.lstat(current)
+        else:
+            raise SystemExit(1)
     except OSError:
         raise SystemExit(1)
     if stat.S_ISLNK(info.st_mode):
@@ -131,17 +140,7 @@ PY
 rotation4_review=${SWING_ROTATION4_REVIEW:-0}
 rotation4_ledger=${SWING_ROTATION4_LEDGER:-$STORE/rotation4-readiness/ledger.json}
 if [ "$rotation4_review" = "1" ]; then
-  if [ -L "$LOG" ]; then
-    echo "rotation4_review_unavailable: unsafe_log_directory" >&2
-    exit 75
-  fi
-  if [ ! -d "$LOG" ]; then
-    (umask 077; mkdir -p "$LOG") || {
-      echo "rotation4_review_unavailable: unsafe_log_directory" >&2
-      exit 75
-    }
-  fi
-  if ! private_log_directory; then
+  if ! ensure_private_log_directory; then
     echo "rotation4_review_unavailable: unsafe_log_directory" >&2
     exit 75
   fi
