@@ -160,7 +160,10 @@ A contract object has `schema = "backtest-performance@v1"`, `scope`, `status`,
   `nav_inr - invested_inr` (the core rejects rows differing by more than 0.02
   INR and adapters derive residual cash); negative cash and exposure above 100%
   are preserved without clamping when unconstrained fixed-risk sizing exceeds
-  NAV, while invested value remains non-negative. A held position with a missing verified
+  NAV, while invested value must be non-negative on positive-NAV series and a
+  non-positive-NAV path (including negative-equity subsequent entries) becomes
+  null daily fields with `NON_POSITIVE_NAV`/`PARTIAL`, retaining trade metrics.
+  A held position with a missing verified
   close on any evaluated session makes the entire series and all daily-derived
   fields null with `MISSING_MARK` (missing count recorded); there is no partial
   array and no entry-price/previous-close/zero fallback.
@@ -423,7 +426,7 @@ profile artifact payload SHA-256 `20a4325c0f8fb5ddb29619e1a318045ed4bef818d23d2d
 coverage `AVAILABLE`, annualized alpha 6.3695% and beta 0.7089). The 19
 hand-computed core fixtures passed (17 original plus the >100% exposure/negative
 cash and residual-cash reconciliation corrections); the full
-`tests/historical_evaluation` suite passed (1,237 tests) and retained
+`tests/historical_evaluation` suite passed (1,238 tests) and retained
 `tests/portfolio` passed (3,694 tests). Both retained artifacts are sanitized and mode
 `0644`; detailed counts and formulas are recorded in the PRD and audit note.
 Clean checkouts without the locally retained gitignored TRI file still produce

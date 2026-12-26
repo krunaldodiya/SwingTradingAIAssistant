@@ -377,8 +377,6 @@ def _parse_daily_rows(  # noqa: C901 - explicit row validation
         nav = _finite(row.get("nav_inr"), "nav_inr")
         invested = _finite(row.get("invested_inr"), "invested_inr")
         cash = _finite(row.get("cash_inr"), "cash_inr")
-        if invested < 0:
-            raise ValueError("invested_inr must be non-negative")
         if abs(cash - (nav - invested)) > 0.02:
             raise ValueError("cash_inr must equal nav_inr - invested_inr")
         raw_exposure = row.get("exposure_pct")
@@ -1293,6 +1291,8 @@ def compute_performance(  # noqa: C901 - public contract assembly
             parsed_input_daily = parsed_rows
             if parsed_starting <= 0 or any(row.nav <= 0 for row in parsed_rows):
                 daily_reason = "NON_POSITIVE_NAV"
+            elif any(row.invested < 0 for row in parsed_rows):
+                raise ValueError("invested_inr must be non-negative")
             else:
                 daily = parsed_rows
                 starting = parsed_starting

@@ -320,6 +320,47 @@ def test_fixed_risk_reporting_series_handles_over_100pct_exposure_without_abort(
     assert metrics["mean_idle_cash_pct"] == pytest.approx(-20.0)
 
 
+def test_nonpositive_equity_reporting_fails_closed_without_aborting() -> None:
+    sessions = _sessions()
+    first = _trade("AAA", sessions[0], sessions[1], -2.0)
+    second = _trade("BBB", sessions[2], sessions[3], 1.0)
+    closes = {symbol: dict.fromkeys(sessions, 100.0) for symbol in ("AAA", "BBB")}
+    legacy = wf.simulate_portfolio(
+        [first, second],
+        max_slots=2,
+        risk_per_trade_pct=100.0,
+        ranking_key="fifo",
+    )
+    reported = wf.simulate_portfolio(
+        [first, second],
+        max_slots=2,
+        risk_per_trade_pct=100.0,
+        ranking_key="fifo",
+        closes_by_symbol=closes,
+        all_sessions=sessions,
+    )
+    for key, value in legacy.items():
+        if key != "performance_contract":
+            assert reported[key] == value, key
+    contract = cast(dict[str, Any], reported["performance_contract"])
+    assert contract["scope"] == "ACCOUNT"
+    assert contract["status"] == "PARTIAL"
+    assert contract["series"] is None
+    assert cast(dict[str, list[str]], contract["unavailable"])["series"] == [
+        "NON_POSITIVE_NAV"
+    ]
+    assert cast(dict[str, list[str]], contract["unavailable"])["cagr_pct"] == [
+        "NON_POSITIVE_NAV"
+    ]
+    metrics = cast(dict[str, Any], contract["metrics"])
+    assert metrics["starting_capital_inr"] is None
+    assert metrics["max_drawdown_pct"] is None
+    assert metrics["closed_trades"] == 2
+    assert metrics["winning_trades"] == 0
+    assert metrics["losing_trades"] == 2
+    assert metrics["total_net_r"] == pytest.approx(-1.0)
+
+
 def test_strategy_and_portfolio_contracts_share_configured_rf_basis() -> None:
     sessions = _sessions()
     trades = [_trade("AAA", sessions[0], sessions[3], 1.0)]
