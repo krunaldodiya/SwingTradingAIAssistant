@@ -2,6 +2,8 @@
 
 26 December 2026 IST · Status: scoped and pre-registered before real Phase 3 calculation (research-only; no promotion)
 
+Owner clarification (26 December 2026): Phase 3 includes measuring candidate improvements with past full-portfolio backtests, not only diagnostics. The primary results are the full-account backtests below against frozen Rotation-4 (net CAGR, win rate, maximum drawdown, recovery, exposure, fees, turnover and annual counts); missed-winner/unfilled-order and matched-order timing diagnostics remain supporting evidence.
+
 Governing context: [delivery roadmap](../roadmap.md) Phase 3, [long-horizon swing research PRD](2026-12-15-long-horizon-swing-research-prd.md) stock-selection results (#568), and [research findings ledger](../notes/2026-12-25-research-findings-ledger.md). Owner direction (26 December 2026): start Phase 3 now; active window remains 2015–2026 Nifty 500 only, with Nifty 200 active work and 2010–2012 recovery/deferred Phase 2.6–2.9 work preserved read-only and out of scope. No paid provider, broker/order/GTT/ledger mutation, scheduled-paper change, baseline/strategy/policy/default change or live-trading approval.
 
 ## Decision and observable outcome
@@ -11,15 +13,16 @@ Phase 3.1–3.2 builds on the frozen #568 scanner findings without re-running or
 1. carries forward the retained #568 selection evidence (baseline parity, final-10 versus next-10/matched-cell/raw-rank results and the predeclared failed E1–E4 scanner arms) and separately quantifies **selection-missed winners** among next-10 eligible alternatives;
 2. counts **requested/unfilled purchase orders** and both new-entry and addition outcomes exactly from the frozen baseline selection events and next-open fills, with disjoint states and reconciling order-share totals;
 3. counts **execution-missed winners** among selected new candidates not acquired by the baseline, separating unfunded requests, reserved-unfilled orders, partial/clipped orders and no-order cases, with forward outcomes and explicit unknown/censored handling; and
-4. tests **entry timing and confirmation independently** on identical baseline new-entry fills using two pre-registered matched-order counterfactual arms: one-session timing delay (`T1`) and follow-through confirmation (`C1`).
+4. tests **entry timing and confirmation independently** on identical baseline new-entry fills using two pre-registered matched-order counterfactual arms: one-session timing delay (`T1`) and follow-through confirmation (`C1`); and
+5. measures two pre-registered **full-portfolio Phase 3 candidate arms** over the complete frozen baseline with the unchanged engine and all other rules fixed, reporting net CAGR, win rate, maximum drawdown, recovery, exposure, fees, turnover and annual counts against the frozen baseline: purchase-pause timing (`T_EXTENSION_PAUSE`) and short-term trend confirmation (`C_SMA20_CONFIRMATION`).
 
-The milestone is diagnostic. It does not estimate portfolio NAV, fees, drawdown, recovery or promotion eligibility for the timing arms and cannot promote any rule. Selection remains the frozen Rotation-4 scanner; no new selection arm is introduced because #568 already tested the frozen single-change selection arms and none passed its predeclared screen or account gates.
+The full-account arm measurements are the milestone's primary improvement results. The matched-order and diagnostic sections are supporting evidence and cannot promote a rule. Selection remains the frozen Rotation-4 scanner; no new selection arm is introduced because #568 already tested the frozen single-change selection arms and none passed its predeclared screen or account gates.
 
 ## Scope
 
 In scope:
 
-- New read-only Phase 3 module, runner/renderer, focused tests, deterministic tracked evidence (`research/rotation_challenger/phase3_selection_timing_v1.{json,md}` plus summary CSVs) and updates to the roadmap, findings ledger and this PRD's verification record.
+- New read-only Phase 3 module, full-account purchase-pause arm runner, diagnostic module, renderer, focused tests, deterministic tracked evidence (`research/rotation_challenger/phase3_selection_timing_v1.{json,md}` plus summary CSVs) and updates to the roadmap, findings ledger and this PRD's verification record.
 - Read-only reuse of the retained corrected data root, retained rotation evidence and retained `stock_selection_research_v1.json`; source-fingerprint and artifact-hash provenance validation.
 - Exact counts, reconciliations, uncertainty and explicit limitations.
 
@@ -61,7 +64,18 @@ From each baseline review event (`review` decision close T, one sleeve, `held`, 
 - **Selection-missed winner:** a next-10 eligible alternative from the retained #568 evening record whose observed 20-session normalized forward net return is strictly positive; these are not unfilled orders or execution failures. Report counts, distinct symbols, mean/median/win rate and agreed overlap with final-10 context, separately by cost and year where useful.
 - No rupee opportunity P&L is added to portfolio NAV; all missed-winner figures remain descriptive opportunity counts and normalized percentage outcomes.
 
-### Entry timing and confirmation arms
+### Full-account Phase 3 backtest arms (primary measurement)
+
+Each arm uses the identical corrected Nifty 500 Rotation-4 Selective Sizing baseline replay (`matrix_account` engine path, same orders/rankings/flags/actions/locks/transfers/capacity/costs; no rule change except the single purchase-pause overlay merged into existing `entry_blocked` dates). Purchase-pause blocks only next-open BUY orders for the named symbol on the decision's next trading session; sells, exits, rankings, sizing, cash rules and subsequent reviews are unchanged, blocked cash stays idle with no substitution or redistribution, and existing context blocked names remain blocked.
+
+- **`T_EXTENSION_PAUSE` (entry timing):** at each decision close T, for every symbol in that day's scanner breadth weight map, compute the trailing 20-session population mean and population standard deviation of adjusted closes including T. Block next-open purchase orders (new entries and additions) for the symbol on T+1 when the decision close is strictly above `mean + 2 * population_std`. Missing/insufficient 20-session history leaves the order unchanged (no block). This is the extension-timing idea recorded in the findings ledger, evaluated on the frozen corrected Rotation-4 account rather than as a signal-only study.
+- **`C_SMA20_CONFIRMATION` (confirmation):** at each decision close T, block next-open purchase orders (new entries and additions) for the symbol on T+1 when the trailing 20-session simple moving average including T is unavailable or the decision close is less than or equal to that average. Exits/sells and all other rules unchanged. This is a single short-term trend confirmation gate independent of the scanner's 200-session trend eligibility and #568's volume-confirmation arm.
+
+Primary metrics for each arm at 25 and 50 bps using the existing `portfolio_metrics` contract: ending equity, net CAGR, closed-round-trip win rate, maximum drawdown, peak/trough/recovery dates and sessions, mean/median exposure and 95–100% band sessions, fees, turnover, closed round trips, positive complete years, and annual counts reaching 1%, 2% and 5% (complete 2015–2025 years; partial 2026 isolated). Report exact baseline-versus-arm deltas and deterministic circular block-bootstrap 95% intervals (20-session blocks, 1,000 resamples, seed `20261226`) for CAGR and max drawdown from each replay curve. No benchmark alpha/outperformance is claimed; canonical benchmark reporting remains #592's contract.
+
+**Predeclared disposition (no promotion):** an arm is a `continuation_candidate` only if, at both 25 and 50 bps, max drawdown is ≤25.00%, net CAGR is ≥15.00%, and relative to the frozen baseline neither net CAGR nor win rate regresses by ≥1.00 pp while at least one of those two primary measures improves by ≥1.00 pp at 25 bps with no ≥1.00 pp regression at 50 bps. Otherwise the arm is `rejected_for_this_milestone`. Even a continuation candidate requires a separate pre-registered validation/four-account/walk-forward/forward-paper milestone before any promotion; this research PR authorizes none.
+
+### Entry timing and confirmation matched-order diagnostics (supporting)
 
 Identical selection: use every baseline R4 **new-entry BUY fill** at T+1 open (sleeve/symbol filled and symbol not in that sleeve's `held` set) at each cost level. Additions and existing holdings are excluded from the primary test and counted separately. For each baseline fill record its decision close T, T+1 open/close, filled quantity, actual buy fee and exit paths.
 
@@ -74,8 +88,8 @@ Identical selection: use every baseline R4 **new-entry BUY fill** at T+1 open (s
 
 ## Acceptance and delivery gates
 
-- Tests-first writer with RED/GREEN focused tests covering: unfilled-state partition and reconciliation; new-versus-addition split; missed-winner/winner classification, censoring and above-limit handling; next-10 selection-missed counting; T1/C1 causality (future prices cannot affect earlier fills), veto/limit/missing handling, equal/common exits, costs and paired subset; deterministic bootstrap; artifact/CSV/source-fingerprint provenance validation; and real retained-artifact contract checks.
-- Re-run corrected Nifty 500 real computation once, render tracked JSON/Markdown/CSV evidence, confirm deterministic second render or repeatable summary checks, reconcile baseline hashes/metrics and retained #568 selection/order/monthly counters.
+- Tests-first writer with RED/GREEN focused tests covering: unfilled-state partition and reconciliation; new-versus-addition split; missed-winner/winner classification, censoring and above-limit handling; next-10 selection-missed counting; T1/C1 causality (future prices cannot affect earlier fills), veto/limit/missing handling, equal/common exits, costs and paired subset; T_EXTENSION_PAUSE/C_SMA20_CONFIRMATION trailing-window block rules, missing-history handling, merged context blocked dates and full-account delta/gate formatting; deterministic bootstrap; artifact/CSV/source-fingerprint provenance validation; and real retained-artifact contract checks.
+- Re-run corrected Nifty 500 real computation once, including both full-account arm replays at both costs, render tracked JSON/Markdown/CSV evidence, confirm deterministic repeatable summary checks, reconcile baseline hashes/metrics and retained #568 selection/order/monthly counters, and report arm metrics/gates explicitly.
 - Static checks (`ruff format --check`, `ruff check`, `git diff --check`, shell syntax if any) and focused tests; full relevant test suites; hosted Quality CI on exact candidate; two fresh independent exact-candidate reviews (functional/domain and security/privacy/provenance); merge; exact-tree main CI; private OCI verification/publication; closeout update. Preserve `#561`/G09 `#332` OPEN, PR `#577` untouched, no closing keywords near `#561`. No private values in Git/logs/stdout/CI.
 - Expected limits: exploratory reconstructed history with incomplete membership/identity/actions/calendar; static October 2026 Industry proxy; no point-in-time or unseen walk-forward validation; normalized counterfactuals do not model cash/replacements/taxes/portfolio compounding; partial 2026 isolated; no promotion, no scheduled/broker/live or baseline change.
 
