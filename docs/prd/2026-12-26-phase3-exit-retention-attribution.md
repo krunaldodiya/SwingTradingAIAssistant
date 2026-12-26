@@ -17,6 +17,8 @@ Build on the frozen corrected Nifty 500 Rotation-4 Selective Sizing baseline (2,
 
 The milestone is exploratory reconstructed-history research. No arm is promoted; a `continuation_candidate` only proceeds to separate future validation and never changes defaults, scheduled paper, broker or live behavior.
 
+**Pre-real-computation clarification (26 December 2026 IST):** the trailing-return series is explicitly the amended feature panel's adjusted closes, and the full aligned 21-session span plus retained uncertain/unresolved corporate-action evidence must be clean; otherwise the transform leaves the baseline target unchanged and counts the evaluation as unavailable. This clarified the frozen definition before any real Phase 3.3–3.5 replay or result existed.
+
 ## Scope
 
 In scope:
@@ -30,7 +32,7 @@ Out of scope / unchanged:
 
 ## Frozen definitions for Phase 3.3–3.5 arms
 
-- **Trailing return:** for review close T, use adjusted closes at T and at the session 20 exchange sessions earlier (require the complete 20-session span in `context.days` and aligned series sessions; missing/misaligned history leaves the baseline target unchanged and is counted as unavailable). Trailing return `= close_T / close_{T-20} - 1`.
+- **Trailing return:** for review close T, use adjusted closes from the amended feature panel (`context.features[0]`) at T and at the session 20 exchange sessions earlier. Require the complete aligned 21-session span (T-20 through T) in `context.days` and feature-panel sessions; any missing/misaligned bar, non-positive/non-finite close, or symbol listed in the retained unresolved/uncertain corporate-action map on any span session leaves the baseline target unchanged and is counted as unavailable. Trailing return `= close_T / close_{T-20} - 1`.
 - **Baseline review target weights:** returned by the unchanged `selective_pooled.make_selective_review` chain for the frozen Rotation-4 schedule; transforms run after it and before engine planning. Each transform records reviews, changed days, trigger counts, unavailable-history observations and (for retention) candidate/new-target/no-target counts; only the named transform changes behavior.
 - **`PROFIT_TRIM_TRAIL20_15`:** applies only when symbol is held (`book[symbol] > 0`) and present in baseline target weights, trailing return ≥ 0.15, and baseline target weight > 0.05; set that weight to 0.05. Trigger count records each weight reduction; no replacement, no rebalancing of freed cash.
 - **`EXIT_TRAIL20_LOSS_10`:** applies only when symbol is held and present in baseline target weights, trailing return ≤ −0.10; remove symbol from target weights. No replacement or redistribution.
