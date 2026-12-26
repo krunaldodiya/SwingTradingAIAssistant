@@ -1,13 +1,20 @@
 # Scheduled premarket report
 
 The Python command and user timer operate independently of any UI.
-On weekdays at 08:30 IST the wrapper projects the latest completed session.
-It records skipped exchange holidays. The [operator guide](../agent-usage.md)
-covers evidence and the separate Rank-First reports. Check installed units with
+On weekdays at 08:30 IST the wrapper projects the latest completed session as
+a factual retained-evidence brief and records skipped exchange holidays. The
+legacy Rank-First morning paper projection is retired: the wrapper no longer
+writes `rank-first-morning` or `rank-first-simulation-*` files and rejects the
+retired `SWING_DAILY_PAPER` setting with exit `78`. Scheduled quantities come
+only from the after-close owner-attested Rotation-4 readiness review (see the
+[automated scan workflow](automated-nifty100-scan.md)). The
+[operator guide](../agent-usage.md) covers evidence. Check installed units with
 `scripts/install_research_schedule.sh --check` and
 `scripts/install_research_schedule.sh --status`. The installer owns these
-templates. Use the normal installation procedure to refresh units after an
-upgrade. This change does not reinstall, enable or trigger any timer.
+templates. Refresh installed units with
+`scripts/install_research_schedule.sh --refresh`, which atomically replaces
+rendered unit files and runs only `daemon-reload`/status without enabling or
+starting timers; the full installer remains the explicit enable path.
 
 New briefs and logs use `daily-scan/premarket/premarket-YYYY-MM-DD.json`
 and `daily-scan/premarket/premarket.log` under the configured storage root.

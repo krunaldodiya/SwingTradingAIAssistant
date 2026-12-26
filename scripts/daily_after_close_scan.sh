@@ -24,13 +24,18 @@
 #   SWING_CAPTURE_LEASE_PYTHON (interpreter for the default lease probe)
 #   SWING_CAPTURE_PREFLIGHT_BUDGET, SWING_CAPTURE_POLL_SECONDS
 #   SWING_CAPTURE_TIMEOUT, SWING_CAPTURE_KILL_AFTER
-#   SWING_DAILY_PAPER=1 (isolated daily research report after ledger verification)
-#   SWING_DAILY_PAPER=watchlist (research ranking only, never manages custody)
+#   SWING_BSE_IDENTITY=1 (supplemental public BSE reference after the pass)
+#   SWING_ROTATION4_REVIEW=1 (scheduled read-only owner-attested Rotation-4 review)
+#   SWING_OWNER_ATTESTATION (owner-private owner-attestation path)
+#   SWING_ROTATION4_LEDGER (default $STORE/rotation4-readiness/ledger.json)
+#   SWING_ROTATION4_ADMIT_RECOVERED_REFERENCE=1 (explicit opt-in)
+#   SWING_ROTATION4_RANKING_TIMEOUT, SWING_ROTATION4_REVIEW_TIMEOUT
 set -u
 
 REPO=${SWING_REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 STORE=${SWING_STORAGE_ROOT:-$HOME/SwingTradingAIAssistantData}
 LOG=${SWING_LOG_DIR:-$STORE/daily-scan}
+while [ "$LOG" != "/" ] && [ "${LOG%/}" != "$LOG" ]; do LOG=${LOG%/}; done
 # Resolve Doppler without assuming a user-local install path. DOPPLER_BIN still
 # wins for an explicit override or a test stub.
 DOPPLER=${DOPPLER_BIN:-$(command -v doppler || true)}
@@ -38,24 +43,157 @@ DOPPLER=${DOPPLER_BIN:-$(command -v doppler || true)}
 DOPPLER_PROJECT_NAME=${SWING_DOPPLER_PROJECT:-swing-trading}
 DOPPLER_CONFIG_NAME=${SWING_DOPPLER_CONFIG:-dev}
 STAMP=${SWING_DATE_OVERRIDE:-$(date +%F)}
+if ! [[ "$STAMP" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+  echo "invalid SWING_DATE_OVERRIDE" >&2
+  exit 78
+fi
+CANONICAL_STAMP=$(date -d "$STAMP" +%F 2>/dev/null) || {
+  echo "invalid SWING_DATE_OVERRIDE" >&2
+  exit 78
+}
+if [ "$CANONICAL_STAMP" != "$STAMP" ]; then
+  echo "invalid SWING_DATE_OVERRIDE" >&2
+  exit 78
+fi
 DRY_RUN=${SWING_DRY_RUN:-0}
 SCAN_PROVIDER=${SWING_SCAN_PROVIDER:-nse-bhavcopy}
 export SWING_SCAN_UNIVERSE=${SWING_SCAN_UNIVERSE:-nifty500}
-case "$SWING_SCAN_UNIVERSE" in
-  nifty500|nifty200) ;;
-  *) echo "unknown scan universe: $SWING_SCAN_UNIVERSE" >&2; exit 2 ;;
-esac
 RESEARCH_TARGET_IST=${SWING_RESEARCH_TARGET_IST:-17:30}
 # Repair a checkout-local environment that was copied or moved. Set to 0 only
 # for tests that must not touch the invoking environment.
 ENSURE_ENVIRONMENT=${SWING_ENSURE_ENVIRONMENT:-1}
-mkdir -p "$LOG"
 
 # Provider credentials come from Doppler under an explicit project/config scope,
 # so no global Doppler configuration is required or mutated by this repository.
 run_with_secrets() {
   "$DOPPLER" run --project "$DOPPLER_PROJECT_NAME" --config "$DOPPLER_CONFIG_NAME" -- "$@"
 }
+
+ensure_private_log_directory() {
+  python3 - "$LOG" <<'PY'
+import os
+import stat
+import sys
+
+raw = sys.argv[1]
+if not raw.startswith("/") or raw.endswith("/") or "//" in raw:
+    raise SystemExit(1)
+parts = raw.split("/")[1:]
+if not parts or any(part in {"", ".", ".."} for part in parts):
+    raise SystemExit(1)
+current = ""
+info = None
+for index, part in enumerate(parts):
+    current += "/" + part
+    try:
+        info = os.lstat(current)
+    except FileNotFoundError:
+        if index == len(parts) - 1:
+            try:
+                os.mkdir(current, 0o700)
+            except OSError:
+                raise SystemExit(1)
+            info = os.lstat(current)
+        else:
+            raise SystemExit(1)
+    except OSError:
+        raise SystemExit(1)
+    if stat.S_ISLNK(info.st_mode):
+        raise SystemExit(1)
+    if index < len(parts) - 1 and not stat.S_ISDIR(info.st_mode):
+        raise SystemExit(1)
+if (
+    info is None
+    or not stat.S_ISDIR(info.st_mode)
+    or info.st_uid != os.getuid()
+    or info.st_mode & 0o022
+):
+    raise SystemExit(1)
+raise SystemExit(0)
+PY
+}
+
+private_review_paths() {
+  python3 - "$@" <<'PY'
+import os
+import sys
+
+repo = os.path.realpath(sys.argv[1])
+for raw in sys.argv[2:]:
+    if not raw or not os.path.isabs(raw):
+        raise SystemExit(1)
+    for candidate in (os.path.abspath(raw), os.path.realpath(raw)):
+        if candidate == repo or candidate.startswith(repo + os.sep):
+            raise SystemExit(1)
+        current = candidate
+        while True:
+            if os.path.lexists(os.path.join(current, ".git")):
+                raise SystemExit(1)
+            parent = os.path.dirname(current)
+            if parent == current:
+                break
+            current = parent
+raise SystemExit(0)
+PY
+}
+
+rotation4_review=${SWING_ROTATION4_REVIEW:-0}
+rotation4_ledger=${SWING_ROTATION4_LEDGER:-$STORE/rotation4-readiness/ledger.json}
+if [ "$rotation4_review" = "1" ]; then
+  if ! ensure_private_log_directory; then
+    echo "rotation4_review_unavailable: unsafe_log_directory" >&2
+    exit 75
+  fi
+else
+  mkdir -p "$LOG"
+fi
+
+legacy_paper=${SWING_DAILY_PAPER:-0}
+case "$legacy_paper" in
+  0 | "") ;;
+  *)
+    if [ "$rotation4_review" = "1" ] && [ "$DRY_RUN" != "1" ]; then
+      rm -f -- "$LOG/rotation4-ranking-$STAMP.json" "$LOG/rotation4-review-$STAMP.json"
+    fi
+    if [ "$rotation4_review" = "1" ] && [ "$DRY_RUN" = "1" ]; then
+      echo "legacy_daily_paper_removed: SWING_DAILY_PAPER is retired; use SWING_ROTATION4_REVIEW=1" >&2
+    else
+      echo "$(date -Is) legacy_daily_paper_removed: SWING_DAILY_PAPER is retired; use SWING_ROTATION4_REVIEW=1" \
+        >> "$LOG/scan-$STAMP.err"
+      echo "legacy daily paper is retired" >&2
+    fi
+    exit 78
+    ;;
+esac
+
+if [ "$rotation4_review" = "1" ]; then
+  rotation4_config_error=""
+  if [ "$SWING_SCAN_UNIVERSE" != nifty500 ] || [ "$SCAN_PROVIDER" != nse-bhavcopy ]; then
+    rotation4_config_error=universe_provider
+  elif [ -z "${SWING_OWNER_ATTESTATION:-}" ]; then
+    rotation4_config_error=owner_attestation_missing
+  elif ! private_review_paths "$REPO" "$SWING_OWNER_ATTESTATION" "$rotation4_ledger"; then
+    rotation4_config_error=unsafe_private_path
+  fi
+  if [ -n "$rotation4_config_error" ]; then
+    if [ "$DRY_RUN" = "1" ]; then
+      echo "rotation4_review_unavailable: $rotation4_config_error" >&2
+      exit 78
+    fi
+    # A failed attempt must not leave an earlier successful pointer current.
+    rm -f -- "$LOG/rotation4-ranking-$STAMP.json" "$LOG/rotation4-review-$STAMP.json"
+    echo "$(date -Is) rotation4_review_unavailable: $rotation4_config_error" >> "$LOG/scan-$STAMP.err"
+    exit 78
+  fi
+  if [ "$DRY_RUN" != "1" ]; then
+    rm -f -- "$LOG/rotation4-ranking-$STAMP.json" "$LOG/rotation4-review-$STAMP.json"
+  fi
+else
+  case "$SWING_SCAN_UNIVERSE" in
+    nifty500 | nifty200) ;;
+    *) echo "unknown scan universe" >&2; exit 2 ;;
+  esac
+fi
 
 dow=$(date -d "$STAMP" +%u)
 hour=$(TZ=Asia/Kolkata date +%-H)
@@ -123,6 +261,11 @@ fi
 
 PAGE="$LOG/scan-$STAMP.json"
 if [ -f "$PAGE" ] && [ "${SWING_ALLOW_OVERWRITE:-0}" != "1" ]; then
+  if [ "$rotation4_review" = "1" ] && [ "$DRY_RUN" != "1" ]; then
+    echo "$(date -Is) rotation4_review_unavailable: duplicate_page_requires_overwrite" \
+      >> "$LOG/scan-$STAMP.err"
+    exit 75
+  fi
   echo "$(date -Is) skipped: duplicate page for $STAMP" >> "$LOG/skipped.log"
   [ "$DRY_RUN" = "1" ] && echo "SKIP duplicate"
   exit 0
@@ -131,27 +274,6 @@ fi
 if [ "$DRY_RUN" = "1" ]; then
   echo "WOULD_SCAN $STAMP"
   exit 0
-fi
-
-paper_mode=${SWING_DAILY_PAPER:-0}
-# Invalidate only the replaceable daily projection before a real retry.
-# The primary job can fail before it ever reaches the paper worker.
-if [ "$paper_mode" = watchlist ] || [ "$paper_mode" = 1 ]; then
-  [[ "$STAMP" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || exit 78
-  projection="$LOG/rank-first-evening-$STAMP.json"
-  if [ -e "$STORE/daily-scan/rank-first-simulation-evening-$STAMP.json" ]; then
-    bash "$REPO/scripts/daily_delivery_simulation.sh" "$STORE" "$STAMP" evening invalidate "$REPO" || exit 75
-  fi
-  if [ -e "$projection" ] || [ -L "$projection" ]; then
-    [ ! -L "$LOG" ] || exit 75
-    (
-      umask 077
-      blocked=$(mktemp "$LOG/.evening-$STAMP.XXXXXXXX") || exit 75
-      trap 'rm -f -- "$blocked"' EXIT
-      printf '%s\n' '{"status":"BLOCKED","research_only":true,"confirmed_paper_limits":[]}' > "$blocked" || exit 75
-      mv -fT -- "$blocked" "$projection" || exit 75
-    ) || exit 75
-  fi
 fi
 
 cd "$REPO" || exit 1
@@ -726,46 +848,114 @@ else
   exit 1
 fi
 
-# Reuse the completed session. No second capture, account creation or order routing.
-if [ "$paper_mode" = 1 ] || [ "$paper_mode" = watchlist ]; then
-  if [ "$SWING_SCAN_UNIVERSE" != nifty500 ] || [ "$SCAN_PROVIDER" != nse-bhavcopy ]; then
-    echo "daily paper requires the Nifty 500 exchange scan" >&2
-    exit 78
-  fi
-  command_name=--paper-evening-forward
-  if [ "$paper_mode" = watchlist ]; then
-    seed="$STORE/paper-observations-v1/rank-first-daily/inception.json"
-    if [ -e "$seed" ] || [ -L "$seed" ]; then
-      echo "daily watchlist cannot assess an active account" >&2
-      exit 78
-    fi
-    command_name=--paper-evening
-  fi
+# Scheduled quantity source: the verified Rotation-4 private ledger review.
+# Legacy paper simulation and its BLOCKED/null placeholders are retired.
+if [ "$rotation4_review" = "1" ]; then
+  rotation4_ranking_timeout=${SWING_ROTATION4_RANKING_TIMEOUT:-300}
+  rotation4_review_timeout=${SWING_ROTATION4_REVIEW_TIMEOUT:-300}
   umask 077
-  report=$(mktemp "$LOG/.evening-$STAMP.XXXXXXXX") || exit 75
-  trap 'rm -f -- "$report"' EXIT
+
+  seal_tmp=$(mktemp "$LOG/.rotation4-ranking-$STAMP.XXXXXXXX") || exit 75
+  timeout "$rotation4_ranking_timeout" "$REPO/.venv/bin/python" -B \
+    "$REPO/scripts/seal_rotation4_ranking.py" \
+    --storage-root "$STORE" --session "$STAMP" \
+    > "$seal_tmp" 2> "$LOG/rotation4-ranking-$STAMP.err"
+  seal_code=$?
+  echo "$(date -Is) rotation4_ranking_exit=$seal_code" >> "$LOG/scan-$STAMP.err"
+  if [ "$seal_code" -ne 0 ] || [ ! -s "$seal_tmp" ]; then
+    rm -f -- "$seal_tmp"
+    [ "$seal_code" -ne 0 ] && exit "$seal_code"
+    exit 3
+  fi
+
+  review_tmp=$(mktemp "$LOG/.rotation4-review-$STAMP.XXXXXXXX") || {
+    rm -f -- "$seal_tmp"
+    exit 75
+  }
+  review_args=(review --data-root "$STORE" --ledger "$rotation4_ledger" \
+    --owner-attestation "$SWING_OWNER_ATTESTATION")
+  if [ "${SWING_ROTATION4_ADMIT_RECOVERED_REFERENCE:-0}" = "1" ]; then
+    review_args+=(--admit-recovered-reference)
+  fi
+  run_with_secrets timeout "$rotation4_review_timeout" env \
+    PYTHONPATH="$REPO:$REPO/research/rotation_challenger:$REPO/src" \
+    "$REPO/.venv/bin/python" -B -m research.rotation_challenger.rotation4_readiness \
+    "${review_args[@]}" > "$review_tmp" 2> "$LOG/rotation4-review-$STAMP.err"
+  review_code=$?
+  echo "$(date -Is) rotation4_review_exit=$review_code" >> "$LOG/scan-$STAMP.err"
+  if [ "$review_code" -ne 0 ]; then
+    review_error=$(
+      python3 - "$review_tmp" <<'PY'
+import json
+import re
+import sys
+
+try:
+    with open(sys.argv[1], encoding="utf-8") as handle:
+        payload = json.load(handle)
+    code = payload.get("error") if isinstance(payload, dict) else None
+except (OSError, ValueError):
+    code = None
+print(code if isinstance(code, str) and re.fullmatch(r"[A-Z0-9_]{1,64}", code) else "")
+PY
+    )
+    [ -n "$review_error" ] && echo "$(date -Is) rotation4_review_error=$review_error" >> "$LOG/scan-$STAMP.err"
+    rm -f -- "$seal_tmp" "$review_tmp"
+    exit "$review_code"
+  fi
+
+  check_out=$(
+    "$REPO/.venv/bin/python" -B "$REPO/scripts/check_rotation4_daily_review.py" \
+      --summary "$review_tmp" --expected-session "$STAMP" \
+      --seal-summary "$seal_tmp" \
+      2>> "$LOG/rotation4-review-$STAMP.err"
+  )
+  check_code=$?
+  if [ "$check_code" -ne 0 ]; then
+    check_error=$(
+      printf '%s' "$check_out" | python3 -c 'import json, re, sys
+try:
+    payload = json.load(sys.stdin)
+    code = payload.get("error") if isinstance(payload, dict) else None
+except ValueError:
+    code = None
+print(code if isinstance(code, str) and re.fullmatch(r"[A-Z0-9_]{1,64}", code) else "UNKNOWN")'
+    )
+    echo "$(date -Is) rotation4_review_check_exit=$check_code error=$check_error" \
+      >> "$LOG/scan-$STAMP.err"
+    rm -f -- "$seal_tmp" "$review_tmp"
+    exit "$check_code"
+  fi
+  check_status=$(
+    printf '%s' "$check_out" | python3 -c 'import json, sys
+try:
+    payload = json.load(sys.stdin)
+except ValueError:
+    payload = {}
+print(payload.get("status", "") if isinstance(payload, dict) else "")'
+  )
+  if [ "$check_status" != "VERIFIED" ]; then
+    echo "$(date -Is) rotation4_review_check_rejected: status_not_verified" \
+      >> "$LOG/scan-$STAMP.err"
+    rm -f -- "$seal_tmp" "$review_tmp"
+    exit 3
+  fi
+  echo "$(date -Is) rotation4_review_check_exit=0 status=VERIFIED" \
+    >> "$LOG/scan-$STAMP.err"
+  mv -fT -- "$seal_tmp" "$LOG/rotation4-ranking-$STAMP.json" || {
+    rm -f -- "$seal_tmp" "$review_tmp"
+    exit 75
+  }
+  mv -fT -- "$review_tmp" "$LOG/rotation4-review-$STAMP.json" || {
+    rm -f -- "$LOG/rotation4-ranking-$STAMP.json" "$review_tmp"
+    exit 75
+  }
+fi
+
+if [ "${SWING_BSE_IDENTITY:-0}" = 1 ]; then
+  # Supplemental public reference only. No broker login, account, or new ranking.
   PYTHONPATH="$REPO:$REPO/src" "$REPO/.venv/bin/python" -B \
-    "$REPO/research/rotation_challenger/portfolio_research.py" \
-    "$command_name" "$STORE" "$STAMP" > "$report"
-  code=$?
-  # A failed retry must not leave the old projection looking current.
-  # The sealed research receipts remain independent and immutable.
-  if [ "$code" -ne 0 ] || [ ! -s "$report" ]; then
-    printf '%s\n' '{"status":"BLOCKED","research_only":true,"confirmed_paper_limits":[]}' > "$report" || exit 75
-    mv -fT -- "$report" "$LOG/rank-first-evening-$STAMP.json" || exit 75
-    echo "daily paper unavailable for $STAMP" >&2
-    [ "$code" -ne 0 ] || exit 75
-    exit "$code"
-  fi
-  mv -fT -- "$report" "$LOG/rank-first-evening-$STAMP.json" || exit 75
-  if [ "${SWING_BSE_IDENTITY:-0}" = 1 ]; then
-    # Supplemental public reference only. No broker login, account, or new ranking.
-    PYTHONPATH="$REPO:$REPO/src" "$REPO/.venv/bin/python" -B \
-      "$REPO/research/rotation_challenger/capture_bse_identity.py" "$STORE" "$STAMP" ||
-      echo "BSE identity evidence unavailable for $STAMP; broker review must verify separately" >&2
-  fi
-  if [ "$paper_mode" = watchlist ] && [ -d "$STORE/rank-first-delivery-simulation-v1" ]; then
-    bash "$REPO/scripts/daily_delivery_simulation.sh" "$STORE" "$STAMP" evening project "$REPO" || exit 75
-  fi
+    "$REPO/research/rotation_challenger/capture_bse_identity.py" "$STORE" "$STAMP" ||
+    echo "BSE identity evidence unavailable for $STAMP; broker review must verify separately" >&2
 fi
 exit 0

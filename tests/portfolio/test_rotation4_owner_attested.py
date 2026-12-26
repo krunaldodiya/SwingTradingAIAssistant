@@ -1912,6 +1912,8 @@ def test_cli_owner_attestation_review_forwarding_and_sanitized_summary(
     json_path = output / "rotation4_review.json"
     text_path = output / "rotation4_review.txt"
     assert json_path.stat().st_mode & 0o777 == 0o600
+    assert summary["json_sha256"] == hashlib.sha256(json_path.read_bytes()).hexdigest()
+    assert summary["text_sha256"] == hashlib.sha256(text_path.read_bytes()).hexdigest()
     assert json_path.read_text().count(loaded["reference"]) >= 1
     assert text_path.is_file()
     assert "OWNER_ATTESTED_REVIEW" in text_path.read_text()

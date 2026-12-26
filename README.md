@@ -117,7 +117,10 @@ rollback/historical provider; its retained evidence is never relabelled as NSE.
 
 - **Scheduled pass:** `swing-daily-scan.timer` fires at **16:45 IST**, captures
   the NSE raw/adjusted data first, then runs the scan and post-scan research
-  targeting **17:30 IST**.
+  targeting **17:30 IST**. Scheduled quantities come only from the read-only
+  owner-attested Rotation-4 readiness review of the verified private ledger;
+  legacy daily paper simulation and its null/BLOCKED projection files are
+  retired.
 - **Manual scan:** pass `--provider nse-bhavcopy` (as in the scan example above).
 - **Manual research:** `market-data research-run-current --symbol SYM
   --storage-root ROOT --contract-version v6 --provider nse-bhavcopy --output json`.

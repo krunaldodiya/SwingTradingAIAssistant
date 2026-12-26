@@ -12,8 +12,6 @@
 #   SWING_PREMARKET_LEASE_WAIT_SECONDS, SWING_PREMARKET_LEASE_POLL_SECONDS
 #   SWING_PREMARKET_LEASE_STATE_COMMAND (lease probe: FREE or BUSY)
 #   SWING_PREMARKET_LEASE_PYTHON (interpreter for the default lease probe)
-#   SWING_DAILY_PAPER=1 (project the sealed daily ranking once the brief succeeds)
-#   SWING_DAILY_PAPER=watchlist (research ranking only, never manages custody)
 set -u
 export SWING_SCAN_UNIVERSE=${SWING_SCAN_UNIVERSE:-nifty500}
 
@@ -35,29 +33,18 @@ case "$LEASE_POLL_SECONDS" in
   '' | *[!0-9]*) LEASE_POLL_SECONDS=30 ;;
 esac
 
+legacy_paper=${SWING_DAILY_PAPER:-0}
+case "$legacy_paper" in
+  0 | "") ;;
+  *)
+    echo "legacy_daily_paper_removed: SWING_DAILY_PAPER is retired" >&2
+    exit 78
+    ;;
+esac
+
 if [ "${SWING_DRY_RUN:-0}" = "1" ]; then
   echo "WOULD_PROJECT $STAMP"
   exit 0
-fi
-paper_mode=${SWING_DAILY_PAPER:-0}
-# Invalidate only the replaceable daily projection before a real retry.
-# The primary job can fail before it ever reaches the paper worker.
-if [ "$paper_mode" = watchlist ] || [ "$paper_mode" = 1 ]; then
-  [[ "$STAMP" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || exit 78
-  projection="$STORE/daily-scan/rank-first-morning-$STAMP.json"
-  if [ -e "$STORE/daily-scan/rank-first-simulation-morning-$STAMP.json" ]; then
-    bash "$REPO/scripts/daily_delivery_simulation.sh" "$STORE" "$STAMP" morning invalidate "$REPO" || exit 75
-  fi
-  if [ -e "$projection" ] || [ -L "$projection" ]; then
-    [ ! -L "$STORE/daily-scan" ] || exit 75
-    (
-      umask 077
-      blocked=$(mktemp "$STORE/daily-scan/.morning-$STAMP.XXXXXXXX") || exit 75
-      trap 'rm -f -- "$blocked"' EXIT
-      printf '%s\n' '{"status":"BLOCKED","research_only":true,"confirmed_paper_limits":[]}' > "$blocked" || exit 75
-      mv -fT -- "$blocked" "$projection" || exit 75
-    ) || exit 75
-  fi
 fi
 
 # The pre-market projection is read-only, but it still imports reviewed source.
@@ -180,39 +167,4 @@ case "$code" in
   *) exit "$code" ;;
 esac
 
-# Use only retained pre-open evidence. Missing custody cannot start a new account.
-if [ "$paper_mode" = 1 ] || [ "$paper_mode" = watchlist ]; then
-  [ "$SWING_SCAN_UNIVERSE" = nifty500 ] || exit 78
-  command_name=--paper-morning
-  seed="$STORE/paper-observations-v1/rank-first-daily/inception.json"
-  if [ -e "$seed" ] || [ -L "$seed" ]; then
-    if [ "$paper_mode" = watchlist ]; then
-      echo "daily watchlist cannot project an active account" >&2
-      exit 78
-    fi
-    command_name=--paper-confirm-no-orders
-  elif [ "$paper_mode" = watchlist ] && [ ! -d "$(dirname "$seed")/ranked-watchlists" ]; then
-    echo "daily watchlist unavailable for $STAMP: no prospective evening record yet" >> "$LOG"
-    exit 0
-  fi
-  report=$(mktemp "$STORE/daily-scan/.morning-$STAMP.XXXXXXXX") || exit 75
-  trap 'rm -f -- "$report"' EXIT
-  PYTHONPATH="$REPO:$REPO/src" "$REPO/.venv/bin/python" -B \
-    "$REPO/research/rotation_challenger/portfolio_research.py" \
-    "$command_name" "$STORE" "$STAMP" > "$report" 2>> "$LOG"
-  code=$?
-  # A failed retry must not leave the old projection looking current.
-  # The sealed research receipts remain independent and immutable.
-  if [ "$code" -ne 0 ] || [ ! -s "$report" ]; then
-    printf '%s\n' '{"status":"BLOCKED","research_only":true,"confirmed_paper_limits":[]}' > "$report" || exit 75
-    mv -fT -- "$report" "$STORE/daily-scan/rank-first-morning-$STAMP.json" || exit 75
-    echo "daily paper unavailable for $STAMP" >&2
-    [ "$code" -ne 0 ] || exit 75
-    exit "$code"
-  fi
-  mv -fT -- "$report" "$STORE/daily-scan/rank-first-morning-$STAMP.json" || exit 75
-  if [ "$paper_mode" = watchlist ] && [ -d "$STORE/rank-first-delivery-simulation-v1" ]; then
-    bash "$REPO/scripts/daily_delivery_simulation.sh" "$STORE" "$STAMP" morning project "$REPO" || exit 75
-  fi
-fi
 exit 0

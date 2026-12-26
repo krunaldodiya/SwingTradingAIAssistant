@@ -38,6 +38,8 @@ Only positive settled quantity rows appear in the active holdings view. Preserve
 
 ## Calendar confirmation
 
+**25 December 2026 IST:** the legacy scheduled morning watchlist/paper projection is retired, so `broker_session_scenario.evidence` returns `None` when no historical morning file is retained. Existing retained morning files remain read-only history; the new after-close scheduled quantity source is the owner-attested Rotation-4 readiness review. The morning reader requirements below describe the historical manual replay contract only.
+
 The morning reader requires the same timely, same-session evidence as the scheduled watchlist. Match the previous close's original ranking and its receipt before accepting the opening time. A later confirmation establishes the session only. It cannot backdate a missing evening plan, clear corporate actions, or establish available funds. The verified morning session is reported separately from the evening calendar state.
 
 ## Company-level explanation
@@ -86,6 +88,8 @@ Before releasing a modeled portfolio decision, repeat the read-only holdings, po
 For assessed changes show starting cash plus marked holdings across all four allocations as the denominator. Report current company weight, proposed percentage-point change, and the resulting share count and weight if filled at the prior close. These are indicative weights before price movement and charges. Do not equate a single allocation target with the portfolio-wide company cap. Withhold projected exposure on blocked decisions.
 
 ## Private daily report · 19 December 2026 IST
+
+**25 December 2026 IST quarantine:** `broker_daily.py`, `broker_now.py`, and `delivery_watchlist_audit.py` are retained historical/manual replay tools over legacy `daily-scan/rank-first-*` projections. Since the scheduled paper projections were retired, no scheduled writer produces those files; a new session without a retained historical pair fails closed. They are not the scheduled quantity source; use the owner-attested Rotation-4 readiness review for new reviews. The legacy tests remain retained to verify historical replay and missing-projection failure behavior.
 
 [Daily reader](broker_daily.py) · [Weekend tests](test_broker_daily.py). Run from the project root in a private terminal with the existing registered account environment and no session logging, after the scheduled morning report and before the confirmed opening.
 

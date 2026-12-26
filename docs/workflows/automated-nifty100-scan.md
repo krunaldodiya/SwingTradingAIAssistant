@@ -614,10 +614,60 @@ rclone from `SWING_RCLONE_BIN`, then `PATH`; it does not assume
 absolute rclone path into the tracked ledger-sync unit, so a fresh install does
 not need a machine-local drop-in.
 
+### Scheduled Rotation-4 review from the verified ledger · 25 December 2026 IST
+
+The scheduled after-close job publishes no legacy paper projection. After the
+scan page, pass report, scan ledger entry, off-device sync and coverage gate,
+`swing-daily-scan.service` runs the read-only Rotation-4 readiness review with
+`SWING_ROTATION4_REVIEW=1`, `SWING_ROTATION4_ADMIT_RECOVERED_REFERENCE=1` and
+the explicit owner-private `SWING_OWNER_ATTESTATION` file rendered by the
+installer (`SWING_OWNER_ATTESTATION` defaults to
+`${XDG_CACHE_HOME:-$HOME/.cache}/swing-trading-ai-assistant/tmp/private/rotation4-owner-attestation.json`;
+the file must exist, mode `0600`, when the pass runs). The runner first seals
+the current session's ranked Nifty 500 watchlist with
+`scripts/seal_rotation4_ranking.py` (ranking evidence only; no paper account,
+inception marker, projection or custody state). It then invokes
+`python -B -m research.rotation_challenger.rotation4_readiness review` inside
+the explicit Doppler scope with
+`PYTHONPATH="$REPO:$REPO/research/rotation_challenger:$REPO/src"`,
+`--data-root`, `--ledger` (default
+`$STORE/rotation4-readiness/ledger.json`), `--owner-attestation`, and
+`--admit-recovered-reference` only when the explicit opt-in env is `1`. It
+never passes `--record` and never writes a broker order, GTT or ledger state.
+The review report stays in the validated private cache (`0600`); the daily log
+receives only a sanitized pointer summary `rotation4-review-<date>.json` and
+the seal receipt `rotation4-ranking-<date>.json` (both mode `0600`).
+
+The seal receipt remains a mode-`0600` temp file until the review completes; before either pointer is published, `scripts/check_rotation4_daily_review.py`
+requires `OWNER_ATTESTED_REVIEW` with zero blockers, the report digest and
+review-id bound to the summary, a fresh `AFTER_CLOSE` ranking session matching
+the run and sealed receipt, applied owner attestation with its declared
+reserve (owner attestation currently binds `cash_reserve_bps=500`: 5% reserve /
+95% deployment; usable cash must equal the exact ceiling-minus-reserve
+arithmetic), four reconciled ledger cash allocations summing to settled cash,
+verified strategy/external custody and external GTT rows, no unresolved
+activity, manual-entry rows only for the active allocation, and zero submitted
+orders. Any failure, missing/unreadable attestation, blocked review, stale
+session or receipt mismatch fails the pass with sanitized diagnostics, removes
+prior same-date pointers before a retry and leaves no BLOCKED/null placeholder.
+Missing evidence never degrades into simulated quantities. The legacy
+`SWING_DAILY_PAPER` mode, `rank-first-evening`, `rank-first-morning`,
+`rank-first-simulation-*` writers and `scripts/daily_delivery_simulation.sh`
+are retired (the wrapper exits `78` and writes nothing); existing retained
+legacy files remain read-only history, are never treated as current quantities,
+and `broker_now` ignores retired legacy evening placeholders.
+
 The same installer enables `swing-premarket.timer` at **08:30 IST** for the
-read-only projection of the latest completed after-close pass. The primary
-research timer remains `swing-daily-scan.timer` at **16:45 IST**; capture is
-the first stage of that pass and the scan/research target is **17:30 IST**.
+factual retained-evidence premarket brief only. The legacy Rank-First morning
+paper projection and its `rank-first-morning`/simulation outputs are retired
+with `SWING_DAILY_PAPER`; the brief wrapper remains independent and reads no
+broker data. The primary research timer remains `swing-daily-scan.timer` at
+**16:45 IST**; capture is the first stage of that pass and the scan/research
+target is **17:30 IST**. Refresh installed units with
+`scripts/install_research_schedule.sh --refresh`, which renders each unit to a
+private temp file, atomically replaces it and runs only `daemon-reload` and
+status (it never enables or starts a timer). Full installation remains the
+explicit `scripts/install_research_schedule.sh` path.
 The separate 20:00 capture head-start unit has been removed. This does **not**
 disable capture: `swing-daily-scan.service` runs `capture_provider_data.sh` as
 its first stage, waits for an active capture, retries an incomplete receipt,
