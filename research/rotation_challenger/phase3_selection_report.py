@@ -381,14 +381,36 @@ def _validate_missed_winners(  # noqa: C901 - explicit detail/summary reconcilia
             _require(
                 isinstance(row.get("day"), str)
                 and isinstance(row.get("symbol"), str)
-                and isinstance(row.get("kind"), str),
+                and isinstance(row.get("sleeve"), str)
+                and bool(row["sleeve"])
+                and isinstance(row.get("regime"), str)
+                and bool(row["regime"])
+                and isinstance(row.get("kind"), str)
+                and row["kind"] in {"new_entry", "addition"}
+                and row.get("fill_state")
+                in {
+                    "filled_full",
+                    "partial_filled",
+                    "reserved_unfilled",
+                    "unfunded",
+                    "no_order",
+                }
+                and row.get("shortfall_state")
+                in {
+                    "fully_reserved",
+                    "partially_reserved",
+                    "unfunded",
+                    "not_requested",
+                }
+                and (row.get("reason") is None or isinstance(row.get("reason"), str))
+                and isinstance(row.get("requested_qty"), int)
+                and isinstance(row.get("reserved_qty"), int)
+                and isinstance(row.get("filled_qty"), int),
                 f"missed[{cost}]: malformed detail row",
             )
             _require(
-                isinstance(row.get("requested_qty"), int)
-                and isinstance(row.get("reserved_qty"), int)
-                and isinstance(row.get("filled_qty"), int),
-                f"missed[{cost}]: malformed detail quantities",
+                0 <= row["filled_qty"] <= row["reserved_qty"] <= row["requested_qty"],
+                f"missed[{cost}]: invalid detail quantities",
             )
             outcomes = row.get("outcomes")
             _require(
@@ -398,17 +420,25 @@ def _validate_missed_winners(  # noqa: C901 - explicit detail/summary reconcilia
             for horizon, outcome in outcomes.items():
                 _require(
                     isinstance(outcome, Mapping)
-                    and outcome.get("status") in {"observed", "censored", "unknown"},
+                    and outcome.get("status") in {"observed", "censored", "unknown"}
+                    and {"status", "reason", "net_return_pct", "above_limit"}
+                    <= set(outcome),
                     f"missed[{cost}]: invalid outcome status at {horizon}",
                 )
                 if outcome["status"] == "observed":
                     _require(
-                        _finite(outcome.get("net_return_pct")),
+                        _finite(outcome.get("net_return_pct"))
+                        and (
+                            outcome.get("above_limit") is None
+                            or isinstance(outcome.get("above_limit"), bool)
+                        ),
                         f"missed[{cost}]: non-finite observed return",
                     )
                 else:
                     _require(
-                        outcome.get("net_return_pct") is None,
+                        outcome.get("net_return_pct") is None
+                        and isinstance(outcome.get("reason"), str)
+                        and bool(outcome["reason"]),
                         f"missed[{cost}]: unresolved outcome has return",
                     )
             category_rows.append(row)
@@ -746,7 +776,12 @@ def validate_partial(
     stock_selection_evidence_file: str,
     stock_selection_evidence_sha256: str,
 ) -> None:
-    """Fail closed unless the partial is anchored to retained evidence and rules."""
+    """Internal publication validation for the in-process computed result.
+
+    No untrusted partial-input render CLI exists: only ``run`` passes this
+    computed result after executing the frozen replay. Checks anchor retained
+    evidence, baselines, detail aggregates and output hashes before staging.
+    """
     _require(isinstance(partial, Mapping), "invalid Phase 3 partial payload")
     _require(partial.get("schema") == PARTIAL_SCHEMA, "invalid Phase 3 partial schema")
     _require(
@@ -813,6 +848,9 @@ def validate_partial(
             and check.get("nav_sha256_matches_retained") is True
             and check.get("fills_sha256_matches_retained") is True
             and check.get("ending_equity_matches_retained") is True
+            and isinstance(check.get("fill_count"), int)
+            and check.get("fill_count") > 0
+            and check.get("review_event_count") == 2961
             and _close(
                 check.get("ending_equity_inr"),
                 retained_baseline.get("ending_equity_inr"),
@@ -1608,7 +1646,7 @@ def write_artifacts(
             "full_account_arms": "frozen R4 engine replayed with only next-open purchase pauses merged into existing entry_blocked dates; T_EXTENSION_PAUSE blocks close above trailing 20-session mean+2 population std; C_SMA20_CONFIRMATION blocks close <= 20-session SMA or unavailable history; sells/exits/rankings/sizing/cash unchanged; full portfolio_metrics, deterministic curve bootstrap and recomputed predeclared gates with no promotion",
             "entry_timing": "identical baseline R4 new-entry fills; T1 delays one session with refreshed 3% limit; C1 also requires T+1 close > decision close; resolved rule non-fills=0 in all-opportunity means; unknown/censored excluded; equal and common-calendar exits; row-weighted and non-overlapping date views; structured predeclared screen",
             "uncertainty": "deterministic circular block bootstrap, 20 observed decision days per block, 1000 resamples, seed 20261226 over decision-day order; point means are decision-day (evening-weighted) averages",
-            "provenance_validation": "renderer anchors partial to retained stock-selection file SHA-256, context/data hashes, retained and rotation evidence, exact source fingerprints, baseline hashes/metrics, recomputed arm gates, detail/summary aggregates and CSV output hashes before atomic publication",
+            "provenance_validation": "single-step run writes artifacts directly with no untrusted partial-input render CLI; internal pre-publication checks anchor retained stock-selection SHA/file/schema, context/data and rotation panel hashes, exact source fingerprints, baseline hashes/metrics, recomputed arm gates, detail/summary aggregates and CSV hashes; full-account arm replay numerics are trusted outputs of the in-process run covered by tracked artifact hashes, source fingerprints and independent review; retained inputs are strict finite JSON and the 78-module retained fingerprint set must match exactly",
         },
         "disclosures": {
             "research_only": True,

@@ -209,5 +209,5 @@ Deterministic circular block bootstrap over decision-day order (20-session block
 - `phase3_unfilled_orders.csv` — SHA-256 `06b41a37dec2b37ac47da26190fc65ee6be4af345977712bcb122c8dec056611`
 - `phase3_missed_winners.csv` — SHA-256 `3751eb633d4e7b01aa9ea3badf25b8945b59bd6acda83dae4d1684b8ffd7e075`
 - `phase3_entry_timing.csv` — SHA-256 `69961ea6cc0b05fa642208a14b1e6fc519fdcbb4e1d679ce82dc8194b6823dcf`
-- `phase3_selection_evidence.csv` — SHA-256 `a978c1db3f0414136100984157b2a14f24ca095dfdddc1e1bbe54fe5169b87b2`
+- `phase3_selection_evidence.csv` — SHA-256 `23ac1c237df7efdbb274a2035ef5098be4a8d309d830762ba7f02887cd632cad`
 - `phase3_backtest_arms.csv` — SHA-256 `0ddcba5600113c22af4ad11cd60a84a59ede8a7dc9f49eb50e13a19aef784b8a`

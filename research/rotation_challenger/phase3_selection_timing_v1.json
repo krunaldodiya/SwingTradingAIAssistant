@@ -10,7 +10,7 @@
     "methodology_deviation": "initial pre-registration b0885f14 described a one-share normalized outcome; independent review found fixed demat/brokerage charges distort a single share, so this regenerated artifact and corrected PRD use the phase-1-consistent 2.5%-equity sleeve slot budget with explicit deviation disclosure; counts/means remain the slot-budget results",
     "missed_winners": "active requested execution-missed order filled=0 with observed positive 20-session normalized next-open-to-open after-cost return; partial and no-order candidates separate; no rupee portfolio impact",
     "normalized_outcome": "hypothetical T+1 open to T+1+H open return after modeled delivery costs on a 2.5%-of-baseline-equity sleeve slot budget (\u20b91,00,000 fallback without a curve); action/lock/missing/censored marked unknown/censored never zero; above-limit flagged separately",
-    "provenance_validation": "renderer anchors partial to retained stock-selection file SHA-256, context/data hashes, retained and rotation evidence, exact source fingerprints, baseline hashes/metrics, recomputed arm gates, detail/summary aggregates and CSV output hashes before atomic publication",
+    "provenance_validation": "single-step run writes artifacts directly with no untrusted partial-input render CLI; internal pre-publication checks anchor retained stock-selection SHA/file/schema, context/data and rotation panel hashes, exact source fingerprints, baseline hashes/metrics, recomputed arm gates, detail/summary aggregates and CSV hashes; full-account arm replay numerics are trusted outputs of the in-process run covered by tracked artifact hashes, source fingerprints and independent review; retained inputs are strict finite JSON and the 78-module retained fingerprint set must match exactly",
     "selection": "retained #568 E1-E4/matched controls and raw-rank cohorts carried and re-validated; no new selection arm",
     "selection_missed_overlap": "next-10 eligible alternatives overlap with the same-evening final-10 shortlist by construction; overlap rows/pct recorded explicitly",
     "uncertainty": "deterministic circular block bootstrap, 20 observed decision days per block, 1000 resamples, seed 20261226 over decision-day order; point means are decision-day (evening-weighted) averages",
@@ -40,7 +40,7 @@
     },
     {
       "path": "phase3_selection_evidence.csv",
-      "sha256": "a978c1db3f0414136100984157b2a14f24ca095dfdddc1e1bbe54fe5169b87b2"
+      "sha256": "23ac1c237df7efdbb274a2035ef5098be4a8d309d830762ba7f02887cd632cad"
     },
     {
       "path": "phase3_backtest_arms.csv",
@@ -107,7 +107,7 @@
       "industry_month_end.py": "caddbdb962097e5f71a46e69497a52fcf2c604a8af4bf516ca311d0cd6385246",
       "legacy_asof_provider.py": "0b5bd7416b8dd873add66e6ae699bc6fd0540f7ed103eda5670c187b68689996",
       "phase3_backtest.py": "ca6cb9a446513f14676d9f4f7b232f14c2917fb9a3c1250a1edaaeb7f0847384",
-      "phase3_selection_report.py": "8846b6ac02eedc4e440ab77c7f907b044f9920f07be424ccebaaf57f2122f4d5",
+      "phase3_selection_report.py": "4a797d53a2658c1e750fbde89dcbe4b5ea714fd92a9a352cf630a660d70dd940",
       "phase3_selection_timing.py": "14d330ff5e52a4b2178b61d9ccd20bc2333a5d13af3ca163f82c78c5df287090",
       "portfolio_research.py": "c89dd2c8b904e070d9a76d09b694e7b7784cec39765beb73bfa60f36cd7dbb44",
       "portfolio_utilization.py": "bab3ccf53729773a39593c74d8bb23541eb1ac536b3e4f7baf83aaa61adb4a94",
@@ -120,7 +120,7 @@
       "rotation_allocations.py": "0a7fda4b798d2cf3b022ff1a742ba3a0bf311f1edeed515fef3bf2178e12af69",
       "rotation_allocations_report.py": "4601afa5250ba6f818564915618b15eb1e39e52d14720a2a9074db23a0576da7",
       "round_trips.py": "d1935ed603345949951f163b5522414a3c630d4b3514c119fc4a541a7c2d5e7a",
-      "run_phase3_selection_timing.py": "87c61a210484a38803fa7449cd5e84c62dbdb10909abf4dfd7c6de6ef9e585ca",
+      "run_phase3_selection_timing.py": "479ae0424b8e06a5c15efafc20a66cdafc06010268b54d8026691aba0541feed",
       "run_rotation_allocation_experiment.py": "2cbf7bb0007eebf75bf5c5f30940aa783d71cffa9d5b1ba0212b70dd8e8df3a7",
       "run_stock_selection_research.py": "2eb69c879053ae5c155655a766a654066f80689515da9eaa67eb9bc57b312a0c",
       "selective_corrected_comparison.py": "4b916a8e422881a33e992f19f8bdd5e4fc6458fdabbaaa6ae25df647b62bc751",

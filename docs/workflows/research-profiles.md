@@ -304,18 +304,13 @@ these are exploratory reconstructed-history diagnostics and arm backtests with
 no promotion. Unverified-mark arm paths report `BLOCKED`, never zero.
 
 ```sh
-# Run the real computation (about 15 minutes); keep the partial in the private cache
+# Single-step real computation and atomic artifact publication (about 11 minutes);
+# writes JSON/Markdown/CSV evidence only after in-process retained-evidence validation
 PYTHONPATH=research/rotation_challenger:src:. \
   .venv/bin/python research/rotation_challenger/run_phase3_selection_timing.py \
   run \
   --stock-selection-evidence research/rotation_challenger/stock_selection_research_v1.json \
-  --output "$HOME/.cache/swing-trading-ai-assistant/tmp/phase3-selection-entry-partial.json"
-
-# Validate partial source fingerprints and render JSON/Markdown/CSV evidence
-PYTHONPATH=research/rotation_challenger:src:. \
-  .venv/bin/python research/rotation_challenger/run_phase3_selection_timing.py \
-  render \
-  --input "$HOME/.cache/swing-trading-ai-assistant/tmp/phase3-selection-entry-partial.json" \
+  --rotation-evidence research/rotation_challenger/selective_rotation_allocations_v1.json \
   --output research/rotation_challenger/phase3_selection_timing_v1.json
 ```
 

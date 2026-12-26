@@ -1,10 +1,11 @@
-"""Run/render the Phase 3.1–3.2 selection, timing and full-account backtest milestone."""
+"""Run the Phase 3.1–3.2 selection, timing and full-account backtest milestone."""
 
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import math
 import sys
 import time
 from pathlib import Path
@@ -27,8 +28,19 @@ def _reject_constant(token: str) -> None:
     raise ValueError(f"non-finite JSON constant rejected: {token}")
 
 
+def _finite_float(token: str) -> float:
+    value = float(token)
+    if not math.isfinite(value):
+        raise ValueError(f"non-finite JSON number rejected: {token}")
+    return value
+
+
 def load_json_strict(path: Path) -> Any:
-    return json.loads(path.read_text(), parse_constant=_reject_constant)
+    return json.loads(
+        path.read_text(),
+        parse_constant=_reject_constant,
+        parse_float=_finite_float,
+    )
 
 
 def sha256_file(path: Path) -> str:
@@ -60,26 +72,6 @@ def is_sha256(value: Any) -> bool:
         and len(value) == 64
         and all(ch in "0123456789abcdef" for ch in value)
     )
-
-
-def validate_recorded_fingerprints(
-    recorded: Any, current: dict[str, str], *, label: str
-) -> None:
-    if not isinstance(recorded, dict) or not recorded:
-        raise ValueError(f"missing {label} source fingerprints")
-    if set(recorded) != set(current):
-        missing = sorted(set(current) - set(recorded))
-        extra = sorted(set(recorded) - set(current))
-        raise ValueError(
-            f"{label} source fingerprint set differs; missing={missing[:5]} extra={extra[:5]}"
-        )
-    for name, digest in recorded.items():
-        if not is_sha256(digest):
-            raise ValueError(f"invalid {label} fingerprint for {name}")
-        if digest != current[name]:
-            raise ValueError(
-                f"{label} source fingerprint differs from current file: {name}"
-            )
 
 
 def validate_retained_source_subset(recorded: Any, current: dict[str, str]) -> None:
@@ -189,7 +181,9 @@ def _validate_monthly_reconciliation(
 def run(args: argparse.Namespace) -> int:
     started = time.perf_counter()
     evidence_path = args.stock_selection_evidence
+    rotation_path = args.rotation_evidence
     artifact = load_json_strict(evidence_path)
+    rotation_evidence = load_json_strict(rotation_path)
     evidence_sha = sha256_file(evidence_path)
     selection = phase3.selection_evidence(artifact)
     current_fingerprints = source_fingerprints()
@@ -338,7 +332,7 @@ def run(args: argparse.Namespace) -> int:
             arm_metrics[arm],
             blocked_reasons=arm_blocked[arm],
         )
-    partial = {
+    internal_result = {
         "schema": PARTIAL_SCHEMA,
         "stock_selection_evidence": {
             "file": evidence_path.name,
@@ -349,8 +343,15 @@ def run(args: argparse.Namespace) -> int:
         "result": result,
         "detail_rows": detail_rows,
     }
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(partial, sort_keys=True, allow_nan=False) + "\n")
+    paths = report.write_artifacts(
+        internal_result,
+        args.output,
+        stock_selection_artifact=artifact,
+        rotation_evidence=rotation_evidence,
+        expected_source_fingerprints=current_fingerprints,
+        stock_selection_evidence_file=evidence_path.name,
+        stock_selection_evidence_sha256=evidence_sha,
+    )
     summary = {
         "panel": "corrected_nifty500",
         "sessions": len(context.days),
@@ -359,27 +360,9 @@ def run(args: argparse.Namespace) -> int:
             arm: result["backtest_arms"]["arms"][arm]["summary"]["disposition"]
             for arm in backtest.ARM_NAMES
         },
+        "outputs": {key: str(value) for key, value in paths.items()},
     }
     print(json.dumps(summary), flush=True)
-    return 0
-
-
-def render(args: argparse.Namespace) -> int:
-    partial = load_json_strict(args.input)
-    stock_selection_artifact = load_json_strict(args.stock_selection_evidence)
-    stock_selection_sha256 = sha256_file(args.stock_selection_evidence)
-    rotation_evidence = load_json_strict(args.rotation_evidence)
-    current = source_fingerprints()
-    paths = report.write_artifacts(
-        partial,
-        args.output,
-        stock_selection_artifact=stock_selection_artifact,
-        rotation_evidence=rotation_evidence,
-        expected_source_fingerprints=current,
-        stock_selection_evidence_file=args.stock_selection_evidence.name,
-        stock_selection_evidence_sha256=stock_selection_sha256,
-    )
-    print(json.dumps({key: str(value) for key, value in paths.items()}, indent=2))
     return 0
 
 
@@ -397,26 +380,13 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=HERE / "stock_selection_research_v1.json",
     )
-    run_p.add_argument("--output", type=Path, required=True)
-    run_p.set_defaults(func=run)
-    render_p = sub.add_parser("render")
-    render_p.add_argument("--input", type=Path, required=True)
-    render_p.add_argument(
-        "--stock-selection-evidence",
-        type=Path,
-        default=HERE / "stock_selection_research_v1.json",
-    )
-    render_p.add_argument(
+    run_p.add_argument(
         "--rotation-evidence",
         type=Path,
         default=HERE / "selective_rotation_allocations_v1.json",
     )
-    render_p.add_argument(
-        "--output",
-        type=Path,
-        default=HERE / "phase3_selection_timing_v1.json",
-    )
-    render_p.set_defaults(func=render)
+    run_p.add_argument("--output", type=Path, required=True)
+    run_p.set_defaults(func=run)
     args = parser.parse_args(argv)
     return int(args.func(args))
 

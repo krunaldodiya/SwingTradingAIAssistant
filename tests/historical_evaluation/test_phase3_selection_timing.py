@@ -675,6 +675,13 @@ def test_retained_source_subset_requires_exact_78_modules_and_strict_json(tmp_pa
     nan_file.write_text('{"x": NaN}\n')
     with pytest.raises(ValueError, match="non-finite JSON"):
         runner.load_json_strict(nan_file)
+    overflow_file = tmp_path / "overflow.json"
+    overflow_file.write_text('{"x": 1e400}\n')
+    with pytest.raises(ValueError, match="non-finite JSON"):
+        runner.load_json_strict(overflow_file)
+    assert not hasattr(runner, "render")
+    with pytest.raises(SystemExit):
+        runner.main(["render"])
 
 
 def test_renderer_rejects_forged_partial_without_writing_and_mixed_blocked_csv():
