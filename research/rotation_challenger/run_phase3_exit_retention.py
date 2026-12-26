@@ -107,6 +107,39 @@ def validate_retained_source_subset(recorded: Any, current: dict[str, str]) -> N
             )
 
 
+def _is_sha256(value: Any) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(ch in "0123456789abcdef" for ch in value)
+    )
+
+
+def validate_context_hashes(
+    context: Any,
+    retained_result: dict[str, Any],
+    rotation_panel: dict[str, Any],
+) -> None:
+    expected_context = retained_result.get("context_sha256")
+    expected_data = retained_result.get("data_content_sha256")
+    if not _is_sha256(expected_context) or not _is_sha256(expected_data):
+        raise ValueError("retained evidence hashes malformed")
+    actual_context = getattr(context, "context_sha256", None)
+    actual_data = getattr(context, "data_sha256", None)
+    if (
+        actual_context != expected_context
+        or rotation_panel.get("context_sha256") != expected_context
+    ):
+        raise ValueError("context_sha256 differs from retained stock/rotation evidence")
+    if (
+        actual_data != expected_data
+        or rotation_panel.get("data_content_sha256") != expected_data
+    ):
+        raise ValueError(
+            "data_content_sha256 differs from retained stock/rotation evidence"
+        )
+
+
 def _ensure_daily_reference(context: Any) -> None:
     for cost in allocation.COST_LEVELS:
         if cost not in context.trigger_flags:
@@ -188,13 +221,7 @@ def run(args: argparse.Namespace) -> int:
         file=sys.stderr,
         flush=True,
     )
-    for label, expected in (
-        ("context_sha256", retained_result["context_sha256"]),
-        ("data_content_sha256", retained_result["data_content_sha256"]),
-    ):
-        actual = getattr(context, label)
-        if actual != expected or rotation_panel.get(label) != expected:
-            raise ValueError(f"{label} differs from retained stock/rotation evidence")
+    validate_context_hashes(context, retained_result, rotation_panel)
     _ensure_daily_reference(context)
     exit_retention.day_index(context)
     result: dict[str, Any] = {

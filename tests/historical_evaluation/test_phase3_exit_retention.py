@@ -293,6 +293,28 @@ def test_atomic_output_staging_leaves_targets_untouched_on_staging_failure(tmp_p
     assert sorted(path.name for path in tmp_path.iterdir()) == ["blocker", "good.txt"]
 
 
+def test_validate_context_hashes_uses_data_sha256_and_rejects_mismatch():
+    context = SimpleNamespace(context_sha256="a" * 64, data_sha256="b" * 64)
+    retained = {
+        "context_sha256": "a" * 64,
+        "data_content_sha256": "b" * 64,
+    }
+    rotation = {
+        "context_sha256": "a" * 64,
+        "data_content_sha256": "b" * 64,
+    }
+    runner.validate_context_hashes(context, retained, rotation)
+    bad = SimpleNamespace(context_sha256="a" * 64, data_content_sha256="b" * 64)
+    with pytest.raises(ValueError, match="data_content_sha256 differs"):
+        runner.validate_context_hashes(bad, retained, rotation)
+    with pytest.raises(ValueError, match="hashes malformed"):
+        runner.validate_context_hashes(
+            context,
+            {"context_sha256": "short", "data_content_sha256": "b" * 64},
+            rotation,
+        )
+
+
 def test_monthly_attribution_includes_open_holdings_and_losing_month_recovery():
     days = [
         date(2025, 1, 30),
