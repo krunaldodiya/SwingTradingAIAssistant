@@ -27,6 +27,8 @@ from typing import Any, Literal, cast
 import pyarrow as pa  # pyright: ignore[reportMissingImports]
 import pyarrow.parquet as pq  # pyright: ignore[reportMissingImports]
 
+from .backtest_performance import compute_performance
+
 CORE_PROFILE_IDS = (
     "swing-growth-v3",
     "swing-growth-v4",
@@ -606,6 +608,31 @@ def _synthetic_walkforward_root() -> tempfile.TemporaryDirectory[str]:
     return tmp
 
 
+def _annotate_synthetic_contracts(node: object) -> None:
+    if isinstance(node, dict):
+        mapping = cast("dict[str, Any]", node)
+        if mapping.get("schema") == "backtest-performance@v1":
+            provenance = mapping.get("provenance")
+            if isinstance(provenance, dict):
+                prov = cast("dict[str, Any]", provenance)
+                prov["synthetic"] = True
+                prov["fixture"] = True
+                prov["evidence_classification"] = (
+                    "SYNTHETIC_FIXTURE_NOT_HISTORICAL_EVIDENCE"
+                )
+            benchmark = mapping.get("benchmark_relative")
+            if isinstance(benchmark, dict):
+                metadata = cast("dict[str, Any]", benchmark).get("metadata")
+                if isinstance(metadata, dict):
+                    cast("dict[str, Any]", metadata)["synthetic_fixture"] = True
+            return
+        for value in mapping.values():
+            _annotate_synthetic_contracts(value)
+    elif isinstance(node, list):
+        for value in cast("list[object]", node):
+            _annotate_synthetic_contracts(value)
+
+
 def _run_walkforward(
     p: ResearchProfile,
     *,
@@ -666,6 +693,8 @@ def _run_walkforward(
         with contextlib.redirect_stdout(buf):
             wf.main(argv)
         payload = json.loads(buf.getvalue())
+        if fixture:
+            _annotate_synthetic_contracts(payload)
         return {
             "engine": "walkforward_eval",
             "engine_profile": p.id,
@@ -720,6 +749,96 @@ def _run_rotation(
         raise ProfileError(str(exc)) from exc
 
 
+def _fallback_performance_contract(
+    p: ResearchProfile,
+    *,
+    universe: str,
+    cost_bps: float,
+    capital_inr: float,
+    workflow: str,
+    fixture: bool,
+) -> dict[str, Any]:
+    if p.engine == "walkforward_eval":
+        return compute_performance(
+            scope="STRATEGY_TRADES_ONLY",
+            trades=None,
+            provenance={
+                "engine": "walkforward_eval",
+                "engine_profile": p.engine_profile,
+                "profile": p.id,
+                "universe": universe,
+                "requested_window": None,
+                "cost_arm": f"configured_cost_bps_{cost_bps:g}",
+                "configuration": {
+                    "workflow": workflow,
+                    "fixture": fixture,
+                    "cost_bps": cost_bps,
+                    "capital_inr": capital_inr,
+                },
+                "research_only": True,
+            },
+        )
+    return compute_performance(
+        scope="ACCOUNT",
+        daily_rows=None,
+        trades=None,
+        benchmark_reason="BENCHMARK_UNAVAILABLE",
+        provenance={
+            "engine": "rotation_challenger",
+            "engine_profile": p.engine_profile,
+            "profile": p.id,
+            "universe": universe,
+            "requested_window": None,
+            "cost_arm": f"configured_cost_bps_{cost_bps:g}",
+            "configuration": {
+                "workflow": workflow,
+                "fixture": fixture,
+                "cost_bps": cost_bps,
+                "capital_inr": capital_inr,
+            },
+            "research_only": True,
+        },
+    )
+
+
+def _extract_walkforward_contract(
+    result: dict[str, Any], p: ResearchProfile
+) -> dict[str, Any] | None:
+    del p
+    raw_report = result.get("report")
+    if not isinstance(raw_report, dict):
+        return None
+    report = cast("dict[str, Any]", raw_report)
+    raw_strategies = report.get("strategies")
+    if not isinstance(raw_strategies, dict):
+        return None
+    strategies = cast("dict[str, Any]", raw_strategies)
+    ordered = [
+        cast("dict[str, Any]", value)
+        for value in strategies.values()
+        if isinstance(value, dict)
+    ]
+    for strategy in ordered:
+        raw_portfolio = strategy.get("portfolio")
+        if isinstance(raw_portfolio, dict):
+            portfolio = cast("dict[str, Any]", raw_portfolio)
+            raw_contract = portfolio.get("performance_contract")
+            if isinstance(raw_contract, dict):
+                contract = cast("dict[str, Any]", raw_contract)
+                result["performance_contract"] = contract
+                return contract
+    for strategy in ordered:
+        raw_overall = strategy.get("overall")
+        if isinstance(raw_overall, dict):
+            overall = cast("dict[str, Any]", raw_overall)
+            raw_contract = overall.get("performance_contract")
+            if isinstance(raw_contract, dict):
+                contract = cast("dict[str, Any]", raw_contract)
+                result["performance_contract"] = contract
+                return contract
+    return None
+
+
 def run_profile(
     profile: str,
     *,
@@ -756,6 +875,21 @@ def run_profile(
             capital_inr=capital_inr,
             options=options,
         )
+    contract: dict[str, Any] | None = None
+    if isinstance(result.get("performance_contract"), dict):
+        contract = result["performance_contract"]
+    elif p.engine == "walkforward_eval":
+        contract = _extract_walkforward_contract(result, p)
+    if contract is None:
+        contract = _fallback_performance_contract(
+            p,
+            universe=universe,
+            cost_bps=cost_bps,
+            capital_inr=capital_inr,
+            workflow=workflow,
+            fixture=fixture,
+        )
+        result["performance_contract"] = contract
     config = {
         "cost_bps": cost_bps,
         "capital_inr": capital_inr,
@@ -771,7 +905,14 @@ def run_profile(
         "profile": p.id,
         "display_name": p.display_name,
         "engine": result["engine"],
+        "performance_contract": contract,
         "result": result,
+        "synthetic": fixture,
+        "evidence_classification": (
+            "SYNTHETIC_FIXTURE_NOT_HISTORICAL_EVIDENCE"
+            if fixture
+            else "RESEARCH_REPLAY_ONLY"
+        ),
         "research_only": True,
         "scheduled_paper_changed": False,
         "broker_actions": [],

@@ -24,6 +24,7 @@ from unittest.mock import patch
 
 import delivery_bear_hold
 import delivery_costs
+import performance_contract as perf_contract
 import portfolio_research as research
 import precommitted
 import selective_pooled as pooled
@@ -555,6 +556,7 @@ def _account_metrics(
     days = panel[-1]
     daily: list[dict[str, Any]] = []
     annual_audit: list[dict[str, Any]] = []
+    closed_trips: list[dict[str, Any]] = []
     metrics, _ = research.summarize(
         panel,
         curve,
@@ -567,6 +569,7 @@ def _account_metrics(
         verified_close_marks=verified_close_marks,
         daily_audit=daily,
         audit_rows=annual_audit,
+        episode_audit=closed_trips,
     )
     recovery = research.peak_drawdown_recovery(days, curve)
     full_audit = next((r for r in annual_audit if r["period"] == "full"), {})
@@ -697,6 +700,46 @@ def _account_metrics(
         ** (365.25 / max(complete_span_days, 1))
         - 1
     )
+    extra_cost = (
+        "STANDARD_MODELED_ANGEL_ONE_DELIVERY_TARIFF"
+        if extra == 0
+        else f"MODELED_DELIVERY_TARIFF_PLUS_{extra}_BPS_ROUND_TRIP_STRESS"
+    )
+    performance_contract = perf_contract.account_performance_contract(
+        universe=universe,
+        days=days,
+        starting_capital_inr=float(curve[0]),
+        daily=daily,
+        trips=closed_trips,
+        open_positions=int(metrics.get("open_instruments") or 0),
+        fills=len(fills),
+        fees_inr=float(metrics.get("fees_inr") or 0.0),
+        turnover_inr=float(metrics.get("turnover_inr") or 0.0),
+        provenance={
+            "engine": "rotation_challenger",
+            "engine_profile": profile,
+            "profile": profile,
+            "configuration": {
+                "profile": profile,
+                "universe": universe,
+                "extra_round_trip_bps": extra,
+                "cost_bps_base": 25,
+            },
+            "cost_arm": extra_cost,
+            "returns_basis": "net_after_modeled_delivery_costs_and_stress",
+            "returns_after_cost_arm": True,
+            "requested_window": [days[0].isoformat(), days[-1].isoformat()],
+            "data_fingerprint": {
+                "nav_sha256": research.paper_digest(curve),
+                "fills_sha256": research.paper_digest(
+                    [[str(day), *row] for day, *row in fills]
+                ),
+                "sessions": len(days),
+                "symbols": len(panel[0]),
+            },
+            "research_only": True,
+        },
+    )
     return {
         "profile": profile,
         "universe": universe,
@@ -743,6 +786,7 @@ def _account_metrics(
             [[str(day), *row] for day, *row in fills]
         ),
         "nav_sha256": research.paper_digest(curve),
+        "performance_contract": performance_contract,
     }
 
 

@@ -9,7 +9,7 @@ import json
 import math
 import random
 import statistics
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
@@ -18,6 +18,7 @@ from typing import Any, Final, cast
 import pyarrow.parquet as _pyarrow_parquet  # pyright: ignore[reportMissingImports]
 
 from ..market_data.historical_nifty_universe import read_historic_nifty_universe
+from .backtest_performance import compute_performance
 from .membership import MembershipEvidence, load_membership_evidence
 from .portfolio_risk import (
     DEFAULT_DD_THROTTLE_1_PCT,
@@ -1444,7 +1445,42 @@ def _window_exit_trades(
     return resolved
 
 
-def summarize_trades(trades: Sequence[SimulatedTrade]) -> dict[str, object]:
+def _strategy_performance_contract(
+    trades: Sequence[SimulatedTrade],
+    *,
+    provenance: Mapping[str, object] | None = None,
+) -> dict[str, object]:
+    """Build the canonical ``STRATEGY_TRADES_ONLY`` contract from closed R rows."""
+    rows = [
+        {
+            "net_r": trade.net_r,
+            "entry_session": trade.entry_session,
+            "exit_session": trade.exit_session,
+            "symbol": trade.symbol,
+            "trade_id": f"{trade.symbol}:{trade.signal_session.isoformat()}",
+        }
+        for trade in trades
+    ]
+    base: dict[str, object] = {
+        "engine": "walkforward_eval",
+        "report_scope": "STRATEGY_TRADES_ONLY",
+        "returns_basis": "net_r_after_embedded_round_trip_cost",
+        "cost_arm": "EMBEDDED_IN_NET_R",
+    }
+    if provenance:
+        base.update(provenance)
+    return compute_performance(
+        scope="STRATEGY_TRADES_ONLY",
+        trades=rows,
+        provenance=base,
+    )
+
+
+def summarize_trades(
+    trades: Sequence[SimulatedTrade],
+    *,
+    provenance: Mapping[str, object] | None = None,
+) -> dict[str, object]:
     if not trades:
         return {
             "trades": 0,
@@ -1460,6 +1496,13 @@ def summarize_trades(trades: Sequence[SimulatedTrade]) -> dict[str, object]:
             "expectancy_r": None,
             "payoff_ratio": None,
             "sqn": None,
+            "legacy_calmar_note": (
+                "legacy 'calmar' key is total net R / max drawdown in R; "
+                "canonical net_r_to_max_drawdown_r is in performance_contract"
+            ),
+            "performance_contract": _strategy_performance_contract(
+                trades, provenance=provenance
+            ),
         }
     wins = sum(1 for t in trades if t.net_r > 0)
     losses = len(trades) - wins
@@ -1492,6 +1535,13 @@ def summarize_trades(trades: Sequence[SimulatedTrade]) -> dict[str, object]:
         "max_drawdown_r": round(-max_dd, 2),
         "calmar": calmar,
         **_r_metrics([t.net_r for t in trades]),
+        "legacy_calmar_note": (
+            "legacy 'calmar' key is total net R / max drawdown in R; "
+            "canonical net_r_to_max_drawdown_r is in performance_contract"
+        ),
+        "performance_contract": _strategy_performance_contract(
+            trades, provenance=provenance
+        ),
     }
 
 
@@ -1552,7 +1602,14 @@ def _empty_mtm_block(status: str, rf_annual_pct: float) -> dict[str, object]:
         "max_drawdown_mtm_pct": None,
         "avg_capital_deployed_pct": None,
         "rf_annual_pct": rf_annual_pct,
+        "rf_basis_label": (
+            "ZERO_RATE" if rf_annual_pct == 0 else "CONFIGURED_ASSUMPTION_UNSOURCED"
+        ),
         "throttle_basis": None,
+        "legacy_convention": (
+            "legacy_curve_metrics: population stdev; scalar rf_annual_pct; "
+            "252-session CAGR; preserves prior field names/values"
+        ),
     }
 
 
@@ -1756,6 +1813,13 @@ def _curve_metrics(
             round(statistics.fmean(deployed_pcts), 2) if deployed_pcts else None
         ),
         "rf_annual_pct": rf_annual_pct,
+        "rf_basis_label": (
+            "ZERO_RATE" if rf_annual_pct == 0 else "CONFIGURED_ASSUMPTION_UNSOURCED"
+        ),
+        "legacy_convention": (
+            "legacy_curve_metrics: population stdev; scalar rf_annual_pct; "
+            "252-session CAGR; preserves prior field names/values"
+        ),
     }
 
 
@@ -1905,6 +1969,7 @@ def _release_positions(
     exited_before: date,
     inclusive: bool,
     pnl_fractions: list[float],
+    released_ledger: list[tuple[SimulatedTrade, float, float]] | None = None,
 ) -> tuple[list[tuple[SimulatedTrade, float, float]], float, float, float]:
     still_open: list[tuple[SimulatedTrade, float, float]] = []
     for position, entry_equity, scaled in active:
@@ -1917,6 +1982,8 @@ def _release_positions(
             pnl = entry_equity * scaled * position.net_r
             equity += pnl
             pnl_fractions.append(pnl)
+            if released_ledger is not None:
+                released_ledger.append((position, entry_equity, scaled))
             peak = max(peak, equity)
             max_drawdown = max(
                 max_drawdown, (peak - equity) / peak if peak > 0 else 0.0
@@ -1924,6 +1991,35 @@ def _release_positions(
         else:
             still_open.append((position, entry_equity, scaled))
     return still_open, equity, peak, max_drawdown
+
+
+def _reporting_account_point(
+    day: date,
+    active: Sequence[tuple[SimulatedTrade, float, float]],
+    equity: float,
+    closes_by_symbol: Mapping[str, Mapping[date, float]] | None,
+) -> tuple[date, float, float, float] | None:
+    """Exact verified-close account point or None when any held mark is missing."""
+    invested = 0.0
+    unrealized = 0.0
+    for position, entry_equity, scaled in active:
+        risk_ps = position.entry_price - position.stop_price
+        if risk_ps <= 0:
+            continue
+        symbol_closes = (
+            closes_by_symbol.get(position.symbol)
+            if closes_by_symbol is not None
+            else None
+        )
+        close = symbol_closes.get(day) if symbol_closes is not None else None
+        if close is None or not math.isfinite(close) or close <= 0:
+            return None
+        invested += entry_equity * scaled * (close / risk_ps)
+        unrealized += entry_equity * scaled * ((close - position.entry_price) / risk_ps)
+    nav = equity + unrealized
+    if not math.isfinite(nav) or not math.isfinite(invested):
+        return None
+    return (day, nav, invested, nav - invested)
 
 
 def _append_curve_point(
@@ -1964,9 +2060,13 @@ def _run_portfolio_days(
     list[float],
     list[float],
     dict[str, int],
+    list[tuple[SimulatedTrade, float, float]],
+    list[tuple[date, float, float, float]],
+    int,
 ]:
     dynamic = policy is not None and policy.risk_scaling == "dynamic"
-    mtm_mode = dynamic and closes_by_symbol is not None and all_sessions is not None
+    reporting_enabled = closes_by_symbol is not None and all_sessions is not None
+    mtm_mode = dynamic and reporting_enabled
     close_on = _close_lookup(closes_by_symbol)
     equity = 1.0
     peak = 1.0
@@ -1975,6 +2075,9 @@ def _run_portfolio_days(
     active: list[tuple[SimulatedTrade, float, float]] = []
     taken: list[SimulatedTrade] = []
     pnl_fractions: list[float] = []
+    released_ledger: list[tuple[SimulatedTrade, float, float]] = []
+    reporting_rows: list[tuple[date, float, float, float]] = []
+    missing_mark_sessions = 0
     max_concurrent = 0
     skipped = 0
     rejections: list[RiskRejection] = []
@@ -1992,6 +2095,7 @@ def _run_portfolio_days(
             exited_before=day,
             inclusive=False,
             pnl_fractions=pnl_fractions,
+            released_ledger=released_ledger,
         )
         entry_base, dd_scale = _entry_context(
             mtm_mode=mtm_mode,
@@ -2070,7 +2174,16 @@ def _run_portfolio_days(
             exited_before=day,
             inclusive=True,
             pnl_fractions=pnl_fractions,
+            released_ledger=released_ledger,
         )
+        if reporting_enabled:
+            reporting_point = _reporting_account_point(
+                day, active, equity, closes_by_symbol
+            )
+            if reporting_point is None:
+                missing_mark_sessions += 1
+            else:
+                reporting_rows.append(reporting_point)
         if mtm_mode:
             peak_mtm = _append_curve_point(
                 day, active, equity, close_on, curve, deployed_pcts, peak_mtm
@@ -2090,6 +2203,9 @@ def _run_portfolio_days(
         deployed_pcts,
         pnl_fractions,
         funnel_counts,
+        released_ledger,
+        reporting_rows,
+        missing_mark_sessions,
     )
 
 
@@ -2181,6 +2297,83 @@ def _mtm_mc_blocks(
     return mtm_block, monte_carlo_block
 
 
+def _portfolio_performance_contract(
+    *,
+    released_ledger: Sequence[tuple[SimulatedTrade, float, float]],
+    pnl_fractions: Sequence[float],
+    taken: Sequence[SimulatedTrade],
+    reporting_rows: Sequence[tuple[date, float, float, float]],
+    missing_mark_sessions: int,
+    all_sessions: Sequence[date] | None,
+    capital_inr: float,
+    rf_annual_pct: float,
+    provenance: Mapping[str, object] | None,
+) -> dict[str, object]:
+    session_index = (
+        {day: idx for idx, day in enumerate(sorted(set(all_sessions)))}
+        if all_sessions is not None
+        else None
+    )
+    trade_rows: list[dict[str, object]] = []
+    for (trade, _entry_equity, _scaled), pnl_fraction in zip(
+        released_ledger, pnl_fractions, strict=True
+    ):
+        row: dict[str, object] = {
+            "net_pnl_inr": pnl_fraction * capital_inr,
+            "net_r": trade.net_r,
+            "entry_session": trade.entry_session,
+            "exit_session": trade.exit_session,
+            "symbol": trade.symbol,
+            "trade_id": f"{trade.symbol}:{trade.signal_session.isoformat()}",
+        }
+        if session_index is not None:
+            entry_idx = session_index.get(trade.entry_session)
+            exit_idx = session_index.get(trade.exit_session)
+            if entry_idx is not None and exit_idx is not None and exit_idx >= entry_idx:
+                row["holding_sessions"] = exit_idx - entry_idx + 1
+        trade_rows.append(row)
+    open_positions = max(0, len(taken) - len(released_ledger))
+    daily_rows: list[dict[str, object]] | None = None
+    if reporting_rows and missing_mark_sessions == 0:
+        daily_rows = []
+        for day, nav, invested, cash in reporting_rows:
+            cash_inr = cash * capital_inr
+            if -1e-6 <= cash_inr < 0:
+                cash_inr = 0.0
+            daily_rows.append(
+                {
+                    "session_date": day,
+                    "nav_inr": nav * capital_inr,
+                    "invested_inr": invested * capital_inr,
+                    "cash_inr": cash_inr,
+                }
+            )
+    base: dict[str, object] = {
+        "engine": "walkforward_eval",
+        "report_scope": "PORTFOLIO_ACCOUNT",
+        "returns_basis": "net_r_after_embedded_round_trip_cost",
+        "cost_arm": "EMBEDDED_IN_NET_R",
+    }
+    if provenance:
+        base.update(provenance)
+    rf_basis = "ZERO_RATE" if rf_annual_pct == 0 else "CONFIGURED_ASSUMPTION"
+    return compute_performance(
+        scope="ACCOUNT",
+        starting_capital_inr=capital_inr if daily_rows is not None else None,
+        daily_rows=daily_rows,
+        trades=trade_rows,
+        open_positions=open_positions,
+        fills=None,
+        fees_inr=None,
+        turnover_inr=None,
+        rf_annual_pct=rf_annual_pct,
+        rf_basis=rf_basis,
+        provenance=base,
+        missing_mark_session_count=missing_mark_sessions,
+        missing_mark_reason="MISSING_MARK",
+    )
+
+
 def simulate_portfolio(
     trades: Sequence[SimulatedTrade],
     *,
@@ -2200,6 +2393,7 @@ def simulate_portfolio(
     min_trades_per_year_warn: int = 12,
     window_start: date | None = None,
     window_end: date | None = None,
+    performance_provenance: Mapping[str, object] | None = None,
 ) -> dict[str, object]:
     """Simulate a slot-capped portfolio with fixed fractional risk.
 
@@ -2249,6 +2443,9 @@ def simulate_portfolio(
         deployed_pcts,
         pnl_fractions,
         funnel_counts,
+        released_ledger,
+        reporting_rows,
+        missing_mark_sessions,
     ) = _run_portfolio_days(
         entries_by_day,
         all_days,
@@ -2299,6 +2496,17 @@ def simulate_portfolio(
         mc_seed=mc_seed,
         rf_annual_pct=rf_annual_pct,
     )
+    performance_contract = _portfolio_performance_contract(
+        released_ledger=released_ledger,
+        pnl_fractions=pnl_fractions,
+        taken=taken,
+        reporting_rows=reporting_rows,
+        missing_mark_sessions=missing_mark_sessions,
+        all_sessions=all_sessions,
+        capital_inr=capital_inr,
+        rf_annual_pct=rf_annual_pct,
+        provenance=performance_provenance,
+    )
 
     return {
         "max_slots": max_slots,
@@ -2329,6 +2537,7 @@ def simulate_portfolio(
         "filter_funnel": funnel,
         "mtm": mtm_block,
         "monte_carlo": monte_carlo_block,
+        "performance_contract": performance_contract,
         "risk_rejections": rejection_counts(rejections),
         "risk_policy": (
             None
@@ -2926,6 +3135,7 @@ def _evaluate_strategy(
     bull_trend_regime: bool = False,
     bear_sitout_regime: bool = False,
     bear_sitout_slope_regime: bool = False,
+    performance_provenance: Mapping[str, object] | None = None,
 ) -> dict[str, object]:
     intrabar_stats = IntrabarStats()
     trades = _collect_strategy_trades(
@@ -2963,16 +3173,34 @@ def _evaluate_strategy(
     regime_groups: dict[str, list[SimulatedTrade]] = {}
     for trade in trades:
         regime_groups.setdefault(trade.regime_label, []).append(trade)
+    base_provenance = dict(performance_provenance or {})
+    overall = summarize_trades(
+        trades,
+        provenance={**base_provenance, "summary_split": "overall"},
+    )
     return {
         "strategy": strategy_name,
         "description": STRATEGY_DESCRIPTIONS[strategy_name],
-        "overall": summarize_trades(trades),
-        "in_sample": summarize_trades(is_trades),
-        "out_of_sample": summarize_trades(oos_trades),
+        "overall": overall,
+        "in_sample": summarize_trades(
+            is_trades,
+            provenance={**base_provenance, "summary_split": "in_sample"},
+        ),
+        "out_of_sample": summarize_trades(
+            oos_trades,
+            provenance={**base_provenance, "summary_split": "out_of_sample"},
+        ),
         "by_regime": {
-            label: summarize_trades(group)
+            label: summarize_trades(
+                group,
+                provenance={
+                    **base_provenance,
+                    "summary_split": f"regime:{label}",
+                },
+            )
             for label, group in sorted(regime_groups.items())
         },
+        "performance_contract": overall["performance_contract"],
         "intrabar_ambiguous_bars": intrabar_stats.ambiguous,
         "intrabar_resolved_by_1m": intrabar_stats.resolved,
         "intrabar_conservative_fallback": intrabar_stats.conservative,
@@ -3411,6 +3639,32 @@ def run_walkforward_evaluation(
 
         intraday_resolver = _resolve_retained_1m
 
+    perf_window_start = start_date or (all_dates[0] if all_dates else None)
+    perf_window_end = end_date or (all_dates[-1] if all_dates else None)
+    cost_arm = f"round_trip_cost_{cost_bps:g}_bps"
+    if slippage_bps:
+        cost_arm += f"_plus_slippage_{slippage_bps:g}_bps"
+    base_perf_provenance: dict[str, object] = {
+        "engine": "walkforward_eval",
+        "engine_profile": profile or "custom_profile",
+        "universe_scope": universe_scope,
+        "cost_arm": cost_arm,
+        "returns_basis": "net_after_modeled_round_trip_cost_and_slippage",
+        "returns_after_cost_arm": True,
+        "requested_window": [
+            perf_window_start.isoformat() if perf_window_start else None,
+            perf_window_end.isoformat() if perf_window_end else None,
+        ],
+        "configuration": {
+            "cost_bps": cost_bps,
+            "slippage_bps": slippage_bps,
+            "target_r": target_r,
+            "max_hold_sessions": max_hold,
+            "trail_ema": trail_ema,
+            "trail_mode": trail_mode,
+            "breakeven_at_r": breakeven_at_r,
+        },
+    }
     strategy_reports: dict[str, object] = {}
     for name in strategies:
         report = _evaluate_strategy(
@@ -3435,6 +3689,10 @@ def run_walkforward_evaluation(
             bull_trend_regime=bull_trend_regime,
             bear_sitout_regime=bear_sitout_regime,
             bear_sitout_slope_regime=bear_sitout_slope_regime,
+            performance_provenance={
+                **base_perf_provenance,
+                "strategy": name,
+            },
         )
         if max_slots is not None:
             trades, collect_counts = _collect_strategy_trades_with_counts(
@@ -3471,7 +3729,7 @@ def run_walkforward_evaluation(
                     sym: {b.session: b.close for b in s.bars}
                     for sym, s in series_map.items()
                 }
-                if risk_policy is not None and risk_policy.risk_scaling == "dynamic"
+                if series_map
                 else None
             )
             all_sessions = (
@@ -3502,6 +3760,20 @@ def run_walkforward_evaluation(
                 min_trades_per_year_warn=min_trades_per_year_warn,
                 window_start=start_date or all_dates[0],
                 window_end=end_date or all_dates[-1],
+                performance_provenance={
+                    **base_perf_provenance,
+                    "strategy": name,
+                    "portfolio": {
+                        "max_slots": max_slots,
+                        "risk_per_trade_pct": risk_per_trade_pct,
+                        "ranking_key": ranking_key,
+                        "risk_scaling": (
+                            risk_policy.risk_scaling
+                            if risk_policy is not None
+                            else "fixed"
+                        ),
+                    },
+                },
             )
             funnel = cast(
                 dict[str, object],
@@ -3644,7 +3916,67 @@ def _portfolio_metric_lines(name: str, portfolio: dict[str, object]) -> list[str
     return lines
 
 
-def format_walkforward_table(report: dict[str, object]) -> str:
+def _fmt_optional(value: object, digits: int = 2, suffix: str = "") -> str:
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return f"{float(value):.{digits}f}{suffix}"
+    return "n/a"
+
+
+def _canonical_metric_lines(name: str, contract: dict[str, object]) -> list[str]:
+    metrics = cast(dict[str, object], contract.get("metrics") or {})
+    provenance = cast(dict[str, object], contract.get("provenance") or {})
+    unavailable = cast(dict[str, list[str]], contract.get("unavailable") or {})
+    status = contract.get("status")
+    scope = contract.get("scope")
+    lines = [
+        f"{name:<28} canonical {scope} {status} | CAGR "
+        f"{_fmt_optional(metrics.get('cagr_pct'), 2, '%')} total "
+        f"{_fmt_optional(metrics.get('total_return_pct'), 2, '%')} maxDD "
+        f"{_fmt_optional(metrics.get('max_drawdown_pct'), 2, '%')} Sharpe "
+        f"{_fmt_optional(metrics.get('sharpe_ratio'), 3)} Sortino "
+        f"{_fmt_optional(metrics.get('sortino_ratio'), 3)} Calmar "
+        f"{_fmt_optional(metrics.get('calmar_ratio'), 3)}"
+    ]
+    rf = cast(dict[str, object], provenance.get("risk_free") or {})
+    bench = cast(dict[str, object], contract.get("benchmark_relative") or {})
+    active = ""
+    if bench.get("status") == "AVAILABLE":
+        active = (
+            f" alpha {_fmt_optional(bench.get('alpha_annualized_pct'), 2, '%')} "
+            f"beta {_fmt_optional(bench.get('beta'), 3)} TE "
+            f"{_fmt_optional(bench.get('tracking_error_annualized_pct'), 2, '%')}"
+        )
+    else:
+        active = f" benchmark {bench.get('reason')}"
+    lines.append(
+        f"{name:<28} canonical trades closed "
+        f"{_fmt_optional(metrics.get('closed_trades'), 0)} win% "
+        f"{_fmt_optional(metrics.get('win_rate_pct'), 2)} PF "
+        f"{_fmt_optional(metrics.get('profit_factor'), 2)} expectancyR "
+        f"{_fmt_optional(metrics.get('expectancy_r'), 3)} largestLossR "
+        f"{_fmt_optional(metrics.get('largest_losing_trade_r'), 3)} lossStreak "
+        f"{_fmt_optional(metrics.get('longest_losing_streak_trades'), 0)} | "
+        f"RF {rf.get('rf_annual_pct')}% basis {rf.get('rf_basis')}{active}"
+    )
+    missing_daily = [
+        key
+        for key in ("cagr_pct", "max_drawdown_pct", "time_in_market_pct")
+        if metrics.get(key) is None
+    ]
+    if missing_daily and scope == "ACCOUNT":
+        reasons = sorted(
+            {reason for key in missing_daily for reason in unavailable.get(key, [])}
+        )
+        lines.append(
+            f"{name:<28} canonical unavailable daily fields: "
+            f"{','.join(missing_daily)} reason {','.join(reasons) or 'n/a'}"
+        )
+    return lines
+
+
+def format_walkforward_table(  # noqa: C901 - fixed compact report template
+    report: dict[str, object],
+) -> str:
     """Render compact ASCII comparison table of walk-forward evaluation results."""
     provenance = cast(dict[str, object], report.get("data_provenance") or {})
     lines = [
@@ -3747,6 +4079,30 @@ def format_walkforward_table(report: dict[str, object]) -> str:
                 f"{portfolio.get('risk_per_trade_pct')}%)"
             )
             lines.extend(_portfolio_metric_lines(name, portfolio))
+            contract = portfolio.get("performance_contract")
+            if isinstance(contract, dict):
+                lines.extend(
+                    _canonical_metric_lines(
+                        name,
+                        cast(dict[str, object], contract),
+                    )
+                )
+        contract = data.get("performance_contract")
+        if not isinstance(contract, dict):
+            raw_overall = data.get("overall")
+            if isinstance(raw_overall, dict):
+                contract = cast(dict[str, object], raw_overall).get(
+                    "performance_contract"
+                )
+        if isinstance(contract, dict):
+            lines.extend(
+                _canonical_metric_lines(name, cast(dict[str, object], contract))
+            )
+    lines.append(
+        "Canonical backtest-performance@v1: signed drawdown; account CAGR "
+        "365.25/inclusive calendar days; daily risk 252 sessions/year sample "
+        "stdev; RF basis and legacy field conventions printed; nulls carry reasons."
+    )
     return "\n".join(lines)
 
 

@@ -410,3 +410,145 @@ def test_atomic_write_ignores_predictable_temp_symlink(tmp_path: Path) -> None:
     assert victim.read_text() == "keep me"
     assert predictable.is_symlink()
     assert target.stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.parametrize(
+    "profile_id",
+    ("fast", "breadth", "defensive", "rank-first-daily", "selective-sizing-pooled"),
+)
+def test_fixture_rotation_profiles_expose_canonical_contract(profile_id: str) -> None:
+    report = profiles.run_profile(profile_id, universe="NIFTY_500", fixture=True)
+    assert report["synthetic"] is True
+    assert report["evidence_classification"] == (
+        "SYNTHETIC_FIXTURE_NOT_HISTORICAL_EVIDENCE"
+    )
+    result = report["result"]
+    contract = report["performance_contract"]
+    assert contract["schema"] == "backtest-performance@v1"
+    assert result["performance_contract"] == contract
+    assert contract["scope"] == "ACCOUNT"
+    assert contract["status"] == "COMPLETE"
+    metrics = contract["metrics"]
+    legacy = result["metrics"]
+    assert metrics["starting_capital_inr"] == pytest.approx(
+        legacy["starting_equity_inr"]
+    )
+    assert metrics["ending_capital_inr"] == pytest.approx(legacy["ending_equity_inr"])
+    assert metrics["fees_inr"] == pytest.approx(legacy["fees_inr"])
+    assert metrics["fills"] == legacy["fills"]
+    assert metrics["closed_trades"] == 0
+    assert contract["unavailable"]["win_rate_pct"] == ["NO_TRADES"]
+    benchmark = contract["benchmark_relative"]
+    assert benchmark["status"] == "UNAVAILABLE"
+    assert benchmark["reason"] == "BENCHMARK_UNAVAILABLE"
+    provenance = contract["provenance"]
+    assert provenance["synthetic"] is True
+    assert provenance["fixture"] is True
+    assert provenance["evidence_classification"] == (
+        "SYNTHETIC_FIXTURE_NOT_HISTORICAL_EVIDENCE"
+    )
+    # Compatibility keys remain unchanged in the legacy adapter shape.
+    assert set(legacy) >= {
+        "start",
+        "end",
+        "sessions",
+        "starting_equity_inr",
+        "ending_equity_inr",
+        "cumulative_return_pct",
+        "cagr_pct",
+        "max_drawdown_pct",
+        "fills",
+        "fees_inr",
+    }
+
+
+@pytest.mark.parametrize("profile_id", ("swing-growth-v3", "swing-growth-v4"))
+def test_walkforward_fixture_profiles_expose_synthetic_contract(
+    profile_id: str,
+) -> None:
+    report = profiles.run_profile(profile_id, universe="NIFTY_500", fixture=True)
+    assert report["synthetic"] is True
+    assert report["evidence_classification"] == (
+        "SYNTHETIC_FIXTURE_NOT_HISTORICAL_EVIDENCE"
+    )
+    result = report["result"]
+    contract = report["performance_contract"]
+    assert result["synthetic"] is True
+    assert contract["schema"] == "backtest-performance@v1"
+    assert result["performance_contract"] == contract
+    provenance = contract["provenance"]
+    assert provenance["synthetic"] is True
+    assert provenance["fixture"] is True
+    assert provenance["evidence_classification"] == (
+        "SYNTHETIC_FIXTURE_NOT_HISTORICAL_EVIDENCE"
+    )
+    assert contract["benchmark_relative"]["status"] == "UNAVAILABLE"
+    walk_report = result["report"]
+    assert walk_report["schema"] == "swing-walkforward-evaluation@v1"
+    strategies = walk_report["strategies"]
+    assert strategies
+    found_strategy_contract = False
+    found_portfolio_contract = False
+    for strategy in strategies.values():
+        overall = strategy["overall"]
+        strategy_contract = overall["performance_contract"]
+        assert strategy_contract["scope"] == "STRATEGY_TRADES_ONLY"
+        assert strategy_contract["provenance"]["synthetic"] is True
+        found_strategy_contract = True
+        portfolio = strategy.get("portfolio")
+        if portfolio is not None:
+            portfolio_contract = portfolio["performance_contract"]
+            assert portfolio_contract["scope"] == "ACCOUNT"
+            assert portfolio_contract["provenance"]["synthetic"] is True
+            found_portfolio_contract = True
+    assert found_strategy_contract
+    assert found_portfolio_contract
+    if found_portfolio_contract:
+        assert contract["scope"] == "ACCOUNT"
+    else:
+        assert contract["scope"] == "STRATEGY_TRADES_ONLY"
+
+
+def test_historical_profile_fallback_contract_is_explicit_unavailable(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    profiles._ensure_repo_imports()
+    import profile_backtest  # noqa: PLC0415
+
+    keys = (
+        "rank-first-daily",
+        "selective-sizing-pooled",
+        "selective-sizing-rotating",
+    )
+
+    def fake_run(root, *, universes=("NIFTY_500", "NIFTY_200")):
+        assert root == tmp_path.resolve()
+        return {
+            "results": {
+                universe: {
+                    f"{key}@{extra}": {"net_cagr_pct": float(extra + len(key))}
+                    for key in keys
+                    for extra in (0, 25)
+                }
+                for universe in universes
+            }
+        }
+
+    monkeypatch.setattr(profile_backtest.comparison, "run", fake_run)
+    report = profiles.run_profile(
+        "selective-sizing-pooled",
+        universe="NIFTY_500",
+        storage_root=tmp_path,
+        cost_bps=25,
+        capital_inr=1_000_000,
+    )
+    contract = report["performance_contract"]
+    assert contract["schema"] == "backtest-performance@v1"
+    assert contract["scope"] == "ACCOUNT"
+    assert contract["status"] == "UNAVAILABLE"
+    assert contract["series"] is None
+    assert contract["unavailable"]["series"] == ["MISSING_DAILY_SERIES"]
+    assert report["result"]["performance_contract"] == contract
+    assert report["result"]["metrics"]["net_cagr_pct"] == float(
+        len("selective-sizing-pooled")
+    )

@@ -70,6 +70,7 @@ packages = ["src/equity_data_downloader", "src/swing_trading_ai_assistant"]
 "research/rotation_challenger/delivery_streak_replay.py" = "swing_trading_ai_assistant/_rotation_engine/delivery_streak_replay.py"
 "research/rotation_challenger/historical_action_diagnosis.py" = "swing_trading_ai_assistant/_rotation_engine/historical_action_diagnosis.py"
 "research/rotation_challenger/legacy_asof_provider.py" = "swing_trading_ai_assistant/_rotation_engine/legacy_asof_provider.py"
+"research/rotation_challenger/performance_contract.py" = "swing_trading_ai_assistant/_rotation_engine/performance_contract.py"
 "research/rotation_challenger/portfolio_research.py" = "swing_trading_ai_assistant/_rotation_engine/portfolio_research.py"
 "research/rotation_challenger/portfolio_utilization.py" = "swing_trading_ai_assistant/_rotation_engine/portfolio_utilization.py"
 "research/rotation_challenger/practical_gates.py" = "swing_trading_ai_assistant/_rotation_engine/practical_gates.py"
