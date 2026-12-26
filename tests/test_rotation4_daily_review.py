@@ -1077,6 +1077,14 @@ def test_text_report_must_be_the_report_sibling(tmp_path: Path) -> None:
             "CASH_INVALID",
         ),
         (
+            lambda r: r["cash"].update(unsettled_cash_paise=False),
+            "CASH_INVALID",
+        ),
+        (
+            lambda r: r["cash"].update(unsettled_cash_paise=0.0),
+            "CASH_INVALID",
+        ),
+        (
             lambda r: r["cash"]["allocations"]["0"].update(cash_paise=23_750_000.0),
             "ALLOCATION_INVALID",
         ),
@@ -1153,4 +1161,54 @@ def test_manual_entry_text_rows_are_bound_to_report(tmp_path: Path) -> None:
     assert json.loads(result.stdout) == {
         "status": "REJECTED",
         "error": "REPORT_TEXT_MISMATCH",
+    }
+
+
+def test_cache_path_with_dotdot_is_rejected(tmp_path: Path) -> None:
+    report_path, _ = _cache_report(tmp_path)
+    summary_doc = _summary(report_path)
+    cache_tmp = tmp_path / "cache" / "swing-trading-ai-assistant" / "tmp"
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (cache_tmp / "link").symlink_to(outside, target_is_directory=True)
+    summary_doc["json"] = str(cache_tmp / "link" / ".." / "rotation4_review.json")
+    summary = _write_private(tmp_path / "summary-dotdot.json", summary_doc)
+    result = _run_cli(tmp_path, "--summary", summary, "--expected-session", SESSION)
+    assert result.returncode == 3
+    assert json.loads(result.stdout) == {
+        "status": "REJECTED",
+        "error": "REPORT_OUTSIDE_CACHE",
+    }
+
+
+def test_overdrawn_sell_gtt_is_unresolved(tmp_path: Path) -> None:
+    report = _base_report()
+    report["gtt_reconciliation"] = {
+        "blockers": [],
+        "section_readable": True,
+        "rules": [
+            {
+                "classification": "MATCHED",
+                "broker_status": "NEW",
+                "child_order_id": None,
+                "side": "SELL",
+                "symbol": "SYNONE",
+            }
+        ],
+        "locked_sell_shares_by_symbol": {"SYNONE": 5},
+        "external_shares_by_symbol": {"SYNONE": 0},
+    }
+    report["unresolved_activity"] = {
+        "has_unresolved": False,
+        "ambiguous_fills": [],
+        "unresolved_order_count": 0,
+        "unresolved_gtt_count": 0,
+        "pending_sale_count": 0,
+        "unsettled_strategy_shares_total": 0,
+    }
+    result, *_ = _run(tmp_path, {}, _seal_report(report))
+    assert result.returncode == 3
+    assert json.loads(result.stdout) == {
+        "status": "REJECTED",
+        "error": "UNRESOLVED_ACTIVITY",
     }

@@ -379,3 +379,18 @@ def test_installer_owner_attestation_positive_allowlist(
     result = _run(env)
     assert result.returncode == 3
     assert "owner attestation path contains unsupported characters" in result.stderr
+
+
+def test_installer_rejects_owner_attestation_through_git_symlink(
+    tmp_path: Path,
+) -> None:
+    other_git = tmp_path / "other-git"
+    other_git.mkdir()
+    (other_git / ".git").mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(other_git, target_is_directory=True)
+    env = _env(tmp_path)
+    env["SWING_OWNER_ATTESTATION"] = str(link / "owner-attestation.json")
+    result = _run(env)
+    assert result.returncode == 3
+    assert "owner attestation path must be outside the Git checkout" in result.stderr

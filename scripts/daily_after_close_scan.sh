@@ -57,26 +57,10 @@ fi
 DRY_RUN=${SWING_DRY_RUN:-0}
 SCAN_PROVIDER=${SWING_SCAN_PROVIDER:-nse-bhavcopy}
 export SWING_SCAN_UNIVERSE=${SWING_SCAN_UNIVERSE:-nifty500}
-case "$SWING_SCAN_UNIVERSE" in
-  nifty500|nifty200) ;;
-  *) echo "unknown scan universe: $SWING_SCAN_UNIVERSE" >&2; exit 2 ;;
-esac
 RESEARCH_TARGET_IST=${SWING_RESEARCH_TARGET_IST:-17:30}
 # Repair a checkout-local environment that was copied or moved. Set to 0 only
 # for tests that must not touch the invoking environment.
 ENSURE_ENVIRONMENT=${SWING_ENSURE_ENVIRONMENT:-1}
-mkdir -p "$LOG"
-
-legacy_paper=${SWING_DAILY_PAPER:-0}
-case "$legacy_paper" in
-  0 | "") ;;
-  *)
-    echo "$(date -Is) legacy_daily_paper_removed: SWING_DAILY_PAPER is retired; use SWING_ROTATION4_REVIEW=1" \
-      >> "$LOG/scan-$STAMP.err"
-    echo "legacy daily paper is retired" >&2
-    exit 78
-    ;;
-esac
 
 # Provider credentials come from Doppler under an explicit project/config scope,
 # so no global Doppler configuration is required or mutated by this repository.
@@ -130,10 +114,43 @@ PY
 rotation4_review=${SWING_ROTATION4_REVIEW:-0}
 rotation4_ledger=${SWING_ROTATION4_LEDGER:-$STORE/rotation4-readiness/ledger.json}
 if [ "$rotation4_review" = "1" ]; then
-  if [ -L "$LOG" ] || ! private_log_directory; then
+  if [ -L "$LOG" ]; then
     echo "rotation4_review_unavailable: unsafe_log_directory" >&2
     exit 75
   fi
+  if [ ! -d "$LOG" ]; then
+    (umask 077; mkdir -p "$LOG") || {
+      echo "rotation4_review_unavailable: unsafe_log_directory" >&2
+      exit 75
+    }
+  fi
+  if ! private_log_directory; then
+    echo "rotation4_review_unavailable: unsafe_log_directory" >&2
+    exit 75
+  fi
+else
+  mkdir -p "$LOG"
+fi
+
+legacy_paper=${SWING_DAILY_PAPER:-0}
+case "$legacy_paper" in
+  0 | "") ;;
+  *)
+    if [ "$rotation4_review" = "1" ] && [ "$DRY_RUN" != "1" ]; then
+      rm -f -- "$LOG/rotation4-ranking-$STAMP.json" "$LOG/rotation4-review-$STAMP.json"
+    fi
+    if [ "$rotation4_review" = "1" ] && [ "$DRY_RUN" = "1" ]; then
+      echo "legacy_daily_paper_removed: SWING_DAILY_PAPER is retired; use SWING_ROTATION4_REVIEW=1" >&2
+    else
+      echo "$(date -Is) legacy_daily_paper_removed: SWING_DAILY_PAPER is retired; use SWING_ROTATION4_REVIEW=1" \
+        >> "$LOG/scan-$STAMP.err"
+      echo "legacy daily paper is retired" >&2
+    fi
+    exit 78
+    ;;
+esac
+
+if [ "$rotation4_review" = "1" ]; then
   rotation4_config_error=""
   if [ "$SWING_SCAN_UNIVERSE" != nifty500 ] || [ "$SCAN_PROVIDER" != nse-bhavcopy ]; then
     rotation4_config_error=universe_provider
@@ -155,6 +172,11 @@ if [ "$rotation4_review" = "1" ]; then
   if [ "$DRY_RUN" != "1" ]; then
     rm -f -- "$LOG/rotation4-ranking-$STAMP.json" "$LOG/rotation4-review-$STAMP.json"
   fi
+else
+  case "$SWING_SCAN_UNIVERSE" in
+    nifty500 | nifty200) ;;
+    *) echo "unknown scan universe" >&2; exit 2 ;;
+  esac
 fi
 
 dow=$(date -d "$STAMP" +%u)
@@ -829,12 +851,11 @@ if [ "$rotation4_review" = "1" ]; then
     [ "$seal_code" -ne 0 ] && exit "$seal_code"
     exit 3
   fi
-  mv -fT -- "$seal_tmp" "$LOG/rotation4-ranking-$STAMP.json" || {
+
+  review_tmp=$(mktemp "$LOG/.rotation4-review-$STAMP.XXXXXXXX") || {
     rm -f -- "$seal_tmp"
     exit 75
   }
-
-  review_tmp=$(mktemp "$LOG/.rotation4-review-$STAMP.XXXXXXXX") || exit 75
   review_args=(review --data-root "$STORE" --ledger "$rotation4_ledger" \
     --owner-attestation "$SWING_OWNER_ATTESTATION")
   if [ "${SWING_ROTATION4_ADMIT_RECOVERED_REFERENCE:-0}" = "1" ]; then
@@ -863,25 +884,54 @@ print(code if isinstance(code, str) and re.fullmatch(r"[A-Z0-9_]{1,64}", code) e
 PY
     )
     [ -n "$review_error" ] && echo "$(date -Is) rotation4_review_error=$review_error" >> "$LOG/scan-$STAMP.err"
-    rm -f -- "$review_tmp"
+    rm -f -- "$seal_tmp" "$review_tmp"
     exit "$review_code"
   fi
 
   check_out=$(
     "$REPO/.venv/bin/python" -B "$REPO/scripts/check_rotation4_daily_review.py" \
       --summary "$review_tmp" --expected-session "$STAMP" \
-      --seal-summary "$LOG/rotation4-ranking-$STAMP.json" \
+      --seal-summary "$seal_tmp" \
       2>> "$LOG/rotation4-review-$STAMP.err"
   )
   check_code=$?
-  echo "$(date -Is) rotation4_review_check_exit=$check_code $check_out" \
-    >> "$LOG/scan-$STAMP.err"
   if [ "$check_code" -ne 0 ]; then
-    rm -f -- "$review_tmp"
+    check_error=$(
+      printf '%s' "$check_out" | python3 -c 'import json, re, sys
+try:
+    payload = json.load(sys.stdin)
+    code = payload.get("error") if isinstance(payload, dict) else None
+except ValueError:
+    code = None
+print(code if isinstance(code, str) and re.fullmatch(r"[A-Z0-9_]{1,64}", code) else "UNKNOWN")'
+    )
+    echo "$(date -Is) rotation4_review_check_exit=$check_code error=$check_error" \
+      >> "$LOG/scan-$STAMP.err"
+    rm -f -- "$seal_tmp" "$review_tmp"
     exit "$check_code"
   fi
+  check_status=$(
+    printf '%s' "$check_out" | python3 -c 'import json, sys
+try:
+    payload = json.load(sys.stdin)
+except ValueError:
+    payload = {}
+print(payload.get("status", "") if isinstance(payload, dict) else "")'
+  )
+  if [ "$check_status" != "VERIFIED" ]; then
+    echo "$(date -Is) rotation4_review_check_rejected: status_not_verified" \
+      >> "$LOG/scan-$STAMP.err"
+    rm -f -- "$seal_tmp" "$review_tmp"
+    exit 3
+  fi
+  echo "$(date -Is) rotation4_review_check_exit=0 status=VERIFIED" \
+    >> "$LOG/scan-$STAMP.err"
+  mv -fT -- "$seal_tmp" "$LOG/rotation4-ranking-$STAMP.json" || {
+    rm -f -- "$seal_tmp" "$review_tmp"
+    exit 75
+  }
   mv -fT -- "$review_tmp" "$LOG/rotation4-review-$STAMP.json" || {
-    rm -f -- "$review_tmp"
+    rm -f -- "$LOG/rotation4-ranking-$STAMP.json" "$review_tmp"
     exit 75
   }
 fi

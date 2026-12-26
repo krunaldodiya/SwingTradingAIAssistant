@@ -638,7 +638,7 @@ The review report stays in the validated private cache (`0600`); the daily log
 receives only a sanitized pointer summary `rotation4-review-<date>.json` and
 the seal receipt `rotation4-ranking-<date>.json` (both mode `0600`).
 
-Before either pointer is published, `scripts/check_rotation4_daily_review.py`
+The seal receipt remains a mode-`0600` temp file until the review completes; before either pointer is published, `scripts/check_rotation4_daily_review.py`
 requires `OWNER_ATTESTED_REVIEW` with zero blockers, the report digest and
 review-id bound to the summary, a fresh `AFTER_CLOSE` ranking session matching
 the run and sealed receipt, applied owner attestation with its declared

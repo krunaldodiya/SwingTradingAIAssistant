@@ -63,7 +63,7 @@ def _require_cache_path(
     if not isinstance(path_value, str) or not path_value:
         _fail(outside_code)
     candidate = Path(path_value)
-    if not candidate.is_absolute():
+    if not candidate.is_absolute() or ".." in candidate.parts or "." in candidate.parts:
         _fail(outside_code)
     root = _private_cache_root()
     normalized = Path(os.path.abspath(str(candidate)))
@@ -326,6 +326,9 @@ def _validate_cash(report: dict[str, Any], bps: int) -> tuple[int, dict[str, Any
     settled = cash.get("settled_cash_paise")
     if not _is_int(settled) or settled != usable:
         _fail("SETTLED_CASH_MISMATCH")
+    unsettled = cash.get("unsettled_cash_paise")
+    if not _is_int(unsettled) or unsettled < 0:
+        _fail("CASH_INVALID")
     return usable, cash
 
 
@@ -435,16 +438,36 @@ def _validate_custody(  # noqa: C901 - explicit custody schema checks
         or not isinstance(gtt.get("rules"), list)
     ):
         _fail("CUSTODY_INVALID")
+    locked_sell = gtt.get("locked_sell_shares_by_symbol", {})
+    external_shares = gtt.get("external_shares_by_symbol", {})
+    if not isinstance(locked_sell, dict) or not isinstance(external_shares, dict):
+        _fail("CUSTODY_INVALID")
+    overdrawn = {
+        symbol
+        for symbol, locked_shares in locked_sell.items()
+        if _is_int(locked_shares)
+        and locked_shares
+        > (
+            external_shares.get(symbol, 0)
+            if _is_int(external_shares.get(symbol, 0))
+            else 0
+        )
+    }
     unresolved_rules: list[dict[str, Any]] = []
     for row in gtt["rules"]:
         if not isinstance(row, dict):
             _fail("CUSTODY_INVALID")
-        if row.get("classification") not in {
-            "MATCHED",
-            "UNRECORDED_TERMINAL",
-        } or (
-            row.get("broker_status") == "TRIGGERED"
-            and row.get("child_order_id") is None
+        if (
+            row.get("classification")
+            not in {
+                "MATCHED",
+                "UNRECORDED_TERMINAL",
+            }
+            or (
+                row.get("broker_status") == "TRIGGERED"
+                and row.get("child_order_id") is None
+            )
+            or (row.get("side") == "SELL" and row.get("symbol") in overdrawn)
         ):
             unresolved_rules.append(row)
     unresolved = report.get("unresolved_activity")
@@ -589,8 +612,8 @@ def check_review(
         or text_path != report_path.with_suffix(".txt")
     ):
         _fail("REPORT_TEXT_MISMATCH")
-    json_raw = _read_private_regular(summary["json"], "REPORT_UNSAFE")
-    text_raw = _read_private_regular(summary["text"], "SUMMARY_TEXT_UNSAFE")
+    json_raw = _read_private_regular(str(report_path), "REPORT_UNSAFE")
+    text_raw = _read_private_regular(str(text_path), "SUMMARY_TEXT_UNSAFE")
     if hashlib.sha256(json_raw).hexdigest() != summary["json_sha256"]:
         _fail("REPORT_FILE_DIGEST_MISMATCH")
     if hashlib.sha256(text_raw).hexdigest() != summary["text_sha256"]:

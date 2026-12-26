@@ -102,14 +102,15 @@ repo = os.path.realpath(sys.argv[1])
 resolved = os.path.realpath(sys.argv[2])
 if resolved == repo or resolved.startswith(repo + os.sep):
     raise SystemExit(1)
-current = os.path.abspath(sys.argv[2])
-while True:
-    if os.path.lexists(os.path.join(current, ".git")):
-        raise SystemExit(1)
-    parent = os.path.dirname(current)
-    if parent == current:
-        break
-    current = parent
+for candidate in (os.path.abspath(sys.argv[2]), os.path.realpath(sys.argv[2])):
+    current = candidate
+    while True:
+        if os.path.lexists(os.path.join(current, ".git")):
+            raise SystemExit(1)
+        parent = os.path.dirname(current)
+        if parent == current:
+            break
+        current = parent
 raise SystemExit(0)
 PY
   then
