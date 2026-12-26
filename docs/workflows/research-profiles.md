@@ -274,3 +274,61 @@ PYTHONPATH=research/rotation_challenger:src:. \
   tests/historical_evaluation/test_stock_selection_research.py \
   tests/historical_evaluation/test_stock_selection_research_artifacts.py
 ```
+
+## Phase 3.1–3.2 selection, timing and full-account arm backtests
+
+This research milestone builds on the frozen #568 scanner findings and frozen
+corrected Nifty 500 Rotation-4 Selective Sizing baseline (₹10,00,000, four
+sleeves, 2,961 sessions, 25/50 bps). It reports:
+
+- carried-forward #568 selection evidence (E1–E4 scanner arms, final-10 versus
+  next-10/matched cells) plus selection-missed next-10 winners;
+- an exact purchase-order census with disjoint fill/shortfall states, shares
+  reconciliation and reserved-unfilled reasons;
+- missed-winner counts by blocker (unfunded, reserved-unfilled, partial,
+  no-order) with normalized next-open-to-next-open outcomes and explicit
+  unknown/censored handling;
+- matched-order T1 delayed-entry and C1 follow-through-confirmation diagnostics
+  on identical baseline new-entry fills; and
+- two pre-registered full-portfolio arms measured on the unchanged engine:
+  `T_EXTENSION_PAUSE` (block next-open purchases when the decision close is
+  above its trailing 20-session mean plus two population standard deviations)
+  and `C_SMA20_CONFIRMATION` (block when the close is at/below the 20-session
+  SMA or history is unavailable). The full report records net CAGR, win rate,
+  maximum drawdown, recovery, exposure, fees, turnover, annual threshold counts,
+  deterministic block-bootstrap intervals and the predeclared continuation
+  disposition.
+
+No selection, sizing, risk, scheduled-paper, broker or live rule is changed;
+these are exploratory reconstructed-history diagnostics and arm backtests with
+no promotion. Unverified-mark arm paths report `BLOCKED`, never zero.
+
+```sh
+# Run the real computation (about 15 minutes); keep the partial in the private cache
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/python research/rotation_challenger/run_phase3_selection_timing.py \
+  run \
+  --stock-selection-evidence research/rotation_challenger/stock_selection_research_v1.json \
+  --output "$HOME/.cache/swing-trading-ai-assistant/tmp/phase3-selection-entry-partial.json"
+
+# Validate partial source fingerprints and render JSON/Markdown/CSV evidence
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/python research/rotation_challenger/run_phase3_selection_timing.py \
+  render \
+  --input "$HOME/.cache/swing-trading-ai-assistant/tmp/phase3-selection-entry-partial.json" \
+  --output research/rotation_challenger/phase3_selection_timing_v1.json
+```
+
+Artifacts: `phase3_selection_timing_v1.{json,md}` plus
+`phase3_unfilled_orders.csv`, `phase3_missed_winners.csv`,
+`phase3_entry_timing.csv`, `phase3_selection_evidence.csv` and
+`phase3_backtest_arms.csv`.
+
+Focused checks:
+
+```sh
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/pytest -q --no-cov \
+  tests/historical_evaluation/test_phase3_selection_timing.py \
+  tests/historical_evaluation/test_phase3_selection_timing_artifacts.py
+```
