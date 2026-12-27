@@ -28,6 +28,8 @@ type CompanyHistoryProps = BaseProps & {
     status: 'AVAILABLE' | 'UNAVAILABLE';
     reason: string | null;
     unavailable_sessions?: number;
+    sessions_scanned?: number;
+    truncated?: boolean;
     history: HistoryEntry[];
   };
 };
@@ -61,10 +63,18 @@ export default function CompanyHistory() {
             ) : null}
           </div>
 
+          {company.truncated ? (
+            <p className="fixture-banner" role="note">
+              Archive history truncated to the newest {company.sessions_scanned ?? 100} retained
+              session file(s); older appearances were not searched.
+            </p>
+          ) : null}
+
           {company.status !== 'AVAILABLE' || company.history.length === 0 ? (
             <p className="empty-note">
               No retained appearances found for {company.symbol} (
               {company.reason ?? 'COMPANY_NOT_FOUND_IN_RETAINED_SESSIONS'}).
+              {company.truncated ? ' Search covered only the newest retained sessions.' : ''}
             </p>
           ) : (
             // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex

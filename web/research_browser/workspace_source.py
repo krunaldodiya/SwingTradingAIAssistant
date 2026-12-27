@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import stat
@@ -43,31 +44,54 @@ def sanitize_csv_cell(value: object) -> str:
     return text
 
 
+_PATH_REDACTION_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"(?i)(?<![A-Za-z0-9_])/(?:home|users|root|private)/[^\s'\"<>|,;)\]]+"),
+    re.compile(r"(?i)\b[A-Z]:[\\/]Users[\\/][^\s'\"<>|,;)\]]+"),
+    re.compile(
+        r"(?i)(?:[^\s'\"<>|,;)\]]*[\\/])?SwingTradingAIAssistantData(?:[\\/][^\s'\"<>|,;)\]]*)?"
+    ),
+)
+
+
 def _redact_text(text: str) -> str:
     cleaned = text
+    for pattern in _PATH_REDACTION_PATTERNS:
+        cleaned = pattern.sub("[redacted-path]", cleaned)
     for marker in _PRIVATE_MARKERS:
-        if marker in cleaned:
-            cleaned = cleaned.replace(marker, "[redacted-path]")
+        if marker.lower() in cleaned.lower():
+            cleaned = re.sub(
+                re.escape(marker) + r"[^\s'\"<>|,;)\]]*",
+                "[redacted-path]",
+                cleaned,
+                flags=re.IGNORECASE,
+            )
     return cleaned
+
+
+def _sanitize_mapping(value: Mapping[Any, Any], *, depth: int) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key, item in value.items():
+        key_text = str(key)
+        if any(part in key_text.lower() for part in _SENSITIVE_KEY_PARTS):
+            continue
+        out[_redact_text(key_text)] = _sanitize_json(item, depth=depth + 1)
+    return out
 
 
 def _sanitize_json(value: Any, *, depth: int = 0) -> Any:
     if depth > _MAX_REPORT_DEPTH:
         return "[truncated]"
     if isinstance(value, Mapping):
-        out: dict[str, Any] = {}
-        for key, item in value.items():
-            key_text = str(key)
-            lowered = key_text.lower()
-            if any(part in lowered for part in _SENSITIVE_KEY_PARTS):
-                continue
-            out[key_text] = _sanitize_json(item, depth=depth + 1)
-        return out
+        return _sanitize_mapping(value, depth=depth)
     if isinstance(value, list):
         return [_sanitize_json(item, depth=depth + 1) for item in value[:200]]
     if isinstance(value, str):
         return _redact_text(value)
-    if value is None or isinstance(value, (bool, int, float)):
+    if value is None or isinstance(value, (bool, int)):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError("non-finite JSON number")
         return value
     return _redact_text(str(value))
 
@@ -372,6 +396,8 @@ def company_history(symbol: str) -> dict[str, Any]:
         "status": "AVAILABLE" if history else "UNAVAILABLE",
         "reason": None if history else "COMPANY_NOT_FOUND_IN_RETAINED_SESSIONS",
         "unavailable_sessions": unavailable_sessions,
+        "sessions_scanned": len(index["sessions"]),
+        "truncated": bool(index.get("truncated", False)),
         "history": history,
     }
 
@@ -501,6 +527,7 @@ def load_timer_status() -> dict[str, Any]:
             or payload.get("schema") != "timer-status-snapshot@v1"
         ):
             raise ValueError("unsupported schema")
+        sanitized = _sanitize_json(payload)
     except (
         SessionUnavailableError,
         UnicodeDecodeError,
@@ -517,7 +544,7 @@ def load_timer_status() -> dict[str, Any]:
         "status": "AVAILABLE",
         "reason": None,
         "message": None,
-        "data": _sanitize_json(payload),
+        "data": sanitized,
     }
 
 
