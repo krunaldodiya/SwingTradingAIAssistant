@@ -18,6 +18,8 @@ import Compare from './pages/Compare';
 import Watchlists from './pages/Watchlists';
 import WatchlistDetail from './pages/WatchlistDetail';
 import Status from './pages/Status';
+import Coverage from './pages/Coverage';
+import Query from './pages/Query';
 
 // Protected Inertia history is encrypted and cleared on logout/401. Any
 // browser back/forward navigation still revalidates against the server with a
@@ -43,6 +45,8 @@ const pages: Record<string, ComponentType<any>> = {
   Watchlists,
   WatchlistDetail,
   Status,
+  Coverage,
+  Query,
 };
 
 createInertiaApp({

@@ -867,6 +867,21 @@ select {
   background: #edf1ed;
 }
 
+.status-pass {
+  color: var(--forest);
+  background: #e5f2ec;
+}
+
+.status-pending {
+  color: #7c4a0f;
+  background: var(--marigold-soft);
+}
+
+.status-fail {
+  color: #6b1d30;
+  background: var(--rose-soft);
+}
+
 .detail-main {
   display: grid;
   gap: 1.5rem;
@@ -1327,6 +1342,125 @@ select {
   }
   .workspace-summary-strip > div:nth-child(-n + 2) {
     border-bottom: 1px solid var(--line);
+  }
+}
+
+/* Phase 7C-1 retained data snapshots */
+.snapshot-state {
+  margin-top: 1.5rem;
+  padding: 1rem;
+  border-top: 2px solid var(--ink);
+  border-bottom: 1px solid var(--line-strong);
+  background: var(--white);
+}
+
+.snapshot-state .group-heading {
+  margin-bottom: 1rem;
+}
+
+.snapshot-note {
+  margin: 1rem 0 1.2rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid #d4a57c;
+  background: var(--marigold-soft);
+  color: #6f330b;
+  font-weight: 600;
+}
+
+.data-alert {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1rem 0 1.2rem;
+  padding: 0.9rem 1rem;
+  border-left: 4px solid var(--rose);
+  background: var(--rose-soft);
+}
+
+.data-alert > div {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.data-alert strong {
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.data-alert-details {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.5rem 1rem;
+  margin: 0;
+}
+
+.data-alert-details dt {
+  color: #6b1d30;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.data-alert-details dd {
+  margin: 0.15rem 0 0;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.digest {
+  display: inline-block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.68rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.coverage-table {
+  min-width: 1020px;
+}
+
+.coverage-table td {
+  max-width: 18rem;
+}
+
+.query-table {
+  min-width: 720px;
+}
+
+.instant-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.4rem;
+  font-size: 0.82rem;
+}
+
+.instant-pair > span {
+  color: var(--muted);
+}
+
+.data-provenance {
+  margin: 0;
+}
+
+.snapshot-state code,
+.empty-note code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.78rem;
+}
+
+.hero-kicker {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .data-alert {
+    grid-template-columns: 1fr;
+  }
+  .coverage-table {
+    min-width: 900px;
   }
 }
 

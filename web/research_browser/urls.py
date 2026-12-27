@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from django.urls import path
 
-from . import views, workspace_views
+from . import market_data_views, views, workspace_views
 
 urlpatterns = [
     path("", views.home_view, name="home"),
@@ -49,6 +49,10 @@ urlpatterns = [
         name="watchlist-delete",
     ),
     path("status/", workspace_views.status_view, name="status"),
+    path("coverage/", market_data_views.coverage_view, name="coverage"),
+    path("query/", market_data_views.query_view, name="query"),
+    path("api/coverage", market_data_views.api_coverage, name="api-coverage"),
+    path("api/query", market_data_views.api_query, name="api-query"),
     path(
         "exports/session/<str:session_id>/",
         workspace_views.export_session_view,
