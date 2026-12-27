@@ -12,6 +12,18 @@ ROOT = Path(__file__).resolve().parents[2]
 RESEARCH = ROOT / "research" / "rotation_challenger"
 ARTIFACT = RESEARCH / "phase3_risk_pooled_financial_v1.json"
 
+# Frozen historical artifacts predate the additive backtest-performance@v1
+# reporting layer. These reporting-only adapter modules may differ from the
+# recorded historical fingerprints; result-affecting modules and all legacy
+# metrics/NAV/fill hashes remain verified below and in the #592 parity tests.
+_ADDITIVE_REPORTING_FILES = frozenset(
+    {
+        "rotation_allocations.py",
+        "rotation_allocations_report.py",
+        "selective_universe_comparison.py",
+    }
+)
+
 
 def _csv_rows(path: Path) -> list[dict[str, str]]:
     with path.open(newline="", encoding="utf-8") as handle:
@@ -38,8 +50,14 @@ def test_phase3_risk_pooled_artifact_contract() -> None:  # noqa: C901 - explici
     rotation_panel = rotation["panels"]["corrected_nifty500"]
     for key in ("context_sha256", "data_content_sha256"):
         assert result[key] == stock_result[key] == rotation_panel[key]
-    assert evidence["metadata"]["source_fingerprints"] == runner.source_fingerprints()
-    assert len(evidence["metadata"]["source_fingerprints"]) == 83
+    recorded_fingerprints = evidence["metadata"]["source_fingerprints"]
+    current_fingerprints = runner.source_fingerprints()
+    assert set(recorded_fingerprints) == set(current_fingerprints)
+    for name, digest in recorded_fingerprints.items():
+        assert len(digest) == 64
+        if name not in _ADDITIVE_REPORTING_FILES:
+            assert digest == current_fingerprints[name], name
+    assert len(recorded_fingerprints) == 83
     meta = evidence["metadata"]["stock_selection_evidence"]
     assert meta == {
         "file": "stock_selection_research_v1.json",

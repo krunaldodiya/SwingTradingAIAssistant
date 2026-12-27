@@ -89,6 +89,355 @@ small identity/evidence artifacts under
 `research-profiles` command can therefore run the documented fixture routes
 outside a source checkout as well as the in-repo engines.
 
+## Canonical backtest performance contract (`backtest-performance@v1`)
+
+Every supported replay/report surface exposes one additive, engine-owned,
+deterministic contract produced by
+`src/swing_trading_ai_assistant/historical_evaluation/backtest_performance.py`.
+The rotation reporting adapter lives in
+`research/rotation_challenger/performance_contract.py`. Existing legacy fields,
+frozen artifacts and their positive-magnitude rotation drawdowns remain
+unchanged; the contract is additive and never changes entries, exits, signals,
+ranking, sizing, execution, universe, fees, calendar, policy, scheduled paper,
+broker/order/GTT or ledger behavior.
+
+### Envelope, scope and null semantics
+
+A contract object has `schema = "backtest-performance@v1"`, `scope`, `status`,
+`provenance`, `metrics`, `unavailable`, `series`, `benchmark_relative`,
+`period_returns` and `research_context`.
+
+- `scope = "ACCOUNT"` means a verified daily account series and closed-trade
+  ledger are the declared scope; `STRATEGY_TRADES_ONLY` means only the closed
+  R-multiple trade ledger exists (no account/daily/INR/exposure/benchmark
+  fields; those are null with `SCOPE_TRADES_ONLY`, while R trade metrics are
+  computed before a summary drops its trade list).
+- `status` is `COMPLETE` when the declared scope's valid core inputs exist and
+  every required field is numeric or has a legitimate data-edge reason (for
+  example `NO_TRADES`, `NO_LOSSES`, `NO_VARIANCE`, `NO_DRAWDOWN`). An optional
+  unavailable benchmark never downgrades the main status. `PARTIAL` means one
+  core input exists (for example a valid trade ledger but missing/incomplete
+  daily series, or a valid daily series without a trade ledger) and its missing
+  fields are null with `MISSING_MARK`/`MISSING_DAILY_SERIES` or another explicit
+  reason. `UNAVAILABLE` means no valid core input exists.
+- Every non-numeric field is `null`, never `0`, `999`, `INF`, `NaN`, an omitted
+  key or a skipped period. `unavailable` maps the null path (a metric field
+  name, `series`, `period_returns.monthly_returns`,
+  `period_returns.annual_returns`, or `benchmark_relative.<field>`) to one or
+  more machine-readable reasons such as `MISSING_MARK`,
+  `MISSING_DAILY_SERIES`, `NON_POSITIVE_NAV`, `SCOPE_TRADES_ONLY`,
+  `NO_TRADE_LEDGER`, `NO_TRADES`, `NO_WINS`, `NO_LOSSES`,
+  `NO_WINS_OR_LOSSES`, `NO_DRAWDOWN`, `NO_DRAWDOWN_R`, `NO_VARIANCE`,
+  `NO_DOWNSIDE_DEVIATION`, `INSUFFICIENT_HISTORY`, `MISSING_HOLDING_DATES`,
+  `R_UNAVAILABLE`, `RF_UNSPECIFIED`, `BENCHMARK_UNAVAILABLE`,
+  `BENCHMARK_METADATA_INCOMPLETE`, `BENCHMARK_COVERAGE_MISMATCH`,
+  `ZERO_BENCHMARK_VARIANCE`, `ZERO_RESPONSE_VARIANCE`,
+  `ZERO_RESIDUAL_VARIANCE`, `ZERO_ACTIVE_RETURN_VARIANCE` or
+  `ZERO_BENCHMARK_MEAN`. JSON serialization uses `allow_nan=False`; inputs
+  with non-finite values, strings where numbers are required, duplicate or
+  unsorted session dates, invalid dates, unsupported scopes/options and
+  inconsistent RF bases are rejected.
+- `provenance` merges caller-supplied engine/profile/configuration/cost-arm/
+  returns-basis/fingerprint/window details with canonical fields:
+  `metric_contract_version`, `day_count_convention`, `periodicity =
+  "SESSION"`, `periods_per_year = 252`, `requested_window`,
+  `effective_window`, `starting_capital_inr`, `evaluation_sessions`,
+  `first_evaluated_date`, `last_evaluated_date`, `partial_period`,
+  `risk_free = {rf_annual_pct, rf_basis, basis}`, `risk_free_note` (explicit
+  unsourced/legacy-default note for configured assumptions, null for zero
+  rate/unavailable), `benchmark` (metadata when available, else null),
+  `benchmark_unavailable_reason`, `trade_unit_definition`,
+  `legacy_compatibility`, `missing_mark_session_count` and
+  `missing_mark_reason`. Every contract has `data_fingerprint`: adapters with
+  source context/NAV/fill digests preserve those digests; otherwise the core
+  records deterministic `{basis: CANONICAL_CONTRACT_INPUTS_SHA256, sha256}`
+  over canonical validated inputs and supplied provenance context.
+- `series` is non-null only for a valid ACCOUNT path: `basis =
+  "CLOSE_MARK_TO_MARKET"`, `starting_capital_inr` (NAV_0, not a row),
+  strictly increasing `session_dates`, `nav_inr`, `invested_inr`, `cash_inr`,
+  `exposure_pct` (invested/NAV at close) and signed non-positive
+  `drawdown_pct` from the running peak including NAV_0. `cash_inr` is residual
+  `nav_inr - invested_inr` (the core rejects rows differing by more than 0.02
+  INR and adapters derive residual cash); negative cash and exposure above 100%
+  are preserved without clamping when unconstrained fixed-risk sizing exceeds
+  NAV, while invested value must be non-negative on positive-NAV series and a
+  non-positive-NAV path (including negative-equity subsequent entries) becomes
+  null daily fields with `NON_POSITIVE_NAV`/`PARTIAL`, retaining trade metrics.
+  A held position with a missing verified
+  close on any evaluated session makes the entire series and all daily-derived
+  fields null with `MISSING_MARK` (missing count recorded); there is no partial
+  array and no entry-price/previous-close/zero fallback.
+- `period_returns.monthly_returns` and `annual_returns` rows contain `period`,
+  `start_date`, `end_date`, `sessions`, compounded `return_pct` and
+  `partial_period`; the first/last touched calendar month/year is marked
+  partial at a non-boundary window edge. Empty arrays carry the availability
+  reason in `unavailable`.
+- `research_context` exposes nullable `protocol_family_id`, `trials_disclosed`
+  and `selection_note` with per-field `reasons` when unknown; trials/selection
+  context is required before any multiple-testing/deflated metric extension.
+
+### Metrics and formulas
+
+- **Capital/return:** `starting_capital_inr` is NAV_0 and
+  `ending_capital_inr` is NAV_N after the final session close;
+  `net_profit_inr = ending - starting`; `total_return_pct = 100 * (ending /
+  starting - 1)`; account CAGR is `100 * ((NAV_N / NAV_0) ** (365.25 /
+  calendar_days_inclusive) - 1)` where inclusive calendar days are
+  `(last_session - first_session).days + 1`. Daily return/risk annualization
+  uses 252 sessions/year; both conventions are in provenance. `partial_period`
+  is true unless the first session is January 1 and the last session is
+  December 31. Starting capital and every session NAV must be positive in a
+  valid account path; otherwise daily/account-derived fields are null with
+  `NON_POSITIVE_NAV`.
+- **Path/drawdown:** session returns are `R_t = NAV_t / NAV_{t-1} - 1` for
+  `t = 1..N` with `NAV_0 = starting capital`. `max_drawdown_pct` is the signed
+  non-positive minimum `100 * (NAV_t / running_peak_t - 1)`;
+  `max_drawdown_inr = NAV_trough - NAV_peak` for the primary episode (most
+  negative depth, then earlier peak index, then earlier trough index).
+  `drawdown_peak_date` uses `session_dates[0]` and
+  `drawdown_peak_is_initial_capital=true` when the peak is NAV_0; peak/trough/
+  recovery session durations use path indices with NAV_0 at index 0 and
+  sessions at `1..N`; recovery is the first later session with
+  `NAV >= NAV_peak`, otherwise the recovery date and durations are null with
+  `DRAWDOWN_UNRECOVERED`. `top_drawdown_episodes` retains up to three
+  non-overlapping episodes in deterministic depth/peak/trough order, including
+  an unrecovered final episode. When maximum drawdown is zero, depth is `0.0`,
+  `max_drawdown_inr` is `0.0`, episodes are `[]`, and drawdown detail/Calmar
+  fields are null with `NO_DRAWDOWN`.
+- **Path diagnostics:** `annualized_volatility_pct` is
+  `100 * sqrt(252) * sample_stdev(R_t)`; `ulcer_index_pct` is the root mean
+  square of the N session percentage drawdowns from the running peak;
+  `worst_day_return_pct` and `worst_month_return_pct` are the minimum session/
+  compounded-month returns; `cvar_95_daily_pct` is the signed mean of the
+  worst `max(1, ceil(0.05 * N))` session returns and requires at least 20
+  session returns (`INSUFFICIENT_HISTORY` otherwise).
+- **Risk-adjusted:** the only v1 risk-free input is a finite scalar
+  `rf_annual_pct >= -100` with `rf_basis` `ZERO_RATE` (requiring zero) or
+  `CONFIGURED_ASSUMPTION`; omitted basis with nonzero rate or a mismatched
+  basis is rejected, and `rf_annual_pct = null` makes all RF-dependent fields
+  null with `RF_UNSPECIFIED`. `rf_daily = (1 + rf_annual_pct/100) **
+  (1/252) - 1`; excess return `x_t = R_t - rf_daily`.
+  `sharpe_ratio = sqrt(252) * mean(x) / sample_stdev(x)` (two returns and
+  positive variance required; `INSUFFICIENT_HISTORY` or `NO_VARIANCE`).
+  `sortino_ratio = sqrt(252) * mean(x) / sqrt(mean(min(0, x)^2))` over all
+  sessions (not a centered standard deviation of clipped returns; zero
+  downside is `NO_DOWNSIDE_DEVIATION`). `calmar_ratio = cagr_pct /
+  abs(max_drawdown_pct)` (zero drawdown is `NO_DRAWDOWN`). The legacy
+  walk-forward CLI default `6.5%` is reported as the unsourced configured
+  assumption (with an explicit `risk_free_note`), never as verified series;
+  strategy and portfolio contracts in one walk-forward report share the run's
+  RF value/basis, and rotation uses explicit `0%`/`ZERO_RATE`. Per-session
+  verified RF series remain a future extension.
+- **Trades:** a closed trade is a completed round-trip episode from first
+  purchase through final sale (including partial exits) net of modeled costs;
+  open positions are reported separately as `open_positions` and never counted
+  as wins/losses. Trade order is exit session, entry session, symbol, then
+  stable engine identifier. Net P&L is classified after Decimal
+  `ROUND_HALF_EVEN` rounding to paisa and net R after half-even rounding to 4
+  decimals; strictly positive is a win, negative a loss, zero breakeven. Breakevens count in `closed_trades`, `win_rate_pct`
+  (`100 * winning_trades / closed_trades`) and expectancy, but break both
+  streaks and are excluded from both profit-factor sums.
+  `average/median/largest` winning/losing values are signed; `payoff_ratio =
+  average_win / abs(average_loss)`; `profit_factor = sum(positive P&L) /
+  abs(sum(negative P&L))` with exhaustive rules: no trades `null`/`NO_TRADES`;
+  wins and losses ratio; losses but no wins `0.0` (all-loss is a legitimate
+  zero); wins but no losses `null`/`NO_LOSSES`; only breakevens
+  `null`/`NO_WINS_OR_LOSSES`. `expectancy_per_trade_inr` is the mean net P&L
+  over all closed trades including breakevens; `expectancy_r` is mean net R.
+  R-ledger fields (`average/median/largest`, `profit_factor_r`,
+  `payoff_ratio_r`, `total_net_r`, `max_drawdown_r = -max peak-to-trough of
+  cumulative net R`, `net_r_to_max_drawdown_r = total_net_r /
+  abs(max_drawdown_r)`) are null with `R_UNAVAILABLE` when an ACCOUNT trade
+  ledger lacks R multiples; rotation has no R column so those fields are
+  unavailable there. `longest_losing/winning_streak_trades` use the primary
+  classification sign; `longest_losing_streak_days/months` use consecutive
+  negative session/compounded-month returns; `average/median_holding_sessions`
+  require holding-session evidence for every closed trade, else
+  `MISSING_HOLDING_DATES`.
+- **Exposure:** `sessions_with_exposure` counts evaluated session closes with
+  marked invested value strictly above zero; `time_in_market_pct = 100 *
+  sessions_with_exposure / evaluation_sessions`; `mean/median/minimum/maximum_
+  exposure_pct` are invested value / NAV at each session close including
+  zero-exposure sessions; `mean_idle_cash_pct` averages cash/NAV over sessions.
+  Reserved/unfilled cash is not invested value. Time in market and mean
+  exposure are distinct measures.
+- **Benchmark-relative:** only a validated benchmark resolver with a fixed
+  level on every evaluated session, same dates/currency/basis and metadata
+  (`benchmark_id`, `source`, `sha256`, `basis` `TOTAL_RETURN` or
+  `PRICE_RETURN`, plus portfolio-basis disclosure) is accepted. The benchmark
+  file has `B_1..B_N` on evaluated sessions and no `B_0`; comparisons use the
+  common close-to-close span `t = 2..N` (`paired_return_count = N - 1`) with
+  `R_t = NAV_t/NAV_{t-1} - 1` and `b_t = B_t/B_{t-1} - 1`. Base fields:
+  `benchmark_total_return_pct = 100*(B_N/B_1 - 1)`,
+  `matched_strategy_total_return_pct = 100*(NAV_N/NAV_1 - 1)`, matched elapsed
+  days `max((last-first).days, 1)`, both CAGRs using `(365.25/elapsed_days)` on
+  those close-to-close ratios, and excess total/CAGR in percentage points; the
+  canonical account total return/CAGR remain NAV_0/inclusive-day definitions.
+  OLS on excess returns `y_t = R_t - rf_daily` versus `x_t = b_t - rf_daily`
+  gives `beta` and `alpha_annualized_pct = alpha_daily * 252 * 100`,
+  `alpha_t_stat = alpha / SE(alpha)`, `r_squared`; at least 30 paired returns
+  and positive benchmark variance are required (`INSUFFICIENT_HISTORY`,
+  `ZERO_BENCHMARK_VARIANCE`). Zero response variance makes R² null with
+  `ZERO_RESPONSE_VARIANCE` while alpha/beta remain numeric; zero residual
+  variance makes alpha t-stat null with `ZERO_RESIDUAL_VARIANCE` and sets
+  R² to `1.0` when response variance is positive.
+  `tracking_error_annualized_pct = sample_stdev(R-b)*sqrt(252)*100` and
+  `information_ratio = sqrt(252)*mean(R-b)/sample_stdev(R-b)` require at least
+  30 pairs and positive active variance (`INSUFFICIENT_HISTORY`,
+  `ZERO_ACTIVE_RETURN_VARIANCE`). Capture uses raw returns, excludes zero
+  benchmark days, and requires at least 20 up and 20 down days plus nonzero
+  side means (`INSUFFICIENT_HISTORY`, `ZERO_BENCHMARK_MEAN`):
+  `up_capture_pct = 100*mean(R_t|b_t>0)/mean(b_t|b_t>0)` and the down analogue;
+  `up_capture_days`/`down_capture_days` are always numeric when benchmark data
+  is available. `static_exposure_matched_passive_return_pct = 100 *
+  (w*benchmark_return_fraction + (1-w)*cash_return_fraction)` where
+  `w = mean_exposure_pct/100`, benchmark fraction `B_N/B_1 - 1`, cash fraction
+  `(1+rf_annual_pct/100)**(benchmark_elapsed_days/365.25) - 1`; it is null with
+  `RF_UNSPECIFIED` without RF and is a labelled static diagnostic, not a
+  timing-neutral replication.
+- **Benchmark evidence:** the resolver reads the locally retained, gitignored
+  `research/rotation_challenger/official_nifty500_tri.json` (official NSE
+  Indices `getTotalReturnIndexString` responses, 12 annual responses, 2,961
+  dates for 2015-01-01..2026-12-14 including the 2024-03-02 special session
+  and the unadmitted 2020-07-13 session) through
+  `portfolio_research.official_nifty500_total_return`, validating exact
+  session coverage plus `allowed_extra`. Default `allowed_extra =
+  {2020-07-13}` admits the frozen 2,960-session grid; the restored 2,961-session
+  grid uses `allowed_extra = frozenset()`. The file is absent from a clean
+  checkout, in which case benchmark fields stay null with `BENCHMARK_UNAVAILABLE`.
+  Metadata records the relative evidence path, source URL/provenance, SHA-256,
+  `basis = TOTAL_RETURN`, `portfolio_basis =
+  PRICE_RETURN_EXCLUDING_CASH_DIVIDENDS`, exact coverage and the conservative
+  omitted-dividend comparison caveat. Nifty 200 has no verified TRI evidence
+  and remains unavailable with `NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE`;
+  the Nifty 500 series is never substituted. No network or provider acquisition
+  occurs during metrics calculation.
+
+### Report and profile integration
+
+- **Walk-forward (`walkforward_eval`):** every strategy split/regime summary
+  (including empty summaries) carries a `STRATEGY_TRADES_ONLY` contract and a
+  top-level strategy `performance_contract`; every portfolio result carries an
+  `ACCOUNT` contract. Portfolio simulation always passes retained closes and
+  evaluation sessions for max-slot/fixed-risk profiles, building a
+  reporting-only exact close-marked daily series (cash/invested/exposure/NAV)
+  without changing entries, exits, sizing, cash decisions, fills, fees, legacy
+  metrics or NAV/fill hashes. Legacy `mtm` remains the existing dynamic-risk
+  block and `_curve_metrics` keeps its legacy formulas (now labelled
+  `POPULATION_STDEV`/`SCALAR_RF_ANNUAL`/`252_SESSION_CAGR`). Legacy
+  `summarize_trades["calmar"]` remains byte/value compatible and is labelled a
+  misnomer; canonical `net_r_to_max_drawdown_r` is used instead. A missing
+  verified mark in canonical daily series yields `PARTIAL` and `MISSING_MARK`
+  while closed-trade metrics remain. Walk-forward portfolio `fills`,
+  `fees_inr` and `turnover_inr` are not tracked by that simulator and are null
+  with `MISSING_LEDGER_FIELD`; benchmark fields are unavailable unless a
+  verified series is supplied; requested-universe unavailable metadata is
+  explicit (`NIFTY_200_TOTAL_RETURN`/`NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE`
+  for Nifty 200, `NIFTY_500_TOTAL_RETURN`/`BENCHMARK_UNAVAILABLE` for Nifty 500).
+  Strategy summaries inherit the run's configured `rf_annual_pct`/basis and
+  note so strategy and portfolio rows cannot disagree. The compact table prints
+  canonical key metrics, benchmark status, RF value/basis (or `n/a`) and a
+  definitions footer; JSON contains the full contract.
+- **Rotation allocations and comparison:** `compact_account_metrics` attaches
+  `performance_contract` to each account; full-period accounts, independent
+  annual resets, gross-before-cost rows and historical comparison accounts
+  (`rank-first-daily`, `selective-sizing-pooled`, `selective-sizing-rotating`)
+  include it. The report writer adds canonical columns to
+  `rotation_allocations_summary.csv` and canonical fields to annual-reset CSV
+  rows, renders signed canonical drawdowns, largest win/loss, median/mean trade
+  stats, profit factor/expectancy, streak fields, time-in-market/exposure and
+  benchmark/alpha/beta rows with explicit `n/a` in Markdown and HTML, and adds
+  a canonical definitions section/card. Legacy positive-magnitude
+  `max_drawdown_pct` JSON/CSV keys stay unchanged; canonical drawdown is signed
+  negative. Dashboard embedded data carries the trimmed contract (metrics,
+  benchmark, unavailable, provenance) while the JSON account carries full
+  series/period returns. Nifty 500 uses the retained official TRI only on exact
+  coverage; Nifty 200 reports benchmark metadata `NIFTY_200_TOTAL_RETURN` with
+  availability `UNAVAILABLE` and its explicit
+  `NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE` reason.
+- **`profile_backtest` and `research-profiles`:** fixture reports expose
+  `performance_contract` (scope ACCOUNT) with `synthetic=true`,
+  `fixture=true`, `evidence_classification =
+  SYNTHETIC_FIXTURE_NOT_HISTORICAL_EVIDENCE` and benchmark `UNAVAILABLE`
+  (`BENCHMARK_UNAVAILABLE`), while retaining every legacy `metrics` key/value.
+  Historical rotation profiles route through `selective_universe_comparison`
+  which now attaches `performance_contract` from the verified daily/trip
+  ledger; if an injected engine returns only the older summary payload, the
+  wrapper emits an explicit `UNAVAILABLE` contract rather than inventing
+  fields. Nifty 200 fixture/unavailable contracts likewise name
+  `NIFTY_200_TOTAL_RETURN` with `NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE`,
+  never Nifty 500 benchmark metadata. Walk-forward profile reports expose
+  contracts inside strategy/portfolio
+  summaries and the wrapper copies the first portfolio contract (scope ACCOUNT)
+  or else the first strategy overall contract (scope STRATEGY_TRADES_ONLY) to
+  `result.performance_contract` and top-level `performance_contract`; fixture
+  contracts are annotated synthetic/non-evidence. Existing `research-profiles`
+  CLI options/config/report identity behavior is unchanged; unknown options and
+  unsupported settings still fail closed. The legacy `calmar` key in
+  `summarize_trades` remains a compatibility alias documented as net R / max
+  drawdown in R.
+
+### Limitations and out of scope
+
+Per-session verified risk-free series, seeded block-bootstrap confidence
+intervals, probabilistic/deflated Sharpe and other extensions remain future
+versioned work. Benchmark alpha/beta, static-exposure passive returns and
+capture are diagnostics only; timing claims still require seeded random-entry
+twins, exposure-matched passive/equal-weight controls and multiple-testing
+context. This milestone adds no strategy, signal, ranking, sizing, execution,
+universe, cost, calendar, baseline, policy, promotion, scheduled-paper,
+broker/order/GTT/ledger, credentials/private-data or web-dashboard behavior.
+
+### Read-only real verification
+
+`research/rotation_challenger/verify_backtest_performance.py` replays the
+frozen corrected Nifty 500 Rotation-4 baseline at 25 bps standard and 50 bps
+stress from the owner data root without writing to that root or rewriting
+retained artifacts, checks parity of NAV/fill hashes, ending equity and the
+recorded legacy metric fields (CAGR, win rate, drawdown, mean exposure, fees,
+turnover) against `selective_rotation_allocations_v1.json`, validates canonical
+reconciliation and benchmark coverage, and writes a deterministic sanitized
+JSON summary:
+
+```sh
+# Corrected Nifty 500 Rotation-4 baseline at 25 and 50 bps
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/python research/rotation_challenger/verify_backtest_performance.py \
+  --mode baseline --data-root "$HOME/SwingTradingAIAssistantData" \
+  --output research/rotation_challenger/backtest_performance_verification_v1.json \
+  --require-benchmark --verification-date 2026-12-26
+
+# Historical rotating profile report route (generic comparison runner's
+# symmetric reconstructed Nifty 500 panel) at standard 25 bps
+PYTHONPATH=research/rotation_challenger:src:. \
+  .venv/bin/python research/rotation_challenger/verify_backtest_performance.py \
+  --mode historical-profile --data-root "$HOME/SwingTradingAIAssistantData" \
+  --output research/rotation_challenger/backtest_performance_profile_verification_v1.json \
+  --require-benchmark --verification-date 2026-12-26
+```
+
+The recorded 26 December 2026 runs matched retained evidence exactly:
+baseline artifact payload SHA-256 `070fe95b10aa64f21afbdc15b3b6612b8c2516cf171185fbcb0dda758592d74d`
+(25/50 bps `COMPLETE` ACCOUNT contracts, recorded legacy metric fields and
+NAV/fill hashes matching, exact 2,961-session Nifty 500 TRI coverage `AVAILABLE` with 2,960
+paired returns, annualized alpha 6.0623%/3.9110% and beta 0.7279/0.7273) and
+profile artifact payload SHA-256 `20a4325c0f8fb5ddb29619e1a318045ed4bef818d23d2d0eadd2a4f443e78bc3`
+(standard 25 bps `COMPLETE` ACCOUNT contract, exact 2,961-session benchmark
+coverage `AVAILABLE`, annualized alpha 6.3695% and beta 0.7089). The 19
+hand-computed core fixtures passed (17 original plus the >100% exposure/negative
+cash and residual-cash reconciliation corrections); the full
+`tests/historical_evaluation` suite passed (1,238 tests) and retained
+`tests/portfolio` passed (3,694 tests). Both retained artifacts are sanitized and mode
+`0644`; detailed counts and formulas are recorded in the PRD and audit note.
+Clean checkouts without the locally retained gitignored TRI file still produce
+a complete account contract with benchmark fields unavailable and
+`BENCHMARK_UNAVAILABLE`; passing `--require-benchmark` fails closed unless
+exact local TRI evidence is present. The historical profile route uses the
+generic matched comparison runner's symmetric reconstructed Nifty 500 panel;
+its recorded legacy metrics and NAV/fill hashes match the retained symmetric
+Rotation-4 account and are kept separate from the corrected-panel
+standard/stress baseline verification.
+
 ## Fresh matched universe comparison
 
 With the dedicated data root, the fresh matched research runner replays both

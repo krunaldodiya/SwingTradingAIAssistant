@@ -15,7 +15,7 @@ import statistics
 import threading
 import time
 from collections import Counter, defaultdict
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date
@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 import delivery_costs
+import performance_contract as perf_contract
 import portfolio_research as research
 import portfolio_utilization as utilization
 import precommitted
@@ -1727,6 +1728,68 @@ def performance_analysis(
     }
 
 
+def _rotation_performance_contract(
+    context: RotationContext,
+    replay: ReplayResult,
+    daily: Sequence[Mapping[str, Any]],
+    trips: Sequence[Mapping[str, Any]],
+    costs: Mapping[str, Any],
+    open_instruments: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    gross = bool(replay.gross)
+    if gross:
+        cost_arm = "GROSS_BEFORE_MODELED_COSTS"
+        returns_basis = "gross_before_modeled_costs"
+    else:
+        extra = replay.extra_round_trip_bps or 0
+        cost_arm = (
+            "STANDARD_MODELED_ANGEL_ONE_DELIVERY_TARIFF"
+            if extra == 0
+            else f"MODELED_DELIVERY_TARIFF_PLUS_{extra}_BPS_ROUND_TRIP_STRESS"
+        )
+        returns_basis = "net_after_modeled_delivery_costs_and_stress"
+    provenance: dict[str, Any] = {
+        "engine": "rotation_challenger",
+        "engine_profile": f"rotation_{replay.allocations}",
+        "profile": replay.variant,
+        "configuration": {
+            "variant": replay.variant,
+            "allocations": replay.allocations,
+            "phases": list(replay.phases),
+            "panel_kind": context.panel_kind,
+            "universe": context.universe,
+            "cost_bps": replay.cost_bps,
+            "extra_round_trip_bps": replay.extra_round_trip_bps,
+            "gross": replay.gross,
+            "year": replay.year,
+        },
+        "cost_arm": cost_arm,
+        "returns_basis": returns_basis,
+        "returns_after_cost_arm": not gross,
+        "requested_window": [
+            replay.days[0].isoformat(),
+            replay.days[-1].isoformat(),
+        ],
+        "data_fingerprint": {
+            "context_sha256": context.context_sha256,
+            "data_content_sha256": context.data_sha256,
+        },
+        "research_only": True,
+    }
+    return perf_contract.account_performance_contract(
+        universe=context.universe,
+        days=replay.days,
+        starting_capital_inr=float(replay.curve[0]),
+        daily=daily,
+        trips=trips,
+        open_positions=len(open_instruments),
+        fills=len(replay.fills),
+        fees_inr=float(costs["total_transaction_costs_inr"]),
+        turnover_inr=float(costs["gross_turnover_inr"]),
+        provenance=provenance,
+    )
+
+
 def compact_account_metrics(
     context: RotationContext,
     replay: ReplayResult,
@@ -1752,6 +1815,21 @@ def compact_account_metrics(
     utilization_info = utilization_analysis(context, replay, daily, costs)
     holdings = activity_analysis(context, replay, daily, trips)
     recovery = recovery_details(replay.curve, replay.days)
+    open_instruments = round_trips.aggregate(
+        research.terminal_unit_fills(
+            replay.fills,
+            context.filtered_mapping(context.actions, set(replay.days)),
+            context.filtered_mapping(context.transfers, set(replay.days))
+            if context.panel_kind == "corrected"
+            else None,
+        ),
+        final_marks(context, replay),
+        0.0,
+        starting_equity=replay.curve[0],
+    )["open_positions"]
+    performance_contract = _rotation_performance_contract(
+        context, replay, daily, trips, costs, open_instruments
+    )
     return {
         "panel_kind": context.panel_kind,
         "universe": context.universe,
@@ -1774,18 +1852,7 @@ def compact_account_metrics(
         "turnover_inr": costs["gross_turnover_inr"],
         "fill_count": len(replay.fills),
         "closed_round_trips": performance["closed_round_trips"],
-        "open_instruments": round_trips.aggregate(
-            research.terminal_unit_fills(
-                replay.fills,
-                context.filtered_mapping(context.actions, set(replay.days)),
-                context.filtered_mapping(context.transfers, set(replay.days))
-                if context.panel_kind == "corrected"
-                else None,
-            ),
-            final_marks(context, replay),
-            0.0,
-            starting_equity=replay.curve[0],
-        )["open_positions"],
+        "open_instruments": open_instruments,
         "nav_sha256": research.paper_digest(replay.curve),
         "fills_sha256": research.paper_digest(
             [[str(day), *row] for day, *row in replay.fills]
@@ -1826,6 +1893,7 @@ def compact_account_metrics(
             ),
         },
         "daily_rows": daily,
+        "performance_contract": performance_contract,
     }
 
 
@@ -2510,6 +2578,7 @@ def _account_full_result(
             "holdings": _strip_daily(compact)["holdings"],
             "robustness": robustness,
             "trigger_summary": compact["trigger_summary"],
+            "performance_contract": compact["performance_contract"],
             "series": {
                 "dates": [str(d) for d in replay.days],
                 "nav": [float(v) for v in replay.curve],
@@ -2567,6 +2636,7 @@ def _annual_reset_row(
         "reconciliation": compact["reconciliation"],
         "nav_sha256": compact["nav_sha256"],
         "fills_sha256": compact["fills_sha256"],
+        "performance_contract": compact["performance_contract"],
         "partial_year": year == 2026,
     }
 
@@ -2714,6 +2784,7 @@ def run_context_experiment(
             "fill_count": compact["fill_count"],
             "nav_sha256": compact["nav_sha256"],
             "fills_sha256": compact["fills_sha256"],
+            "performance_contract": compact["performance_contract"],
             "series": {
                 "dates": [str(d) for d in gross_replay.days],
                 "nav": [float(v) for v in gross_replay.curve],
