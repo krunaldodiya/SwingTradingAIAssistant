@@ -44,28 +44,41 @@ def sanitize_csv_cell(value: object) -> str:
     return text
 
 
-_PATH_REDACTION_PATTERNS: tuple[re.Pattern[str], ...] = (
+_TOKEN_PATTERN = re.compile(r"[^\s'\"<>|,;)\]]+")
+_SIMPLE_PATH_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"(?i)(?<![A-Za-z0-9_])/(?:home|users|root|private)/[^\s'\"<>|,;)\]]+"),
     re.compile(r"(?i)\b[A-Z]:[\\/]Users[\\/][^\s'\"<>|,;)\]]+"),
-    re.compile(
-        r"(?i)(?:[^\s'\"<>|,;)\]]*[\\/])?SwingTradingAIAssistantData(?:[\\/][^\s'\"<>|,;)\]]*)?"
-    ),
+)
+_REDACT_MARKERS_LOWER: tuple[str, ...] = tuple(
+    dict.fromkeys(
+        ("swingtradingaiassistantdata", *(m.lower() for m in _PRIVATE_MARKERS))
+    )
 )
 
 
+def _redact_token(match: re.Match[str]) -> str:
+    token = match.group(0)
+    tok_lower = token.lower()
+    if any(marker in tok_lower for marker in _REDACT_MARKERS_LOWER):
+        return "[redacted-path]"
+    for pattern in _SIMPLE_PATH_PATTERNS:
+        if pattern.search(token):
+            token = pattern.sub("[redacted-path]", token)
+    return token
+
+
 def _redact_text(text: str) -> str:
-    cleaned = text
-    for pattern in _PATH_REDACTION_PATTERNS:
-        cleaned = pattern.sub("[redacted-path]", cleaned)
-    for marker in _PRIVATE_MARKERS:
-        if marker.lower() in cleaned.lower():
-            cleaned = re.sub(
-                re.escape(marker) + r"[^\s'\"<>|,;)\]]*",
-                "[redacted-path]",
-                cleaned,
-                flags=re.IGNORECASE,
-            )
-    return cleaned
+    if not text:
+        return text
+    lower = text.lower()
+    has_marker = any(marker in lower for marker in _REDACT_MARKERS_LOWER)
+    has_prefix = any(
+        hint in lower
+        for hint in ("/home/", "/users/", "/root/", "/private/", "users\\", "users/")
+    )
+    if not has_marker and not has_prefix:
+        return text
+    return _TOKEN_PATTERN.sub(_redact_token, text)
 
 
 def _sanitize_mapping(value: Mapping[Any, Any], *, depth: int) -> dict[str, Any]:
@@ -74,7 +87,14 @@ def _sanitize_mapping(value: Mapping[Any, Any], *, depth: int) -> dict[str, Any]
         key_text = str(key)
         if any(part in key_text.lower() for part in _SENSITIVE_KEY_PARTS):
             continue
-        out[_redact_text(key_text)] = _sanitize_json(item, depth=depth + 1)
+        sanitized_key = _redact_text(key_text)
+        final_key = sanitized_key
+        if final_key in out:
+            suffix = 2
+            while f"{sanitized_key}#{suffix}" in out:
+                suffix += 1
+            final_key = f"{sanitized_key}#{suffix}"
+        out[final_key] = _sanitize_json(item, depth=depth + 1)
     return out
 
 
