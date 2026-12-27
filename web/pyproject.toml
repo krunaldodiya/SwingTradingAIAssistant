@@ -1,0 +1,25 @@
+[project]
+name = "swing-web"
+version = "0.1.0"
+description = "Authenticated private swing research browser (Phase 7A)"
+requires-python = ">=3.11"
+dependencies = [
+    "Django>=5.2,<5.3",
+    "gunicorn>=23,<24",
+    "psycopg[binary]>=3.2,<4",
+    "whitenoise>=6.8,<7",
+]
+
+[dependency-groups]
+dev = [
+    "django-stubs>=5.2",
+    "pytest>=8",
+    "pytest-django>=4.9",
+    "ruff>=0.15",
+]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "swing_web.settings"
+pythonpath = ["."]
+addopts = "-q"
+testpaths = ["research_browser/tests"]

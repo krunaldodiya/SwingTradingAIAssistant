@@ -53,8 +53,10 @@ _CI_STATIC_BLOCKS = {
 _APPROVED_ACTIONS = (
     "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2",
     "astral-sh/setup-uv@61cb8a9741eeb8a550a1b8544337180c0fc8476b # v7.2.0",
+    "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0",
     "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2",
     "astral-sh/setup-uv@61cb8a9741eeb8a550a1b8544337180c0fc8476b # v7.2.0",
+    "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0",
 )
 _APPROVED_JOB_IDS = ("reject-untrusted-main", "quality", "main-backstop")
 _APPROVED_JOB_CONDITIONS = {
@@ -100,6 +102,9 @@ _APPROVED_STEP_NAMES = (
     "Install locked development dependencies",
     "Run focused lifecycle documentation gate",
     "Run authoritative quality gate",
+    "Set up Node.js for web checks",
+    "Run web backend checks",
+    "Run web browser checks",
     "Build distribution",
     "Verify Linux wheel and OCI distribution",
     "Record Linux distribution receipt in GitHub",
@@ -112,6 +117,9 @@ _APPROVED_STEP_NAMES = (
     "Set up uv and Python for fallback",
     "Install locked development dependencies for fallback",
     "Run authoritative fallback gate",
+    "Set up Node.js for web fallback checks",
+    "Run web backend fallback checks",
+    "Run web browser fallback checks",
     "Build fallback distribution",
 )
 _REQUIRED_CI_FRAGMENTS = (
@@ -240,7 +248,7 @@ def validate_ci_workflow(text: str) -> None:
         or any(block not in jobs_text for block in _ADMISSION_FULL_GATE_BLOCKS)
         or jobs_text.count("continue-on-error: true") != 1
         or commands.count(admitted_condition) != 1
-        or commands.count(fallback_condition) != 5
+        or commands.count(fallback_condition) != 8
         or jobs_text.count('PYTEST_XDIST_AUTO_NUM_WORKERS: "2"') != 2
         or jobs_text.count("    runs-on: ubuntu-24.04") != 3
         or jobs_text.count("          enable-cache: false") != 2
@@ -513,3 +521,21 @@ def test_hosted_distribution_has_no_local_runner_or_receipt_dependency() -> None
     assert "exit 1" in windows
     assert "uses:" not in windows
     assert "WSL2 and Docker Desktop" in windows
+
+
+def test_hosted_quality_and_fallback_run_isolated_web_checks_without_cache() -> None:
+    workflow = CI_PATH.read_text()
+    assert workflow.count("uv sync --project web --frozen --python 3.11") == 2
+    assert workflow.count("pyright -p web/pyrightconfig.json") == 2
+    assert workflow.count("npm run lint") == 2
+    assert workflow.count("npm run typecheck") == 2
+    assert workflow.count("npm test") == 2
+    assert workflow.count("npm run build") == 2
+    assert workflow.count("image: postgres:17-alpine") == 2
+    assert (
+        "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0"
+        in workflow
+    )
+    assert "cache: 'npm'" not in workflow
+    assert "actions/cache@" not in workflow
+    assert "actions/upload-artifact@" not in workflow

@@ -55,6 +55,20 @@ jobs:
       cancel-in-progress: true
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: swingweb
+          POSTGRES_USER: swingweb
+          POSTGRES_PASSWORD: ${{ github.run_id }}
+        ports:
+          - "127.0.0.1:55432:5432"
+        options: >-
+          --health-cmd "pg_isready -U swingweb -d swingweb"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
     steps:
       - name: Check out repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -155,6 +169,36 @@ jobs:
           uv run --no-sync --extra dev vulture src --min-confidence 80 &&
           uv run --no-sync --extra dev pytest -m "not private_source" -q --durations=20 --durations-min=1
 
+      - name: Set up Node.js for web checks
+        if: steps.changes.outputs.full_gate == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+
+      - name: Run web backend checks
+        if: steps.changes.outputs.full_gate == 'true'
+        env:
+          DJANGO_SECRET_KEY: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          POSTGRES_PASSWORD: ${{ github.run_id }}
+          POSTGRES_HOST: 127.0.0.1
+          POSTGRES_PORT: "55432"
+        run: |
+          set -euo pipefail
+          uv sync --project web --frozen --python 3.11
+          (cd web && .venv/bin/pytest)
+          uv run --no-sync --extra dev pyright -p web/pyrightconfig.json
+
+      - name: Run web browser checks
+        if: steps.changes.outputs.full_gate == 'true'
+        run: |
+          set -euo pipefail
+          cd web/frontend
+          npm ci --no-audit --no-fund
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
+
       - name: Build distribution
         if: steps.changes.outputs.full_gate == 'true'
         run: uv build --no-build-isolation --python .venv/bin/python
@@ -208,6 +252,20 @@ jobs:
       cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: swingweb
+          POSTGRES_USER: swingweb
+          POSTGRES_PASSWORD: ${{ github.run_id }}
+        ports:
+          - "127.0.0.1:55432:5432"
+        options: >-
+          --health-cmd "pg_isready -U swingweb -d swingweb"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
     steps:
       - name: Check out repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -272,6 +330,42 @@ jobs:
           uv run --no-sync --extra dev pyright &&
           uv run --no-sync --extra dev vulture src --min-confidence 80 &&
           uv run --no-sync --extra dev pytest -m "not private_source" -q --durations=20 --durations-min=1
+
+      - name: Set up Node.js for web fallback checks
+        if: >-
+          steps.admission.outcome != 'success' ||
+          steps.admission.outputs.admitted != 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+
+      - name: Run web backend fallback checks
+        if: >-
+          steps.admission.outcome != 'success' ||
+          steps.admission.outputs.admitted != 'true'
+        env:
+          DJANGO_SECRET_KEY: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          POSTGRES_PASSWORD: ${{ github.run_id }}
+          POSTGRES_HOST: 127.0.0.1
+          POSTGRES_PORT: "55432"
+        run: |
+          set -euo pipefail
+          uv sync --project web --frozen --python 3.11
+          (cd web && .venv/bin/pytest)
+          uv run --no-sync --extra dev pyright -p web/pyrightconfig.json
+
+      - name: Run web browser fallback checks
+        if: >-
+          steps.admission.outcome != 'success' ||
+          steps.admission.outputs.admitted != 'true'
+        run: |
+          set -euo pipefail
+          cd web/frontend
+          npm ci --no-audit --no-fund
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
 
       - name: Build fallback distribution
         if: >-

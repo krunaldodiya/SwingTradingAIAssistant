@@ -1,0 +1,62 @@
+name: swing-research-web
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-swingweb}
+      POSTGRES_USER: ${POSTGRES_USER:-swingweb}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+    volumes:
+      - swing_web_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-swingweb} -d ${POSTGRES_DB:-swingweb}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-}
+      DJANGO_USE_HTTPS: ${DJANGO_USE_HTTPS:-0}
+      POSTGRES_DB: ${POSTGRES_DB:-swingweb}
+      POSTGRES_USER: ${POSTGRES_USER:-swingweb}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      SWING_WEB_RESEARCH_DIR: /app/fixtures/research
+      SWING_WEB_FRONTEND_DIST: /app/staticfiles
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
+    volumes:
+      - ${SWING_WEB_RESEARCH_HOST_DIR:-./fixtures/research}:/app/fixtures/research:ro
+    ports:
+      - "127.0.0.1:${SWING_WEB_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  swing_web_postgres_data:
+
+secrets:
+  db_password:
+    environment: POSTGRES_PASSWORD

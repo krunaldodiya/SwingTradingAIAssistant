@@ -1,0 +1,781 @@
+{
+  "schema": "scan-decision-evidence-envelope@v1",
+  "evidence_classification": "SANITIZED_SYNTHETIC_FIXTURE",
+  "decision_evidence_handle": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "scan": {
+    "schema": "swing-trade-scan@v3",
+    "scan_timestamp": "2026-12-24T11:16:24.956436Z",
+    "universe_type": "NIFTY_500",
+    "universe_evidence": {
+      "universe": "NIFTY_500",
+      "nifty500_source_url": "https://fixture.invalid/nifty500-universe.csv",
+      "nifty500_source_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "same_session_record_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "retrieved_at": "2026-12-24T11:15:13.763105+00:00"
+    },
+    "market_regime": {
+      "regime": "RANGE_OR_TRANSITION",
+      "uptrend_percent": "17.1%",
+      "downtrend_percent": "29.6%",
+      "benchmark_median_return_20d": "+2.75%",
+      "total_cohort_size": 12,
+      "breadth_v2": {
+        "decision_session": "2026-12-24",
+        "regime_v2": "NEUTRAL_ROTATION",
+        "cohort_size": 12,
+        "pct_positive_20d": "36.4%",
+        "pct_positive_60d": "44.8%",
+        "pct_positive_100d": "34.1%",
+        "cohort_trend_positive": false,
+        "leadership_watchlist_count": 4,
+        "leadership_watchlist": [
+          {
+            "rank": 1,
+            "symbol": "NORTHSTAR",
+            "isin": "INE000A01001",
+            "universe_tier": "NIFTY_500",
+            "industry": "Technology",
+            "mode": "PROVISIONAL_RESEARCH",
+            "performance_score": "+61.40%",
+            "excess_return_20d": "+18.4%",
+            "excess_return_60d": "+32.8%",
+            "close_location_value": "0.84",
+            "contraction_ratio_5d": "1.22",
+            "volume_ratio_20d": "1.86",
+            "extension_range_units": "0.46",
+            "setup_tier": "STANDARD_LEADER",
+            "regime_actionability": "WEAK_REGIME_BLOCK",
+            "trend_actionable": false,
+            "breakout_horizons": [
+              "20D",
+              "60D"
+            ],
+            "current_price_inr": "1,284.50",
+            "prior_20d_high_inr": "1,284.50",
+            "prior_60d_high_inr": "1,284.50",
+            "range20_inr": "18.20",
+            "range_bounded_stop_inr": "1207.43"
+          },
+          {
+            "rank": 2,
+            "symbol": "MONSOONFIN",
+            "isin": "INE000E01049",
+            "universe_tier": "NIFTY_500",
+            "industry": "Financial Services",
+            "mode": "PROVISIONAL_RESEARCH",
+            "performance_score": "+55.10%",
+            "excess_return_20d": "+16.2%",
+            "excess_return_60d": "+31.4%",
+            "close_location_value": "0.79",
+            "contraction_ratio_5d": "1.35",
+            "volume_ratio_20d": "1.54",
+            "extension_range_units": "0.51",
+            "setup_tier": "STANDARD_LEADER",
+            "regime_actionability": "WEAK_REGIME_BLOCK",
+            "trend_actionable": false,
+            "breakout_horizons": [
+              "20D",
+              "60D"
+            ],
+            "current_price_inr": "1,732.20",
+            "prior_20d_high_inr": "1,732.20",
+            "prior_60d_high_inr": "1,732.20",
+            "range20_inr": "18.20",
+            "range_bounded_stop_inr": "1628.27"
+          },
+          {
+            "rank": 3,
+            "symbol": "AGRIWAVE",
+            "isin": "INE000F01056",
+            "universe_tier": "NIFTY_500",
+            "industry": "Fast Moving Consumer Goods",
+            "mode": "PROVISIONAL_RESEARCH",
+            "performance_score": "+43.70%",
+            "excess_return_20d": "+13.9%",
+            "excess_return_60d": "+23.2%",
+            "close_location_value": "0.76",
+            "contraction_ratio_5d": "1.12",
+            "volume_ratio_20d": "1.28",
+            "extension_range_units": "0.62",
+            "setup_tier": "STANDARD_LEADER",
+            "regime_actionability": "WEAK_REGIME_BLOCK",
+            "trend_actionable": false,
+            "breakout_horizons": [
+              "20D",
+              "60D"
+            ],
+            "current_price_inr": "455.80",
+            "prior_20d_high_inr": "455.80",
+            "prior_60d_high_inr": "455.80",
+            "range20_inr": "18.20",
+            "range_bounded_stop_inr": "428.45"
+          },
+          {
+            "rank": 4,
+            "symbol": "URBANGRID",
+            "isin": "INE000G01063",
+            "universe_tier": "NIFTY_500",
+            "industry": "Realty",
+            "mode": "PROVISIONAL_RESEARCH",
+            "performance_score": "+37.20%",
+            "excess_return_20d": "+11.3%",
+            "excess_return_60d": "+19.6%",
+            "close_location_value": "0.73",
+            "contraction_ratio_5d": "1.08",
+            "volume_ratio_20d": "1.19",
+            "extension_range_units": "0.74",
+            "setup_tier": "PULLBACK_RECLAIM_LEADER",
+            "regime_actionability": "WEAK_REGIME_BLOCK",
+            "trend_actionable": false,
+            "breakout_horizons": [
+              "20D",
+              "60D"
+            ],
+            "current_price_inr": "388.40",
+            "prior_20d_high_inr": "388.40",
+            "prior_60d_high_inr": "388.40",
+            "range20_inr": "18.20",
+            "range_bounded_stop_inr": "365.10"
+          }
+        ]
+      }
+    },
+    "benchmark_median_return_20d": "+2.75%",
+    "total_stocks_scanned": 12,
+    "evaluated_symbols": [
+      "NORTHSTAR",
+      "CANOPYLAB",
+      "SILVERTRAIL",
+      "KINETICORE",
+      "ORBITPHARM",
+      "RIVERSTEEL",
+      "BLUEHARBOR",
+      "SUNPEAK",
+      "GREENLOOM",
+      "IRONVALE",
+      "METROFAB",
+      "LUMENPORT"
+    ],
+    "candidate_count": 4,
+    "eligible_count": 4,
+    "ineligible_count": 4,
+    "unknown_count": 4,
+    "priority_validated_candidate_count": 3,
+    "tier2_fallback_triggered": false,
+    "candidates": [
+      {
+        "schema": "swing-trade-brief@v1",
+        "symbol": "NORTHSTAR",
+        "exchange": "NSE",
+        "isin": "INE000A01001",
+        "universe_tier": "NIFTY_500",
+        "decision": "RESEARCH_CANDIDATE",
+        "candidate_summary": {
+          "age_completed_sessions": 2,
+          "breakout_distance": {
+            "percent": "+1.8%",
+            "state": "EXTENDED",
+            "stop_span_inr": "12.40"
+          },
+          "broken_high_level_inr": "1,264.00",
+          "current_price_inr": "1,284.50",
+          "event_session": "2026-12-23",
+          "industry": "Technology",
+          "invalidation_condition": "Close below 1,264.00 before the fixture target resolves.",
+          "price_action_quality": {
+            "body_percent": "78.0%",
+            "candle_direction": "UP",
+            "close_location_value": "0.84",
+            "quality": "DECISIVE_BODY"
+          },
+          "relative_strength": {
+            "excess_return": "+18.4%",
+            "relative_strength": "STRONG",
+            "return_20d": "+21.2%"
+          },
+          "risk_per_share_inr": "12.40",
+          "sector_participation": {
+            "industry_candidate_count": 1,
+            "industry_name": "Technology",
+            "industry_total_stocks": 3,
+            "peer_candidates": [
+              "NORTHSTAR"
+            ],
+            "sector_participation_rate": "33.3%"
+          },
+          "setup_direction": "LONG",
+          "setup_event": "LEADERSHIP_BREAKOUT",
+          "supporting_stop_reference_inr": "1,272.10",
+          "volume_analysis": {
+            "breakout_volume": "2840000",
+            "prior_median_rvol": "1.15",
+            "rvol": "1.86",
+            "twenty_day_avg_volume": "1520000",
+            "volume_expansion": "SURGE"
+          }
+        },
+        "safety_eligibility": {
+          "status": "ELIGIBLE",
+          "explanation_ledger": [
+            {
+              "rule_id": "CANONICAL_NSE_EQUITY_IDENTITY",
+              "outcome": "PASS",
+              "reason_code": "EXACT_IDENTITY",
+              "explanation": "Fixture identity binds one synthetic NSE equity symbol and ISIN.",
+              "evidence_references": [
+                "fixture-identity"
+              ],
+              "derived_measurements": {
+                "source": "sanitized_fixture"
+              }
+            },
+            {
+              "rule_id": "LOW_PRICE_AND_CIRCUIT_DISTANCE",
+              "outcome": "PASS",
+              "reason_code": "WITHIN_FIXTURE_LIMITS",
+              "explanation": "Synthetic fixture values pass the predeclare safety presentation gate.",
+              "evidence_references": [
+                "fixture-price"
+              ],
+              "derived_measurements": {
+                "source": "sanitized_fixture"
+              }
+            }
+          ]
+        },
+        "policy_decision": {
+          "schema": "signal-decision-policy@v3",
+          "symbol": "NORTHSTAR",
+          "decision_code": "RESEARCH_CANDIDATE",
+          "disposition": "RESEARCH_CANDIDATE",
+          "analytical_scope": "sanitized_fixture_only",
+          "explanation_ledger": [
+            {
+              "rule_id": "SETUP_DIRECTION_LONG",
+              "outcome": "PASS",
+              "reason_code": "FIXTURE_LONG_SETUP",
+              "explanation": "Fixture displays an engine-shaped long setup; no live rule was evaluated.",
+              "evidence_references": [
+                "fixture-setup"
+              ],
+              "derived_measurements": {
+                "event_session": "2026-12-23"
+              }
+            },
+            {
+              "rule_id": "CONFIRMATION_CLOSE",
+              "outcome": "PASS",
+              "reason_code": "FIXTURE_ABOVE_LEVEL",
+              "explanation": "Fixture confirmation is presented only as interface evidence.",
+              "evidence_references": [
+                "fixture-close"
+              ],
+              "derived_measurements": {
+                "broken_high_level_inr": "1,264.00"
+              }
+            }
+          ],
+          "limitations": [
+            "Sanitized synthetic fixture only; not market evidence and not a trade recommendation."
+          ],
+          "causal_evidence": {
+            "event_session": "2026-12-23"
+          },
+          "current_observation_identity_sha256": "924bc00292634c4664b356c9a92cd1f04b9d28ee0ee3badd5630fd13e82b065e",
+          "previous_observation_identity_sha256": "20a7ce41667e5210875c6dfef492e79a256bdf35758ba9c94f7bd94882b9b0ad"
+        },
+        "optional_context": {
+          "first_inclusion_close_relation": "ABOVE",
+          "first_inclusion_close_status": "OBSERVED",
+          "level_range_inclusion_observed": true,
+          "level_range_inclusion_status": "OBSERVED"
+        },
+        "ai_guidance": {
+          "allowed_claims": [
+            "Fixture demonstrates how a retained research candidate and its provenance are displayed."
+          ],
+          "forbidden_claims": [
+            "Do not present this sanitized fixture as live research, market evidence, or advice."
+          ]
+        }
+      },
+      {
+        "schema": "swing-trade-brief@v1",
+        "symbol": "CANOPYLAB",
+        "exchange": "NSE",
+        "isin": "INE000B01018",
+        "universe_tier": "NIFTY_500",
+        "decision": "RESEARCH_CANDIDATE",
+        "candidate_summary": {
+          "age_completed_sessions": 1,
+          "breakout_distance": {
+            "percent": "+1.8%",
+            "state": "EXTENDED",
+            "stop_span_inr": "7.20"
+          },
+          "broken_high_level_inr": "826.00",
+          "current_price_inr": "842.10",
+          "event_session": "2026-12-23",
+          "industry": "Healthcare",
+          "invalidation_condition": "Close below 826.00 before the fixture target resolves.",
+          "price_action_quality": {
+            "body_percent": "78.0%",
+            "candle_direction": "UP",
+            "close_location_value": "0.84",
+            "quality": "DECISIVE_BODY"
+          },
+          "relative_strength": {
+            "excess_return": "+12.7%",
+            "relative_strength": "STRONG",
+            "return_20d": "+21.2%"
+          },
+          "risk_per_share_inr": "7.20",
+          "sector_participation": {
+            "industry_candidate_count": 1,
+            "industry_name": "Healthcare",
+            "industry_total_stocks": 3,
+            "peer_candidates": [
+              "CANOPYLAB"
+            ],
+            "sector_participation_rate": "33.3%"
+          },
+          "setup_direction": "LONG",
+          "setup_event": "TIGHT_BASE_BREAKOUT",
+          "supporting_stop_reference_inr": "834.90",
+          "volume_analysis": {
+            "breakout_volume": "2840000",
+            "prior_median_rvol": "1.15",
+            "rvol": "1.42",
+            "twenty_day_avg_volume": "1520000",
+            "volume_expansion": "SURGE"
+          }
+        },
+        "safety_eligibility": {
+          "status": "ELIGIBLE",
+          "explanation_ledger": [
+            {
+              "rule_id": "CANONICAL_NSE_EQUITY_IDENTITY",
+              "outcome": "PASS",
+              "reason_code": "EXACT_IDENTITY",
+              "explanation": "Fixture identity binds one synthetic NSE equity symbol and ISIN.",
+              "evidence_references": [
+                "fixture-identity"
+              ],
+              "derived_measurements": {
+                "source": "sanitized_fixture"
+              }
+            },
+            {
+              "rule_id": "LOW_PRICE_AND_CIRCUIT_DISTANCE",
+              "outcome": "PASS",
+              "reason_code": "WITHIN_FIXTURE_LIMITS",
+              "explanation": "Synthetic fixture values pass the predeclare safety presentation gate.",
+              "evidence_references": [
+                "fixture-price"
+              ],
+              "derived_measurements": {
+                "source": "sanitized_fixture"
+              }
+            }
+          ]
+        },
+        "policy_decision": {
+          "schema": "signal-decision-policy@v3",
+          "symbol": "CANOPYLAB",
+          "decision_code": "RESEARCH_CANDIDATE",
+          "disposition": "RESEARCH_CANDIDATE",
+          "analytical_scope": "sanitized_fixture_only",
+          "explanation_ledger": [
+            {
+              "rule_id": "SETUP_DIRECTION_LONG",
+              "outcome": "PASS",
+              "reason_code": "FIXTURE_LONG_SETUP",
+              "explanation": "Fixture displays an engine-shaped long setup; no live rule was evaluated.",
+              "evidence_references": [
+                "fixture-setup"
+              ],
+              "derived_measurements": {
+                "event_session": "2026-12-23"
+              }
+            },
+            {
+              "rule_id": "CONFIRMATION_CLOSE",
+              "outcome": "PASS",
+              "reason_code": "FIXTURE_ABOVE_LEVEL",
+              "explanation": "Fixture confirmation is presented only as interface evidence.",
+              "evidence_references": [
+                "fixture-close"
+              ],
+              "derived_measurements": {
+                "broken_high_level_inr": "826.00"
+              }
+            }
+          ],
+          "limitations": [
+            "Sanitized synthetic fixture only; not market evidence and not a trade recommendation."
+          ],
+          "causal_evidence": {
+            "event_session": "2026-12-23"
+          },
+          "current_observation_identity_sha256": "2112a2f8f6b44f8935006f1d8beaf2ff87afe41ff763d0dcafc6a82ec9fde99c",
+          "previous_observation_identity_sha256": "9a84c2e192a0915e2e2a0ad2f13170944b6484f1f761f40ca13a66bbf308f6ab"
+        },
+        "optional_context": {
+          "first_inclusion_close_relation": "ABOVE",
+          "first_inclusion_close_status": "OBSERVED",
+          "level_range_inclusion_observed": true,
+          "level_range_inclusion_status": "OBSERVED"
+        },
+        "ai_guidance": {
+          "allowed_claims": [
+            "Fixture demonstrates how a retained research candidate and its provenance are displayed."
+          ],
+          "forbidden_claims": [
+            "Do not present this sanitized fixture as live research, market evidence, or advice."
+          ]
+        }
+      },
+      {
+        "schema": "swing-trade-brief@v1",
+        "symbol": "SILVERTRAIL",
+        "exchange": "NSE",
+        "isin": "INE000C01025",
+        "universe_tier": "NIFTY_500",
+        "decision": "RESEARCH_CANDIDATE",
+        "candidate_summary": {
+          "age_completed_sessions": 3,
+          "breakout_distance": {
+            "percent": "+1.8%",
+            "state": "EXTENDED",
+            "stop_span_inr": "20.70"
+          },
+          "broken_high_level_inr": "2,082.00",
+          "current_price_inr": "2,115.30",
+          "event_session": "2026-12-22",
+          "industry": "Industrials",
+          "invalidation_condition": "Close below 2,082.00 before the fixture target resolves.",
+          "price_action_quality": {
+            "body_percent": "78.0%",
+            "candle_direction": "UP",
+            "close_location_value": "0.84",
+            "quality": "DECISIVE_BODY"
+          },
+          "relative_strength": {
+            "excess_return": "+9.8%",
+            "relative_strength": "STRONG",
+            "return_20d": "+21.2%"
+          },
+          "risk_per_share_inr": "20.70",
+          "sector_participation": {
+            "industry_candidate_count": 1,
+            "industry_name": "Industrials",
+            "industry_total_stocks": 3,
+            "peer_candidates": [
+              "SILVERTRAIL"
+            ],
+            "sector_participation_rate": "33.3%"
+          },
+          "setup_direction": "LONG",
+          "setup_event": "PULLBACK_RECLAIM",
+          "supporting_stop_reference_inr": "2,094.60",
+          "volume_analysis": {
+            "breakout_volume": "2840000",
+            "prior_median_rvol": "1.15",
+            "rvol": "1.64",
+            "twenty_day_avg_volume": "1520000",
+            "volume_expansion": "SURGE"
+          }
+        },
+        "safety_eligibility": {
+          "status": "ELIGIBLE",
+          "explanation_ledger": [
+            {
+              "rule_id": "CANONICAL_NSE_EQUITY_IDENTITY",
+              "outcome": "PASS",
+              "reason_code": "EXACT_IDENTITY",
+              "explanation": "Fixture identity binds one synthetic NSE equity symbol and ISIN.",
+              "evidence_references": [
+                "fixture-identity"
+              ],
+              "derived_measurements": {
+                "source": "sanitized_fixture"
+              }
+            },
+            {
+              "rule_id": "LOW_PRICE_AND_CIRCUIT_DISTANCE",
+              "outcome": "PASS",
+              "reason_code": "WITHIN_FIXTURE_LIMITS",
+              "explanation": "Synthetic fixture values pass the predeclare safety presentation gate.",
+              "evidence_references": [
+                "fixture-price"
+              ],
+              "derived_measurements": {
+                "source": "sanitized_fixture"
+              }
+            }
+          ]
+        },
+        "policy_decision": {
+          "schema": "signal-decision-policy@v3",
+          "symbol": "SILVERTRAIL",
+          "decision_code": "RESEARCH_CANDIDATE",
+          "disposition": "RESEARCH_CANDIDATE",
+          "analytical_scope": "sanitized_fixture_only",
+          "explanation_ledger": [
+            {
+              "rule_id": "SETUP_DIRECTION_LONG",
+              "outcome": "PASS",
+              "reason_code": "FIXTURE_LONG_SETUP",
+              "explanation": "Fixture displays an engine-shaped long setup; no live rule was evaluated.",
+              "evidence_references": [
+                "fixture-setup"
+              ],
+              "derived_measurements": {
+                "event_session": "2026-12-22"
+              }
+            },
+            {
+              "rule_id": "CONFIRMATION_CLOSE",
+              "outcome": "PASS",
+              "reason_code": "FIXTURE_ABOVE_LEVEL",
+              "explanation": "Fixture confirmation is presented only as interface evidence.",
+              "evidence_references": [
+                "fixture-close"
+              ],
+              "derived_measurements": {
+                "broken_high_level_inr": "2,082.00"
+              }
+            }
+          ],
+          "limitations": [
+            "Sanitized synthetic fixture only; not market evidence and not a trade recommendation."
+          ],
+          "causal_evidence": {
+            "event_session": "2026-12-22"
+          },
+          "current_observation_identity_sha256": "35cb93c63865928f3363e60a8ef01d599a96f852ebc4f2e8f5286425e5c62f96",
+          "previous_observation_identity_sha256": "1fa9c75d990e8e0c409cd80a7a7ed2ebac43312f8fec1088f3cd5083625f0324"
+        },
+        "optional_context": {
+          "first_inclusion_close_relation": "ABOVE",
+          "first_inclusion_close_status": "OBSERVED",
+          "level_range_inclusion_observed": true,
+          "level_range_inclusion_status": "OBSERVED"
+        },
+        "ai_guidance": {
+          "allowed_claims": [
+            "Fixture demonstrates how a retained research candidate and its provenance are displayed."
+          ],
+          "forbidden_claims": [
+            "Do not present this sanitized fixture as live research, market evidence, or advice."
+          ]
+        }
+      },
+      {
+        "schema": "swing-trade-brief@v1",
+        "symbol": "KINETICORE",
+        "exchange": "NSE",
+        "isin": "INE000D01032",
+        "universe_tier": "NIFTY_200_EX_NIFTY_100",
+        "decision": "RESEARCH_CANDIDATE",
+        "candidate_summary": {
+          "age_completed_sessions": 2,
+          "breakout_distance": {
+            "percent": "+1.8%",
+            "state": "EXTENDED",
+            "stop_span_inr": "5.95"
+          },
+          "broken_high_level_inr": "592.00",
+          "current_price_inr": "604.75",
+          "event_session": "2026-12-23",
+          "industry": "Automobile and Auto Components",
+          "invalidation_condition": "Close below 592.00 before the fixture target resolves.",
+          "price_action_quality": {
+            "body_percent": "78.0%",
+            "candle_direction": "UP",
+            "close_location_value": "0.84",
+            "quality": "DECISIVE_BODY"
+          },
+          "relative_strength": {
+            "excess_return": "+7.6%",
+            "relative_strength": "STRONG",
+            "return_20d": "+21.2%"
+          },
+          "risk_per_share_inr": "5.95",
+          "sector_participation": {
+            "industry_candidate_count": 1,
+            "industry_name": "Automobile and Auto Components",
+            "industry_total_stocks": 3,
+            "peer_candidates": [
+              "KINETICORE"
+            ],
+            "sector_participation_rate": "33.3%"
+          },
+          "setup_direction": "LONG",
+          "setup_event": "LEADERSHIP_BREAKOUT",
+          "supporting_stop_reference_inr": "598.80",
+          "volume_analysis": {
+            "breakout_volume": "2840000",
+            "prior_median_rvol": "1.15",
+            "rvol": "1.31",
+            "twenty_day_avg_volume": "1520000",
+            "volume_expansion": "SURGE"
+          }
+        },
+        "safety_eligibility": {
+          "status": "ELIGIBLE",
+          "explanation_ledger": [
+            {
+              "rule_id": "CANONICAL_NSE_EQUITY_IDENTITY",
+              "outcome": "PASS",
+              "reason_code": "EXACT_IDENTITY",
+              "explanation": "Fixture identity binds one synthetic NSE equity symbol and ISIN.",
+              "evidence_references": [
+                "fixture-identity"
+              ],
+              "derived_measurements": {
+                "source": "sanitized_fixture"
+              }
+            },
+            {
+              "rule_id": "LOW_PRICE_AND_CIRCUIT_DISTANCE",
+              "outcome": "PASS",
+              "reason_code": "WITHIN_FIXTURE_LIMITS",
+              "explanation": "Synthetic fixture values pass the predeclare safety presentation gate.",
+              "evidence_references": [
+                "fixture-price"
+              ],
+              "derived_measurements": {
+                "source": "sanitized_fixture"
+              }
+            }
+          ]
+        },
+        "policy_decision": {
+          "schema": "signal-decision-policy@v3",
+          "symbol": "KINETICORE",
+          "decision_code": "RESEARCH_CANDIDATE",
+          "disposition": "RESEARCH_CANDIDATE",
+          "analytical_scope": "sanitized_fixture_only",
+          "explanation_ledger": [
+            {
+              "rule_id": "SETUP_DIRECTION_LONG",
+              "outcome": "PASS",
+              "reason_code": "FIXTURE_LONG_SETUP",
+              "explanation": "Fixture displays an engine-shaped long setup; no live rule was evaluated.",
+              "evidence_references": [
+                "fixture-setup"
+              ],
+              "derived_measurements": {
+                "event_session": "2026-12-23"
+              }
+            },
+            {
+              "rule_id": "CONFIRMATION_CLOSE",
+              "outcome": "PASS",
+              "reason_code": "FIXTURE_ABOVE_LEVEL",
+              "explanation": "Fixture confirmation is presented only as interface evidence.",
+              "evidence_references": [
+                "fixture-close"
+              ],
+              "derived_measurements": {
+                "broken_high_level_inr": "592.00"
+              }
+            }
+          ],
+          "limitations": [
+            "Sanitized synthetic fixture only; not market evidence and not a trade recommendation."
+          ],
+          "causal_evidence": {
+            "event_session": "2026-12-23"
+          },
+          "current_observation_identity_sha256": "ca3f3fc1d69bd5fec8acb99f62b8b558604d095e2d006323896d4a49e1c0f00b",
+          "previous_observation_identity_sha256": "55acd59d3b6fc3a83780f4b416e4e9d4a54eff68fbdaf694227ed23ab9aaeb8d"
+        },
+        "optional_context": {
+          "first_inclusion_close_relation": "ABOVE",
+          "first_inclusion_close_status": "OBSERVED",
+          "level_range_inclusion_observed": true,
+          "level_range_inclusion_status": "OBSERVED"
+        },
+        "ai_guidance": {
+          "allowed_claims": [
+            "Fixture demonstrates how a retained research candidate and its provenance are displayed."
+          ],
+          "forbidden_claims": [
+            "Do not present this sanitized fixture as live research, market evidence, or advice."
+          ]
+        }
+      }
+    ],
+    "other_stocks": [
+      {
+        "symbol": "ORBITPHARM",
+        "industry": "Healthcare",
+        "current_price_inr": "512.30",
+        "decision": "NO_TRADE",
+        "safety_status": "INELIGIBLE",
+        "failed_rule": "LOW_PRICE_AND_CIRCUIT_DISTANCE"
+      },
+      {
+        "symbol": "RIVERSTEEL",
+        "industry": "Basic Materials",
+        "current_price_inr": "1,104.20",
+        "decision": "NO_TRADE",
+        "safety_status": "INELIGIBLE",
+        "failed_rule": "ROLLING_CASH_TURNOVER"
+      },
+      {
+        "symbol": "BLUEHARBOR",
+        "industry": "Industrials",
+        "current_price_inr": "2,460.00",
+        "decision": "NO_TRADE",
+        "safety_status": "INELIGIBLE",
+        "failed_rule": "CURRENT_BOOK_LIQUIDITY"
+      },
+      {
+        "symbol": "SUNPEAK",
+        "industry": "Power",
+        "current_price_inr": "348.90",
+        "decision": "NO_TRADE",
+        "safety_status": "INELIGIBLE",
+        "failed_rule": "SUPPORTED_CORPORATE_ACTION_BLACKOUT"
+      },
+      {
+        "symbol": "GREENLOOM",
+        "industry": "Textiles",
+        "current_price_inr": "176.40",
+        "decision": "UNKNOWN",
+        "safety_status": "UNKNOWN",
+        "failed_rule": "UNRESOLVED_FIXTURE_EVIDENCE"
+      },
+      {
+        "symbol": "IRONVALE",
+        "industry": "Metals",
+        "current_price_inr": "721.55",
+        "decision": "UNKNOWN",
+        "safety_status": "UNKNOWN",
+        "failed_rule": "UNRESOLVED_FIXTURE_EVIDENCE"
+      },
+      {
+        "symbol": "METROFAB",
+        "industry": "Capital Goods",
+        "current_price_inr": "932.15",
+        "decision": "UNKNOWN",
+        "safety_status": "UNKNOWN",
+        "failed_rule": "UNRESOLVED_FIXTURE_EVIDENCE"
+      },
+      {
+        "symbol": "LUMENPORT",
+        "industry": "Transportation",
+        "current_price_inr": "1,548.70",
+        "decision": "UNKNOWN",
+        "safety_status": "UNKNOWN",
+        "failed_rule": "UNRESOLVED_FIXTURE_EVIDENCE"
+      }
+    ],
+    "runtime_code_identity_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "result_identity_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "storage_root_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+  }
+}
