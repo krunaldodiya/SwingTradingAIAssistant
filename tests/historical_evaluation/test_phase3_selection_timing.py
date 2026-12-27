@@ -20,6 +20,7 @@ import phase3_backtest as backtest  # noqa: E402
 import phase3_selection_report as report  # noqa: E402
 import phase3_selection_timing as phase3  # noqa: E402
 import precommitted  # noqa: E402
+import research_gates_v2 as gates_v2  # noqa: E402
 import rotation  # noqa: E402
 import rotation_allocations as allocation  # noqa: E402
 import run_phase3_selection_timing as runner  # noqa: E402
@@ -885,6 +886,103 @@ def test_gate_summary_requires_both_costs_and_no_material_regression():
     assert blocked["failed_gates"] == ["25:blocked_unverified_mark"]
     assert blocked["per_cost"]["25"]["status"] == "BLOCKED"
     assert "net_cagr_pct" in blocked["per_cost"]["50"]
+
+
+def test_gate_summary_v2_retains_beats_baseline_without_weakening_promotion():
+    baseline = {
+        "25": {
+            "net_cagr_pct": 14.8326,
+            "win_rate_pct": 46.6914,
+            "max_drawdown_pct": 26.1853,
+        },
+        "50": {
+            "net_cagr_pct": 12.4283,
+            "win_rate_pct": 44.7094,
+            "max_drawdown_pct": 28.7967,
+        },
+    }
+    # RETAIN_TOP20_REPLACEMENT improves CAGR and DD at both costs without a
+    # >=1 pp win regression, yet still misses <=25% DD and >=1 pp materiality.
+    retain_top20 = {
+        "25": {
+            "net_cagr_pct": 15.3715,
+            "win_rate_pct": 46.2979,
+            "max_drawdown_pct": 26.0948,
+        },
+        "50": {
+            "net_cagr_pct": 13.1578,
+            "win_rate_pct": 45.1031,
+            "max_drawdown_pct": 27.0901,
+        },
+    }
+    # v1 remains unchanged for pinned Phase 3 artifacts.
+    assert backtest.gate_summary(baseline, retain_top20)["disposition"] == (
+        "rejected_for_this_milestone"
+    )
+    v2_retain = gates_v2.gate_summary_v2(baseline, retain_top20)
+    assert v2_retain["schema"] == "phase3-gate-summary@v2"
+    assert v2_retain["disposition"] == "beats_baseline_candidate"
+    assert v2_retain["beats_baseline_candidate"] is True
+    assert v2_retain["continuation_candidate"] is False
+    assert "25:drawdown_above_25pct" in v2_retain["failed_gates"]
+    assert "50:cagr_below_15pct" in v2_retain["failed_gates"]
+    assert "25:no_material_improvement" in v2_retain["failed_gates"]
+    assert v2_retain["promotion"].startswith("none;")
+
+    # Strict absolute-target pass remains continuation_candidate.
+    improved = {
+        "25": {"net_cagr_pct": 16.0, "win_rate_pct": 48.0, "max_drawdown_pct": 24.5},
+        "50": {"net_cagr_pct": 15.2, "win_rate_pct": 46.0, "max_drawdown_pct": 24.8},
+    }
+    v2_pass = gates_v2.gate_summary_v2(baseline, improved)
+    assert v2_pass["disposition"] == "continuation_candidate"
+    assert v2_pass["continuation_candidate"] is True
+    assert v2_pass["beats_baseline_candidate"] is True
+
+    # Lower CAGR (even with lower DD) stays rejected.
+    lower_cagr = {
+        "25": {
+            "net_cagr_pct": 14.0031,
+            "win_rate_pct": 47.5610,
+            "max_drawdown_pct": 25.5594,
+        },
+        "50": {
+            "net_cagr_pct": 11.6298,
+            "win_rate_pct": 45.1637,
+            "max_drawdown_pct": 28.0758,
+        },
+    }
+    v2_lower_cagr = gates_v2.gate_summary_v2(baseline, lower_cagr)
+    assert v2_lower_cagr["disposition"] == "rejected_for_this_milestone"
+    assert v2_lower_cagr["beats_baseline_candidate"] is False
+
+    # Higher CAGR with worse DD than baseline stays rejected.
+    worse_dd = {
+        "25": {"net_cagr_pct": 16.0, "win_rate_pct": 46.8, "max_drawdown_pct": 26.5},
+        "50": {"net_cagr_pct": 15.2, "win_rate_pct": 45.0, "max_drawdown_pct": 24.8},
+    }
+    v2_worse_dd = gates_v2.gate_summary_v2(baseline, worse_dd)
+    assert v2_worse_dd["disposition"] == "rejected_for_this_milestone"
+    assert v2_worse_dd["beats_baseline_candidate"] is False
+
+    # Higher CAGR and lower DD with >=1 pp win regression stays rejected.
+    win_reg = {
+        "25": {"net_cagr_pct": 15.5, "win_rate_pct": 45.0, "max_drawdown_pct": 25.5},
+        "50": {"net_cagr_pct": 13.0, "win_rate_pct": 44.5, "max_drawdown_pct": 27.5},
+    }
+    v2_win_reg = gates_v2.gate_summary_v2(baseline, win_reg)
+    assert v2_win_reg["disposition"] == "rejected_for_this_milestone"
+    assert v2_win_reg["beats_baseline_candidate"] is False
+
+    # Blocked cost path remains fail-closed.
+    v2_blocked = gates_v2.gate_summary_v2(
+        baseline,
+        {"50": retain_top20["50"]},
+        blocked_reasons={"25": "UnverifiedMark: gap"},
+    )
+    assert v2_blocked["disposition"] == "blocked_unverified_marks"
+    assert v2_blocked["beats_baseline_candidate"] is False
+    assert v2_blocked["continuation_candidate"] is False
 
 
 def test_bootstrap_curve_metrics_deterministic_and_annual_thresholds():
