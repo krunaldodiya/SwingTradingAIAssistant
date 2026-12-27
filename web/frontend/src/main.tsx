@@ -11,6 +11,13 @@ import Session from './pages/Session';
 import StockDetail from './pages/StockDetail';
 import Unavailable from './pages/Unavailable';
 import StockUnavailable from './pages/StockUnavailable';
+import Sessions from './pages/Sessions';
+import Reports from './pages/Reports';
+import CompanyHistory from './pages/CompanyHistory';
+import Compare from './pages/Compare';
+import Watchlists from './pages/Watchlists';
+import WatchlistDetail from './pages/WatchlistDetail';
+import Status from './pages/Status';
 
 // Protected Inertia history is encrypted and cleared on logout/401. Any
 // browser back/forward navigation still revalidates against the server with a
@@ -29,6 +36,13 @@ const pages: Record<string, ComponentType<any>> = {
   StockDetail,
   Unavailable,
   StockUnavailable,
+  Sessions,
+  Reports,
+  CompanyHistory,
+  Compare,
+  Watchlists,
+  WatchlistDetail,
+  Status,
 };
 
 createInertiaApp({

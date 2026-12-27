@@ -1,0 +1,18 @@
+{
+  "schema": "premarket-brief-fixture@v1",
+  "evidence_classification": "SANITIZED_SYNTHETIC_FIXTURE",
+  "session": "2026-12-24",
+  "generated_at": "2026-12-24T03:00:00Z",
+  "market_state": "PRE_OPEN",
+  "summary": "Synthetic premarket brief for Phase 7B workspace testing. Not live market data.",
+  "watch_symbols": [
+    "NORTHSTAR",
+    "MONSOONFIN",
+    "AGRIWAVE",
+    "URBANGRID"
+  ],
+  "notes": [
+    "Retained fixture session only; no broker or provider calls.",
+    "Check session report and evidence gaps after close."
+  ]
+}

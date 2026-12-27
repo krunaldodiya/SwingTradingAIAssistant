@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from django.urls import path
 
-from . import views
+from . import views, workspace_views
 
 urlpatterns = [
     path("", views.home_view, name="home"),
@@ -11,10 +11,52 @@ urlpatterns = [
     path("api/me", views.api_me, name="api-me"),
     path("api/session/latest", views.api_session_latest, name="api-session-latest"),
     path("api/session/<str:session_id>", views.api_session, name="api-session"),
+    path("api/sessions", workspace_views.api_sessions, name="api-sessions"),
+    path("api/compare", workspace_views.api_compare, name="api-compare"),
+    path("sessions/", workspace_views.sessions_view, name="sessions"),
     path("session/<str:session_id>/", views.session_view, name="session"),
+    path(
+        "session/<str:session_id>/reports/",
+        workspace_views.session_reports_view,
+        name="session-reports",
+    ),
     path(
         "session/<str:session_id>/stocks/<str:symbol>/",
         views.stock_view,
         name="stock",
+    ),
+    path("companies/<str:symbol>/", workspace_views.company_view, name="company"),
+    path("compare/", workspace_views.compare_view, name="compare"),
+    path("watchlists/", workspace_views.watchlists_view, name="watchlists"),
+    path(
+        "watchlists/<int:watchlist_id>/",
+        workspace_views.watchlist_detail_view,
+        name="watchlist-detail",
+    ),
+    path(
+        "watchlists/<int:watchlist_id>/items/",
+        workspace_views.watchlist_add_item_view,
+        name="watchlist-add-item",
+    ),
+    path(
+        "watchlists/<int:watchlist_id>/items/<str:symbol>/delete/",
+        workspace_views.watchlist_remove_item_view,
+        name="watchlist-remove-item",
+    ),
+    path(
+        "watchlists/<int:watchlist_id>/delete/",
+        workspace_views.watchlist_delete_view,
+        name="watchlist-delete",
+    ),
+    path("status/", workspace_views.status_view, name="status"),
+    path(
+        "exports/session/<str:session_id>/",
+        workspace_views.export_session_view,
+        name="export-session",
+    ),
+    path(
+        "exports/watchlist/<int:watchlist_id>/",
+        workspace_views.export_watchlist_view,
+        name="export-watchlist",
     ),
 ]

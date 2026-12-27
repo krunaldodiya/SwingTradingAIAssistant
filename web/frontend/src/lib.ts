@@ -110,6 +110,22 @@ export function stockHref(sessionId: string, symbol: string): string {
   return `/session/${encodeURIComponent(sessionId)}/stocks/${encodeURIComponent(symbol)}/`;
 }
 
+export function sessionHref(sessionId: string): string {
+  return `/session/${encodeURIComponent(sessionId)}/`;
+}
+
+export function reportsHref(sessionId: string): string {
+  return `/session/${encodeURIComponent(sessionId)}/reports/`;
+}
+
+export function companyHref(symbol: string): string {
+  return `/companies/${encodeURIComponent(symbol)}/`;
+}
+
+export function exportSessionHref(sessionId: string, format: 'csv' | 'json'): string {
+  return `/exports/session/${encodeURIComponent(sessionId)}/?format=${format}`;
+}
+
 export function redirectOnAuthFailure(
   status: number,
   navigate: (url: string) => void,
