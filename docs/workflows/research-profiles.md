@@ -795,7 +795,8 @@ unchanged so SHA-pinned Phase 3 artifacts stay valid.
 |---|---|---|---|
 | **`BASELINE_R4`** | Frozen formal baseline | `14.83% / 9.34% / 46.69% / 26.19% / 651d` | `12.43% / 7.14% / 44.71% / 28.80% / 700d` |
 | **`GATE_RANK_NOVOL_PLUS_RETAIN`** | Named challenger reference *(exploratory in-sample; `promotion: none`)* | `16.18% / 10.49% / 46.74% / 26.07% / 413d` | `14.21% / 8.79% / 44.93% / 27.34% / 426d` |
-| **`NOVOL15_CLENOW10_BREADTH40_CAP25`** | Defensive `<40%` breadth-cap contender *(pure equity `beats_baseline_candidate`; illustrative `+4%` cash @ 25 bps: `16.45% / 24.64% DD / 2 neg`)* | `15.17% / — / 46.02% / 25.34% / 410d` | `12.72% / — / 44.71% / 26.53% / 424d` |
+| **`NOVOL15_CLENOW10_BREADTH42_CAP30`** | Leading defensive `<25%` pure-equity DD contender *(3×3 `CAP30` plateau; exact `+5.5%` cash: `16.96%/23.34% DD` @ 25 bps, `15.17%/24.23% DD` @ 50 bps)* | `15.33% / 11.35% / — / 24.45% / —` | `13.57% / 9.30% / — / 25.33% / —` |
+| **`NOVOL15_CLENOW10_BREADTH40_CAP25`** | Earlier defensive `<40%` breadth-cap contender *(illustrative flat `+4%` cash @ 25 bps: `16.45% / 24.64% DD / 2 neg`; exact `+4%`: `16.40% / 24.50% DD / 2 neg`)* | `15.17% / 10.87% / 46.02% / 25.34% / 410d` | `12.72% / 8.92% / 44.71% / 26.53% / 424d` |
 
 Note: top-20-only Clenow blends (`NOVOL20_CLENOW05_RETAIN`: `15.99%/14.22%`, `46.80%/45.90%` win; `NOVOL15_CLENOW10_RETAIN`: `15.92%/14.13%`, `46.92%/45.83%` win) are tracked as higher-friction / rally-tilted research contenders alongside `GATE_RANK_NOVOL_PLUS_RETAIN`. All remain exploratory in-sample (`promotion: none`).
 
