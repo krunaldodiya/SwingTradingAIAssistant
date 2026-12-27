@@ -1,6 +1,6 @@
 # Phase 7B — Daily workspace, watchlists, comparisons, reports and exports
 
-27 December 2026 IST · Status: **scoped draft (ready for implementation)** under web epic [#457](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/457)
+27 December 2026 IST · Status: **delivered & hardened** under web epic [#457](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/457) (initial delivery PR #620 merged as `353ab3d2`; automated-review hardening for full POSIX/Windows path & key redaction, non-finite JSON overflow rejection, and company-history truncation notice landed in the Phase 7B closeout PR; latest successful OCI publication before closeout was Phase 7A `sha256:6475fabf3120452f1b1db98efb038cdd60651cfe1d8e8b12d789464e2ae6b274`, and exact-main OCI refresh remains tracked with CI/release state)
 
 Governing context: [roadmap](../roadmap.md), [Phase 7 web app PRD](2026-12-23-swing-web-app.md), [Phase 7A PRD](2026-12-27-phase7a-authenticated-research-browser.md) and the `frontend-design` skill.
 

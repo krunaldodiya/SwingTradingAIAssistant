@@ -132,6 +132,8 @@ describe('Phase 7B daily workspace pages', () => {
         symbol: 'NORTHSTAR',
         status: 'AVAILABLE',
         reason: null,
+        truncated: true,
+        sessions_scanned: 100,
         history: [
           {
             session_id: 'scan-2026-12-24',
@@ -150,6 +152,7 @@ describe('Phase 7B daily workspace pages', () => {
     };
     render(<CompanyHistory />);
     expect(screen.getByRole('heading', { name: 'NORTHSTAR' })).toBeInTheDocument();
+    expect(screen.getByText(/Archive history truncated to the newest 100/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'scan-2026-12-24' })).toHaveAttribute(
       'href',
       '/session/scan-2026-12-24/stocks/NORTHSTAR/',

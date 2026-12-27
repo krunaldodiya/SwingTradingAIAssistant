@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from pathlib import Path
 
 import pytest
@@ -229,3 +230,105 @@ def test_watchlist_crud_isolation_and_no_scan_mutation(
 
     # Scan file untouched byte-for-byte
     assert scan_copy.read_bytes() == original_bytes
+
+
+def test_redacts_full_posix_windows_paths_and_json_keys(
+    tmp_path: Path, settings
+) -> None:
+    fixtures = Path(__file__).resolve().parents[2] / "fixtures" / "research"
+    (tmp_path / "scan-2026-12-24.json").write_text(
+        (fixtures / "scan-2026-12-24.json").read_text()
+    )
+    (tmp_path / "premarket-2026-12-24.json").write_text(
+        json.dumps(
+            {
+                "note": r"see /home/alice/secret/report.md and C:\Users\Bob\Desktop\priv.csv",
+                "/home/alice/key": "value",
+                "data_root": "c:/users/bob/SwingTradingAIAssistantData/daily-scan/x.json",
+            }
+        )
+    )
+    settings.SWING_WEB_RESEARCH_DIR = tmp_path
+    payload = load_session_reports("scan-2026-12-24")
+    assert payload["premarket"]["status"] == "AVAILABLE"
+    serialized = json.dumps(payload["premarket"]["data"])
+    assert "alice" not in serialized.lower()
+    assert "bob" not in serialized.lower()
+    assert "secret" not in serialized.lower()
+    assert "priv.csv" not in serialized.lower()
+    assert "swingtradingaiassistantdata" not in serialized.lower()
+    assert "[redacted-path]" in serialized
+
+
+def test_non_finite_json_numbers_rejected_as_unavailable(
+    tmp_path: Path, settings
+) -> None:
+    fixtures = Path(__file__).resolve().parents[2] / "fixtures" / "research"
+    (tmp_path / "scan-2026-12-24.json").write_text(
+        (fixtures / "scan-2026-12-24.json").read_text()
+    )
+    (tmp_path / "premarket-2026-12-24.json").write_text('{"huge": 1e999}')
+    timer_path = tmp_path / "timer.json"
+    timer_path.write_text('{"schema": "timer-status-snapshot@v1", "val": 1e999}')
+    settings.SWING_WEB_RESEARCH_DIR = tmp_path
+    settings.SWING_WEB_TIMER_STATUS_FILE = timer_path
+
+    reports = load_session_reports("scan-2026-12-24")
+    assert reports["premarket"]["status"] == "UNAVAILABLE"
+    assert reports["premarket"]["reason"] == "MALFORMED_REPORT"
+
+    timer = load_timer_status()
+    assert timer["status"] == "UNAVAILABLE"
+    assert timer["reason"] == "TIMER_STATUS_INVALID"
+
+
+def test_company_history_propagates_truncation_flag(tmp_path: Path, settings) -> None:
+    fixtures = Path(__file__).resolve().parents[2] / "fixtures" / "research"
+    for name in ("scan-2026-12-23.json", "scan-2026-12-24.json"):
+        (tmp_path / name).write_text((fixtures / name).read_text())
+    settings.SWING_WEB_RESEARCH_DIR = tmp_path
+    settings.SWING_WEB_MAX_SESSIONS = 1
+
+    hist = company_history("MISSINGCO")
+    assert hist["status"] == "UNAVAILABLE"
+    assert hist["truncated"] is True
+    assert hist["sessions_scanned"] == 1
+
+
+def test_redaction_is_linear_time_and_preserves_colliding_keys(
+    tmp_path: Path, settings
+) -> None:
+    fixtures = Path(__file__).resolve().parents[2] / "fixtures" / "research"
+    (tmp_path / "scan-2026-12-24.json").write_text(
+        (fixtures / "scan-2026-12-24.json").read_text()
+    )
+    long_clean = "a" * 100_000
+    long_marked = "p" * 20_000 + "/SwingTradingAIAssistantData/" + "q" * 20_000
+    (tmp_path / "premarket-2026-12-24.json").write_text(
+        json.dumps(
+            {
+                "long_clean": long_clean,
+                "long_marked": long_marked,
+                "/home/alice/a.json": {"count": 1},
+                "/home/alice/b.json": {"count": 2},
+                "[redacted-path]#2": {"count": 3},
+            }
+        )
+    )
+    settings.SWING_WEB_RESEARCH_DIR = tmp_path
+
+    start = time.monotonic()
+    payload = load_session_reports("scan-2026-12-24")
+    elapsed = time.monotonic() - start
+    assert elapsed < 1.0
+    assert payload["premarket"]["status"] == "AVAILABLE"
+    data = payload["premarket"]["data"]
+    assert data["long_clean"] == long_clean
+    assert data["long_marked"] == "[redacted-path]"
+    counts = sorted(
+        v["count"] for v in data.values() if isinstance(v, dict) and "count" in v
+    )
+    assert counts == [1, 2, 3]
+    serialized = json.dumps(data).lower()
+    assert "alice" not in serialized
+    assert "swingtradingaiassistantdata" not in serialized

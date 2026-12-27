@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import stat
@@ -43,31 +44,74 @@ def sanitize_csv_cell(value: object) -> str:
     return text
 
 
+_TOKEN_PATTERN = re.compile(r"[^\s'\"<>|,;)\]]+")
+_SIMPLE_PATH_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"(?i)(?<![A-Za-z0-9_])/(?:home|users|root|private)/[^\s'\"<>|,;)\]]+"),
+    re.compile(r"(?i)\b[A-Z]:[\\/]Users[\\/][^\s'\"<>|,;)\]]+"),
+)
+_REDACT_MARKERS_LOWER: tuple[str, ...] = tuple(
+    dict.fromkeys(
+        ("swingtradingaiassistantdata", *(m.lower() for m in _PRIVATE_MARKERS))
+    )
+)
+
+
+def _redact_token(match: re.Match[str]) -> str:
+    token = match.group(0)
+    tok_lower = token.lower()
+    if any(marker in tok_lower for marker in _REDACT_MARKERS_LOWER):
+        return "[redacted-path]"
+    for pattern in _SIMPLE_PATH_PATTERNS:
+        if pattern.search(token):
+            token = pattern.sub("[redacted-path]", token)
+    return token
+
+
 def _redact_text(text: str) -> str:
-    cleaned = text
-    for marker in _PRIVATE_MARKERS:
-        if marker in cleaned:
-            cleaned = cleaned.replace(marker, "[redacted-path]")
-    return cleaned
+    if not text:
+        return text
+    lower = text.lower()
+    has_marker = any(marker in lower for marker in _REDACT_MARKERS_LOWER)
+    has_prefix = any(
+        hint in lower
+        for hint in ("/home/", "/users/", "/root/", "/private/", "users\\", "users/")
+    )
+    if not has_marker and not has_prefix:
+        return text
+    return _TOKEN_PATTERN.sub(_redact_token, text)
+
+
+def _sanitize_mapping(value: Mapping[Any, Any], *, depth: int) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key, item in value.items():
+        key_text = str(key)
+        if any(part in key_text.lower() for part in _SENSITIVE_KEY_PARTS):
+            continue
+        sanitized_key = _redact_text(key_text)
+        final_key = sanitized_key
+        if final_key in out:
+            suffix = 2
+            while f"{sanitized_key}#{suffix}" in out:
+                suffix += 1
+            final_key = f"{sanitized_key}#{suffix}"
+        out[final_key] = _sanitize_json(item, depth=depth + 1)
+    return out
 
 
 def _sanitize_json(value: Any, *, depth: int = 0) -> Any:
     if depth > _MAX_REPORT_DEPTH:
         return "[truncated]"
     if isinstance(value, Mapping):
-        out: dict[str, Any] = {}
-        for key, item in value.items():
-            key_text = str(key)
-            lowered = key_text.lower()
-            if any(part in lowered for part in _SENSITIVE_KEY_PARTS):
-                continue
-            out[key_text] = _sanitize_json(item, depth=depth + 1)
-        return out
+        return _sanitize_mapping(value, depth=depth)
     if isinstance(value, list):
         return [_sanitize_json(item, depth=depth + 1) for item in value[:200]]
     if isinstance(value, str):
         return _redact_text(value)
-    if value is None or isinstance(value, (bool, int, float)):
+    if value is None or isinstance(value, (bool, int)):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError("non-finite JSON number")
         return value
     return _redact_text(str(value))
 
@@ -372,6 +416,8 @@ def company_history(symbol: str) -> dict[str, Any]:
         "status": "AVAILABLE" if history else "UNAVAILABLE",
         "reason": None if history else "COMPANY_NOT_FOUND_IN_RETAINED_SESSIONS",
         "unavailable_sessions": unavailable_sessions,
+        "sessions_scanned": len(index["sessions"]),
+        "truncated": bool(index.get("truncated", False)),
         "history": history,
     }
 
@@ -501,6 +547,7 @@ def load_timer_status() -> dict[str, Any]:
             or payload.get("schema") != "timer-status-snapshot@v1"
         ):
             raise ValueError("unsupported schema")
+        sanitized = _sanitize_json(payload)
     except (
         SessionUnavailableError,
         UnicodeDecodeError,
@@ -517,7 +564,7 @@ def load_timer_status() -> dict[str, Any]:
         "status": "AVAILABLE",
         "reason": None,
         "message": None,
-        "data": _sanitize_json(payload),
+        "data": sanitized,
     }
 
 

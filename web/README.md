@@ -1,16 +1,15 @@
-# Swing Research Desk — Phase 7A
+# Swing Research Desk — Phase 7A & 7B
 
-Authenticated, local-only research browser for one retained research session and its provenance. This slice is presentation-only and isolated from the engine wheel, CLI entrypoints, timers and OCI image.
+Authenticated, local-only research browser and daily workspace for retained research sessions, reports, comparisons, owner watchlists, safe exports, and read-only timer status. These slices are presentation-only and isolated from the engine wheel, CLI entrypoints, timers and OCI image.
 
-## What 7A includes
+## What 7A & 7B include
 
-- Django 5.2 built-in user accounts and server-side PostgreSQL sessions; owner provisioning command with no default password.
-- Username or unambiguous-email login, generic failure messages, hashed per-identifier/client-address throttling, CSRF, session rotation and flush, POST-only logout, private `no-store` responses and security headers.
-- Inertia + React + Vite + Tailwind UI: editorial research-desk login, retained session timestamps in IST, candidate and leadership watchlist tables with search/industry/setup filters that preserve engine ranks, stock detail with explanation ledgers, and provenance/error/unavailable states.
-- Fail-closed read-only retained-session loader for `scan-decision-evidence-envelope@v1` / `swing-trade-scan@v3`. The default `fixtures/research/scan-2026-12-24.json` is a sanitized synthetic fixture, not market evidence.
+- **7A — Sign in and browse:** Django 5.2 built-in user accounts and server-side PostgreSQL sessions; owner provisioning command with no default password; username or unambiguous-email login, generic failure messages, hashed per-identifier/client-address throttling, CSRF, session rotation and flush, POST-only logout, private `no-store` responses and security headers; Inertia + React + Vite + Tailwind UI with retained session timestamps in IST, candidate/watchlist filters preserving engine ranks, stock detail with explanation ledgers, and provenance/unavailable views.
+- **7B — Daily workspace:** multi-session archive (`/sessions/`) surfacing malformed files as explicit gaps; sanitized premarket JSON and close Markdown report reader (`/session/<id>/reports/`) with full POSIX/Windows path & key redaction and non-finite JSON number rejection; cross-session company history (`/companies/<symbol>/`) disclosing archive truncation; side-by-side session comparison (`/compare/`) keyed by `(group, symbol)`; owner-isolated PostgreSQL watchlists and items (`/watchlists/`, `/watchlists/<id>/`, `0002_watchlists.py`); formula-safe CSV/JSON exports (`/exports/session/<id>/`, `/exports/watchlist/<id>/`, `no-store`, `nosniff`); and read-only status/timer snapshot view (`/status/`, never invokes `systemctl`).
+- Fail-closed read-only retained-session loader for `scan-decision-evidence-envelope@v1` / `swing-trade-scan@v3`. The default `fixtures/research/` directory holds sanitized synthetic fixtures (`scan-2026-12-23.json`, `scan-2026-12-24.json`, `premarket-2026-12-24.json`, `report-2026-12-24.md`), not market evidence.
 - Docker Compose with internal PostgreSQL and a localhost-bound production web container (non-root, read-only filesystem, dropped capabilities, no Docker socket, no private data root, no broker credentials).
 
-Out of scope for 7A: live providers, market-data downloads, jobs/worker, watchlist edits, daily workspace, private portfolio, paper/backtest execution, monitoring and trading actions.
+Out of scope for 7A–7B: Phase 7C jobs/downloads/Redis worker, live providers, Phase 7D private portfolio, Phase 7E paper/backtest execution dashboard, Phase 7F monitoring/intelligence, and trading actions.
 
 ## Start, provision, stop
 
