@@ -797,6 +797,7 @@ unchanged so SHA-pinned Phase 3 artifacts stay valid.
 | **`GATE_RANK_NOVOL_PLUS_RETAIN`** | Named challenger reference *(exploratory in-sample; `promotion: none`)* | `16.18% / 10.49% / 46.74% / 26.07% / 413d` | `14.21% / 8.79% / 44.93% / 27.34% / 426d` |
 | **`NOVOL15_CLENOW10_BREADTH42_CAP30`** | Leading defensive `<25%` pure-equity DD contender *(3×3 `CAP30` plateau; exact `+5.5%` cash: `16.96%/23.34% DD` @ 25 bps, `15.17%/24.23% DD` @ 50 bps)* | `15.33% / 11.35% / — / 24.45% / —` | `13.57% / 9.30% / — / 25.33% / —` |
 | **`NOVOL15_CLENOW10_BREADTH40_CAP25`** | Earlier defensive `<40%` breadth-cap contender *(illustrative flat `+4%` cash @ 25 bps: `16.45% / 24.64% DD / 2 neg`; exact `+4%`: `16.40% / 24.50% DD / 2 neg`)* | `15.17% / 10.87% / 46.02% / 25.34% / 410d` | `12.72% / 8.92% / 44.71% / 26.53% / 424d` |
+| **`NOVOL15_CL10_WEEKLY3D_B42C30`** | Low-fee / high-win-rate contender *(`-35%` fees `₹5.70L/₹8.56L`; exact `+5.5%` cash: `16.60% / 24.33% DD / 2 neg` @ 25 bps, `14.99% / 25.00% DD` @ 50 bps)* | `14.96% / 11.06% / 47.81% / 25.46% / 588d` | `13.37% / 9.52% / 47.14% / 26.12% / 591d` |
 
 Note: top-20-only Clenow blends (`NOVOL20_CLENOW05_RETAIN`: `15.99%/14.22%`, `46.80%/45.90%` win; `NOVOL15_CLENOW10_RETAIN`: `15.92%/14.13%`, `46.92%/45.83%` win) are tracked as higher-friction / rally-tilted research contenders alongside `GATE_RANK_NOVOL_PLUS_RETAIN`. All remain exploratory in-sample (`promotion: none`).
 
