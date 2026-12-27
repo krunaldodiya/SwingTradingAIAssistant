@@ -27,7 +27,7 @@ from .storage_root_lease import LeaseOutcome, StorageRootLease, StorageRootLease
 _PARQUET: Any = cast(Any, _pyarrow_parquet)
 
 SCHEMA: Final = "premarket-brief@v1"
-WATCHLIST_SCHEMA: Final = "desktop-watchlist@v1"
+WATCHLIST_SCHEMA: Final = "research-watchlist@v1"
 SCAN_ENVELOPE_SCHEMA: Final = "scan-decision-evidence-envelope@v1"
 SCAN_SCHEMA: Final = "swing-trade-scan@v3"
 ANALYSIS_SCHEMA: Final = "swing-analysis@v2"
@@ -626,7 +626,8 @@ def _read_watchlist(path: Path | None) -> dict[str, object]:
         payload, raw_sha = _read_json(path, limit=1024 * 1024)
     except (OSError, ValueError) as error:
         raise PremarketInvalidRequest("watchlist file is unreadable") from error
-    if payload.get("schema") != WATCHLIST_SCHEMA:
+    # Accept retained watchlists without rewriting private files.
+    if payload.get("schema") not in (WATCHLIST_SCHEMA, "desktop-watchlist@v1"):
         raise PremarketInvalidRequest("watchlist schema is unsupported")
     raw_symbols = _list(payload.get("symbols"))
     if raw_symbols is None or len(raw_symbols) > MAX_WATCHLIST_SYMBOLS:
@@ -1220,7 +1221,7 @@ def _prior_strategy(
 
 
 def _project_watch(context: Mapping[str, object], strategy: dict[str, object]) -> None:
-    """The desktop reads this watch field. Keep prior tier labels as diagnostics."""
+    """Reports use this watch field. Keep prior tier labels as diagnostics."""
     analysis = _dict(context.get("analysis")) or {}
     facts = _dict(analysis.get("facts"))
     if facts is not None and (
@@ -1385,27 +1386,27 @@ def _write_payload(storage_root: Path, payload: Mapping[str, object]) -> Path:
         or daily_metadata.st_uid != os.geteuid()
     ):
         raise PremarketInvalidRequest("daily-scan directory is unavailable")
-    desktop = daily / "desktop"
-    if desktop.is_symlink():
-        raise PremarketInvalidRequest("desktop directory must not be a symlink")
-    if not desktop.exists():
-        os.mkdir(desktop, 0o700)
-    metadata = os.lstat(desktop)
+    report_dir = daily / "premarket"
+    if report_dir.is_symlink():
+        raise PremarketInvalidRequest("premarket directory must not be a symlink")
+    if not report_dir.exists():
+        os.mkdir(report_dir, 0o700)
+    metadata = os.lstat(report_dir)
     if (
         not stat.S_ISDIR(metadata.st_mode)
         or metadata.st_uid != os.geteuid()
         or stat.S_IMODE(metadata.st_mode) != 0o700
     ):
-        raise PremarketInvalidRequest("desktop directory must be owner-only")
+        raise PremarketInvalidRequest("premarket directory must be owner-only")
     date_text = str(payload["for_session"])
-    target = desktop / f"premarket-{date_text}.json"
+    target = report_dir / f"premarket-{date_text}.json"
     raw = (
         json.dumps(
             payload, ensure_ascii=True, sort_keys=True, allow_nan=False, indent=1
         )
         + "\n"
     ).encode("utf-8")
-    temporary = desktop / f".premarket-{date_text}.tmp-{os.getpid()}"
+    temporary = report_dir / f".premarket-{date_text}.tmp-{os.getpid()}"
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
     descriptor = os.open(temporary, flags, 0o600)
     try:
@@ -1415,7 +1416,7 @@ def _write_payload(storage_root: Path, payload: Mapping[str, object]) -> Path:
         finally:
             os.close(descriptor)
         os.replace(temporary, target)
-        directory = os.open(desktop, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+        directory = os.open(report_dir, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
         try:
             os.fsync(directory)
         finally:

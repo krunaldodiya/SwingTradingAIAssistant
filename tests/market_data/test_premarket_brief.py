@@ -158,11 +158,17 @@ def _watchlist(path: Path, symbols: list[str]) -> None:
     _write(
         path,
         {
-            "schema": "desktop-watchlist@v1",
+            "schema": "research-watchlist@v1",
             "updated_at": "2026-12-01T03:00:00Z",
             "symbols": symbols,
         },
     )
+
+
+def test_existing_watchlist_still_loads(tmp_path: Path) -> None:
+    path = tmp_path / "watchlist.json"
+    _write(path, {"schema": "desktop-watchlist@v1", "symbols": ["TCS"]})
+    assert _read_watchlist(path)["symbols"] == ["TCS"]
 
 
 def _directions(
@@ -257,7 +263,7 @@ def test_non_trading_day_is_skipped_and_exit_four(
     payload = json.loads(capsys.readouterr().out)
     assert payload["status"] == "SKIPPED_NON_TRADING_DAY"
     assert payload["reason"] == "NSE_CLOSED_OR_WEEKEND"
-    artifact = root / "daily-scan" / "desktop" / "premarket-2026-12-01.json"
+    artifact = root / "daily-scan" / "premarket" / "premarket-2026-12-01.json"
     assert artifact.is_file()
     assert artifact.stat().st_mode & 0o777 == 0o600
     assert artifact.parent.stat().st_mode & 0o777 == 0o700
@@ -482,7 +488,7 @@ def test_write_premarket_brief_returns_artifact_path(tmp_path: Path) -> None:
     )
 
     assert payload["status"] == "GENERATED"
-    assert path == root / "daily-scan" / "desktop" / "premarket-2026-12-01.json"
+    assert path == root / "daily-scan" / "premarket" / "premarket-2026-12-01.json"
     stored = json.loads(path.read_text())
     assert (
         stored["runtime_code_identity_sha256"]
@@ -735,13 +741,13 @@ def test_watchlist_reader_rejects_invalid_files(tmp_path: Path) -> None:
     with pytest.raises(PremarketInvalidRequest):
         _read_watchlist(wrong_schema)
     bad_symbol = tmp_path / "symbol.json"
-    _write(bad_symbol, {"schema": "desktop-watchlist@v1", "symbols": ["tcs"]})
+    _write(bad_symbol, {"schema": "research-watchlist@v1", "symbols": ["tcs"]})
     with pytest.raises(PremarketInvalidRequest):
         _read_watchlist(bad_symbol)
     duplicate = tmp_path / "duplicate.json"
     _write(
         duplicate,
-        {"schema": "desktop-watchlist@v1", "symbols": ["TCS", "TCS"]},
+        {"schema": "research-watchlist@v1", "symbols": ["TCS", "TCS"]},
     )
     with pytest.raises(PremarketInvalidRequest):
         _read_watchlist(duplicate)
@@ -1016,13 +1022,13 @@ def test_symlinked_daily_scan_blocks_the_projection(tmp_path: Path) -> None:
     assert payload["reason"] == "DAILY_SCAN_UNSAFE"
 
 
-def test_write_rejects_a_symlinked_desktop_directory(tmp_path: Path) -> None:
+def test_write_rejects_a_symlinked_premarket_directory(tmp_path: Path) -> None:
     root = _root(tmp_path)
     _calendar(root)
     _artifacts(root)
     target = tmp_path / "elsewhere"
     target.mkdir()
-    (root / "daily-scan" / "desktop").symlink_to(target)
+    (root / "daily-scan" / "premarket").symlink_to(target)
 
     with pytest.raises(PremarketInvalidRequest):
         write_premarket_brief(

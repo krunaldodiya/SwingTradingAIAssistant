@@ -80,16 +80,9 @@ was no retry window.
 
 **Status:** correction implemented; requires re-review.
 
-### 5. Desktop live path still uses retired timings and legacy provider defaults
+### 5. Premarket provider default
 
-**Review finding:** `desktop/crates/swing-desktop/src/screens/daily.rs` still
-gates Main scan at 20:30 and Post-market at 17:00; `runner.rs` does not forward
-the provider variables; `plan_custom` omits `--provider`; `premarket_brief.py`
-still reads `provider=bharatstock`.
-
-**Status:** **CORRECTED.** The desktop Main scan and Post-market gates now use
-16:45/17:30 IST, the runner forwards the provider variables, custom plans pass
-`--provider`, and the retired premarket default is no longer a live path.
+Corrected. The retired premarket provider default is no longer a live path.
 
 ### 6. G09 grading remains provider-ambiguous
 

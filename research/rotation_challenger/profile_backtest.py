@@ -15,11 +15,18 @@ from typing import Any
 from unittest.mock import patch
 
 import delivery_costs
+import performance_contract as perf_contract
 import portfolio_research as research
+import portfolio_utilization as utilization
 import precommitted
+import round_trips
 import selective_pooled as pooled
 import selective_universe_comparison as comparison
 import study
+
+from swing_trading_ai_assistant.historical_evaluation.backtest_performance import (
+    compute_performance,
+)
 
 SUPPORTED_CAPITAL_INR = 1_000_000.0
 SUPPORTED_COST_BPS = {25.0: 0, 50.0: 25}
@@ -157,14 +164,187 @@ def _metrics(dates, curve, fills):
     }
 
 
+def _unavailable_benchmark(
+    universe: str, *, synthetic_fixture: bool
+) -> tuple[dict[str, Any], str]:
+    if universe == "NIFTY_200":
+        reason = "NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE"
+        benchmark_id = "NIFTY_200_TOTAL_RETURN"
+    else:
+        reason = "BENCHMARK_UNAVAILABLE"
+        benchmark_id = f"{universe}_TOTAL_RETURN"
+    metadata: dict[str, Any] = {
+        "benchmark_id": benchmark_id,
+        "basis": "TOTAL_RETURN",
+        "portfolio_basis": "PRICE_RETURN_EXCLUDING_CASH_DIVIDENDS",
+        "availability": "UNAVAILABLE",
+        "reason": reason,
+    }
+    if synthetic_fixture:
+        metadata["synthetic_fixture"] = True
+    return metadata, reason
+
+
+def _fixture_performance_contract(
+    engine_profile: str,
+    panel: Any,
+    dates: list[date],
+    curve: list[float],
+    fills: list[tuple[Any, ...]],
+    *,
+    reconstruct_bps: int,
+    extra_round_trip_bps: int,
+    cost_bps: float,
+    universe: str,
+) -> dict[str, Any]:
+    raw_fills = [
+        {
+            "day": str(fill[0]),
+            "phase": fill[1],
+            "symbol": fill[2],
+            "side": fill[3],
+            "quantity": fill[4],
+            "price": fill[5],
+            "fee": fill[6],
+            "sleeve": fill[7],
+        }
+        for fill in fills
+    ]
+    daily = utilization.reconstruct(
+        dates,
+        panel[0],
+        panel[1],
+        raw_fills,
+        reconstruct_bps,
+        starting_equity=curve[0],
+    )
+    if len(daily) != len(dates) or any(
+        abs(float(row["nav"]) - float(value)) > 0.02
+        for row, value in zip(daily, curve[1:], strict=True)
+    ):
+        raise ValueError("synthetic fixture daily reconstruction differs from curve")
+    final_day = dates[-1]
+    marks = {
+        symbol: float(series.bars[series.date_to_idx[final_day]].close)
+        for symbol, series in panel[0].items()
+        if final_day in series.date_to_idx
+    }
+    terminal = research.terminal_unit_fills(fills, {}, None)
+    book = round_trips.aggregate(
+        terminal,
+        marks,
+        reconstruct_bps / 20000,
+        starting_equity=curve[0],
+    )
+    if abs(float(book["nav"]) - float(curve[-1])) > 0.02:
+        raise ValueError("synthetic fixture trip ledger differs from final curve")
+    fees = sum(float(fill[6]) for fill in fills)
+    turnover = sum(float(fill[4]) * float(fill[5]) for fill in fills)
+    delivery_fixture = engine_profile in {
+        "selective-sizing-pooled",
+        "selective-sizing-rotating",
+    }
+    if delivery_fixture:
+        cost_arm = "SYNTHETIC_MODELED_DELIVERY_TARIFF"
+        if extra_round_trip_bps:
+            cost_arm += f"_PLUS_{extra_round_trip_bps}_BPS_ROUND_TRIP_STRESS"
+    else:
+        cost_arm = f"SYNTHETIC_FLAT_{reconstruct_bps}_BPS_PROPORTIONAL_FEE"
+    provenance: dict[str, Any] = {
+        "engine": "rotation_challenger",
+        "engine_profile": engine_profile,
+        "profile": engine_profile,
+        "synthetic": True,
+        "fixture": True,
+        "evidence_classification": ("SYNTHETIC_FIXTURE_NOT_HISTORICAL_EVIDENCE"),
+        "configuration": {
+            "mode": "synthetic_fixture",
+            "engine_profile": engine_profile,
+            "universe": universe,
+            "cost_bps": float(cost_bps),
+            "extra_round_trip_bps": extra_round_trip_bps,
+            "delivery_tariff": delivery_costs.TARIFF if delivery_fixture else None,
+            "sessions": len(dates),
+        },
+        "cost_arm": cost_arm,
+        "returns_basis": "synthetic_fixture_net_of_modeled_fixture_costs",
+        "returns_after_cost_arm": True,
+        "requested_window": [str(dates[0]), str(dates[-1])],
+        "research_only": True,
+    }
+    benchmark_metadata, benchmark_reason = _unavailable_benchmark(
+        universe, synthetic_fixture=True
+    )
+    return perf_contract.account_performance_contract(
+        universe=universe,
+        days=dates,
+        starting_capital_inr=float(curve[0]),
+        daily=daily,
+        trips=list(book["round_trips"]),
+        open_positions=len(book["open_positions"]),
+        fills=len(fills),
+        fees_inr=fees,
+        turnover_inr=turnover,
+        provenance=provenance,
+        benchmark_closes=None,
+        benchmark_metadata=benchmark_metadata,
+        benchmark_reason=benchmark_reason,
+        resolve_benchmark=False,
+    )
+
+
+def _unavailable_rotation_contract(
+    engine_profile: str,
+    *,
+    universe: str,
+    cost_bps: float,
+    extra_round_trip_bps: int,
+) -> dict[str, Any]:
+    benchmark_metadata, benchmark_reason = _unavailable_benchmark(
+        universe, synthetic_fixture=False
+    )
+    return compute_performance(
+        scope="ACCOUNT",
+        daily_rows=None,
+        trades=None,
+        benchmark_metadata=benchmark_metadata,
+        benchmark_reason=benchmark_reason,
+        provenance={
+            "engine": "rotation_challenger",
+            "engine_profile": engine_profile,
+            "profile": engine_profile,
+            "configuration": {
+                "mode": "historical_replay_without_ledger_payload",
+                "universe": universe,
+                "cost_bps": float(cost_bps),
+                "extra_round_trip_bps": extra_round_trip_bps,
+            },
+            "cost_arm": "UNSPECIFIED_LEDGER_NOT_RETURNED",
+            "returns_basis": "unavailable",
+            "returns_after_cost_arm": None,
+            "requested_window": list(SUPPORTED_WINDOW),
+            "research_only": True,
+        },
+    )
+
+
 def _run_fixture(
-    engine_profile: str, *, extra_round_trip_bps: int = 0
+    engine_profile: str,
+    *,
+    extra_round_trip_bps: int = 0,
+    cost_bps: float = 25.0,
+    universe: str = "NIFTY_500",
 ) -> dict[str, Any]:
     panel = _fixture_panel()
     dates = panel[-1]
     weights = {"A": 0.1, "B": 0.1}
     orders = _fixture_orders(panel, weights)
     fills: list[tuple[Any, ...]] = []
+    reconstruct_bps = (
+        0
+        if engine_profile in {"selective-sizing-pooled", "selective-sizing-rotating"}
+        else int(cost_bps)
+    )
     if engine_profile == "selective-sizing-pooled":
         securities = {
             "A": ("INE0001A0103", "Company A", "EQ"),
@@ -293,12 +473,24 @@ def _run_fixture(
             reserve_by_rank=True,
             whole_shares=True,
         )
+    contract = _fixture_performance_contract(
+        engine_profile,
+        panel,
+        dates,
+        curve,
+        fills,
+        reconstruct_bps=reconstruct_bps,
+        extra_round_trip_bps=extra_round_trip_bps,
+        cost_bps=cost_bps,
+        universe=universe,
+    )
     return {
         "engine": "rotation_challenger",
         "engine_profile": engine_profile,
         "status": "FIXTURE_COMPLETE",
         "synthetic": True,
         "metrics": _metrics(dates, curve, fills),
+        "performance_contract": contract,
         "fills_digest": research.paper_digest(
             [[str(day), *row] for day, *row in fills]
         ),
@@ -321,7 +513,12 @@ def run_profile(
 ) -> dict[str, Any]:
     extra = validate_settings(cost_bps, capital_inr, options)
     if fixture:
-        result = _run_fixture(engine_profile, extra_round_trip_bps=extra)
+        result = _run_fixture(
+            engine_profile,
+            extra_round_trip_bps=extra,
+            cost_bps=cost_bps,
+            universe=universe,
+        )
         result["universe"] = universe
         delivery_fixture = engine_profile in {
             "selective-sizing-pooled",
@@ -362,12 +559,21 @@ def run_profile(
             cost_bps=cost_bps,
             capital_inr=capital_inr,
         )[engine_profile][universe]
+        contract = metrics.get("performance_contract")
+        if not isinstance(contract, dict):
+            contract = _unavailable_rotation_contract(
+                engine_profile,
+                universe=universe,
+                cost_bps=cost_bps,
+                extra_round_trip_bps=extra,
+            )
         return {
             "engine": "rotation_challenger",
             "engine_profile": engine_profile,
             "status": "HISTORICAL_COMPLETE",
             "synthetic": False,
             "metrics": metrics,
+            "performance_contract": contract,
             "effective_settings": {
                 "mode": "historical_replay",
                 "fixture": False,

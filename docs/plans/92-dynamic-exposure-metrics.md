@@ -176,7 +176,7 @@ table additions), `scripts/pass_report.py` (live funnel + evaluator-label field 
 (additions), `tests/test_pass_report_heat.py` or new `tests/test_pass_report_funnel.py`,
 `docs/agent-usage.md` (walkforward flags), affected `*_runtime_identity_manifest.py` digests, this plan.
 Untouched: `portfolio/heat.py` semantics (consumed as-is), `market_data/` scan/premarket logic,
-`portfolio/cli.py`, desktop/MCP (additive JSON only).
+`portfolio/cli.py`, MCP (additive JSON only).
 
 ## 6. Acceptance evidence (PRD §5 rows 3, 5, 6 + §4 guardrails)
 

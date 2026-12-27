@@ -57,6 +57,11 @@ proof that every change was classified correctly.
 All existing applicable Ruff format/lint, Pyright, Vulture, full selected tests,
 **87% aggregate branch coverage**, sdist/wheel, installed/native/OCI, adversarial
 mount/source/digest/interruption and prior-wheel rollback checks remain required.
+The single `Quality and build` job (and the main fallback path) also runs the
+isolated `web/` backend tests against a PostgreSQL 17 job service, web Pyright,
+and frontend lint/typecheck/tests/build with pinned Node setup and no Actions
+cache or artifact upload; exact-tree admission still requires that same single
+successful quality job.
 The existing four `private_source` historical cases retain their separate evidence
 boundary; this migration creates no new exclusions or market-data uploads.
 GitGuardian and independent functional/domain and security/privacy/provenance

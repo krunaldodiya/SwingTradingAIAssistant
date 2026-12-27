@@ -6,6 +6,7 @@ import json
 import math
 import re
 import shutil
+import statistics
 import subprocess
 from datetime import date, timedelta
 from fractions import Fraction
@@ -541,6 +542,19 @@ def test_report_artifacts_and_dashboard_reconcile_with_evidence(tmp_path: Path) 
     rows = report.summary_rows(evidence)
     assert len(rows) == 2 * len(report.VARIANTS)
     assert all(row["ending_equity_inr"] is not None for row in rows)
+    assert rows[0]["canonical_schema"] == "backtest-performance@v1"
+    assert rows[0]["canonical_scope"] == "ACCOUNT"
+    assert rows[0]["canonical_status"] == "COMPLETE"
+    for row in rows:
+        assert row["canonical_cagr_pct"] == pytest.approx(row["net_cagr_pct"])
+        assert row["canonical_max_drawdown_pct"] == pytest.approx(
+            -row["max_drawdown_pct"]
+        )
+        assert row["canonical_fills"] == row["fills"]
+        assert row["canonical_rf_annual_pct"] == 0.0
+        assert row["canonical_rf_basis"] == "ZERO_RATE"
+        assert row["canonical_benchmark_status"] == "UNAVAILABLE"
+        assert row["canonical_beta"] == "n/a"
     paths = report.write_artifacts(
         evidence, tmp_path / "selective_rotation_allocations_v1.json"
     )
@@ -548,6 +562,14 @@ def test_report_artifacts_and_dashboard_reconcile_with_evidence(tmp_path: Path) 
     markdown = paths["markdown"].read_text()
     assert "Rotation-5" in markdown and "Baseline parity" in markdown
     assert "Rotation-10" in markdown
+    assert (
+        "Canonical `backtest-performance@v1` metrics and benchmark analytics"
+        in markdown
+    )
+    assert "Canonical max drawdown % (signed)" in markdown
+    assert "Canonical largest winning / losing trade ₹" in markdown
+    assert "Canonical benchmark status / reason" in markdown
+    assert "n/a" in markdown
     html_text = paths["html"].read_text()
     for selector in (
         "panelSelector",
@@ -569,12 +591,33 @@ def test_report_artifacts_and_dashboard_reconcile_with_evidence(tmp_path: Path) 
     ):
         assert selector in html_text
     assert "Rotation-10" in html_text
+    assert "Canonical backtest-performance@v1 definitions" in html_text
+    assert "Canonical max drawdown % (signed)" in html_text
+    assert "performance_contract" in html_text
+    node = shutil.which("node")
+    if node is not None:
+        scripts = re.findall(r"<script(?:[^>]*)>(.*?)</script>", html_text, re.S)
+        js_path = tmp_path / "rotation_dashboard_check.js"
+        js_path.write_text(scripts[-1])
+        subprocess.run(  # noqa: S603 - fixed local node syntax check
+            [node, "--check", str(js_path)], check=True, capture_output=True, text=True
+        )
     with paths["summary"].open() as stream:
-        csv_rows = list(csv.DictReader(stream))
+        csv_reader = csv.DictReader(stream)
+        csv_rows = list(csv_reader)
+        assert csv_reader.fieldnames is not None
+        assert "canonical_max_drawdown_pct" in csv_reader.fieldnames
+        assert "canonical_largest_losing_trade_inr" in csv_reader.fieldnames
+        assert "canonical_time_in_market_pct" in csv_reader.fieldnames
+        assert "canonical_alpha_annualized_pct" in csv_reader.fieldnames
     assert len(csv_rows) == 2 * len(report.VARIANTS)
-    assert len(list(csv.DictReader(paths["annual_reset"].open()))) == 2 * len(
-        report.VARIANTS
-    )
+    with paths["annual_reset"].open() as stream:
+        reset_reader = csv.DictReader(stream)
+        reset_rows = list(reset_reader)
+        assert reset_reader.fieldnames is not None
+        assert "canonical_max_drawdown_pct" in reset_reader.fieldnames
+        assert "canonical_benchmark_reason" in reset_reader.fieldnames
+    assert len(reset_rows) == 2 * len(report.VARIANTS)
     # Dashboard embedded data reconciles with summary rows.
     data = report.dashboard_data(evidence)
     stored = data["panels"]["corrected_nifty500"]["results"]["25"]["Rotation-5"]
@@ -586,6 +629,12 @@ def test_report_artifacts_and_dashboard_reconcile_with_evidence(tmp_path: Path) 
         and r["variant"] == "Rotation-5"
     )
     assert stored["ending_equity_inr"] == summary_row["ending_equity_inr"]
+    stored_contract = stored["performance_contract"]
+    assert stored_contract["schema"] == "backtest-performance@v1"
+    assert "series" not in stored_contract and "period_returns" not in stored_contract
+    assert stored_contract["metrics"]["max_drawdown_pct"] == pytest.approx(
+        -stored["max_drawdown_pct"]
+    )
     for row in rows:
         assert row["fees_inr"] == pytest.approx(
             row["total_transaction_costs_inr"], abs=0.02
@@ -892,3 +941,384 @@ def test_data_content_digest_is_deterministic_and_sensitive_to_inputs() -> None:
     assert exp._canonical_payload({date(2025, 1, 2): {"b", "a"}}) == [
         ["2025-01-02", ["a", "b"]]
     ]
+
+
+def test_performance_contract_reconciles_account_and_benchmark_modes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import performance_contract as perf_contract  # noqa: PLC0415
+
+    panel, names = _ten_name_panel(50)
+    context = _context(panel, names=names, weights=dict.fromkeys(names, 0.1))
+    flags = dict.fromkeys(context.days, False)
+    replay = exp.run_variant(context, 4, cost_bps=25, flags=flags)
+    compact = exp.compact_account_metrics(context, replay, cost_bps=25)
+    contract = compact["performance_contract"]
+    assert contract["schema"] == "backtest-performance@v1"
+    assert contract["scope"] == "ACCOUNT"
+    assert contract["status"] == "COMPLETE"
+    metrics = contract["metrics"]
+    assert metrics["starting_capital_inr"] == pytest.approx(
+        compact["starting_equity_inr"]
+    )
+    assert metrics["ending_capital_inr"] == pytest.approx(compact["ending_equity_inr"])
+    assert metrics["total_return_pct"] == pytest.approx(
+        compact["performance"]["cumulative_return_pct"]
+    )
+    assert metrics["cagr_pct"] == pytest.approx(compact["net_cagr_pct"])
+    assert metrics["max_drawdown_pct"] == pytest.approx(-compact["max_drawdown_pct"])
+    assert metrics["sharpe_ratio"] == pytest.approx(
+        compact["performance"]["sharpe_ratio_rf0"]
+    )
+    assert metrics["sortino_ratio"] == pytest.approx(
+        compact["performance"]["sortino_ratio_rf0"]
+    )
+    assert metrics["calmar_ratio"] == pytest.approx(
+        compact["performance"]["calmar_ratio"]
+    )
+    assert metrics["win_rate_pct"] == pytest.approx(compact["win_rate_pct"])
+    assert metrics["mean_exposure_pct"] == pytest.approx(compact["mean_exposure_pct"])
+    assert metrics["median_exposure_pct"] == pytest.approx(
+        compact["median_exposure_pct"]
+    )
+    assert metrics["fees_inr"] == pytest.approx(compact["fees_inr"])
+    assert metrics["turnover_inr"] == pytest.approx(compact["turnover_inr"])
+    assert metrics["fills"] == compact["fill_count"]
+    assert metrics["open_positions"] == len(compact["open_instruments"])
+    trips = exp.closed_trips(context, replay)
+    assert metrics["closed_trades"] == len(trips)
+    pnls = [float(t["net_pnl"]) for t in trips]
+    wins = [v for v in pnls if v > 0]
+    losses = [v for v in pnls if v < 0]
+    if wins:
+        assert metrics["largest_winning_trade_inr"] == pytest.approx(max(wins))
+        assert metrics["average_winning_trade_inr"] == pytest.approx(
+            sum(wins) / len(wins)
+        )
+        assert metrics["median_winning_trade_inr"] == pytest.approx(
+            statistics.median(wins)
+        )
+    else:
+        assert metrics["largest_winning_trade_inr"] is None
+        assert contract["unavailable"]["largest_winning_trade_inr"] == [
+            "NO_TRADES" if not pnls else "NO_WINS"
+        ]
+    if losses:
+        assert metrics["largest_losing_trade_inr"] == pytest.approx(min(losses))
+        assert metrics["average_losing_trade_inr"] == pytest.approx(
+            sum(losses) / len(losses)
+        )
+        assert metrics["median_losing_trade_inr"] == pytest.approx(
+            statistics.median(losses)
+        )
+    else:
+        assert metrics["largest_losing_trade_inr"] is None
+        assert contract["unavailable"]["largest_losing_trade_inr"] == [
+            "NO_TRADES" if not pnls else "NO_LOSSES"
+        ]
+    assert metrics["sessions_with_exposure"] == sum(
+        1 for row in compact["daily_rows"] if float(row["invested"]) > 0
+    )
+    assert metrics["time_in_market_pct"] == pytest.approx(
+        100 * metrics["sessions_with_exposure"] / len(context.days)
+    )
+    risk_free = contract["provenance"]["risk_free"]
+    assert risk_free == {
+        "rf_annual_pct": 0.0,
+        "rf_basis": "ZERO_RATE",
+        "basis": "scalar_annual_rate_converted_to_daily",
+    }
+    # Unavailable R ledger fields carry explicit machine-readable reasons.
+    r_reason = "NO_TRADES" if not trips else "R_UNAVAILABLE"
+    assert metrics["expectancy_r"] is None
+    assert contract["unavailable"]["expectancy_r"] == [r_reason]
+    assert metrics["profit_factor_r"] is None
+    assert contract["unavailable"]["profit_factor_r"] == [r_reason]
+
+    # Explicit synthetic benchmark injection proves Nifty 500 alignment and formulas.
+    days = list(context.days)
+    closes = {
+        day: 100.0 + 0.2 * idx + (1.0 if idx % 2 else -1.0)
+        for idx, day in enumerate(days)
+    }
+    meta = {
+        "benchmark_id": "NIFTY_500_TOTAL_RETURN",
+        "source": "synthetic-unit-test",
+        "sha256": "b" * 64,
+        "basis": "TOTAL_RETURN",
+        "portfolio_basis": "PRICE_RETURN_EXCLUDING_CASH_DIVIDENDS",
+    }
+
+    def fake_benchmark(universe: str, requested_days):
+        if universe == "NIFTY_500":
+            return (
+                {day: closes[day] for day in requested_days},
+                meta,
+                "",
+            )
+        reason = "NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE"
+        return (
+            None,
+            {
+                "benchmark_id": "NIFTY_200_TOTAL_RETURN",
+                "basis": "TOTAL_RETURN",
+                "availability": "UNAVAILABLE",
+                "reason": reason,
+            },
+            reason,
+        )
+
+    monkeypatch.setattr(perf_contract, "benchmark_inputs", fake_benchmark)
+    benchmarked = exp.compact_account_metrics(context, replay, cost_bps=25)
+    b = benchmarked["performance_contract"]["benchmark_relative"]
+    assert b["status"] == "AVAILABLE"
+    assert b["metadata"] == meta
+    assert b["paired_return_count"] == len(days) - 1
+    assert b["benchmark_total_return_pct"] == pytest.approx(
+        100 * (closes[days[-1]] / closes[days[0]] - 1)
+    )
+    assert b["matched_strategy_total_return_pct"] == pytest.approx(
+        100 * (replay.curve[-1] / replay.curve[1] - 1)
+    )
+    assert b["alpha_annualized_pct"] is not None
+    assert b["beta"] is not None
+    assert b["r_squared"] is not None
+    assert b["tracking_error_annualized_pct"] is not None
+    assert b["information_ratio"] is not None
+    assert b["up_capture_days"] >= 20 and b["down_capture_days"] >= 20
+    assert b["up_capture_pct"] is not None and b["down_capture_pct"] is not None
+    weight = benchmarked["performance_contract"]["metrics"]["mean_exposure_pct"] / 100
+    expected_static = 100 * weight * (closes[days[-1]] / closes[days[0]] - 1)
+    assert b["static_exposure_matched_passive_return_pct"] == pytest.approx(
+        expected_static
+    )
+    assert b["excess_vs_static_exposure_matched_pp"] == pytest.approx(
+        b["matched_strategy_total_return_pct"] - expected_static
+    )
+
+    # Nifty 200 never receives the Nifty 500 benchmark or any proxy.
+    context_n200 = _context(panel, names=names, weights=dict.fromkeys(names, 0.1))
+    context_n200.universe = "NIFTY_200"
+    replay_n200 = exp.run_variant(context_n200, 4, cost_bps=25, flags=flags)
+    contract_n200 = exp.compact_account_metrics(context_n200, replay_n200, cost_bps=25)[
+        "performance_contract"
+    ]
+    bench_n200 = contract_n200["benchmark_relative"]
+    assert bench_n200["status"] == "UNAVAILABLE"
+    assert bench_n200["reason"] == "NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE"
+    assert bench_n200["metadata"]["benchmark_id"] == "NIFTY_200_TOTAL_RETURN"
+    assert bench_n200["alpha_annualized_pct"] is None
+    assert bench_n200["beta"] is None
+    assert contract_n200["unavailable"]["benchmark_relative.beta"] == [
+        "NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE"
+    ]
+    # Real resolver remains fail-closed and never exposes absolute paths.
+    monkeypatch.undo()
+    real_closes, real_meta, real_reason = perf_contract.benchmark_inputs(
+        "NIFTY_500", days[:35]
+    )
+    assert real_closes is None
+    assert real_reason in {"BENCHMARK_UNAVAILABLE", "BENCHMARK_COVERAGE_MISMATCH"}
+    if real_meta is not None:
+        assert "/home/" not in json.dumps(real_meta)
+        assert real_meta["evidence_file"] == (
+            "research/rotation_challenger/official_nifty500_tri.json"
+        )
+        assert len(real_meta["sha256"]) == 64
+    n200_closes, n200_meta, n200_reason = perf_contract.benchmark_inputs(
+        "NIFTY_200", days[:35]
+    )
+    assert n200_closes is None
+    assert n200_reason == "NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE"
+    assert n200_meta is not None
+    assert n200_meta["benchmark_id"] == "NIFTY_200_TOTAL_RETURN"
+    assert n200_meta["availability"] == "UNAVAILABLE"
+
+
+def test_account_contract_adapter_reconciles_closed_trip_ledger() -> None:
+    import performance_contract as perf_contract  # noqa: PLC0415
+
+    days = [date(2025, 1, 1) + timedelta(days=i) for i in range(40)]
+    daily = []
+    for i, day in enumerate(days):
+        nav = 1_000_000.0 + i * 100.0
+        invested = 500_000.0
+        daily.append(
+            {
+                "day": day.isoformat(),
+                "nav": nav,
+                "invested": invested,
+                "cash": nav - invested,
+            }
+        )
+    trips = [
+        {
+            "symbol": "A",
+            "entry": days[1].isoformat(),
+            "exit": days[5].isoformat(),
+            "net_pnl": 10_000.0,
+        },
+        {
+            "symbol": "B",
+            "entry": days[2].isoformat(),
+            "exit": days[10].isoformat(),
+            "net_pnl": -4_000.0,
+        },
+        {
+            "symbol": "C",
+            "entry": days[3].isoformat(),
+            "exit": days[10].isoformat(),
+            "net_pnl": 0.0,
+        },
+        {
+            "symbol": "D",
+            "entry": days[4].isoformat(),
+            "exit": days[15].isoformat(),
+            "net_pnl": -1_000.0,
+        },
+    ]
+    contract = perf_contract.account_performance_contract(
+        universe="NIFTY_200",
+        days=days,
+        starting_capital_inr=1_000_000.0,
+        daily=daily,
+        trips=trips,
+        open_positions=2,
+        fills=8,
+        fees_inr=500.0,
+        turnover_inr=200_000.0,
+        provenance={
+            "engine": "rotation_challenger",
+            "engine_profile": "unit-test",
+            "requested_window": [days[0].isoformat(), days[-1].isoformat()],
+            "cost_arm": "UNIT_TEST_NET",
+            "returns_basis": "net_after_modeled_cost",
+            "returns_after_cost_arm": True,
+        },
+        resolve_benchmark=False,
+        benchmark_reason="NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE",
+    )
+    assert contract["status"] == "COMPLETE"
+    assert contract["scope"] == "ACCOUNT"
+    m = contract["metrics"]
+    assert m["closed_trades"] == 4
+    assert m["winning_trades"] == 1
+    assert m["losing_trades"] == 2
+    assert m["breakeven_trades"] == 1
+    assert m["win_rate_pct"] == 25.0
+    assert m["profit_factor"] == pytest.approx(2.0)
+    assert m["payoff_ratio"] == pytest.approx(4.0)
+    assert m["expectancy_per_trade_inr"] == pytest.approx(1250.0)
+    assert m["average_winning_trade_inr"] == pytest.approx(10_000.0)
+    assert m["average_losing_trade_inr"] == pytest.approx(-2_500.0)
+    assert m["median_winning_trade_inr"] == pytest.approx(10_000.0)
+    assert m["median_losing_trade_inr"] == pytest.approx(-2_500.0)
+    assert m["largest_winning_trade_inr"] == pytest.approx(10_000.0)
+    assert m["largest_losing_trade_inr"] == pytest.approx(-4_000.0)
+    assert m["longest_losing_streak_trades"] == 1
+    assert m["longest_winning_streak_trades"] == 1
+    assert m["average_holding_sessions"] == pytest.approx(8.5)
+    assert m["median_holding_sessions"] == pytest.approx(8.5)
+    assert m["fees_inr"] == 500.0
+    assert m["turnover_inr"] == 200_000.0
+    assert m["fills"] == 8
+    assert m["open_positions"] == 2
+    assert m["time_in_market_pct"] == 100.0
+    assert m["mean_exposure_pct"] == pytest.approx(
+        statistics.fmean(
+            100.0 * 500_000.0 / (1_000_000.0 + i * 100.0) for i in range(40)
+        )
+    )
+    # Rotation ledgers have no R-multiple column, but the zero-trade case differs.
+    assert contract["benchmark_relative"]["status"] == "UNAVAILABLE"
+    assert contract["benchmark_relative"]["reason"] == (
+        "NO_VERIFIED_NIFTY_200_TOTAL_RETURN_EVIDENCE"
+    )
+
+
+def test_historical_comparison_adapter_attaches_canonical_contract() -> None:
+    research = __import__("portfolio_research")
+    comparison = __import__("selective_universe_comparison")
+    dates = [date(2025, 12, 20) + timedelta(days=i) for i in range(35)]
+    series = {}
+    for offset, symbol in enumerate(("A", "B", "C")):
+        bars = [
+            study.w.DailyBar(
+                day,
+                100.0 + offset + i * 0.1,
+                101.0 + offset + i * 0.1,
+                99.0 + offset + i * 0.1,
+                100.0 + offset + i * 0.1,
+                2_000_000,
+            )
+            for i, day in enumerate(dates)
+        ]
+        series[symbol] = study.w.prepare_symbol_series(bars)
+    cross = study.w.compute_daily_cross_section(series)
+    sectors = {"A": "Industry A", "B": "Industry B", "C": "Industry C"}
+    panel = (
+        series,
+        cross,
+        sectors,
+        SimpleNamespace(snapshot_for=lambda day: None),
+        dates,
+    )
+    orders = {
+        i: {
+            key: {"A": 0.1, "B": 0.1}
+            for key in (
+                "breadth",
+                "fast",
+                "fast_guard",
+                "breadth_buffer",
+                "breadth_narrow75",
+                "defensive",
+                "defensive_recovery",
+            )
+        }
+        for i in range(len(dates))
+    }
+    review = __import__("profile_backtest")._fixture_review("rank-first-daily", panel)
+    schedule = research.daily_rank_first_schedule(dates)
+    curve, fills = research.matrix_account(
+        panel,
+        panel,
+        {},
+        orders,
+        "breadth_buffer",
+        0,
+        1_000_000,
+        None,
+        review_schedule=schedule,
+        rebalance_weights=review,
+        reserve_by_rank=True,
+        whole_shares=True,
+    )
+    metrics = comparison._account_metrics(
+        panel,
+        {"actions": {}},
+        curve,
+        fills,
+        profile="rank-first-daily",
+        universe="NIFTY_500",
+        extra=0,
+        flags=None,
+        review=None,
+        regimes=None,
+    )
+    contract = metrics["performance_contract"]
+    assert contract["schema"] == "backtest-performance@v1"
+    assert contract["scope"] == "ACCOUNT"
+    assert contract["status"] == "COMPLETE"
+    m = contract["metrics"]
+    assert m["starting_capital_inr"] == pytest.approx(metrics["starting_equity_inr"])
+    assert m["ending_capital_inr"] == pytest.approx(metrics["ending_equity_inr"])
+    assert m["closed_trades"] == metrics["closed_round_trips"] == 0
+    assert m["open_positions"] == metrics["open_instruments"]
+    assert m["fills"] == metrics["fill_count"] == len(fills)
+    assert m["fees_inr"] == pytest.approx(metrics["fees_inr"])
+    assert m["turnover_inr"] == pytest.approx(metrics["turnover_inr"])
+    assert m["max_drawdown_pct"] == pytest.approx(-metrics["max_drawdown_pct"])
+    assert metrics["profile"] == "rank-first-daily"
+    assert metrics["universe"] == "NIFTY_500"
+    assert contract["benchmark_relative"]["status"] == "UNAVAILABLE"

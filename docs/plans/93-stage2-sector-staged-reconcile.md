@@ -160,7 +160,7 @@ ranking/gate, ratchet, staged variant, funnel counters, CLI), `portfolio/cli.py`
 `tests/portfolio/test_broker_reconcile.py`, `docs/agent-usage.md` (walkforward flags +
 reconcile row), this plan, affected manifests (audit first; edited modules may be unbound).
 Untouched: `portfolio_risk.py` semantics, `market_data/` scan/premarket, `portfolio/heat.py`,
-desktop/MCP (additive JSON only).
+MCP (additive JSON only).
 
 ## 6. Acceptance evidence (PRD §5 rows 4, 5-reconcile, 6)
 

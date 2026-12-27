@@ -10,19 +10,24 @@ from __future__ import annotations
 import argparse
 import base64
 import copy
+import csv
 import fcntl
+import gzip
 import hashlib
+import io
 import json
 import os
 import re
 import stat
 import tempfile
+import zlib
 from collections import Counter, defaultdict
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import ROUND_CEILING, Decimal
+from email.utils import parsedate_to_datetime
 from math import isfinite
 from pathlib import Path
 from statistics import stdev
@@ -42,6 +47,7 @@ from swing_trading_ai_assistant.portfolio.accounts import (
     identity_matches,
     list_accounts,
 )
+from swing_trading_ai_assistant.portfolio.angel_one import parse_rms_funds_evidence
 from swing_trading_ai_assistant.portfolio.brokers import open_connector
 from swing_trading_ai_assistant.portfolio.errors import PortfolioError
 
@@ -67,9 +73,265 @@ SECONDARY_COVERAGE = "SECONDARY_COVERAGE_UNVERIFIED"
 DEFAULT_OPENING_CASH_PAISE = 100_000_000
 CLEAR_ACTION = "ACTION_COVERAGE_VERIFIED"
 QUOTE_MAX_AGE = timedelta(minutes=15)
+UPSTOX_MARKET_STATUS_URL = "https://api.upstox.com/v2/market/status/NSE"
+UPSTOX_SUSPENDED_INSTRUMENTS_URL = (
+    "https://assets.upstox.com/market-quote/instruments/exchange/"
+    "suspended-instrument.json.gz"
+)
+QUOTE_STATUS_MAX_FILE_AGE = timedelta(hours=24)
+QUOTE_STATUS_MAX_COMPRESSED_BYTES = 4_000_000
+QUOTE_STATUS_MAX_DECOMPRESSED_BYTES = 50_000_000
 TERMINAL_ORDER_STATES = {"REJECTED", "CANCELLED", "COMPLETE", "FILLED", "EXPIRED"}
 ACTIVE_GTT_STATUSES = frozenset({"NEW"})
-TERMINAL_GTT_STATUSES = frozenset({"CANCELLED", "CANCELED", "TRIGGERED", "EXPIRED"})
+TERMINAL_GTT_STATUSES = frozenset(
+    {"CANCELLED", "CANCELED", "TRIGGERED", "TRIGGERED_EXECUTED", "EXPIRED"}
+)
+_LEDGER_OPEN_ORDER_STATES = frozenset({"ACKNOWLEDGED", "UNKNOWN", "PARTIALLY_FILLED"})
+_SYNCABLE_GTT_STATUSES = frozenset({"NEW"}) | TERMINAL_GTT_STATUSES
+_BROKER_OPEN_ORDER_STATUSES = frozenset(
+    {
+        "ACKNOWLEDGED",
+        "OPEN",
+        "PENDING",
+        "MODIFY_PENDING",
+        "CANCEL_PENDING",
+        "MODIFY_REQ_RECEIVED",
+        "CANCEL_REQ_RECEIVED",
+        "AMO_REQ_RECEIVED",
+    }
+)
+_GTT_EVENT_KEYS = frozenset(
+    {
+        "event_id",
+        "rule_id",
+        "kind",
+        "observed_at",
+        "snapshot_digest",
+        "source_receipt",
+        "gtt",
+        "digest",
+    }
+)
+_GTT_KEYS = frozenset({"rule_id", "symbol", "side", "quantity", "status", "managed_by"})
+_GTT_EVENT_DIFF_CODES = {
+    "EXTERNAL_GTT_EVENT_DIGEST_MISMATCH": "external_gtt_event_digest",
+    "EXTERNAL_GTT_UNKNOWN_RULE": "external_gtt_unknown_rule",
+    "EXTERNAL_GTT_TERMINAL_RESURRECTION": "external_gtt_terminal_resurrection",
+    "EXTERNAL_GTT_COMMITMENT_MISMATCH": "external_gtt_commitment_mismatch",
+    "EXTERNAL_GTT_ALREADY_REGISTERED": "external_gtt_already_registered",
+}
+_SETTLEMENT_EVIDENCE_SCHEMA = "rotation4-settlement-evidence@v1"
+_SETTLEMENT_EVIDENCE_KEYS = frozenset(
+    {
+        "schema",
+        "account_id",
+        "statement_reference",
+        "statement_date",
+        "settled_at",
+        "purchase_settlements",
+        "sale_settlements",
+    }
+)
+_ACTION_COVERAGE_SCHEMA = "rotation4-action-coverage@v1"
+_ACTION_COVERAGE_DRAFT_SCHEMA = "rotation4-action-coverage-draft@v1"
+_ACTION_CONTRACT_SCHEMA = "rotation4-action-source-contract@v1"
+_ACTION_COVERAGE_REPORT_SCHEMA = "rotation4-action-coverage-report@v1"
+_ACTION_COVERAGE_EVENT_TYPES = frozenset(
+    {
+        "DIVIDEND",
+        "SPLIT",
+        "BONUS",
+        "RIGHTS",
+        "MERGER",
+        "DEMERGER",
+        "SUSPENSION",
+        "DELISTING",
+        "SYMBOL_CHANGE",
+    }
+)
+_ACTION_COVERAGE_SOURCE_KINDS = frozenset(
+    {"NSE_CLEARING_COMPLETE_REPORT", "NSE_CM_ORDERED_ACTION_FEED"}
+)
+_ACTION_COVERAGE_OUTCOMES = (
+    "CONFLICT",
+    "FAILED_LOOKUP",
+    "KNOWN_ACTION",
+    "NO_MATCHING_EVENT",
+    "RECONCILED_EVENT",
+    "UNSUPPORTED_IDENTITY",
+    "VERIFIED_ABSENCE",
+)
+_ACTION_CONTRACT_KEYS = frozenset(
+    {
+        "schema",
+        "contract_id",
+        "provider",
+        "source_kind",
+        "product_code",
+        "contract_version",
+        "publisher",
+        "authentication_method",
+        "provenance_note",
+        "issued_at",
+        "valid_from",
+        "valid_through",
+        "exchange",
+        "segment",
+        "covered_series",
+        "covered_instruments",
+        "member_exposure_limited",
+        "event_types_covered",
+        "release_chain_model",
+        "record_model",
+        "effective_date_basis",
+        "identity_binding",
+        "pagination_model",
+        "zero_event_semantics",
+        "empty_release_certifies_absence",
+        "amendments_covered",
+        "cancellations_covered",
+        "cancellation_policy",
+        "ambiguous_cancellation_fails_closed",
+        "watermark_semantics",
+        "watermark_max_age_seconds",
+        "max_publication_lag_seconds",
+        "terms_support_policy",
+        "license",
+    }
+)
+_ACTION_LICENSE_KEYS = frozenset(
+    {
+        "license_id",
+        "license_ref",
+        "terms_sha256",
+        "valid_from",
+        "valid_through",
+        "local_personal_use_permitted",
+    }
+)
+_ACTION_RELEASE_KEYS = frozenset(
+    {
+        "release_seq",
+        "release_kind",
+        "previous_release_sha256",
+        "since_watermark",
+        "watermark",
+        "issued_at",
+        "published_at",
+        "retrieved_at",
+        "effective_from",
+        "effective_through",
+        "contract_sha256",
+        "page_count",
+        "pages",
+        "declared_row_count",
+        "control_total",
+        "payload_sha256",
+        "source_artifact_sha256",
+        "provenance_receipt",
+    }
+)
+_ACTION_DRAFT_RELEASE_KEYS = _ACTION_RELEASE_KEYS - {
+    "previous_release_sha256",
+    "contract_sha256",
+    "payload_sha256",
+}
+_ACTION_PAGE_KEYS = frozenset({"page_index", "row_count", "events", "page_sha256"})
+_ACTION_DRAFT_PAGE_KEYS = frozenset({"page_index", "row_count", "events"})
+_ACTION_EVENT_KEYS = frozenset(
+    {
+        "record_id",
+        "record_kind",
+        "event_id",
+        "isin",
+        "symbol",
+        "series",
+        "action_type",
+        "ex_date",
+        "announced_at",
+        "terms",
+        "terms_sha256",
+        "unsupported_terms",
+        "terms_complete",
+    }
+)
+_ACTION_SUMMARY_KEYS = frozenset(
+    {
+        "schema",
+        "chain_status",
+        "all_required_absence",
+        "window_from",
+        "window_through",
+        "checked_through",
+        "cutoff",
+        "bundle_sha256",
+        "contract_digest",
+        "contract_id",
+        "provider",
+        "source_kind",
+        "license_id",
+        "license_terms_sha256",
+        "effective_from",
+        "effective_through",
+        "release_count_total",
+        "releases_applied",
+        "excluded_after_cutoff",
+        "last_applied_release_seq",
+        "last_watermark",
+        "last_release_sha256",
+        "errors",
+        "blockers",
+        "counts",
+        "per_symbol",
+    }
+)
+_ACTION_PER_SYMBOL_REPORT_KEYS = frozenset(
+    {
+        "symbol",
+        "isin",
+        "series",
+        "coverage_outcome",
+        "coverage_outcome_detail",
+        "verified_absence",
+        "active_event_ids",
+        "active_events",
+        "cancelled_event_ids",
+        "cancelled_events",
+        "revision_history",
+        "prior_warnings",
+        "prior_observations",
+        "warnings",
+        "unsupported_terms",
+        "action_check",
+    }
+)
+_ACTION_CHECK_DICT_KEYS = frozenset(
+    {
+        "symbol",
+        "isin",
+        "coverage",
+        "checked_through",
+        "events",
+        "warnings",
+        "revision",
+        "cancelled_revision",
+        "unsupported_terms",
+    }
+)
+_ACTION_SECRET_MARKERS = (
+    "password",
+    "api_key",
+    "apikey",
+    "authorization:",
+    "bearer ",
+    "client_secret",
+    "token=",
+)
+_AMBIGUOUS_FILL_RESOLUTION_PATHS = (
+    "reconcile-external-trade (explicit external attribution with fresh trade/order snapshot and receipt)",
+    "reconcile-strategy-trade (explicit strategy attribution with allocation, isin, net_cash_paise and trade/order snapshot)",
+    "dated broker statement/contract confirmation reviewed by owner (never auto-assigned)",
+)
 FILL_EVIDENCE_FIELDS = (
     "reported_at",
     "exchange",
@@ -243,6 +505,13 @@ class FundsSnapshot:
     statement_date: str | None = None
     evidence_schema: str | None = None
     evidence_errors: tuple[str, ...] = ()
+    owner_attestation: bool = False
+    owner_attestation_reference: str | None = None
+    owner_attestation_digest: str | None = None
+    owner_attestation_reserve_bps: int | None = None
+    owner_attestation_attested_at: str | None = None
+    owner_attestation_gtt_confirmations: tuple[tuple[str, str], ...] = ()
+    owner_attestation_gtt_confirmations_digest: str | None = None
 
     def __repr__(self) -> str:
         return "FundsSnapshot(<redacted>)"
@@ -251,7 +520,41 @@ class FundsSnapshot:
         """Economic and provenance state without observation timestamps."""
         payload = dict(self.__dict__)
         payload.pop("observed_at", None)
+        if not _owner_attestation_provenance_active(self):
+            for field in _OWNER_ATTESTATION_PROVENANCE_FIELDS:
+                payload.pop(field, None)
         return payload
+
+
+_OWNER_ATTESTATION_PROVENANCE_FIELDS = (
+    "owner_attestation",
+    "owner_attestation_reference",
+    "owner_attestation_digest",
+    "owner_attestation_reserve_bps",
+    "owner_attestation_attested_at",
+    "owner_attestation_gtt_confirmations",
+    "owner_attestation_gtt_confirmations_digest",
+)
+
+
+def _owner_attestation_provenance_active(funds: FundsSnapshot) -> bool:
+    return bool(
+        funds.owner_attestation
+        or funds.owner_attestation_reference is not None
+        or funds.owner_attestation_digest is not None
+        or funds.owner_attestation_reserve_bps is not None
+        or funds.owner_attestation_attested_at is not None
+        or funds.owner_attestation_gtt_confirmations
+        or funds.owner_attestation_gtt_confirmations_digest is not None
+    )
+
+
+def _funds_digest_payload(funds: FundsSnapshot) -> dict[str, Any]:
+    payload = dict(funds.__dict__)
+    if not _owner_attestation_provenance_active(funds):
+        for field in _OWNER_ATTESTATION_PROVENANCE_FIELDS:
+            payload.pop(field, None)
+    return payload
 
 
 @dataclass(frozen=True, repr=False)
@@ -291,7 +594,7 @@ class BrokerSnapshot:
             {
                 "account_id": self.account_id,
                 "observed_at": self.observed_at.isoformat(),
-                "funds": self.funds.__dict__,
+                "funds": _funds_digest_payload(self.funds),
                 "sections": self._state_payload()["sections"],
             }
         )
@@ -391,6 +694,64 @@ _ALL_COMPONENTS = (*_NON_RMS_COMPONENTS, *_RMS_COMPONENTS)
 _COMPONENT_INCLUSION_VALUES = frozenset({"NEITHER", "HEADLINE", "WITHDRAWABLE", "BOTH"})
 _FUNDS_EVIDENCE_V1 = "rotation4-funds-evidence@v1"
 _FUNDS_EVIDENCE_V2 = "rotation4-funds-evidence@v2"
+_STATEMENT_EXTRACT_SCHEMA = "rotation4-funds-statement@v1"
+_STATEMENT_EXTRACT_KEYS = (
+    "schema",
+    "account_id",
+    "client_code",
+    "statement_reference",
+    "statement_date",
+    "amount_unit",
+    "withdrawable",
+    "unsettled_credit",
+    "blocked",
+    "reservation",
+    "borrowed",
+    "component_inclusion",
+    "payout_status",
+    "payout_resolved",
+    "payout_reference",
+)
+_RMS_CAPTURE_SCHEMA = "rotation4-rms-capture@v1"
+_RMS_CAPTURE_KEYS = frozenset(
+    {"schema", "account_id", "client_code", "retrieved_at", "response"}
+)
+_OWNER_ATTESTATION_SCHEMA = "rotation4-owner-attestation@v1"
+_OWNER_ATTESTATION_REQUIRED_KEYS = frozenset(
+    {
+        "schema",
+        "account_id",
+        "confirmed_by",
+        "attested_at",
+        "reference",
+        "cash_reserve_bps",
+        "attested_utilised_payout_paise",
+        "accept_null_utilised_as_zero",
+        "accept_warning_only_action_coverage",
+    }
+)
+_OWNER_ATTESTATION_KEYS = _OWNER_ATTESTATION_REQUIRED_KEYS | {
+    "gtt_status_confirmations"
+}
+_OWNER_BASE_GUARD_FIELDS = (
+    "availableintradaypayin",
+    "availablelimitmargin",
+    "collateral",
+    "m2mrealized",
+    "m2munrealized",
+    "utiliseddebits",
+)
+_OWNER_NULLABLE_GUARD_FIELDS = (
+    "utilisedspan",
+    "utilisedoptionpremium",
+    "utilisedholdingsales",
+    "utilisedexposure",
+    "utilisedturnover",
+)
+_OWNER_RMS_STATUSES = frozenset({"PRESENT", "MISSING", "NULL", "BLANK", "INVALID"})
+_MAX_STATEMENT_AMOUNT_PAISE = 10**14
+_STATEMENT_AMOUNT_FIELDS = ("withdrawable", *_NON_RMS_COMPONENTS)
+_STATEMENT_PAYOUT_STATUSES = frozenset({"NONE", "PENDING", "COMPLETED", "CANCELLED"})
 
 
 def _evidence_entry(
@@ -423,6 +784,67 @@ def _evidence_entry(
 
 def _field_code(prefix: str, field: str) -> str:
     return f"{prefix}_{field.upper()}"
+
+
+def _statement_minimum_evidence(code: str) -> str:
+    full_exact = {
+        "FUNDS_COMPONENT_INCLUSION_INVALID": (
+            "component_inclusion must map valid component names to "
+            "NEITHER/HEADLINE/WITHDRAWABLE/BOTH values"
+        ),
+        "FUNDS_PAYOUT_EVIDENCE_INVALID": (
+            "Payout fields must satisfy v2 rules: resolved=true with non-NONE "
+            "status and reference, or NONE with resolved=false and null reference"
+        ),
+        "PAYOUT_EVIDENCE_CONFLICT": (
+            "Payout disposition must match status: CANCELLED requires NEITHER "
+            "and NONE forbids a payout inclusion entry"
+        ),
+    }
+    if code in full_exact:
+        return full_exact[code]
+    prefix = "FUNDS_EVIDENCE_STATEMENT_"
+    suffix = code[len(prefix) :] if code.startswith(prefix) else code
+    exact = {
+        "SOURCE_MISSING": "Supply owner-private 0600 rotation4-funds-statement@v1 via --funds-statement",
+        "RMS_CAPTURE_MISSING": "Supply owner-private 0600 rotation4-rms-capture@v1 via --rms-capture",
+        "AMOUNT_UNIT_INVALID": "Set amount_unit explicitly to INR (strings) or PAISE (integers)",
+        "ACCOUNT_INVALID": "Set account_id to the registered local account alias format",
+        "ACCOUNT_MISMATCH": "Use one account_id matching the statement, capture and reviewed account",
+        "CLIENT_CODE_INVALID": "Supply a non-blank non-space client code ([!-~]{1,32}) or omit",
+        "CLIENT_CODE_MISMATCH": "Make all stated client codes agree with the reviewed account",
+        "IDENTITY_MISMATCH": "Bind client code matching the registered account HMAC identity",
+        "REFERENCE_INVALID": "Supply a non-blank trimmed statement reference label (1..200 ASCII chars)",
+        "DATE_INVALID": "Supply statement_date as a real calendar date in YYYY-MM-DD format",
+        "FUTURE": "Use a statement_date not after the review observation IST date",
+        "STALE": "Use a statement_date within 7 calendar days of observation IST date",
+        "RMS_TIME_INVALID": "Supply timezone-aware ISO-8601 retrieved_at for the dated getRMS capture",
+        "RMS_FUTURE": "Capture retrieved_at must not be after the snapshot observation time",
+        "RMS_STALE": "Capture retrieved_at IST date must be within 7 days of observation",
+        "RMS_RESPONSE_INVALID": "Capture response must be a SmartAPI getRMS body with status true and dict data",
+    }
+    if suffix in exact:
+        return exact[suffix]
+    if suffix.startswith("AMOUNT_") and suffix.endswith("_MISSING"):
+        field = suffix[len("AMOUNT_") : -len("_MISSING")].lower()
+        return f"Explicit dated statement value for {field} (blank/null is unknown, never zero)"
+    if suffix.startswith("AMOUNT_") and suffix.endswith("_INVALID"):
+        field = suffix[len("AMOUNT_") : -len("_INVALID")].lower()
+        return f"Valid nonnegative {field} in declared amount_unit (no signs, commas or exponents)"
+    if suffix.startswith("DISPOSITION_MISSING_"):
+        comp = suffix[len("DISPOSITION_MISSING_") :].lower()
+        return f"Explicit inclusion disposition for current positive component {comp}"
+    if suffix.startswith("DISPOSITION_ZERO_"):
+        comp = suffix[len("DISPOSITION_ZERO_") :].lower()
+        return f"Remove disposition for proven-zero component {comp} (omit entry)"
+    if suffix.startswith("DISPOSITION_AMOUNT_UNKNOWN_"):
+        comp = suffix[len("DISPOSITION_AMOUNT_UNKNOWN_") :].lower()
+        return f"Resolve dated {comp} amount before stating its disposition"
+    if suffix.startswith("RMS_FIELD_"):
+        return "Dated getRMS capture must have all 14 documented fields PRESENT and nonnegative"
+    if "PAYOUT" in suffix:
+        return "Dated Funds Withdrawn record with explicit status, resolution and reference per v2 rules"
+    return "Same-account dated broker statement and getRMS evidence resolving this code"
 
 
 def _legacy_inclusion(semantics: Any) -> tuple[dict[str, str], bool]:
@@ -715,6 +1137,17 @@ def verify_delivery_cash(funds: FundsSnapshot) -> dict[str, Any]:  # noqa: C901
     blockers.extend(attested_blockers)
     if funds.component_inclusion is not None:
         payout_inclusion = inclusion.get("payout")
+        if (
+            funds.owner_attestation is True
+            and payout_amount is not None
+            and type(payout_amount) is int
+            and payout_amount > 0
+            and payout_inclusion is None
+        ):
+            payout_inclusion = "NEITHER"
+            payout_resolved_note = (
+                "payout_resolved_already_reflected_in_reported_fields"
+            )
     elif (
         funds.evidence_schema in {None, _FUNDS_EVIDENCE_V1}
         and funds.component_inclusion is None
@@ -1107,6 +1540,58 @@ def verify_delivery_cash(funds: FundsSnapshot) -> dict[str, Any]:  # noqa: C901
                 minimum_evidence=minimum_rms_evidence,
             )
         )
+    evidence_error_codes = set(funds.evidence_errors or ())
+    canonical_binder_codes = {
+        "FUNDS_COMPONENT_INCLUSION_INVALID",
+        "FUNDS_PAYOUT_EVIDENCE_INVALID",
+        "PAYOUT_EVIDENCE_CONFLICT",
+    }
+    statement_codes = sorted(
+        {
+            code
+            for code in evidence_error_codes
+            if code.startswith("FUNDS_EVIDENCE_STATEMENT_")
+            or code in canonical_binder_codes
+        }
+        | {code for code in blockers if code.startswith("FUNDS_EVIDENCE_STATEMENT_")}
+    )
+    if statement_codes:
+        checklist.append(
+            _evidence_entry(
+                "statement_binding",
+                "BLOCKED",
+                source="dated funds statement extract and dated getRMS capture binding",
+                observed_at=observed_at,
+                effect="statement-bound funds evidence is incomplete, conflicting or unverified",
+                resolution="resolve every listed statement-binding code with its minimum dated source evidence and re-run",
+                cause=",".join(statement_codes),
+                minimum_evidence="; ".join(
+                    _statement_minimum_evidence(code) for code in statement_codes
+                ),
+                unresolved_inputs=[
+                    {
+                        "code": code,
+                        "minimum_evidence": _statement_minimum_evidence(code),
+                    }
+                    for code in statement_codes
+                ],
+            )
+        )
+        domain_checks = {
+            "withdrawable_balance",
+            "payout_semantics",
+            "funds_semantics",
+            "evidence_binding",
+        }
+        for item in checklist:
+            if item.get("check") in domain_checks:
+                item["status"] = "BLOCKED"
+                prior = (
+                    str(item.get("cause") or "").split(",") if item.get("cause") else []
+                )
+                item["cause"] = ",".join(
+                    sorted((set(prior) | set(statement_codes)) - {""})
+                )
     checklist.append(
         _evidence_entry(
             "usable_cash_result",
@@ -1245,7 +1730,10 @@ def verify_snapshot(  # noqa: C901
                 trade_order_ids.add(trade_order_id)
         status = str(row.get("status") or "").upper()
         pending = row.get("pending_quantity", 0)
-        if status not in TERMINAL_ORDER_STATES or pending > 0:
+        pending_flag = type(pending) is int and pending > 0
+        if status not in TERMINAL_ORDER_STATES or (
+            status in {"COMPLETE", "FILLED"} and pending_flag
+        ):
             flag = str(row.get("symbol", ""))
             flags[flag].add("open_order")
             if str(row.get("side", "")).upper() == "BUY":
@@ -1266,10 +1754,16 @@ def verify_snapshot(  # noqa: C901
         flags[str(row.get("symbol", ""))].add("recent_fill")
     active_gtts = 0
     gtt_rows: list[dict[str, Any]] = []
+    gtt_rule_ids: set[str] = set()
     for row in snapshot.gtts.rows:
         rule_id = str(row.get("rule_id", ""))
         if not rule_id:
             blockers.append("INVALID_GTT_ID")
+        if rule_id:
+            if rule_id in gtt_rule_ids:
+                blockers.append("DUPLICATE_GTT_RULE_ID")
+            else:
+                gtt_rule_ids.add(rule_id)
         status = str(row.get("status") or "").strip().upper()
         if not status:
             blockers.append("GTT_STATUS_UNAVAILABLE")
@@ -1369,8 +1863,11 @@ def _proposal_payload(
     external_gtts: Sequence[Mapping[str, Any]],
     ambiguous_holdings: Sequence[Mapping[str, Any]],
     source_receipts: Sequence[str],
+    *,
+    account_mode: str = "SHARED",
+    transition_from: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    return {
+    payload: dict[str, Any] = {
         "schema": "rotation4-opening-proposal@v1",
         "account_id": account_id,
         "opening_session": opening_session,
@@ -1390,6 +1887,46 @@ def _proposal_payload(
         if cash_verification.get("usable_paise") is not None and not ambiguous_holdings
         else "BLOCKED",
     }
+    if account_mode != "SHARED":
+        payload["account_mode"] = account_mode
+    if transition_from is not None:
+        payload["transition_from"] = copy.deepcopy(dict(transition_from))
+    return payload
+
+
+_TRANSITION_PROVENANCE_KEYS = frozenset(
+    {
+        "source_account_id",
+        "source_opening_session",
+        "source_ledger_sha256",
+        "source_proposal_digest",
+    }
+)
+
+
+def _validate_transition_provenance(account_id: str, transition_from: Any) -> None:
+    if not isinstance(transition_from, Mapping) or set(transition_from) != (
+        _TRANSITION_PROVENANCE_KEYS
+    ):
+        raise ReadinessError("TRANSITION_PROVENANCE_INVALID")
+    source_account_id = transition_from.get("source_account_id")
+    if (
+        not isinstance(source_account_id, str)
+        or not source_account_id.strip()
+        or source_account_id != source_account_id.strip()
+    ):
+        raise ReadinessError("TRANSITION_PROVENANCE_INVALID")
+    source_session = transition_from.get("source_opening_session")
+    if not isinstance(source_session, str):
+        raise ReadinessError("TRANSITION_PROVENANCE_INVALID")
+    try:
+        _date_parse(source_session, "source_opening_session")
+    except ReadinessError as exc:
+        raise ReadinessError("TRANSITION_PROVENANCE_INVALID") from exc
+    for field in ("source_ledger_sha256", "source_proposal_digest"):
+        value = transition_from.get(field)
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+            raise ReadinessError("TRANSITION_PROVENANCE_INVALID")
 
 
 def propose_opening_inventory(  # noqa: C901
@@ -1404,8 +1941,17 @@ def propose_opening_inventory(  # noqa: C901
     ambiguous_fills: Sequence[Mapping[str, Any]] = (),
     source_receipts: Sequence[str] = (),
     policy_version: str = POLICY_VERSION,
+    account_mode: str = "SHARED",
+    transition_from: Mapping[str, Any] | None = None,
+    extra_blockers: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Propose the one-time opening inventory for owner confirmation."""
+    if account_mode not in {"SHARED", "DEDICATED"}:
+        raise ReadinessError("ACCOUNT_MODE_INVALID")
+    if transition_from is not None:
+        _validate_transition_provenance(account_id, transition_from)
+        if account_mode != "DEDICATED":
+            raise ReadinessError("TRANSITION_REQUIRES_DEDICATED_MODE")
     _date_parse(opening_session, "opening_session")
     snapshot_check = verify_snapshot(snapshot, expected_account_id or account_id)
     blockers = list(snapshot_check["blockers"])
@@ -1545,6 +2091,19 @@ def propose_opening_inventory(  # noqa: C901
             blockers.append("GTT_WITHOUT_EXTERNAL_HOLDING")
         elif locked > external_qty:
             blockers.append("GTT_EXCEEDS_EXTERNAL_HOLDING")
+    if account_mode == "DEDICATED":
+        if external:
+            blockers.append("DEDICATED_EXTERNAL_HOLDINGS_PRESENT")
+        if any(
+            row.get("active") is True or row.get("status") not in TERMINAL_GTT_STATUSES
+            for row in snapshot_check["gtt_rows"]
+        ):
+            blockers.append("DEDICATED_ACTIVE_GTT_PRESENT")
+    if (
+        transition_from is not None
+        and transition_from["source_account_id"] == account_id
+    ):
+        blockers.append("TRANSITION_SOURCE_ACCOUNT_SAME")
     cash = snapshot_check["cash"]
     payload = _proposal_payload(
         account_id,
@@ -1557,8 +2116,11 @@ def propose_opening_inventory(  # noqa: C901
         gtts,
         ambiguous,
         source_receipts,
+        account_mode=account_mode,
+        transition_from=transition_from,
     )
-    payload["blockers"] = sorted(set(blockers) | set(cash["blockers"]))
+    extra = {item for item in extra_blockers if isinstance(item, str)}
+    payload["blockers"] = sorted(set(blockers) | extra | set(cash["blockers"]))
     payload["snapshot_digest"] = snapshot.digest()
     payload["status"] = (
         "BLOCKED" if payload["blockers"] else "AWAITING_OWNER_CONFIRMATION"
@@ -1613,6 +2175,7 @@ def _validate_confirmed_proposal(proposal: Mapping[str, Any]) -> None:  # noqa: 
     for field in ("strategy_assignments", "external_holdings", "external_gtts"):
         if not isinstance(proposal.get(field), list):
             raise ReadinessError("PROPOSAL_SECTION_INVALID", field)
+    seen_opening_lot_ids: set[str] = set()
     for item in proposal["strategy_assignments"]:
         if (
             not isinstance(item, Mapping)
@@ -1625,6 +2188,9 @@ def _validate_confirmed_proposal(proposal: Mapping[str, Any]) -> None:  # noqa: 
             or item["shares"] <= 0
         ):
             raise ReadinessError("INVALID_OPENING_ASSIGNMENT")
+        if item["lot_id"] in seen_opening_lot_ids:
+            raise ReadinessError("INVALID_OPENING_ASSIGNMENT")
+        seen_opening_lot_ids.add(item["lot_id"])
     for item in proposal["external_holdings"]:
         if (
             not isinstance(item, Mapping)
@@ -1636,6 +2202,21 @@ def _validate_confirmed_proposal(proposal: Mapping[str, Any]) -> None:  # noqa: 
             or item["shares"] <= 0
         ):
             raise ReadinessError("INVALID_EXTERNAL_HOLDING")
+        if item["lot_id"] in seen_opening_lot_ids:
+            raise ReadinessError("INVALID_OPENING_ASSIGNMENT")
+        seen_opening_lot_ids.add(item["lot_id"])
+    mode = proposal.get("account_mode", "SHARED")
+    if not isinstance(mode, str) or mode not in {"SHARED", "DEDICATED"}:
+        raise ReadinessError("ACCOUNT_MODE_INVALID")
+    transition_from = proposal.get("transition_from")
+    if transition_from is not None:
+        if mode != "DEDICATED":
+            raise ReadinessError("TRANSITION_REQUIRES_DEDICATED_MODE")
+        _validate_transition_provenance(proposal["account_id"], transition_from)
+        if transition_from["source_account_id"] == proposal["account_id"]:
+            raise ReadinessError("TRANSITION_PROVENANCE_INVALID")
+    if mode == "DEDICATED" and proposal["external_holdings"]:
+        raise ReadinessError("DEDICATED_EXTERNAL_HOLDINGS_INVALID")
 
 
 @dataclass(frozen=True)
@@ -1672,6 +2253,10 @@ def _ledger_validate(ledger: Mapping[str, Any]) -> None:  # noqa: C901
         raise ReadinessError("LEDGER_EXTERNAL_HOLDINGS_INVALID")
     if not isinstance(ledger.get("external_gtts", []), list):
         raise ReadinessError("LEDGER_EXTERNAL_GTTS_INVALID")
+    if "external_gtt_events" in ledger and not isinstance(
+        ledger["external_gtt_events"], list
+    ):
+        raise ReadinessError("LEDGER_EXTERNAL_GTT_EVENTS_INVALID")
     if not isinstance(ledger.get("processed_sessions", []), list):
         raise ReadinessError("LEDGER_PROCESSED_SESSIONS_INVALID")
     if not isinstance(ledger.get("processed_fills", {}), dict):
@@ -1823,6 +2408,10 @@ def initialize_ledger(
             "cash_change_events": [],
             "revision": 0,
         }
+        if proposal.get("account_mode", "SHARED") != "SHARED":
+            ledger["account_mode"] = proposal["account_mode"]
+        if proposal.get("transition_from") is not None:
+            ledger["transition_from"] = copy.deepcopy(proposal["transition_from"])
         _ledger_validate(ledger)
         _write_ledger_unlocked(path, ledger)
         return ledger
@@ -1884,10 +2473,20 @@ def _write_ledger_unlocked(path: Path, ledger: Mapping[str, Any]) -> None:
         raise
 
 
-def save_ledger(path: Path, ledger: Mapping[str, Any]) -> None:
+def save_ledger(
+    path: Path, ledger: Mapping[str, Any], *, expected_digest: str | None = None
+) -> None:
     """Atomic private JSON write (0600, fsync file + directory)."""
     path = Path(path)
+    if expected_digest is not None and path.is_symlink():
+        raise ReadinessError("LEDGER_CONCURRENT_MODIFICATION")
     with _ledger_lock(path):
+        if expected_digest is not None:
+            if path.is_symlink() or not path.is_file():
+                raise ReadinessError("LEDGER_CONCURRENT_MODIFICATION")
+            current = load_ledger(path)
+            if canonical_digest(current) != expected_digest:
+                raise ReadinessError("LEDGER_CONCURRENT_MODIFICATION")
         _write_ledger_unlocked(path, ledger)
 
 
@@ -1964,10 +2563,1161 @@ def allocation_totals(ledger: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def _trade_reported_day(row: Mapping[str, Any]) -> date | None:
+    value = row.get("reported_at")
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        kind, parsed = _parse_broker_timestamp(value, "trade reported_at")
+    except ReadinessError:
+        return None
+    if kind == "date":
+        return parsed
+    if kind == "datetime":
+        return parsed.astimezone(IST).date()
+    return None
+
+
+def _strategy_trade_ids(ledger: Mapping[str, Any] | None) -> set[str]:
+    processed = (ledger or {}).get("processed_fills", {})
+    if not isinstance(processed, Mapping):
+        return set()
+    ids = {str(key) for key in processed}
+    for value in processed.values():
+        if not isinstance(value, Mapping):
+            continue
+        fill = value.get("fill")
+        if isinstance(fill, Mapping):
+            fill_id = fill.get("fill_id")
+            if fill_id not in (None, ""):
+                ids.add(str(fill_id))
+    return ids
+
+
+def _external_trade_ids(ledger: Mapping[str, Any] | None) -> set[str]:
+    events = (ledger or {}).get("external_events", [])
+    if not isinstance(events, (list, tuple)):
+        return set()
+    return {
+        event["trade_id"]
+        for event in events
+        if isinstance(event, Mapping)
+        and isinstance(event.get("trade_id"), str)
+        and event.get("trade_id")
+    }
+
+
+def _ledger_opening_day(ledger: Mapping[str, Any] | None) -> date | None:
+    raw = (ledger or {}).get("opening_session")
+    if not isinstance(raw, str):
+        return None
+    try:
+        return _date_parse(raw, "opening_session")
+    except ReadinessError:
+        return None
+
+
+def _row_classification(
+    row: Mapping[str, Any],
+    *,
+    strategy_ids: set[str],
+    external_ids: set[str],
+    ownership_conflicts: set[str],
+    opening_day: date | None,
+) -> str:
+    trade_id = str(row.get("trade_id") or "")
+    if trade_id in ownership_conflicts:
+        return "CONFLICT"
+    if trade_id in strategy_ids:
+        return "STRATEGY"
+    if trade_id in external_ids:
+        return "EXTERNAL"
+    day = _trade_reported_day(row)
+    if opening_day is not None and day is not None and day < opening_day:
+        return "PRE_OPENING"
+    return "UNATTRIBUTED"
+
+
+def _classify_broker_trades(
+    ledger: Mapping[str, Any] | None, snapshot: BrokerSnapshot
+) -> dict[str, Any]:
+    strategy_ids = _strategy_trade_ids(ledger)
+    external_ids = _external_trade_ids(ledger)
+    ownership_conflicts = sorted(strategy_ids & external_ids)
+    opening_day = _ledger_opening_day(ledger)
+    rows: list[dict[str, Any]] = []
+    if snapshot.trades.status == "OK" and snapshot.trades.pagination_complete:
+        rows = [
+            {
+                "trade_id": str(row.get("trade_id") or ""),
+                "order_id": row.get("order_id"),
+                "symbol": row.get("symbol"),
+                "side": row.get("side"),
+                "quantity": row.get("quantity"),
+                "classification": _row_classification(
+                    row,
+                    strategy_ids=strategy_ids,
+                    external_ids=external_ids,
+                    ownership_conflicts=set(ownership_conflicts),
+                    opening_day=opening_day,
+                ),
+            }
+            for row in snapshot.trades.rows
+            if isinstance(row, Mapping)
+        ]
+    counts = Counter(row["classification"] for row in rows)
+    return {
+        "trades_status": snapshot.trades.status,
+        "strategy_count": counts.get("STRATEGY", 0),
+        "external_count": counts.get("EXTERNAL", 0),
+        "unattributed_count": counts.get("UNATTRIBUTED", 0),
+        "conflict_count": counts.get("CONFLICT", 0),
+        "ownership_conflict": bool(ownership_conflicts),
+        "unattributed": counts.get("UNATTRIBUTED", 0) > 0,
+        "trades": rows,
+    }
+
+
+def _safe_int(value: Any) -> int | None:
+    return value if type(value) is int else None
+
+
+def _map_broker_order_status(
+    broker_status: str, filled_shares: int, quantity: int
+) -> str | None:
+    if broker_status in {"COMPLETE", "FILLED"}:
+        return "FILLED" if filled_shares == quantity else None
+    if broker_status in {"CANCELLED", "CANCELED"}:
+        return "CANCELLED"
+    if broker_status == "REJECTED":
+        return "REJECTED" if filled_shares == 0 else None
+    if broker_status == "EXPIRED":
+        return "EXPIRED"
+    if broker_status in _BROKER_OPEN_ORDER_STATUSES:
+        return "PARTIALLY_FILLED" if filled_shares > 0 else "ACKNOWLEDGED"
+    return None
+
+
+def _valid_gtt_event_gtt(gtt: Any, rule_id: str) -> bool:
+    if not isinstance(gtt, Mapping) or set(gtt) != _GTT_KEYS:
+        return False
+    symbol = gtt.get("symbol")
+    side = gtt.get("side")
+    quantity = gtt.get("quantity")
+    status = gtt.get("status")
+    return (
+        gtt.get("rule_id") == rule_id
+        and gtt.get("managed_by") == "EXTERNAL"
+        and isinstance(symbol, str)
+        and bool(symbol.strip())
+        and isinstance(side, str)
+        and side in {"BUY", "SELL"}
+        and type(quantity) is int
+        and quantity > 0
+        and isinstance(status, str)
+        and status in _SYNCABLE_GTT_STATUSES
+    )
+
+
+def _valid_gtt_event_identity(event: Mapping[str, Any]) -> bool:
+    event_id = event.get("event_id")
+    rule_id = event.get("rule_id")
+    kind = event.get("kind")
+    return (
+        isinstance(event_id, str)
+        and bool(event_id.strip())
+        and event_id == event_id.strip()
+        and isinstance(rule_id, str)
+        and bool(rule_id.strip())
+        and rule_id == rule_id.strip()
+        and isinstance(kind, str)
+        and kind in {"STATUS_SYNC", "REGISTER_EXTERNAL"}
+    )
+
+
+def _valid_gtt_event_header(event: Mapping[str, Any]) -> bool:
+    observed = event.get("observed_at")
+    snapshot_digest = event.get("snapshot_digest")
+    source_receipt = event.get("source_receipt")
+    if not isinstance(observed, str):
+        return False
+    try:
+        _iso_parse(observed, "observed_at")
+    except ReadinessError:
+        return False
+    return (
+        isinstance(snapshot_digest, str)
+        and re.fullmatch(r"[0-9a-f]{64}", snapshot_digest) is not None
+        and isinstance(source_receipt, str)
+        and bool(source_receipt.strip())
+    )
+
+
+def _validate_external_gtt_event(event: Any) -> None:
+    if not isinstance(event, Mapping) or set(event) != _GTT_EVENT_KEYS:
+        raise ReadinessError("EXTERNAL_GTT_EVENT_INVALID")
+    if not _valid_gtt_event_identity(event) or not _valid_gtt_event_header(event):
+        raise ReadinessError("EXTERNAL_GTT_EVENT_INVALID")
+    if not _valid_gtt_event_gtt(event.get("gtt"), event["rule_id"]):
+        raise ReadinessError("EXTERNAL_GTT_EVENT_INVALID")
+    digest = event.get("digest")
+    if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+        raise ReadinessError("EXTERNAL_GTT_EVENT_INVALID")
+    without_digest = {key: value for key, value in event.items() if key != "digest"}
+    if digest != canonical_digest(without_digest):
+        raise ReadinessError("EXTERNAL_GTT_EVENT_DIGEST_MISMATCH")
+
+
+def _apply_external_gtt_event(
+    gtts: Sequence[Mapping[str, Any]], event: Mapping[str, Any]
+) -> list[dict[str, Any]]:
+    """Pure GTT event application shared by live sync and ledger replay."""
+    _validate_external_gtt_event(event)
+    if isinstance(gtts, (str, bytes)) or not isinstance(gtts, Sequence):
+        raise ReadinessError("EXTERNAL_GTT_EVENT_INVALID")
+    out: list[dict[str, Any]] = []
+    for row in gtts:
+        if not isinstance(row, Mapping):
+            raise ReadinessError("EXTERNAL_GTT_EVENT_INVALID")
+        rule_id = row.get("rule_id")
+        if not isinstance(rule_id, str) or not rule_id:
+            raise ReadinessError("EXTERNAL_GTT_EVENT_INVALID")
+        out.append(copy.deepcopy(dict(row)))
+    rule_id = str(event.get("rule_id"))
+    gtt = event["gtt"]
+    index = next(
+        (i for i, row in enumerate(out) if row.get("rule_id") == rule_id), None
+    )
+    if event.get("kind") == "REGISTER_EXTERNAL":
+        if index is not None:
+            raise ReadinessError("EXTERNAL_GTT_ALREADY_REGISTERED")
+        out.append(copy.deepcopy(dict(gtt)))
+        return out
+    if index is None:
+        raise ReadinessError("EXTERNAL_GTT_UNKNOWN_RULE")
+    prior = out[index]
+    prior_status = str(prior.get("status") or "").upper()
+    if (
+        prior_status in TERMINAL_GTT_STATUSES
+        and gtt["status"] not in TERMINAL_GTT_STATUSES
+    ):
+        raise ReadinessError("EXTERNAL_GTT_TERMINAL_RESURRECTION")
+    if (
+        prior.get("symbol") != gtt["symbol"]
+        or str(prior.get("side") or "").upper() != gtt["side"]
+        or prior.get("quantity") != gtt["quantity"]
+    ):
+        raise ReadinessError("EXTERNAL_GTT_COMMITMENT_MISMATCH")
+    prior["status"] = gtt["status"]
+    return out
+
+
+def _reconstruct_external_gtts(
+    proposal: Mapping[str, Any],
+    ledger: Mapping[str, Any],
+    differences: list[str],
+) -> list[dict[str, Any]]:
+    proposal_gtts = proposal.get("external_gtts")
+    if isinstance(proposal_gtts, list):
+        gtt_acc: list[dict[str, Any]] = copy.deepcopy(proposal_gtts)
+    else:
+        differences.append("external_gtts")
+        gtt_acc = []
+    raw_events = ledger.get("external_gtt_events", [])
+    if not isinstance(raw_events, list):
+        differences.append("external_gtt_events_invalid")
+        raw_events = []
+    seen_ids: set[str] = set()
+    last_obs: datetime | None = None
+    for ev in raw_events:
+        if not isinstance(ev, Mapping):
+            differences.append("external_gtt_event_invalid")
+            continue
+        eid = ev.get("event_id")
+        if isinstance(eid, str) and eid.strip() and eid in seen_ids:
+            differences.append("external_gtt_event_duplicate")
+            continue
+        if isinstance(eid, str):
+            seen_ids.add(eid)
+        try:
+            stamp = _iso_parse(str(ev.get("observed_at")), "observed_at")
+        except ReadinessError:
+            differences.append("external_gtt_event_invalid")
+            continue
+        if last_obs is not None and stamp < last_obs:
+            differences.append("external_gtt_event_order")
+            continue
+        last_obs = stamp
+        try:
+            gtt_acc = _apply_external_gtt_event(gtt_acc, ev)
+        except ReadinessError as exc:
+            differences.append(
+                _GTT_EVENT_DIFF_CODES.get(exc.code, "external_gtt_event_invalid")
+            )
+    return gtt_acc
+
+
+def _gtt_row_active(
+    row: Mapping[str, Any],
+    active_by_rule: Mapping[str, bool],
+    rule_id: str,
+) -> bool:
+    if rule_id in active_by_rule:
+        return active_by_rule[rule_id]
+    status = str(row.get("status") or "").strip().upper()
+    return (
+        status in ACTIVE_GTT_STATUSES
+        or (bool(status) and status not in TERMINAL_GTT_STATUSES)
+        or row.get("active") is True
+    )
+
+
+def _gtt_commitment_differs(
+    ledger_gtt: Mapping[str, Any], broker_row: Mapping[str, Any]
+) -> bool:
+    return (
+        str(ledger_gtt.get("symbol")) != str(broker_row.get("symbol"))
+        or str(ledger_gtt.get("side") or "").upper()
+        != str(broker_row.get("side") or "").upper()
+        or ledger_gtt.get("quantity") != broker_row.get("quantity")
+    )
+
+
+def _classify_gtt_transition(
+    ledger_status: str | None, broker_status: str | None
+) -> tuple[str, bool, str | None]:
+    if ledger_status in TERMINAL_GTT_STATUSES and broker_status in ACTIVE_GTT_STATUSES:
+        return "TERMINAL_RESURRECTION", False, "GTT_TERMINAL_RESURRECTION"
+    if ledger_status == broker_status:
+        return "MATCHED", False, None
+    if ledger_status == "NEW" and broker_status in TERMINAL_GTT_STATUSES:
+        return "STATUS_CHANGE", True, "GTT_SYNC_REQUIRED"
+    return (
+        "STATUS_TRANSITION_UNVERIFIED",
+        False,
+        "GTT_STATUS_TRANSITION_UNVERIFIED",
+    )
+
+
+def _classify_gtt_rule(
+    *,
+    section_readable: bool,
+    ledger_gtt: Mapping[str, Any] | None,
+    broker_row: Mapping[str, Any] | None,
+    active: bool,
+    ledger_status: str | None,
+    broker_status: str | None,
+    gtt_type: Any,
+) -> tuple[str, bool, str | None]:
+    if not section_readable:
+        return "BROKER_SECTION_UNVERIFIED", False, None
+    if broker_row is None:
+        return "MISSING_FROM_BROKER", False, "GTT_MISSING_FROM_BROKER_LIST"
+    if broker_status not in _SYNCABLE_GTT_STATUSES or (
+        ledger_gtt is not None and ledger_status not in _SYNCABLE_GTT_STATUSES
+    ):
+        return "UNVERIFIED_STATUS", False, "GTT_STATUS_UNVERIFIED"
+    if ledger_gtt is not None and _gtt_commitment_differs(ledger_gtt, broker_row):
+        return "COMMITMENT_MISMATCH", False, "GTT_COMMITMENT_MISMATCH"
+    if active and gtt_type is not None and str(gtt_type).upper() != "SINGLE":
+        return "OCO_OR_LINKED_UNRESOLVED", False, "GTT_OCO_COMMITMENT_UNRESOLVED"
+    if ledger_gtt is None:
+        classification = "UNRECORDED_ACTIVE" if active else "UNRECORDED_TERMINAL"
+        return classification, False, None
+    return _classify_gtt_transition(ledger_status, broker_status)
+
+
+def _build_gtt_rule_entry(
+    rule_id: str,
+    ledger_gtt: Mapping[str, Any] | None,
+    broker_row: Mapping[str, Any] | None,
+    active_by_rule: Mapping[str, bool],
+    section_readable: bool,
+) -> tuple[dict[str, Any], str | None]:
+    ledger_status = (
+        str(ledger_gtt.get("status") or "").strip().upper()
+        if ledger_gtt is not None
+        else None
+    )
+    broker_status = (
+        str(broker_row.get("status") or "").strip().upper()
+        if broker_row is not None
+        else None
+    )
+    active = (
+        _gtt_row_active(broker_row, active_by_rule, rule_id)
+        if broker_row is not None
+        else False
+    )
+    ledger_source = ledger_gtt if ledger_gtt is not None else {}
+    broker_source = broker_row if broker_row is not None else {}
+    symbol = str(
+        broker_source.get("symbol")
+        if broker_row is not None
+        else ledger_source.get("symbol")
+    )
+    side = str(
+        (broker_source if broker_row is not None else ledger_source).get("side") or ""
+    ).upper()
+    quantity = (
+        broker_source.get("quantity")
+        if broker_row is not None
+        else ledger_source.get("quantity")
+    )
+    gtt_type = (
+        broker_source.get("gtt_type")
+        if broker_row is not None
+        else ledger_source.get("gtt_type")
+    )
+    classification, sync_eligible, blocker = _classify_gtt_rule(
+        section_readable=section_readable,
+        ledger_gtt=ledger_gtt,
+        broker_row=broker_row,
+        active=active,
+        ledger_status=ledger_status,
+        broker_status=broker_status,
+        gtt_type=gtt_type,
+    )
+    entry = {
+        "rule_id": rule_id,
+        "symbol": symbol,
+        "side": side,
+        "ledger_status": ledger_status,
+        "broker_status": broker_status,
+        "quantity": quantity,
+        "gtt_type": gtt_type,
+        "classification": classification,
+        "child_order_id": None,
+        "sync_eligible": sync_eligible,
+    }
+    return entry, blocker
+
+
+def _gtt_section_readable(section: SectionRead) -> bool:
+    return (
+        isinstance(section.status, str)
+        and section.status in {"OK", "CONFIRMED_EMPTY"}
+        and bool(section.pagination_complete)
+        and not section.limitation
+        and not section.limitations
+        and not (section.status == "CONFIRMED_EMPTY" and section.rows)
+    )
+
+
+def _broker_gtt_rows(snapshot: BrokerSnapshot) -> dict[str, Mapping[str, Any]]:
+    rows: dict[str, Mapping[str, Any]] = {}
+    for row in snapshot.gtts.rows:
+        if not isinstance(row, Mapping):
+            continue
+        rule_id = str(row.get("rule_id") or "")
+        if not rule_id:
+            continue
+        rows.setdefault(rule_id, row)
+    return rows
+
+
+def _ledger_gtt_rows(ledger: Mapping[str, Any] | None) -> dict[str, Mapping[str, Any]]:
+    rows: dict[str, Mapping[str, Any]] = {}
+    if not isinstance(ledger, Mapping):
+        return rows
+    raw = ledger.get("external_gtts", [])
+    if not isinstance(raw, list):
+        return rows
+    for row in raw:
+        if not isinstance(row, Mapping):
+            continue
+        rule_id = row.get("rule_id")
+        if not isinstance(rule_id, str) or not rule_id:
+            continue
+        rows.setdefault(rule_id, row)
+    return rows
+
+
+def _gtt_ledger_count(ledger: Mapping[str, Any] | None) -> int:
+    if not isinstance(ledger, Mapping):
+        return 0
+    raw = ledger.get("external_gtts", [])
+    return len(raw) if isinstance(raw, list) else 0
+
+
+def _gtt_child_candidates(
+    snapshot: BrokerSnapshot, rule_id: str, broker_row: Mapping[str, Any]
+) -> list[Mapping[str, Any]]:
+    symbol = str(broker_row.get("symbol") or "").upper()
+    side = str(broker_row.get("side") or "").upper()
+    candidates: list[Mapping[str, Any]] = []
+    for order in snapshot.orders.rows:
+        if not isinstance(order, Mapping):
+            continue
+        if str(order.get("exchange") or "NSE").upper() != "NSE":
+            continue
+        parent = order.get("parent_order_id")
+        parent_str = "" if parent is None else str(parent)
+        different_parent = bool(parent_str.strip()) and parent_str != rule_id
+        parent_match = parent is not None and parent_str != "" and parent_str == rule_id
+        variety_match = (
+            not different_parent
+            and str(order.get("variety") or "").upper() == "GTT"
+            and str(order.get("symbol") or "").upper() == symbol
+            and str(order.get("side") or "").upper() == side
+        )
+        if parent_match or variety_match:
+            candidates.append(order)
+    return candidates
+
+
+def _match_gtt_child(
+    orders_ok: bool,
+    candidates: Sequence[Mapping[str, Any]],
+    broker_row: Mapping[str, Any],
+) -> str | None:
+    if not orders_ok or len(candidates) != 1:
+        return None
+    candidate = candidates[0]
+    child_id = candidate.get("order_id")
+    candidate_quantity = candidate.get("quantity")
+    broker_quantity = broker_row.get("quantity")
+    disclosed_quantity = broker_row.get("disclosed_quantity")
+    if not isinstance(child_id, str) or not child_id.strip():
+        return None
+    if type(candidate_quantity) is not int:
+        return None
+    if candidate_quantity == broker_quantity or (
+        type(disclosed_quantity) is int
+        and disclosed_quantity > 0
+        and candidate_quantity == disclosed_quantity
+    ):
+        return child_id
+    return None
+
+
+def _gtt_duplicate_rule_ids(snapshot: BrokerSnapshot) -> set[str]:
+    broker_counts = Counter(
+        str(row.get("rule_id", ""))
+        for row in snapshot.gtts.rows
+        if isinstance(row, Mapping) and str(row.get("rule_id", ""))
+    )
+    return {rule_id for rule_id, count in broker_counts.items() if count > 1}
+
+
+def _apply_gtt_duplicate_override(
+    entry: dict[str, Any],
+    rule_id: str,
+    duplicate_ids: set[str],
+    section_readable: bool,
+) -> str | None:
+    if not section_readable or rule_id not in duplicate_ids:
+        return None
+    entry["classification"] = "DUPLICATE_RULE_ID"
+    entry["sync_eligible"] = False
+    entry["child_order_id"] = None
+    return "DUPLICATE_GTT_RULE_ID"
+
+
+def _gtt_trigger_children(
+    snapshot: BrokerSnapshot,
+    broker_rows: Mapping[str, Mapping[str, Any]],
+    entries_by_id: dict[str, dict[str, Any]],
+    blockers: set[str],
+    *,
+    excluded_ids: set[str] | None = None,
+) -> None:
+    excluded = excluded_ids or set()
+    orders_ok = (
+        snapshot.orders.status == "OK"
+        and snapshot.orders.pagination_complete
+        and not snapshot.orders.limitation
+        and not snapshot.orders.limitations
+    )
+    for rule_id, broker_row in broker_rows.items():
+        if rule_id in excluded:
+            continue
+        status = str(broker_row.get("status") or "").strip().upper()
+        if status != "TRIGGERED":
+            continue
+        candidates = _gtt_child_candidates(snapshot, rule_id, broker_row)
+        child_id = _match_gtt_child(orders_ok, candidates, broker_row)
+        if child_id is None:
+            blockers.add("GTT_TRIGGER_CHILD_ORDER_UNRESOLVED")
+            continue
+        entry = entries_by_id.get(rule_id)
+        if entry is not None:
+            entry["child_order_id"] = child_id
+
+
+def _gtt_external_shares(
+    ledger: Mapping[str, Any] | None,
+) -> dict[str, int]:
+    counter: Counter[str] = Counter()
+    if isinstance(ledger, Mapping):
+        raw = ledger.get("external_holdings", [])
+        if isinstance(raw, list):
+            for lot in raw:
+                if isinstance(lot, Mapping):
+                    counter[str(lot.get("symbol"))] += int(lot.get("shares", 0))
+    return {symbol: counter[symbol] for symbol in sorted(counter)}
+
+
+def _gtt_commitments(
+    snapshot: BrokerSnapshot,
+    active_by_rule: Mapping[str, bool],
+    ledger: Mapping[str, Any] | None,
+    *,
+    excluded_ids: set[str] | None = None,
+) -> tuple[dict[str, int], dict[str, int], list[dict[str, Any]]]:
+    excluded = excluded_ids or set()
+    locked: Counter[str] = Counter()
+    buy_rows: list[dict[str, Any]] = []
+    for row in snapshot.gtts.rows:
+        if not isinstance(row, Mapping):
+            continue
+        rule_id = str(row.get("rule_id") or "")
+        if rule_id in excluded:
+            continue
+        if not _gtt_row_active(row, active_by_rule, rule_id):
+            continue
+        side = str(row.get("side") or "").upper()
+        if side == "SELL":
+            symbol = row.get("symbol")
+            gtt_type = row.get("gtt_type")
+            quantity = row.get("quantity")
+            if (
+                isinstance(symbol, str)
+                and symbol.strip()
+                and (gtt_type is None or str(gtt_type).upper() == "SINGLE")
+                and type(quantity) is int
+                and quantity > 0
+            ):
+                locked[symbol] += quantity
+        elif side == "BUY":
+            price = row.get("price_paise")
+            price_value = price if type(price) is int and price > 0 else None
+            quantity = row.get("quantity")
+            gross = (
+                price_value * quantity
+                if price_value is not None and type(quantity) is int and quantity > 0
+                else None
+            )
+            buy_rows.append(
+                {
+                    "rule_id": rule_id,
+                    "symbol": str(row.get("symbol")),
+                    "quantity": quantity,
+                    "price_paise": price_value,
+                    "gross_paise": gross,
+                }
+            )
+    locked_result = {symbol: locked[symbol] for symbol in sorted(locked)}
+    external_result = _gtt_external_shares(ledger)
+    buy_rows.sort(key=lambda item: item["rule_id"])
+    return locked_result, external_result, buy_rows
+
+
+def _reconcile_gtts(
+    ledger: Mapping[str, Any] | None,
+    snapshot: BrokerSnapshot,
+    snapshot_check: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Pure GTT reconciliation used by review and by safe sync eligibility."""
+    if snapshot_check is None:
+        snapshot_check = verify_snapshot(
+            snapshot,
+            ledger["account_id"] if isinstance(ledger, Mapping) else None,
+        )
+    active_by_rule = {
+        str(row.get("rule_id")): bool(row.get("active"))
+        for row in snapshot_check.get("gtt_rows", [])
+        if isinstance(row, Mapping)
+    }
+    broker_rows = _broker_gtt_rows(snapshot)
+    ledger_rows = _ledger_gtt_rows(ledger)
+    section_readable = _gtt_section_readable(snapshot.gtts)
+    dup_broker_ids = _gtt_duplicate_rule_ids(snapshot)
+    rule_ids = sorted(set(broker_rows) | set(ledger_rows))
+    rules: list[dict[str, Any]] = []
+    entries_by_id: dict[str, dict[str, Any]] = {}
+    blockers: set[str] = set()
+    for rule_id in rule_ids:
+        entry, blocker = _build_gtt_rule_entry(
+            rule_id,
+            ledger_rows.get(rule_id),
+            broker_rows.get(rule_id),
+            active_by_rule,
+            section_readable,
+        )
+        duplicate_blocker = _apply_gtt_duplicate_override(
+            entry, rule_id, dup_broker_ids, section_readable
+        )
+        if duplicate_blocker is not None:
+            blocker = duplicate_blocker
+        rules.append(entry)
+        entries_by_id[rule_id] = entry
+        if ledger is not None and blocker is not None:
+            blockers.add(blocker)
+    if ledger is not None:
+        _gtt_trigger_children(
+            snapshot,
+            broker_rows,
+            entries_by_id,
+            blockers,
+            excluded_ids=dup_broker_ids,
+        )
+    locked, external, buy_commitments = _gtt_commitments(
+        snapshot, active_by_rule, ledger, excluded_ids=dup_broker_ids
+    )
+    if ledger is not None and any(
+        locked[symbol] > external.get(symbol, 0) for symbol in locked
+    ):
+        blockers.add("GTT_COMMITMENT_EXCEEDS_EXTERNAL_SHARES")
+    return {
+        "gtts_status": snapshot.gtts.status,
+        "pagination_complete": bool(snapshot.gtts.pagination_complete),
+        "section_readable": section_readable,
+        "broker_active_count": snapshot_check.get("active_gtt_count"),
+        "ledger_gtt_count": _gtt_ledger_count(ledger),
+        "rules": rules,
+        "locked_sell_shares_by_symbol": locked,
+        "external_shares_by_symbol": external,
+        "buy_gtt_commitments": buy_commitments,
+        "blockers": sorted(blockers),
+    }
+
+
+def _pending_base_entry(lo: Mapping[str, Any]) -> dict[str, Any]:
+    raw_order_id = lo.get("order_id")
+    if isinstance(raw_order_id, str):
+        order_id: Any = raw_order_id
+    elif raw_order_id is None:
+        order_id = ""
+    else:
+        order_id = str(raw_order_id)
+    return {
+        "order_id": order_id,
+        "allocation": lo.get("allocation"),
+        "symbol": lo.get("symbol"),
+        "side": lo.get("side"),
+        "ledger_status": lo.get("status"),
+        "broker_status": None,
+        "ledger_filled_shares": _safe_int(lo.get("filled_shares", 0)),
+        "broker_filled_quantity": None,
+        "unreconciled_fills": None,
+        "classification": "IDENTITY_MISMATCH",
+        "target_status": None,
+        "sync_eligible": False,
+        "reason_code": "PENDING_ORDER_MISMATCH",
+    }
+
+
+def _pending_single_match(
+    entry: dict[str, Any],
+    ledger_order: Mapping[str, Any],
+    broker_row: Mapping[str, Any],
+) -> tuple[dict[str, Any], str | None]:
+    broker_status_raw = str(broker_row.get("status") or "").strip().upper()
+    entry["broker_status"] = broker_status_raw or None
+    filled_quantity = broker_row.get("filled_quantity")
+    if type(filled_quantity) is int:
+        entry["broker_filled_quantity"] = filled_quantity
+    broker_quantity = broker_row.get("quantity")
+    identity_bad = (
+        str(broker_row.get("symbol")) != str(ledger_order.get("symbol"))
+        or str(broker_row.get("side") or "").upper()
+        != str(ledger_order.get("side") or "").upper()
+        or type(broker_quantity) is not int
+        or broker_quantity != ledger_order.get("quantity")
+    )
+    if identity_bad:
+        return entry, "PENDING_ORDER_MISMATCH"
+    if type(filled_quantity) is not int or filled_quantity < 0:
+        entry["classification"] = "EVIDENCE_INVALID"
+        entry["reason_code"] = "PENDING_ORDER_EVIDENCE_INVALID"
+        return entry, "PENDING_ORDER_EVIDENCE_INVALID"
+    ledger_filled = entry["ledger_filled_shares"]
+    ledger_quantity = ledger_order.get("quantity")
+    if ledger_filled is None or type(ledger_quantity) is not int:
+        entry["classification"] = "EVIDENCE_INVALID"
+        entry["reason_code"] = "PENDING_ORDER_EVIDENCE_INVALID"
+        return entry, "PENDING_ORDER_EVIDENCE_INVALID"
+    unreconciled = filled_quantity - ledger_filled
+    entry["unreconciled_fills"] = unreconciled
+    if unreconciled != 0:
+        entry["classification"] = "UNRECONCILED_FILLS"
+        entry["reason_code"] = "PENDING_ORDER_UNRECONCILED_FILLS"
+        return entry, "PENDING_ORDER_UNRECONCILED_FILLS"
+    target = _map_broker_order_status(broker_status_raw, ledger_filled, ledger_quantity)
+    if target is None:
+        entry["classification"] = "STATUS_UNVERIFIED"
+        entry["reason_code"] = "PENDING_ORDER_STATUS_UNVERIFIED"
+        return entry, "PENDING_ORDER_STATUS_UNVERIFIED"
+    if target != ledger_order.get("status"):
+        entry["classification"] = "STATUS_CHANGE"
+        entry["target_status"] = target
+        entry["sync_eligible"] = True
+        entry["reason_code"] = "PENDING_ORDER_SYNC_REQUIRED"
+        return entry, "PENDING_ORDER_SYNC_REQUIRED"
+    entry["classification"] = "MATCHED_OPEN"
+    entry["target_status"] = target
+    entry["reason_code"] = None
+    return entry, None
+
+
+def _pending_order_entry(
+    ledger_order: Mapping[str, Any],
+    order_rows: Sequence[Any],
+) -> tuple[dict[str, Any], str | None]:
+    entry = _pending_base_entry(ledger_order)
+    raw_order_id = ledger_order.get("order_id")
+    if not isinstance(raw_order_id, str) or not raw_order_id.strip():
+        return entry, "PENDING_ORDER_MISMATCH"
+    matches = [
+        row
+        for row in order_rows
+        if isinstance(row, Mapping)
+        and (
+            str(row.get("order_id")) == raw_order_id
+            or str(row.get("trade_order_id") or "") == raw_order_id
+        )
+    ]
+    if len(matches) == 0:
+        entry["classification"] = "BROKER_ORDER_MISSING"
+        entry["reason_code"] = "PENDING_ORDER_NOT_IN_BROKER_BOOK"
+        return entry, "PENDING_ORDER_NOT_IN_BROKER_BOOK"
+    if len(matches) > 1:
+        entry["classification"] = "AMBIGUOUS_ORDER_MATCH"
+        entry["reason_code"] = "AMBIGUOUS_PENDING_ORDER"
+        return entry, "AMBIGUOUS_PENDING_ORDER"
+    return _pending_single_match(entry, ledger_order, matches[0])
+
+
+def _untracked_open_broker_orders(
+    snapshot: BrokerSnapshot,
+    ledger_orders: Sequence[Mapping[str, Any]],
+    section_readable: bool,
+) -> list[dict[str, Any]]:
+    if not section_readable:
+        return []
+    ledger_ids = {str(row.get("order_id")) for row in ledger_orders}
+    untracked: list[dict[str, Any]] = []
+    for row in snapshot.orders.rows:
+        if not isinstance(row, Mapping):
+            continue
+        status = str(row.get("status") or "").upper()
+        if status in TERMINAL_ORDER_STATES:
+            continue
+        raw_id = str(row.get("order_id"))
+        trade_order_id = row.get("trade_order_id")
+        tracked = raw_id in ledger_ids or (
+            trade_order_id is not None
+            and str(trade_order_id) != ""
+            and str(trade_order_id) in ledger_ids
+        )
+        if tracked:
+            continue
+        untracked.append(
+            {
+                "order_id": row.get("order_id"),
+                "symbol": str(row.get("symbol") or ""),
+                "side": str(row.get("side") or "").upper(),
+                "status": status,
+                "quantity": row.get("quantity"),
+                "filled_quantity": row.get("filled_quantity"),
+            }
+        )
+    untracked.sort(key=lambda item: str(item.get("order_id")))
+    return untracked
+
+
+def _is_ledger_open_status(status: Any) -> bool:
+    return isinstance(status, str) and status in _LEDGER_OPEN_ORDER_STATES
+
+
+def _reconcile_pending_orders(
+    ledger: Mapping[str, Any] | None,
+    snapshot: BrokerSnapshot,
+) -> dict[str, Any]:
+    ledger_orders: list[Mapping[str, Any]] = []
+    if isinstance(ledger, Mapping) and isinstance(ledger.get("orders"), list):
+        ledger_orders = [row for row in ledger["orders"] if isinstance(row, Mapping)]
+    real_open = sorted(
+        [
+            row
+            for row in ledger_orders
+            if row.get("origin") == "manual_strategy_trade"
+            and _is_ledger_open_status(row.get("status"))
+        ],
+        key=lambda row: str(row.get("order_id")),
+    )
+    sim_open = [
+        row
+        for row in ledger_orders
+        if row.get("origin") != "manual_strategy_trade"
+        and _is_ledger_open_status(row.get("status"))
+    ]
+    section_readable = (
+        isinstance(snapshot.orders.status, str)
+        and snapshot.orders.status in {"OK", "CONFIRMED_EMPTY"}
+        and bool(snapshot.orders.pagination_complete)
+        and not snapshot.orders.limitation
+        and not snapshot.orders.limitations
+        and not (snapshot.orders.status == "CONFIRMED_EMPTY" and snapshot.orders.rows)
+    )
+    untracked = (
+        _untracked_open_broker_orders(snapshot, ledger_orders, section_readable)
+        if isinstance(ledger, Mapping)
+        else []
+    )
+    result: dict[str, Any] = {
+        "orders_status": snapshot.orders.status,
+        "pagination_complete": bool(snapshot.orders.pagination_complete),
+        "section_readable": section_readable,
+        "real_open_ledger_count": len(real_open),
+        "skipped_simulated_open_count": len(sim_open),
+        "pending_orders": [],
+        "untracked_open_broker_orders": untracked,
+        "blockers": [],
+    }
+    if ledger is None or not real_open:
+        return result
+    if not section_readable:
+        pending_orders = []
+        for ledger_order in real_open:
+            entry = _pending_base_entry(ledger_order)
+            entry["classification"] = "SNAPSHOT_UNVERIFIED"
+            entry["reason_code"] = "PENDING_ORDER_SNAPSHOT_INVALID"
+            pending_orders.append(entry)
+        result["pending_orders"] = pending_orders
+        result["blockers"] = ["PENDING_ORDER_SNAPSHOT_INVALID"]
+        return result
+    pending_orders = []
+    blockers: set[str] = set()
+    for ledger_order in real_open:
+        entry, blocker = _pending_order_entry(ledger_order, snapshot.orders.rows)
+        pending_orders.append(entry)
+        if blocker is not None:
+            blockers.add(blocker)
+    result["pending_orders"] = pending_orders
+    result["blockers"] = sorted(blockers)
+    return result
+
+
+def _pending_sale_items(ledger: Mapping[str, Any]) -> list[dict[str, Any]]:
+    allocations = ledger.get("allocations", {})
+    if not isinstance(allocations, Mapping):
+        return []
+    items: list[dict[str, Any]] = []
+    for key in PHASE_KEYS:
+        part = allocations.get(key, {})
+        if not isinstance(part, Mapping):
+            continue
+        raw = part.get("pending_sales", [])
+        if not isinstance(raw, list):
+            continue
+        for item in raw:
+            if not isinstance(item, Mapping):
+                continue
+            items.append(
+                {
+                    "fill_id": item.get("fill_id"),
+                    "allocation": key,
+                    "symbol": item.get("symbol"),
+                    "shares": item.get("shares"),
+                    "net_cash_paise": item.get("net_cash_paise"),
+                    "session": item.get("session"),
+                }
+            )
+    return items
+
+
+def _reconcile_settlement_state(
+    ledger: Mapping[str, Any] | None,
+    snapshot: BrokerSnapshot,
+    snapshot_check: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    holdings_status = snapshot.holdings.status
+    if not isinstance(ledger, Mapping):
+        return {
+            "holdings_status": holdings_status,
+            "symbols": [],
+            "pending_sale_items": [],
+            "pending_sale_count": 0,
+            "blockers": [],
+        }
+    if snapshot_check is None:
+        snapshot_check = verify_snapshot(snapshot, ledger.get("account_id"))
+    strategy_shares: Counter[str] = Counter()
+    strategy_unsettled: Counter[str] = Counter()
+    external_shares: Counter[str] = Counter()
+    for lot in ledger.get("strategy_lots", []) or []:
+        if isinstance(lot, Mapping):
+            symbol = str(lot.get("symbol"))
+            strategy_shares[symbol] += int(lot.get("shares", 0))
+            strategy_unsettled[symbol] += int(lot.get("unsettled_shares", 0))
+    for lot in ledger.get("external_holdings", []) or []:
+        if isinstance(lot, Mapping):
+            external_shares[str(lot.get("symbol"))] += int(lot.get("shares", 0))
+    broker_map = (
+        snapshot_check.get("holdings_by_symbol", {})
+        if isinstance(snapshot_check, Mapping)
+        else {}
+    )
+    symbols = sorted(set(strategy_shares) | set(external_shares) | set(broker_map))
+    entries: list[dict[str, Any]] = []
+    blockers: set[str] = set()
+    for symbol in symbols:
+        shares = strategy_shares[symbol]
+        unsettled = strategy_unsettled[symbol]
+        settled = shares - unsettled
+        external = external_shares[symbol]
+        holding_row = broker_map.get(symbol)
+        broker_present = holding_row is not None
+        broker_settled = int(holding_row["settled_shares"]) if broker_present else 0
+        broker_unsettled = (
+            int(holding_row.get("unsettled_shares", 0)) if broker_present else 0
+        )
+        headroom = max(0, broker_settled - (settled + external))
+        if settled + external > broker_settled:
+            blockers.add("LEDGER_SETTLED_SHARES_EXCEED_BROKER")
+        entries.append(
+            {
+                "symbol": symbol,
+                "ledger_strategy_shares": shares,
+                "ledger_strategy_settled_shares": settled,
+                "ledger_strategy_unsettled_shares": unsettled,
+                "ledger_external_shares": external,
+                "broker_settled_shares": broker_settled,
+                "broker_unsettled_shares": broker_unsettled,
+                "settled_headroom_shares": headroom,
+                "broker_present": broker_present,
+            }
+        )
+    pending_items = _pending_sale_items(ledger)
+    return {
+        "holdings_status": holdings_status,
+        "symbols": entries,
+        "pending_sale_items": pending_items,
+        "pending_sale_count": len(pending_items),
+        "blockers": sorted(blockers),
+    }
+
+
+def _gtt_rule_unresolved(row: Mapping[str, Any], overdrawn_symbols: set[str]) -> bool:
+    return (
+        row.get("classification") not in {"MATCHED", "UNRECORDED_TERMINAL"}
+        or (
+            row.get("broker_status") == "TRIGGERED"
+            and row.get("child_order_id") is None
+        )
+        or (row.get("side") == "SELL" and row.get("symbol") in overdrawn_symbols)
+    )
+
+
+def _build_unresolved_activity(
+    ledger: Mapping[str, Any] | None,
+    manual_activity: Mapping[str, Any],
+    gtt_reconciliation: Mapping[str, Any],
+    order_reconciliation: Mapping[str, Any],
+    settlement_reconciliation: Mapping[str, Any],
+) -> dict[str, Any]:
+    trades = (
+        manual_activity.get("trades", [])
+        if isinstance(manual_activity, Mapping)
+        else []
+    )
+    ambiguous = (
+        [
+            {
+                "trade_id": row.get("trade_id"),
+                "order_id": row.get("order_id"),
+                "symbol": row.get("symbol"),
+                "side": row.get("side"),
+                "quantity": row.get("quantity"),
+                "classification": row.get("classification"),
+                "resolution_paths": list(_AMBIGUOUS_FILL_RESOLUTION_PATHS),
+            }
+            for row in trades
+            if isinstance(row, Mapping)
+            and row.get("classification") in {"UNATTRIBUTED", "CONFLICT"}
+        ]
+        if isinstance(trades, list)
+        else []
+    )
+    pending_orders = (
+        order_reconciliation.get("pending_orders", [])
+        if isinstance(order_reconciliation, Mapping)
+        else []
+    )
+    unresolved_order_count = (
+        sum(
+            1
+            for row in pending_orders
+            if isinstance(row, Mapping) and row.get("classification") != "MATCHED_OPEN"
+        )
+        if isinstance(pending_orders, list)
+        else 0
+    )
+    gtt_mapping = gtt_reconciliation if isinstance(gtt_reconciliation, Mapping) else {}
+    rules = gtt_mapping.get("rules", [])
+    locked_shares = gtt_mapping.get("locked_sell_shares_by_symbol") or {}
+    external_shares = gtt_mapping.get("external_shares_by_symbol") or {}
+    overdrawn_symbols = (
+        {
+            symbol
+            for symbol, locked in locked_shares.items()
+            if type(locked) is int and locked > external_shares.get(symbol, 0)
+        }
+        if isinstance(locked_shares, Mapping) and isinstance(external_shares, Mapping)
+        else set()
+    )
+    unresolved_gtt_count = (
+        sum(
+            1
+            for row in rules
+            if isinstance(row, Mapping) and _gtt_rule_unresolved(row, overdrawn_symbols)
+        )
+        if isinstance(rules, list)
+        else 0
+    )
+    pending_sale_count = (
+        settlement_reconciliation.get("pending_sale_count", 0)
+        if isinstance(settlement_reconciliation, Mapping)
+        else 0
+    )
+    settlement_symbols = (
+        settlement_reconciliation.get("symbols", [])
+        if isinstance(settlement_reconciliation, Mapping)
+        else []
+    )
+    unsettled_total = (
+        sum(
+            int(row.get("ledger_strategy_unsettled_shares", 0))
+            for row in settlement_symbols
+            if isinstance(row, Mapping)
+        )
+        if isinstance(settlement_symbols, list)
+        else 0
+    )
+    return {
+        "ambiguous_fills": ambiguous,
+        "unresolved_order_count": unresolved_order_count,
+        "unresolved_gtt_count": unresolved_gtt_count,
+        "pending_sale_count": pending_sale_count,
+        "unsettled_strategy_shares_total": unsettled_total,
+        "has_unresolved": bool(
+            ambiguous
+            or unresolved_order_count > 0
+            or unresolved_gtt_count > 0
+            or pending_sale_count > 0
+            or unsettled_total > 0
+            or bool(gtt_mapping.get("blockers"))
+        ),
+    }
+
+
 def reconcile_ledger_to_snapshot(  # noqa: C901
     ledger: Mapping[str, Any], snapshot: BrokerSnapshot
 ) -> dict[str, Any]:
     snapshot_check = verify_snapshot(snapshot, ledger["account_id"])
+    manual_activity = _classify_broker_trades(ledger, snapshot)
     totals = allocation_totals(ledger)
     broker_holdings = snapshot_check["holdings_by_symbol"]
     differences: list[dict[str, Any]] = []
@@ -2088,6 +3838,18 @@ def reconcile_ledger_to_snapshot(  # noqa: C901
         blockers.append("ISSUER_RECONCILIATION_REQUIRED")
     if unrecorded_gtts:
         blockers.append("UNRECORDED_ACTIVE_GTT")
+    if manual_activity["ownership_conflict"]:
+        blockers.append("TRADE_OWNERSHIP_CONFLICT")
+    if manual_activity["unattributed"]:
+        blockers.append("UNRECONCILED_MANUAL_TRADES_PRESENT")
+    gtt_reconciliation = _reconcile_gtts(ledger, snapshot, snapshot_check)
+    order_reconciliation = _reconcile_pending_orders(ledger, snapshot)
+    settlement_reconciliation = _reconcile_settlement_state(
+        ledger, snapshot, snapshot_check
+    )
+    blockers.extend(gtt_reconciliation["blockers"])
+    blockers.extend(order_reconciliation["blockers"])
+    blockers.extend(settlement_reconciliation["blockers"])
     return {
         "status": "VERIFIED" if not blockers else "BLOCKED",
         "blockers": sorted(set(blockers)),
@@ -2096,6 +3858,10 @@ def reconcile_ledger_to_snapshot(  # noqa: C901
         "cash_difference_paise": cash_difference,
         "issuer_overlaps": issuer_overlaps,
         "unrecorded_active_gtts": unrecorded_gtts,
+        "manual_activity": manual_activity,
+        "gtt_reconciliation": gtt_reconciliation,
+        "order_reconciliation": order_reconciliation,
+        "settlement_reconciliation": settlement_reconciliation,
         "totals": totals,
     }
 
@@ -2223,6 +3989,18 @@ def strategy_shares(ledger: Mapping[str, Any], allocation: str, symbol: str) -> 
     )
 
 
+def _lot_id_in_use(ledger: Mapping[str, Any], lot_id: str) -> bool:
+    for field in ("strategy_lots", "external_holdings"):
+        lots = ledger.get(field, [])
+        if not isinstance(lots, (list, tuple)):
+            continue
+        if any(
+            isinstance(lot, Mapping) and lot.get("lot_id") == lot_id for lot in lots
+        ):
+            return True
+    return False
+
+
 def reconcile_fill(  # noqa: C901
     ledger: dict[str, Any],
     fill: Mapping[str, Any],
@@ -2231,6 +4009,14 @@ def reconcile_fill(  # noqa: C901
     fill_id = fill.get("fill_id")
     if not isinstance(fill_id, str) or not fill_id.strip():
         raise ReadinessError("INVALID_FILL_ID")
+    if "lot_id" in fill and fill["lot_id"] is not None:
+        lot_id_value = fill["lot_id"]
+        if (
+            not isinstance(lot_id_value, str)
+            or not lot_id_value.strip()
+            or lot_id_value != lot_id_value.strip()
+        ):
+            raise ReadinessError("INVALID_FILL_LOT_ID")
     processed = ledger["processed_fills"]
     digest = canonical_digest(dict(fill))
     if fill_id in processed:
@@ -2281,6 +4067,12 @@ def reconcile_fill(  # noqa: C901
         else "reconciled_fill"
     )
     if order["side"] == "BUY":
+        resolved_lot_id = (
+            fill["lot_id"] if fill.get("lot_id") is not None else f"fill:{fill_id}"
+        )
+        if _lot_id_in_use(ledger, resolved_lot_id):
+            raise ReadinessError("LOT_ID_CONFLICT")
+    if order["side"] == "BUY":
         reservation_for_order = _order_reservation_paise(order)
         available_cash = (
             int(book["cash_paise"])
@@ -2290,7 +4082,7 @@ def reconcile_fill(  # noqa: C901
         if available_cash < net_cash:
             raise ReadinessError("INSUFFICIENT_SETTLED_CASH", fill_id)
         book["cash_paise"] -= net_cash
-        lot_id = fill.get("lot_id") or f"fill:{fill_id}"
+        lot_id = fill["lot_id"] if fill.get("lot_id") is not None else f"fill:{fill_id}"
         ledger["strategy_lots"].append(
             {
                 "lot_id": lot_id,
@@ -2475,6 +4267,15 @@ def reconcile_manual_strategy_trade(  # noqa: C901
         or not source_receipt.strip()
     ):
         raise ReadinessError("MANUAL_TRADE_EVIDENCE_INVALID")
+    external_trade_ids = {
+        event["trade_id"]
+        for event in ledger.get("external_events", [])
+        if isinstance(event, Mapping)
+        and isinstance(event.get("trade_id"), str)
+        and event.get("trade_id").strip()
+    }
+    if trade_id in external_trade_ids:
+        raise ReadinessError("TRADE_OWNERSHIP_CONFLICT")
     reported = trade.get("reported_at")
     reported_day: date | None = None
     if reported is not None:
@@ -2825,70 +4626,582 @@ def settle_pending_sale(
     raise ReadinessError("PENDING_SALE_NOT_FOUND", fill_id)
 
 
-def apply_external_activity(
-    ledger: dict[str, Any], activity: Mapping[str, Any]
-) -> dict[str, Any]:
-    """Acknowledge an externally managed manual trade without touching strategy lots."""
+def _external_event_id(activity: Mapping[str, Any]) -> str:
     event_id = activity.get("event_id")
     if not isinstance(event_id, str) or not event_id.strip():
         raise ReadinessError("EXTERNAL_EVENT_ID_MISSING")
-    digest = canonical_digest(dict(activity))
-    processed = ledger.setdefault("processed_external_events", {})
-    if event_id in processed:
-        if processed[event_id].get("digest") != digest:
-            raise ReadinessError("DUPLICATE_EXTERNAL_EVENT_CONFLICT", event_id)
-        return {"status": "DUPLICATE_EXTERNAL_EVENT_IGNORED", "event_id": event_id}
+    return event_id
+
+
+def _validate_external_activity_fields(
+    activity: Mapping[str, Any],
+) -> tuple[str, str, str, int, str]:
     if activity.get("managed_by") != "EXTERNAL":
         raise ReadinessError("EXTERNAL_ACTIVITY_REQUIRES_EXTERNAL_OWNER")
     side = str(activity.get("side", "")).upper()
     symbol = activity.get("symbol")
     isin = activity.get("isin")
     shares = activity.get("shares")
-    if (
-        side not in {"BUY", "SELL"}
-        or not isinstance(symbol, str)
-        or not valid_isin(isin)
-        or type(shares) is not int
-        or shares <= 0
-        or not isinstance(activity.get("source_receipt"), str)
-        or not activity["source_receipt"].strip()
-    ):
+    source_receipt = activity.get("source_receipt")
+    if side not in {"BUY", "SELL"} or not isinstance(symbol, str) or not symbol.strip():
         raise ReadinessError("INVALID_EXTERNAL_ACTIVITY")
-    existing = [
-        lot
-        for lot in ledger["external_holdings"]
-        if lot["symbol"] == symbol and lot["isin"] == isin
-    ]
-    held = sum(int(lot["shares"]) for lot in existing)
-    if side == "SELL":
-        if held < shares:
-            raise ReadinessError("EXTERNAL_SELL_EXCEEDS_EXTERNAL_HOLDINGS")
-        remaining = shares
-        for lot in sorted(existing, key=lambda row: row.get("lot_id", "")):
-            take = min(remaining, int(lot["shares"]))
-            lot["shares"] -= take
-            remaining -= take
-            if remaining == 0:
-                break
-        ledger["external_holdings"] = [
-            lot for lot in ledger["external_holdings"] if int(lot.get("shares", 0)) > 0
-        ]
-    else:
-        ledger["external_holdings"].append(
+    if not valid_isin(isin) or type(shares) is not int or shares <= 0:
+        raise ReadinessError("INVALID_EXTERNAL_ACTIVITY")
+    if not isinstance(source_receipt, str) or not source_receipt.strip():
+        raise ReadinessError("INVALID_EXTERNAL_ACTIVITY")
+    if "lot_id" in activity and activity["lot_id"] is not None:
+        lot_id_value = activity["lot_id"]
+        if not isinstance(lot_id_value, str) or not lot_id_value.strip():
+            raise ReadinessError("INVALID_EXTERNAL_ACTIVITY")
+    return side, symbol, str(isin), shares, source_receipt
+
+
+def _apply_external_lot_delta(
+    external_lots: Sequence[Mapping[str, Any]],
+    activity: Mapping[str, Any],
+) -> list[dict[str, Any]]:
+    event_id = _external_event_id(activity)
+    side, symbol, isin, shares, source_receipt = _validate_external_activity_fields(
+        activity
+    )
+    copied = copy.deepcopy([dict(lot) for lot in external_lots])
+    if side == "BUY":
+        lot_id = (
+            activity["lot_id"]
+            if activity.get("lot_id") is not None
+            else f"external:{event_id}"
+        )
+        if any(lot.get("lot_id") == lot_id for lot in copied):
+            raise ReadinessError("EXTERNAL_LOT_ID_CONFLICT")
+        copied.append(
             {
-                "lot_id": activity.get("lot_id") or f"external:{event_id}",
+                "lot_id": lot_id,
                 "symbol": symbol,
                 "isin": isin,
                 "shares": shares,
                 "managed_by": "EXTERNAL",
                 "origin": "reconciled_external_trade",
-                "source_receipt": activity["source_receipt"],
+                "source_receipt": source_receipt,
             }
         )
-    processed[event_id] = {"digest": digest, "side": side, "shares": shares}
-    ledger.setdefault("external_events", []).append(dict(activity))
-    ledger["revision"] = int(ledger.get("revision", 0)) + 1
+        return copied
+    matching_indices = [
+        index
+        for index, lot in enumerate(copied)
+        if lot.get("symbol") == symbol and lot.get("isin") == isin
+    ]
+    held = sum(int(copied[index]["shares"]) for index in matching_indices)
+    if held < shares:
+        raise ReadinessError("EXTERNAL_SELL_EXCEEDS_EXTERNAL_HOLDINGS")
+    remaining = shares
+    for index in sorted(
+        matching_indices, key=lambda idx: str(copied[idx].get("lot_id", ""))
+    ):
+        take = min(remaining, int(copied[index]["shares"]))
+        copied[index]["shares"] = int(copied[index]["shares"]) - take
+        remaining -= take
+        if remaining == 0:
+            break
+    return [lot for lot in copied if int(lot.get("shares", 0)) > 0]
+
+
+def apply_external_activity(
+    ledger: dict[str, Any], activity: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Acknowledge an externally managed manual trade without touching strategy lots."""
+    event_id = _external_event_id(activity)
+    candidate = copy.deepcopy(ledger)
+    digest = canonical_digest(dict(activity))
+    processed = candidate.setdefault("processed_external_events", {})
+    if event_id in processed:
+        if processed[event_id].get("digest") != digest:
+            raise ReadinessError("DUPLICATE_EXTERNAL_EVENT_CONFLICT")
+        return {"status": "DUPLICATE_EXTERNAL_EVENT_IGNORED", "event_id": event_id}
+    side = str(activity.get("side", "")).upper()
+    new_external = _apply_external_lot_delta(
+        candidate.get("external_holdings", []), activity
+    )
+    if side == "BUY":
+        lot_id = (
+            activity["lot_id"]
+            if activity.get("lot_id") is not None
+            else f"external:{event_id}"
+        )
+        if any(
+            isinstance(lot, Mapping) and lot.get("lot_id") == lot_id
+            for lot in candidate.get("strategy_lots", [])
+        ):
+            raise ReadinessError("EXTERNAL_LOT_ID_CONFLICT")
+    candidate["external_holdings"] = new_external
+    candidate.setdefault("external_events", []).append(dict(activity))
+    processed[event_id] = {
+        "digest": digest,
+        "side": side,
+        "shares": activity.get("shares"),
+    }
+    candidate["revision"] = int(candidate.get("revision", 0)) + 1
+    ledger.clear()
+    ledger.update(candidate)
     return {"status": "EXTERNAL_ACTIVITY_APPLIED", "event_id": event_id}
+
+
+def _external_trade_request(
+    ledger: Mapping[str, Any],
+    trade_id: Any,
+    source_receipt: Any,
+    request_time: datetime,
+) -> datetime:
+    if ledger.get("account_mode", "SHARED") == "DEDICATED":
+        raise ReadinessError("EXTERNAL_TRADE_ON_DEDICATED_ACCOUNT")
+    if (
+        not isinstance(trade_id, str)
+        or not trade_id.strip()
+        or trade_id != trade_id.strip()
+        or not isinstance(source_receipt, str)
+        or not source_receipt.strip()
+    ):
+        raise ReadinessError("EXTERNAL_TRADE_EVIDENCE_INVALID")
+    return _now_aware(request_time, "request_time")
+
+
+def _external_trade_rows_are_mappings(section: SectionRead) -> bool:
+    return all(isinstance(row, Mapping) for row in section.rows)
+
+
+def _external_trade_sections_valid(snapshot: BrokerSnapshot) -> bool:
+    trades = snapshot.trades
+    orders = snapshot.orders
+    if trades.status != "OK" or not trades.pagination_complete:
+        return False
+    if trades.limitation or trades.limitations:
+        return False
+    if orders.status != "OK" or not orders.pagination_complete:
+        return False
+    if orders.limitation or orders.limitations:
+        return False
+    return (
+        _external_trade_rows_are_mappings(trades)
+        and _external_trade_rows_are_mappings(orders)
+        and _external_trade_rows_are_mappings(snapshot.holdings)
+    )
+
+
+def _external_trade_snapshot_scope(
+    ledger: Mapping[str, Any],
+    snapshot: BrokerSnapshot,
+    now: datetime,
+) -> datetime:
+    if snapshot.account_id != ledger.get("account_id") or any(
+        returned != snapshot.account_id for returned in snapshot.returned_account_ids
+    ):
+        raise ReadinessError("EXTERNAL_TRADE_ACCOUNT_MISMATCH")
+    if not _external_trade_sections_valid(snapshot):
+        raise ReadinessError("EXTERNAL_TRADE_SNAPSHOT_INVALID")
+    try:
+        observed_at = _now_aware(snapshot.observed_at, "observed_at")
+    except ReadinessError as exc:
+        raise ReadinessError("EXTERNAL_TRADE_SNAPSHOT_INVALID") from exc
+    if (
+        observed_at > now + timedelta(seconds=1)
+        or observed_at.astimezone(IST).date() != now.astimezone(IST).date()
+    ):
+        raise ReadinessError("EXTERNAL_TRADE_SNAPSHOT_INVALID")
+    return observed_at
+
+
+def _external_trade_evidence(
+    snapshot: BrokerSnapshot, trade_id: str
+) -> tuple[Mapping[str, Any], str, str, int, int, str]:
+    matches = [
+        row for row in snapshot.trades.rows if str(row.get("trade_id")) == trade_id
+    ]
+    if len(matches) != 1:
+        raise ReadinessError("EXTERNAL_TRADE_SNAPSHOT_MISMATCH")
+    row = matches[0]
+    symbol = row.get("symbol")
+    side = str(row.get("side") or "").upper()
+    shares = row.get("quantity")
+    price = row.get("price_paise")
+    order_id = row.get("order_id")
+    if (
+        not isinstance(symbol, str)
+        or not symbol.strip()
+        or side not in {"BUY", "SELL"}
+        or type(shares) is not int
+        or shares <= 0
+        or type(price) is not int
+        or price <= 0
+        or row.get("exchange") != "NSE"
+        or not isinstance(order_id, str)
+        or not order_id.strip()
+    ):
+        raise ReadinessError("EXTERNAL_TRADE_EVIDENCE_INVALID")
+    return row, symbol, side, shares, price, order_id
+
+
+def _external_trade_session(
+    trade_evidence: Mapping[str, Any],
+    session: str | None,
+    observed_at: datetime,
+) -> tuple[str, date]:
+    reported = trade_evidence.get("reported_at")
+    if not isinstance(reported, str) or not reported.strip():
+        raise ReadinessError("EXTERNAL_TRADE_TIMESTAMP_MISSING")
+    kind, value = _parse_broker_timestamp(reported, "trade reported_at")
+    if kind == "date":
+        trade_day = value
+    elif kind == "datetime":
+        trade_day = value.astimezone(IST).date()
+    else:
+        raise ReadinessError("EXTERNAL_TRADE_TIMESTAMP_MISSING")
+    if session is None:
+        session_str = trade_day.isoformat()
+        session_day = trade_day
+    else:
+        session_day = _date_parse(session, "session")
+        if session_day != trade_day:
+            raise ReadinessError("EXTERNAL_TRADE_SESSION_MISMATCH")
+        session_str = session
+    _validate_broker_timestamp_not_future(
+        (kind, value),
+        session_day=session_day,
+        observed_at=observed_at,
+        code="EXTERNAL_TRADE_SNAPSHOT_MISMATCH",
+        label="reported_at_future",
+    )
+    return session_str, session_day
+
+
+def _external_trade_order_evidence(
+    snapshot: BrokerSnapshot,
+    *,
+    order_id: str,
+    symbol: str,
+    side: str,
+    observed_at: datetime,
+    session_day: date,
+) -> Mapping[str, Any]:
+    matching_orders = [
+        row
+        for row in snapshot.orders.rows
+        if (
+            str(row.get("order_id")) == order_id
+            or str(row.get("trade_order_id") or "") == order_id
+        )
+        and str(row.get("symbol")) == symbol
+        and str(row.get("side") or "").upper() == side
+        and str(row.get("exchange") or "").upper() == "NSE"
+    ]
+    if len(matching_orders) != 1:
+        raise ReadinessError("EXTERNAL_TRADE_ORDER_MISMATCH")
+    order_evidence = matching_orders[0]
+    order_reported = order_evidence.get("reported_at")
+    if not isinstance(order_reported, str) or not order_reported.strip():
+        raise ReadinessError("EXTERNAL_TRADE_ORDER_MISMATCH")
+    try:
+        order_parsed = _parse_broker_timestamp(order_reported, "order reported_at")
+    except ReadinessError as exc:
+        raise ReadinessError("EXTERNAL_TRADE_ORDER_MISMATCH") from exc
+    order_kind, order_value = order_parsed
+    if order_kind not in {"datetime", "date"}:
+        raise ReadinessError("EXTERNAL_TRADE_ORDER_MISMATCH")
+    order_day = (
+        order_value if order_kind == "date" else order_value.astimezone(IST).date()
+    )
+    if order_day > session_day:
+        raise ReadinessError("EXTERNAL_TRADE_ORDER_MISMATCH")
+    _validate_broker_timestamp_not_future(
+        order_parsed,
+        session_day=session_day,
+        observed_at=observed_at,
+        code="EXTERNAL_TRADE_ORDER_MISMATCH",
+        label="order_reported_at_future",
+    )
+    return order_evidence
+
+
+def _external_trade_identity_tokens(
+    trade_evidence: Mapping[str, Any], order_evidence: Mapping[str, Any]
+) -> None:
+    for field in ("symbol_token", "product_type"):
+        trade_value = trade_evidence.get(field)
+        order_value = order_evidence.get(field)
+        if (
+            not isinstance(trade_value, str)
+            or not trade_value.strip()
+            or not isinstance(order_value, str)
+            or not order_value.strip()
+            or trade_value != order_value
+        ):
+            raise ReadinessError("EXTERNAL_TRADE_SNAPSHOT_MISMATCH")
+
+
+def _external_trade_prior_shares(
+    ledger: Mapping[str, Any], related_order_ids: set[str], trade_id: str
+) -> int:
+    prior = 0
+    processed_fills = ledger.get("processed_fills", {})
+    if isinstance(processed_fills, Mapping):
+        for processed in processed_fills.values():
+            if not isinstance(processed, Mapping):
+                continue
+            fill = processed.get("fill")
+            if (
+                isinstance(fill, Mapping)
+                and str(fill.get("order_id")) in related_order_ids
+            ):
+                prior += int(fill.get("shares", 0))
+    external_events = ledger.get("external_events", [])
+    if isinstance(external_events, (list, tuple)):
+        for event in external_events:
+            if (
+                isinstance(event, Mapping)
+                and str(event.get("order_id") or "") in related_order_ids
+                and event.get("trade_id") != trade_id
+            ):
+                prior += int(event.get("shares", 0))
+    return prior
+
+
+def _external_trade_order_quantity_check(
+    ledger: Mapping[str, Any],
+    order_evidence: Mapping[str, Any],
+    *,
+    order_id: str,
+    trade_id: str,
+    shares: int,
+) -> None:
+    if str(order_evidence.get("status") or "").upper() not in TERMINAL_ORDER_STATES:
+        raise ReadinessError("EXTERNAL_TRADE_ORDER_MISMATCH")
+    related_order_ids = {
+        str(order_id),
+        str(order_evidence.get("order_id") or ""),
+        str(order_evidence.get("trade_order_id") or ""),
+    } - {""}
+    prior = _external_trade_prior_shares(ledger, related_order_ids, trade_id)
+    quantity = order_evidence.get("quantity")
+    filled_quantity = order_evidence.get("filled_quantity")
+    if (
+        type(quantity) is not int
+        or type(filled_quantity) is not int
+        or quantity < 0
+        or filled_quantity < 0
+    ):
+        raise ReadinessError("EXTERNAL_TRADE_ORDER_MISMATCH")
+    if prior + shares > quantity or prior + shares > filled_quantity:
+        raise ReadinessError("EXTERNAL_TRADE_EXCEEDS_ORDER")
+
+
+def _external_trade_isin(
+    snapshot: BrokerSnapshot, symbol: str, isin: str | None
+) -> str:
+    holding_isins = {
+        row.get("isin")
+        for row in snapshot.holdings.rows
+        if str(row.get("symbol")) == symbol and row.get("isin")
+    }
+    if isin is None:
+        if len(holding_isins) != 1:
+            raise ReadinessError("EXTERNAL_TRADE_ISIN_REQUIRED")
+        return str(next(iter(holding_isins)))
+    if not valid_isin(isin):
+        raise ReadinessError("EXTERNAL_TRADE_EVIDENCE_INVALID")
+    if holding_isins and (len(holding_isins) != 1 or isin not in holding_isins):
+        raise ReadinessError("EXTERNAL_TRADE_SNAPSHOT_MISMATCH")
+    return isin
+
+
+def _external_trade_record(
+    *,
+    trade_id: str,
+    order_id: str,
+    side: str,
+    symbol: str,
+    isin: str,
+    shares: int,
+    session: str,
+    price_paise: int,
+    source_receipt: str,
+    trade_evidence: Mapping[str, Any],
+    order_evidence: Mapping[str, Any],
+) -> dict[str, Any]:
+    return {
+        "event_id": f"external:{trade_id}",
+        "lot_id": f"external:{trade_id}",
+        "trade_id": trade_id,
+        "order_id": order_id,
+        "managed_by": "EXTERNAL",
+        "side": side,
+        "symbol": symbol,
+        "isin": isin,
+        "shares": shares,
+        "session": session,
+        "price_paise": price_paise,
+        "source_receipt": source_receipt.strip(),
+        "reported_at": trade_evidence.get("reported_at"),
+        "order_reported_at": order_evidence.get("reported_at"),
+        "symbol_token": trade_evidence.get("symbol_token")
+        or order_evidence.get("symbol_token"),
+        "product_type": trade_evidence.get("product_type")
+        or order_evidence.get("product_type"),
+        "origin_kind": "BROKER_TRADE_SNAPSHOT",
+    }
+
+
+def _existing_external_trade_result(
+    ledger: Mapping[str, Any], record: Mapping[str, Any]
+) -> dict[str, Any] | None:
+    events = ledger.get("external_events", [])
+    if not isinstance(events, (list, tuple)):
+        events = []
+    trade_id = record["trade_id"]
+    matching_trade = [
+        event
+        for event in events
+        if isinstance(event, Mapping) and event.get("trade_id") == trade_id
+    ]
+    if not matching_trade:
+        return None
+    processed_events = ledger.get("processed_external_events", {})
+    processed = (
+        processed_events.get(record["event_id"])
+        if isinstance(processed_events, Mapping)
+        else None
+    )
+    record_digest = canonical_digest(dict(record))
+    event_matches = any(
+        event.get("event_id") == record["event_id"]
+        and canonical_digest(dict(event)) == record_digest
+        for event in matching_trade
+    )
+    if (
+        isinstance(processed, Mapping)
+        and processed.get("digest") == record_digest
+        and event_matches
+    ):
+        return {
+            "status": "DUPLICATE_EXTERNAL_EVENT_IGNORED",
+            "event_id": record["event_id"],
+        }
+    raise ReadinessError("DUPLICATE_EXTERNAL_EVENT_CONFLICT")
+
+
+def _commit_external_trade_record(
+    ledger: dict[str, Any], record: Mapping[str, Any]
+) -> dict[str, Any]:
+    candidate = copy.deepcopy(ledger)
+    new_external = _apply_external_lot_delta(
+        candidate.get("external_holdings", []), record
+    )
+    if any(
+        isinstance(lot, Mapping) and lot.get("lot_id") == record["lot_id"]
+        for lot in candidate.get("strategy_lots", [])
+    ):
+        raise ReadinessError("EXTERNAL_LOT_ID_CONFLICT")
+    candidate["external_holdings"] = new_external
+    candidate.setdefault("external_events", []).append(copy.deepcopy(dict(record)))
+    processed = candidate.setdefault("processed_external_events", {})
+    processed[record["event_id"]] = {
+        "digest": canonical_digest(dict(record)),
+        "side": record["side"],
+        "shares": record["shares"],
+    }
+    candidate["revision"] = int(candidate.get("revision", 0)) + 1
+    _ledger_validate(candidate)
+    if replay_ledger(candidate).get("status") != "REPLAY_MATCH":
+        raise ReadinessError("LEDGER_REPLAY_MISMATCH")
+    ledger.clear()
+    ledger.update(candidate)
+    return {
+        "status": "EXTERNAL_ACTIVITY_APPLIED",
+        "event_id": record["event_id"],
+        "trade_id": record["trade_id"],
+    }
+
+
+def reconcile_external_manual_trade(
+    ledger: dict[str, Any],
+    *,
+    trade_id: str,
+    source_receipt: str,
+    snapshot: BrokerSnapshot,
+    request_time: datetime,
+    isin: str | None = None,
+    session: str | None = None,
+) -> dict[str, Any]:
+    """Reconcile a broker-evidenced manual trade into external lots only."""
+    now = _external_trade_request(ledger, trade_id, source_receipt, request_time)
+    observed_at = _external_trade_snapshot_scope(ledger, snapshot, now)
+    if trade_id in _strategy_trade_ids(ledger):
+        raise ReadinessError("TRADE_OWNERSHIP_CONFLICT")
+    (
+        trade_evidence,
+        symbol,
+        side,
+        shares,
+        price_paise,
+        order_id,
+    ) = _external_trade_evidence(snapshot, trade_id)
+    session_str, session_day = _external_trade_session(
+        trade_evidence, session, observed_at
+    )
+    order_evidence = _external_trade_order_evidence(
+        snapshot,
+        order_id=order_id,
+        symbol=symbol,
+        side=side,
+        observed_at=observed_at,
+        session_day=session_day,
+    )
+    _external_trade_identity_tokens(trade_evidence, order_evidence)
+    _external_trade_order_quantity_check(
+        ledger,
+        order_evidence,
+        order_id=order_id,
+        trade_id=trade_id,
+        shares=shares,
+    )
+    resolved_isin = _external_trade_isin(snapshot, symbol, isin)
+    record = _external_trade_record(
+        trade_id=trade_id,
+        order_id=order_id,
+        side=side,
+        symbol=symbol,
+        isin=resolved_isin,
+        shares=shares,
+        session=session_str,
+        price_paise=price_paise,
+        source_receipt=source_receipt,
+        trade_evidence=trade_evidence,
+        order_evidence=order_evidence,
+    )
+    duplicate = _existing_external_trade_result(ledger, record)
+    if duplicate is not None:
+        return duplicate
+    return _commit_external_trade_record(ledger, record)
+
+
+def _lot_ids(lots: Sequence[Any]) -> list[str]:
+    result: list[str] = []
+    for lot in lots:
+        if not isinstance(lot, Mapping):
+            continue
+        lot_id = lot.get("lot_id")
+        if isinstance(lot_id, str) and lot_id:
+            result.append(lot_id)
+    return result
+
+
+def _lot_ids_conflict(
+    strategy_lots: Sequence[Any], external_lots: Sequence[Any]
+) -> bool:
+    strategy_ids = _lot_ids(strategy_lots)
+    external_ids = _lot_ids(external_lots)
+    if len(strategy_ids) != len(set(strategy_ids)):
+        return True
+    if len(external_ids) != len(set(external_ids)):
+        return True
+    return bool(set(strategy_ids) & set(external_ids))
 
 
 def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
@@ -2907,6 +5220,17 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
         differences.append("confirmed_proposal_invalid")
     if proposal.get("proposal_digest") != _proposal_digest(proposal):
         differences.append("confirmed_proposal_digest")
+    proposal_mode = proposal.get("account_mode", "SHARED")
+    if (
+        not isinstance(proposal_mode, str)
+        or proposal_mode not in {"SHARED", "DEDICATED"}
+        or ledger.get("account_mode", "SHARED") != proposal_mode
+    ):
+        differences.append("account_mode")
+    if ledger.get("transition_from") != proposal.get("transition_from"):
+        differences.append("transition_from")
+    if ledger.get("pending_external_markers") != proposal.get("ambiguous_holdings", []):
+        differences.append("pending_external_markers")
     confirmation = ledger.get("confirmation")
     if not isinstance(confirmation, Mapping) or confirmation.get(
         "proposal_digest"
@@ -2925,8 +5249,7 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
             differences.append(ledger_field)
     if ledger.get("source_receipts") != proposal.get("source_receipts"):
         differences.append("source_receipts")
-    if ledger.get("external_gtts") != proposal.get("external_gtts"):
-        differences.append("external_gtts")
+    gtt_acc = _reconstruct_external_gtts(proposal, ledger, differences)
     opening_cash = proposal.get("opening_cash_paise")
     if type(opening_cash) is not int or opening_cash <= 0:
         return {
@@ -3095,10 +5418,16 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
         external_events = []
         processed_external = {}
     external_ids: set[str] = set()
+    external_trade_ids: set[str] = set()
     for activity in external_events:
         if not isinstance(activity, Mapping):
             differences.append("external_event_invalid")
             continue
+        raw_trade_id = activity.get("trade_id")
+        if isinstance(raw_trade_id, str) and raw_trade_id.strip():
+            if raw_trade_id in external_trade_ids:
+                differences.append("external_trade_duplicate")
+            external_trade_ids.add(raw_trade_id)
         event_id = activity.get("event_id")
         if (
             not isinstance(event_id, str)
@@ -3116,48 +5445,11 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
             or processed.get("shares") != activity.get("shares")
         ):
             differences.append(f"external_event_digest:{event_id}")
-        side = str(activity.get("side", "")).upper()
-        symbol = activity.get("symbol")
-        isin = activity.get("isin")
-        shares = activity.get("shares")
-        if (
-            activity.get("managed_by") != "EXTERNAL"
-            or side not in {"BUY", "SELL"}
-            or not isinstance(symbol, str)
-            or not valid_isin(isin)
-            or type(shares) is not int
-            or shares <= 0
-        ):
+        try:
+            external = _apply_external_lot_delta(external, activity)
+        except ReadinessError:
             differences.append(f"external_event_fields:{event_id}")
             continue
-        if side == "SELL":
-            remaining = shares
-            for lot in sorted(
-                external,
-                key=lambda row: (str(row.get("symbol")), str(row.get("lot_id"))),
-            ):
-                if lot.get("symbol") != symbol or lot.get("isin") != isin:
-                    continue
-                take = min(remaining, int(lot.get("shares", 0)))
-                lot["shares"] = int(lot.get("shares", 0)) - take
-                remaining -= take
-                if remaining == 0:
-                    break
-            if remaining:
-                differences.append(f"external_event_sell_exceeds:{event_id}")
-            external = [lot for lot in external if int(lot.get("shares", 0)) > 0]
-        else:
-            external.append(
-                {
-                    "lot_id": activity.get("lot_id") or f"external:{event_id}",
-                    "symbol": symbol,
-                    "isin": isin,
-                    "shares": shares,
-                    "managed_by": "EXTERNAL",
-                    "origin": "reconciled_external_trade",
-                    "source_receipt": activity.get("source_receipt"),
-                }
-            )
     if set(processed_external) != external_ids:
         differences.append("processed_external_events_keys")
     # Reconciled fills, purchase settlements and order state in chronological order.
@@ -3200,6 +5492,15 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
             differences.append(f"fill_digest:{fill_id}")
         if fill.get("reconciled") is not True:
             differences.append(f"fill_not_reconciled:{fill_id}")
+        resolved_lot_id = (
+            fill["lot_id"] if fill.get("lot_id") is not None else f"fill:{fill_id}"
+        )
+        if (
+            not isinstance(resolved_lot_id, str)
+            or not resolved_lot_id.strip()
+            or resolved_lot_id != resolved_lot_id.strip()
+        ):
+            differences.append(f"fill_event_field:{fill_id}:lot_id")
         differences.extend(
             f"fill_event_field:{fill_id}:{field}"
             for field in (
@@ -3273,6 +5574,9 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
         order_filled[order_id] += shares
         fills_by_order[order_id].append(fill_id)
         operations.append((fill_day, 1, index, "fill", (event, fill, order, shares)))
+    strategy_fill_ids = _strategy_trade_ids(ledger) | set(fill_ids)
+    if external_trade_ids & strategy_fill_ids:
+        differences.append("trade_ownership_conflict")
     purchase_refs: set[str] = set()
     for index, event in enumerate(purchase_events):
         if not isinstance(event, Mapping):
@@ -3563,6 +5867,10 @@ def replay_ledger(ledger: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
         differences.append("strategy_lots")
     if external != ledger.get("external_holdings"):
         differences.append("external_holdings")
+    if gtt_acc != ledger.get("external_gtts"):
+        differences.append("external_gtts")
+    if _lot_ids_conflict(lots, external):
+        differences.append("lot_id_conflict")
     reviews = ledger.get("reviews")
     if not isinstance(reviews, list):
         differences.append("reviews")
@@ -3758,6 +6066,7 @@ class Quote:
     upper_circuit_paise: int
     quoted_at: datetime
     retrieved_at: datetime
+    last_traded_at: datetime
 
     def state_payload(self) -> dict[str, Any]:
         return {
@@ -3793,6 +6102,7 @@ class ReferenceHistory:
     sessions: tuple[str, ...]
     returns: tuple[float, ...]
     account_receipt: str
+    provenance: str = "LIVE"
 
     def digest(self) -> str:
         return canonical_digest(
@@ -3801,6 +6111,7 @@ class ReferenceHistory:
                 "sessions": self.sessions,
                 "returns": self.returns,
                 "account_receipt": self.account_receipt,
+                "provenance": self.provenance,
             }
         )
 
@@ -3848,6 +6159,7 @@ class SessionScan:
                         "sessions": history.sessions,
                         "returns": history.returns,
                         "account_receipt": history.account_receipt,
+                        "provenance": history.provenance,
                     }
                     for key, history in self.reference_history.items()
                 },
@@ -3873,6 +6185,7 @@ class MarketEvidence:
     exchange_sessions: tuple[str, ...] | None = None
     evidence_blockers: tuple[str, ...] = ()
     evidence_warnings: tuple[str, ...] = ()
+    action_coverage: Mapping[str, Any] | None = None
 
     def _state_payload(self) -> dict[str, Any]:
         quotes = self.quotes or {}
@@ -3916,11 +6229,66 @@ def _reference_history_state(  # noqa: C901
     *,
     exchange_sessions: Sequence[str] | None = None,
     strict_calendar: bool = False,
+    admit_recovered_reference: bool = False,
 ) -> tuple[str | None, ReferenceHistory]:
     key = str(cost_bps)
     history = scan.reference_history.get(key)
     if history is None:
         raise ReadinessError("REFERENCE_HISTORY_INSUFFICIENT", key)
+    provenance = getattr(history, "provenance", None)
+    if provenance not in {"LIVE", "RECOVERED_HISTORICAL"}:
+        raise ReadinessError("REFERENCE_HISTORY_INVALID", key)
+    if provenance == "RECOVERED_HISTORICAL":
+        if admit_recovered_reference is not True:
+            raise ReadinessError("REFERENCE_HISTORY_RECOVERED_NOT_ADMITTED", key)
+        raw_returns = history.returns
+        if isinstance(raw_returns, (str, bytes, bytearray)):
+            raise ReadinessError("REFERENCE_RETURNS_INVALID", key)
+        try:
+            returns = tuple(raw_returns)
+            sessions = tuple(history.sessions)
+        except TypeError:
+            raise ReadinessError("REFERENCE_HISTORY_INVALID", key) from None
+        parsed: list[date] = []
+        try:
+            for day in sessions:
+                parsed_date = _date_parse(day, "reference session")
+                if parsed_date.isoformat() != day:
+                    raise ReadinessError("REFERENCE_HISTORY_INVALID", key)
+                parsed.append(parsed_date)
+            scan_date = _date_parse(scan.session, "reference session")
+        except ReadinessError:
+            raise ReadinessError("REFERENCE_HISTORY_INVALID", key) from None
+        if (
+            not sessions
+            or any(
+                later <= earlier
+                for earlier, later in zip(parsed, parsed[1:], strict=False)
+            )
+            or parsed[-1] > scan_date
+        ):
+            raise ReadinessError("REFERENCE_HISTORY_INVALID", key)
+        if history.extra_bps != STRESS_BPS_BY_COST.get(cost_bps):
+            raise ReadinessError("REFERENCE_PROFILE_MISMATCH", key)
+        if (
+            not isinstance(history.account_receipt, str)
+            or len(history.account_receipt.strip()) < 16
+        ):
+            raise ReadinessError("REFERENCE_RECEIPT_MISSING", key)
+        if len(returns) != 252 or len(sessions) != 252:
+            raise ReadinessError("REFERENCE_HISTORY_INVALID", key)
+        validated_returns: list[float] = []
+        for value in returns:
+            if type(value) not in (int, float):
+                raise ReadinessError("REFERENCE_RETURNS_INVALID", key)
+            try:
+                number = float(value)
+            except (OverflowError, TypeError, ValueError):
+                raise ReadinessError("REFERENCE_RETURNS_INVALID", key) from None
+            if not isfinite(number) or number <= -1:
+                raise ReadinessError("REFERENCE_RETURNS_INVALID", key)
+            validated_returns.append(number)
+        return reference_volatility_state(validated_returns), history
     if history.extra_bps != STRESS_BPS_BY_COST.get(cost_bps):
         raise ReadinessError("REFERENCE_PROFILE_MISMATCH", key)
     if (
@@ -3973,8 +6341,63 @@ def reference_volatility_state(returns: Sequence[float]) -> str | None:
     return "elevated" if stdev(window[-20:]) > stdev(window) else "calm"
 
 
+def _action_warning_basis(warnings: Sequence[Any]) -> bool:
+    return any(
+        isinstance(warning, str) and bool(warning.strip()) for warning in warnings
+    )
+
+
+def _accepted_action_status(
+    check: ActionCheck, action_current: bool, known_action: bool
+) -> tuple[str | None, str]:
+    if known_action:
+        return "KNOWN_CORPORATE_ACTION", "KNOWN_ACTION"
+    if not action_current:
+        return "ACTION_CHECK_STALE", "STALE"
+    if check.coverage in {"WARNINGS_ONLY", "MISSING"} and _action_warning_basis(
+        check.warnings
+    ):
+        return None, "WARNINGS_ONLY_ACCEPTED"
+    if check.coverage != "VERIFIED":
+        return "ACTION_COVERAGE_UNVERIFIED", "COVERAGE_UNVERIFIED"
+    return None, "VERIFIED_ABSENCE"
+
+
+def _action_check_status(
+    check: ActionCheck,
+    security: Security,
+    checked_date: date,
+    request_date: date,
+    accept_warning_only_action_coverage: bool,
+) -> tuple[str | None, str]:
+    if check.isin != security.isin:
+        return "ACTION_IDENTITY_UNVERIFIED", "IDENTITY_UNVERIFIED"
+    action_current = checked_date >= request_date
+    if action_current and checked_date > request_date:
+        return "ACTION_CHECK_FUTURE_DATED", "FUTURE_DATED"
+    known_action = bool(
+        check.events
+        or check.unsupported_terms
+        or check.revision
+        or check.cancelled_revision
+    )
+    if accept_warning_only_action_coverage:
+        return _accepted_action_status(check, action_current, known_action)
+    if check.coverage != "VERIFIED":
+        return "ACTION_COVERAGE_UNVERIFIED", "COVERAGE_UNVERIFIED"
+    if known_action:
+        return "KNOWN_CORPORATE_ACTION", "KNOWN_ACTION"
+    if not action_current:
+        return "ACTION_CHECK_STALE", "STALE"
+    return None, "VERIFIED_ABSENCE"
+
+
 def _validate_action_checks(
-    scan: SessionScan, required_symbols: set[str], request_date: date
+    scan: SessionScan,
+    required_symbols: set[str],
+    request_date: date,
+    *,
+    accept_warning_only_action_coverage: bool = False,
 ) -> tuple[list[str], dict[str, Any]]:
     blockers: list[str] = []
     rows: dict[str, Any] = {}
@@ -4007,41 +6430,22 @@ def _validate_action_checks(
             "unsupported_terms": list(check.unsupported_terms),
         }
         try:
-            action_current = (
-                _date_parse(check.checked_through, "action checked_through")
-                >= request_date
-            )
+            checked_date = _date_parse(check.checked_through, "action checked_through")
         except ReadinessError:
             blockers.append("ACTION_CHECK_DATE_INVALID")
             row["status"] = "INVALID_DATE"
             rows[symbol] = row
             continue
-        if check.isin != security.isin:
-            blockers.append("ACTION_IDENTITY_UNVERIFIED")
-            row["status"] = "IDENTITY_UNVERIFIED"
-        elif (
-            action_current
-            and _date_parse(check.checked_through, "action checked_through")
-            > request_date
-        ):
-            blockers.append("ACTION_CHECK_FUTURE_DATED")
-            row["status"] = "FUTURE_DATED"
-        elif check.coverage != "VERIFIED":
-            blockers.append("ACTION_COVERAGE_UNVERIFIED")
-            row["status"] = "COVERAGE_UNVERIFIED"
-        elif (
-            check.events
-            or check.unsupported_terms
-            or check.revision
-            or check.cancelled_revision
-        ):
-            blockers.append("KNOWN_CORPORATE_ACTION")
-            row["status"] = "KNOWN_ACTION"
-        elif not action_current:
-            blockers.append("ACTION_CHECK_STALE")
-            row["status"] = "STALE"
-        else:
-            row["status"] = "VERIFIED_ABSENCE"
+        blocker, status = _action_check_status(
+            check,
+            security,
+            checked_date,
+            request_date,
+            accept_warning_only_action_coverage,
+        )
+        if blocker is not None:
+            blockers.append(blocker)
+        row["status"] = status
         rows[symbol] = row
     return sorted(set(blockers)), rows
 
@@ -4057,10 +6461,13 @@ def _validate_quote(  # noqa: C901
     if quote is None:
         return ["QUOTE_UNAVAILABLE"], {"status": "UNAVAILABLE"}
     try:
-        _now_aware(quote.quoted_at, "quote_time")
-        retrieved = _now_aware(quote.retrieved_at, "retrieved_at")
-        _now_aware(request_time, "request_time")
-    except ReadinessError:
+        quoted = _now_aware(getattr(quote, "quoted_at", None), "quote_time")
+        retrieved = _now_aware(getattr(quote, "retrieved_at", None), "retrieved_at")
+        last_traded = _now_aware(
+            getattr(quote, "last_traded_at", None), "last_traded_at"
+        )
+        request = _now_aware(request_time, "request_time")
+    except (ReadinessError, AttributeError):
         return ["QUOTE_TIMESTAMP_INVALID"], {"status": "INVALID_TIMESTAMP"}
     if (
         quote.symbol != security.symbol
@@ -4069,35 +6476,56 @@ def _validate_quote(  # noqa: C901
         or quote.series != security.series
     ):
         issues.append("QUOTE_IDENTITY_MISMATCH")
-    if quote.trading_status.upper() not in {"ACTIVE", "TRADING", "OPEN"}:
+    trading_status = getattr(quote, "trading_status", None)
+    if type(trading_status) is not str or trading_status.upper() not in {
+        "ACTIVE",
+        "TRADING",
+        "OPEN",
+    }:
         issues.append("QUOTE_TRADING_STATUS_BLOCKED")
-    if not (
-        quote.lower_circuit_paise
-        < quote.bid_paise
-        <= quote.ask_paise
-        < quote.upper_circuit_paise
-    ):
+    lower = quote.lower_circuit_paise
+    upper = quote.upper_circuit_paise
+    bid = quote.bid_paise
+    ask = quote.ask_paise
+    last = quote.last_paise
+    circuit_fields_valid = all(type(value) is int for value in (lower, upper, bid, ask))
+    if not (circuit_fields_valid and 0 < lower < upper and lower < bid <= ask < upper):
         issues.append("QUOTE_CIRCUIT_OR_CROSSED")
-    if quote.last_paise <= 0 or not (
-        quote.lower_circuit_paise < quote.last_paise < quote.upper_circuit_paise
+    if (
+        type(last) is not int
+        or type(lower) is not int
+        or type(upper) is not int
+        or last <= 0
+        or not (lower < last < upper)
     ):
         issues.append("QUOTE_LAST_OUTSIDE_CIRCUIT")
     if (
-        request_time - quote.quoted_at > QUOTE_MAX_AGE
-        or request_time - quote.retrieved_at > QUOTE_MAX_AGE
-    ):
-        issues.append("QUOTE_STALE")
-    if quote.quoted_at > quote.retrieved_at or retrieved > request_time + timedelta(
-        seconds=1
+        last_traded > quoted
+        or quoted > retrieved
+        or retrieved > request + timedelta(seconds=1)
     ):
         issues.append("QUOTE_TIME_ROLLBACK")
     if (
         session_open is not None
-        and getattr(session_open, "utcoffset", lambda: None)() is not None
-        and request_time < session_open
+        and isinstance(session_open, datetime)
+        and session_open.utcoffset() is not None
+        and (
+            request < session_open
+            or quoted < session_open
+            or retrieved < session_open
+            or last_traded < session_open
+        )
     ):
         issues.append("QUOTE_BEFORE_OPEN")
-    if original_limit_paise is not None and quote.ask_paise > original_limit_paise:
+    if request - quoted > QUOTE_MAX_AGE or request - retrieved > QUOTE_MAX_AGE:
+        issues.append("QUOTE_STALE")
+    if request - last_traded > QUOTE_MAX_AGE:
+        issues.append("QUOTE_LAST_TRADE_STALE")
+    if (
+        original_limit_paise is not None
+        and type(ask) is int
+        and ask > original_limit_paise
+    ):
         issues.append("QUOTE_ABOVE_ORIGINAL_LIMIT")
     row = {
         "status": "VERIFIED" if not issues else "BLOCKED",
@@ -4114,7 +6542,11 @@ def _validate_quote(  # noqa: C901
 
 
 def verify_market_evidence(  # noqa: C901
-    evidence: MarketEvidence, *, required_symbols: set[str] | None = None
+    evidence: MarketEvidence,
+    *,
+    required_symbols: set[str] | None = None,
+    admit_recovered_reference: bool = False,
+    accept_warning_only_action_coverage: bool = False,
 ) -> dict[str, Any]:
     request_time = _now_aware(evidence.request_time, "request_time")
     blockers: list[str] = list(evidence.evidence_blockers)
@@ -4299,6 +6731,7 @@ def verify_market_evidence(  # noqa: C901
                     reference_cost,
                     exchange_sessions=evidence.exchange_sessions,
                     strict_calendar=True,
+                    admit_recovered_reference=admit_recovered_reference,
                 )
             except ReadinessError as exc:
                 blockers.append(exc.code)
@@ -4306,7 +6739,10 @@ def verify_market_evidence(  # noqa: C901
                 if volatility_state is None:
                     blockers.append("REFERENCE_HISTORY_INSUFFICIENT")
         action_blockers, action_rows = _validate_action_checks(
-            scan, required, request_time.astimezone(IST).date()
+            scan,
+            required,
+            request_time.astimezone(IST).date(),
+            accept_warning_only_action_coverage=accept_warning_only_action_coverage,
         )
         blockers.extend(action_blockers)
         quote_rows: dict[str, Any] = {}
@@ -4334,6 +6770,20 @@ def verify_market_evidence(  # noqa: C901
             for symbol, row in action_rows.items()
             if row.get("status") != "VERIFIED_ABSENCE"
         )
+        accepted_action_rows = {
+            symbol: row
+            for symbol, row in action_rows.items()
+            if row.get("status") == "WARNINGS_ONLY_ACCEPTED"
+        }
+        if accept_warning_only_action_coverage and accepted_action_rows:
+            warnings.append("OWNER_ATTESTED_ACTION_COVERAGE")
+            for symbol, row in sorted(accepted_action_rows.items()):
+                warnings.append(f"WARNINGS_ONLY_ACCEPTED:{symbol}")
+                warnings.extend(
+                    f"WARNINGS_ONLY_ACCEPTED:{symbol}:{warning}"
+                    for warning in row.get("warnings", [])
+                    if isinstance(warning, str) and warning.strip()
+                )
     else:
         action_rows = {}
         quote_rows = {}
@@ -4388,6 +6838,7 @@ def selective_targets(
     cost_bps: int = 25,
     exchange_sessions: Sequence[str] | None = None,
     strict_calendar: bool = False,
+    admit_recovered_reference: bool = False,
 ) -> dict[str, Any]:
     """Reuse the exact reference rules for four-session Selective Sizing."""
     if cost_bps not in STRESS_BPS_BY_COST:
@@ -4397,6 +6848,7 @@ def selective_targets(
         cost_bps,
         exchange_sessions=exchange_sessions,
         strict_calendar=strict_calendar,
+        admit_recovered_reference=admit_recovered_reference,
     )
     if state is None:
         raise ReadinessError("REFERENCE_HISTORY_INSUFFICIENT")
@@ -5117,6 +7569,8 @@ def _recheck_blockers(  # noqa: C901
     second_evidence: MarketEvidence,
     *,
     required_symbols: set[str],
+    admit_recovered_reference: bool = False,
+    accept_warning_only_action_coverage: bool = False,
 ) -> list[str]:
     """Separate economic/identity state equality from observation timestamps.
 
@@ -5184,18 +7638,34 @@ def _recheck_blockers(  # noqa: C901
         if first_quote is None:
             continue
         try:
-            first_quoted = _now_aware(first_quote.quoted_at, "quote quoted_at")
-            first_retrieved = _now_aware(first_quote.retrieved_at, "quote retrieved_at")
+            first_quoted = _now_aware(
+                getattr(first_quote, "quoted_at", None), "quote quoted_at"
+            )
+            first_retrieved = _now_aware(
+                getattr(first_quote, "retrieved_at", None), "quote retrieved_at"
+            )
+            first_last = _now_aware(
+                getattr(first_quote, "last_traded_at", None), "quote last_traded_at"
+            )
             second_quoted = _now_aware(
-                second_quote.quoted_at, "recheck quote quoted_at"
+                getattr(second_quote, "quoted_at", None), "recheck quote quoted_at"
             )
             second_retrieved = _now_aware(
-                second_quote.retrieved_at, "recheck quote retrieved_at"
+                getattr(second_quote, "retrieved_at", None),
+                "recheck quote retrieved_at",
+            )
+            second_last = _now_aware(
+                getattr(second_quote, "last_traded_at", None),
+                "recheck quote last_traded_at",
             )
         except ReadinessError:
             blockers.append("RECHECK_OBSERVATION_INVALID")
             continue
-        if second_quoted < first_quoted or second_retrieved < first_retrieved:
+        if (
+            second_quoted < first_quoted
+            or second_retrieved < first_retrieved
+            or second_last < first_last
+        ):
             blockers.append("RECHECK_CLOCK_ROLLBACK")
     if second_obs is not None and second_time is not None:
         if second_obs > second_time + timedelta(seconds=1):
@@ -5232,7 +7702,10 @@ def _recheck_blockers(  # noqa: C901
             blockers.append("SESSION_BOUNDARY_CHANGED")
     try:
         second_market = verify_market_evidence(
-            second_evidence, required_symbols=required_symbols
+            second_evidence,
+            required_symbols=required_symbols,
+            admit_recovered_reference=admit_recovered_reference,
+            accept_warning_only_action_coverage=accept_warning_only_action_coverage,
         )
     except ReadinessError:
         blockers.append("RECHECK_OBSERVATION_INVALID")
@@ -5250,6 +7723,9 @@ def run_review(  # noqa: C901
     request_time: datetime,
     cost_bps: int = 25,
     recheck: Callable[[], tuple[BrokerSnapshot, MarketEvidence]] | None = None,
+    action_coverage: Mapping[str, Any] | None = None,
+    admit_recovered_reference: bool = False,
+    accept_warning_only_action_coverage: bool = False,
 ) -> dict[str, Any]:
     """Produce a timestamped read-only review.  No state changes are performed here."""
     now = _now_aware(request_time, "request_time")
@@ -5296,7 +7772,36 @@ def run_review(  # noqa: C901
     )
     if pre_scan is not None:
         required_symbols |= set(pre_scan.shortlist)
-    market = verify_market_evidence(evidence, required_symbols=required_symbols)
+    base_required = frozenset(required_symbols)
+    if action_coverage is not None:
+        evidence = apply_action_coverage(
+            evidence,
+            action_coverage,
+            required_symbols=required_symbols
+            | _coverage_required_symbols(ledger, snapshot, reconcile),
+            ledger_symbols=required_symbols,
+        )
+        if recheck is not None:
+            original_recheck = recheck
+
+            def wrapped_recheck() -> tuple[BrokerSnapshot, MarketEvidence]:
+                snap2, ev2 = original_recheck()
+                rec2 = reconcile_ledger_to_snapshot(ledger, snap2)
+                return snap2, apply_action_coverage(
+                    ev2,
+                    action_coverage,
+                    required_symbols=base_required
+                    | _coverage_required_symbols(ledger, snap2, rec2),
+                    ledger_symbols=base_required,
+                )
+
+            recheck = wrapped_recheck
+    market = verify_market_evidence(
+        evidence,
+        required_symbols=required_symbols,
+        admit_recovered_reference=admit_recovered_reference,
+        accept_warning_only_action_coverage=accept_warning_only_action_coverage,
+    )
     blockers = sorted(
         set(request_blockers) | set(reconcile["blockers"]) | set(market["blockers"])
     )
@@ -5331,10 +7836,13 @@ def run_review(  # noqa: C901
         active_key = str(allocation_phase)
         active_book = ledger["allocations"][active_key]
         holdings = _ledger_strategy_holdings_for(ledger, active_key)
+        accepted_statuses = {"VERIFIED_ABSENCE"}
+        if accept_warning_only_action_coverage:
+            accepted_statuses.add("WARNINGS_ONLY_ACCEPTED")
         veto = {
             symbol
             for symbol in set(holdings) | set(scan.shortlist)
-            if (action_rows.get(symbol) or {}).get("status") != "VERIFIED_ABSENCE"
+            if (action_rows.get(symbol) or {}).get("status") not in accepted_statuses
         }
         pending_buys: Counter[str] = Counter()
         pending_sells: Counter[str] = Counter()
@@ -5422,6 +7930,7 @@ def run_review(  # noqa: C901
                 cost_bps=cost_bps,
                 exchange_sessions=evidence.exchange_sessions,
                 strict_calendar=True,
+                admit_recovered_reference=admit_recovered_reference,
             )
             plan = plan_active_allocation(
                 allocation=active_key,
@@ -5468,6 +7977,8 @@ def run_review(  # noqa: C901
             second_snapshot, second_evidence = recheck()
         except ReadinessError as exc:
             recheck_issues = sorted({"RECHECK_FAILED", f"RECHECK_FAILED_{exc.code}"})
+            if exc.code == "OWNER_ATTESTATION_CHANGED":
+                recheck_issues = sorted({*recheck_issues, "OWNER_ATTESTATION_CHANGED"})
             blockers.extend(recheck_issues)
         except Exception:  # noqa: BLE001 - recheck boundary must fail closed
             recheck_issues = ["RECHECK_FAILED"]
@@ -5480,6 +7991,10 @@ def run_review(  # noqa: C901
                 second_snapshot,
                 second_evidence,
                 required_symbols=required_symbols,
+                admit_recovered_reference=admit_recovered_reference,
+                accept_warning_only_action_coverage=(
+                    accept_warning_only_action_coverage
+                ),
             )
             blockers.extend(recheck_issues)
         if second_snapshot is not None:
@@ -5573,6 +8088,17 @@ def run_review(  # noqa: C901
         ]
     blockers = sorted(set(blockers))
     blocked = bool(blockers)
+    owner_attestation_active = _owner_attestation_provenance_active(snapshot.funds)
+    owner_attestation_summary = _owner_attestation_report_summary(snapshot.funds)
+    owner_attestation_warnings = _owner_attestation_warnings(
+        snapshot.funds, action_rows
+    )
+    if blocked:
+        assessment_status = "BLOCKED"
+    elif owner_attestation_active:
+        assessment_status = "OWNER_ATTESTED_REVIEW"
+    else:
+        assessment_status = "VERIFIED_REVIEW"
     allocation_key = str(allocation_phase) if allocation_phase is not None else None
     strategy_rows: list[dict[str, Any]] = []
     external_rows: list[dict[str, Any]] = []
@@ -5741,7 +8267,8 @@ def run_review(  # noqa: C901
         "manual_execution_only": True,
         "orders_submitted": 0,
         "account_id": ledger["account_id"],
-        "assessment_status": "BLOCKED" if blocked else "VERIFIED_REVIEW",
+        "account_mode": ledger.get("account_mode", "SHARED"),
+        "assessment_status": assessment_status,
         "blockers": blockers,
         "ranking_session": scan.session if scan else None,
         "ranking_receipt": scan.receipt if scan else None,
@@ -5791,6 +8318,17 @@ def run_review(  # noqa: C901
         "holdings": strategy_rows,
         "external_holdings": external_rows,
         "external_gtts": [dict(row) for row in ledger.get("external_gtts", [])],
+        "manual_activity": reconcile["manual_activity"],
+        "gtt_reconciliation": reconcile["gtt_reconciliation"],
+        "order_reconciliation": reconcile["order_reconciliation"],
+        "settlement_reconciliation": reconcile["settlement_reconciliation"],
+        "unresolved_activity": _build_unresolved_activity(
+            ledger,
+            reconcile["manual_activity"],
+            reconcile["gtt_reconciliation"],
+            reconcile["order_reconciliation"],
+            reconcile["settlement_reconciliation"],
+        ),
         "shortlist_candidates": candidate_rows,
         "off_list_strategy_actions": off_list_actions,
         "manual_entry_table": manual_rows,
@@ -5799,6 +8337,7 @@ def run_review(  # noqa: C901
         "warnings": sorted(
             set(market.get("warnings", []))
             | set(reconcile["snapshot_check"].get("warnings", []))
+            | owner_attestation_warnings
         ),
         "evidence_checklist": [
             *reconcile["snapshot_check"].get("checklist", []),
@@ -5839,6 +8378,10 @@ def run_review(  # noqa: C901
             ],
         },
     }
+    if evidence.action_coverage is not None:
+        report["action_coverage"] = evidence.action_coverage
+    if owner_attestation_summary is not None:
+        report["owner_attestation"] = owner_attestation_summary
     report["report_digest"] = canonical_digest(report)
     report["review_id"] = report["report_digest"][:16]
     report["status"] = report["assessment_status"]
@@ -5946,7 +8489,164 @@ def dated_statement_review(
 
 
 def _cell(value: Any) -> str:
-    return "-" if value is None else str(value)
+    return "-" if value is None else str(value).replace("|", "\\|")
+
+
+def _gtt_reconciliation_text(report: Mapping[str, Any]) -> list[str]:
+    gtt = report.get("gtt_reconciliation")
+    if not isinstance(gtt, Mapping):
+        return []
+    rules = gtt.get("rules")
+    if not isinstance(rules, list) or not rules:
+        return []
+    rows = [
+        [
+            _cell(row.get("rule_id")),
+            _cell(row.get("symbol")),
+            _cell(row.get("side")),
+            _cell(row.get("ledger_status")),
+            _cell(row.get("broker_status")),
+            _cell(row.get("quantity")),
+            _cell(row.get("classification")),
+            _cell(row.get("child_order_id")),
+        ]
+        for row in rules
+        if isinstance(row, Mapping)
+    ]
+    return [
+        "## GTT reconciliation",
+        _table(
+            [
+                "Rule",
+                "Symbol",
+                "Side",
+                "Ledger status",
+                "Broker status",
+                "Qty",
+                "Classification",
+                "Child order",
+            ],
+            rows,
+        ),
+        "",
+    ]
+
+
+def _pending_order_text(report: Mapping[str, Any]) -> list[str]:
+    order_reconciliation = report.get("order_reconciliation")
+    if not isinstance(order_reconciliation, Mapping):
+        return []
+    pending_orders = order_reconciliation.get("pending_orders")
+    if not isinstance(pending_orders, list) or not pending_orders:
+        return []
+    rows = [
+        [
+            _cell(row.get("order_id")),
+            _cell(row.get("allocation")),
+            _cell(row.get("symbol")),
+            _cell(row.get("side")),
+            _cell(row.get("ledger_status")),
+            _cell(row.get("broker_status")),
+            _cell(row.get("ledger_filled_shares")),
+            _cell(row.get("broker_filled_quantity")),
+            _cell(row.get("classification")),
+        ]
+        for row in pending_orders
+        if isinstance(row, Mapping)
+    ]
+    return [
+        "## Pending real strategy order reconciliation",
+        _table(
+            [
+                "Order ID",
+                "Allocation",
+                "Symbol",
+                "Side",
+                "Ledger status",
+                "Broker status",
+                "Ledger filled",
+                "Broker filled",
+                "Classification",
+            ],
+            rows,
+        ),
+        "",
+    ]
+
+
+def _resolution_paths_text(row: Mapping[str, Any]) -> str:
+    paths = row.get("resolution_paths", [])
+    if not isinstance(paths, list):
+        return "-"
+    text = "; ".join(str(path) for path in paths if isinstance(path, str))
+    return _cell(text) if text else "-"
+
+
+def _unresolved_activity_text(report: Mapping[str, Any]) -> list[str]:
+    unresolved = report.get("unresolved_activity")
+    if not isinstance(unresolved, Mapping):
+        return []
+    if unresolved.get("has_unresolved") is not True:
+        return []
+    ambiguous = unresolved.get("ambiguous_fills")
+    ambiguous_list = ambiguous if isinstance(ambiguous, list) else []
+    lines = ["## Unresolved activity and ambiguous fills"]
+    lines.append(
+        _table(
+            ["Metric", "Count"],
+            [
+                ["ambiguous_fills", str(len(ambiguous_list))],
+                [
+                    "unresolved_order_count",
+                    _cell(unresolved.get("unresolved_order_count")),
+                ],
+                ["unresolved_gtt_count", _cell(unresolved.get("unresolved_gtt_count"))],
+                ["pending_sale_count", _cell(unresolved.get("pending_sale_count"))],
+                [
+                    "unsettled_strategy_shares_total",
+                    _cell(unresolved.get("unsettled_strategy_shares_total")),
+                ],
+            ],
+        )
+    )
+    if ambiguous_list:
+        rows = [
+            [
+                _cell(row.get("trade_id")),
+                _cell(row.get("order_id")),
+                _cell(row.get("symbol")),
+                _cell(row.get("side")),
+                _cell(row.get("quantity")),
+                _cell(row.get("classification")),
+                _resolution_paths_text(row),
+            ]
+            for row in ambiguous_list
+            if isinstance(row, Mapping)
+        ]
+        lines.append(
+            _table(
+                [
+                    "Trade ID",
+                    "Order ID",
+                    "Symbol",
+                    "Side",
+                    "Qty",
+                    "Class",
+                    "Resolution",
+                ],
+                rows,
+            )
+        )
+    lines.append("")
+    return lines
+
+
+def _phase14_text_sections(report: Mapping[str, Any]) -> list[str]:
+    lines: list[str] = []
+    lines.extend(_gtt_reconciliation_text(report))
+    lines.extend(_pending_order_text(report))
+    lines.extend(_unresolved_activity_text(report))
+    return lines
 
 
 def render_report_text(report: Mapping[str, Any]) -> str:  # noqa: C901
@@ -6111,6 +8811,37 @@ def render_report_text(report: Mapping[str, Any]) -> str:  # noqa: C901
         )
     sections.append(_table(headers, rows) if rows else "No holdings.")
     sections.append("")
+    manual_activity = report.get("manual_activity")
+    if isinstance(manual_activity, Mapping):
+        trade_rows = manual_activity.get("trades") or []
+        if trade_rows:
+            sections.append("## Manual vs strategy trade classification")
+            sections.append(
+                _table(
+                    [
+                        "Trade ID",
+                        "Order ID",
+                        "Symbol",
+                        "Side",
+                        "Qty",
+                        "Classification",
+                    ],
+                    [
+                        [
+                            _cell(row.get("trade_id")),
+                            _cell(row.get("order_id")),
+                            _cell(row.get("symbol")),
+                            _cell(row.get("side")),
+                            _cell(row.get("quantity")),
+                            str(row.get("classification")),
+                        ]
+                        for row in trade_rows
+                        if isinstance(row, Mapping)
+                    ],
+                )
+            )
+            sections.append("")
+    sections.extend(_phase14_text_sections(report))
     sections.append("## Shortlist candidates (up to 10)")
     headers = [
         "Rank",
@@ -6249,6 +8980,67 @@ def render_report_text(report: Mapping[str, Any]) -> str:  # noqa: C901
             if item.get("minimum_evidence"):
                 line += f" Minimum dated evidence: {item['minimum_evidence']}."
             sections.append(line)
+    if isinstance(report.get("action_coverage"), Mapping):
+        action_coverage = report["action_coverage"]
+        per_symbol = action_coverage.get("per_symbol")
+        coverage_rows: list[list[str]] = []
+        if isinstance(per_symbol, Mapping):
+            for symbol, row in sorted(per_symbol.items()):
+                if not isinstance(row, Mapping):
+                    continue
+                active_count = row.get("active_events")
+                cancelled_count = row.get("cancelled_events")
+                coverage_rows.append(
+                    [
+                        _cell(symbol),
+                        _cell(row.get("coverage_outcome")),
+                        _cell(row.get("coverage_outcome_detail")),
+                        _cell(
+                            len(active_count) if isinstance(active_count, list) else 0
+                        ),
+                        _cell(
+                            len(cancelled_count)
+                            if isinstance(cancelled_count, list)
+                            else 0
+                        ),
+                        _cell(row.get("verified_absence")),
+                    ]
+                )
+        sections.append("## Corporate action coverage")
+        sections.append(
+            f"Window: {action_coverage.get('window_from')}.."
+            f"{action_coverage.get('window_through')}"
+        )
+        sections.append(f"Checked through: {action_coverage.get('checked_through')}")
+        sections.append(f"Chain status: {action_coverage.get('chain_status')}")
+        sections.append(
+            f"All required absence: {action_coverage.get('all_required_absence')}"
+        )
+        sections.append(
+            f"Releases applied: {action_coverage.get('releases_applied')}/"
+            f"{action_coverage.get('release_count_total')} "
+            f"(excluded after cutoff: {action_coverage.get('excluded_after_cutoff')})"
+        )
+        sections.append(f"Last watermark: {action_coverage.get('last_watermark')}")
+        sections.append(f"Bundle SHA-256: {action_coverage.get('bundle_sha256')}")
+        sections.append(f"Contract digest: {action_coverage.get('contract_digest')}")
+        sections.append(
+            "Counts: " + json.dumps(action_coverage.get("counts", {}), sort_keys=True)
+        )
+        sections.append(
+            _table(
+                [
+                    "Symbol",
+                    "Outcome",
+                    "Detail",
+                    "Active events",
+                    "Cancelled events",
+                    "Verified absence",
+                ],
+                coverage_rows,
+            )
+        )
+        sections.append("")
     sections.append("")
     sections.append(
         "Research only. No order was placed, modified or cancelled. Manual Angel One entry only. "
@@ -6965,13 +9757,143 @@ def _build_real_action_checks(  # noqa: C901
     return checks
 
 
-def _retained_reference_histories(  # noqa: C901
-    root: Path, day: str, exchange_sessions: Sequence[str] | None, now: datetime
+def _validate_recovered_reference_sessions(
+    value: object, end_session: str
+) -> tuple[str, ...]:
+    if (
+        isinstance(value, (str, bytes, bytearray))
+        or not isinstance(value, Sequence)
+        or len(value) != 252
+    ):
+        raise ValueError("invalid recovered sessions")
+    parsed: list[str] = []
+    previous: date | None = None
+    for item in value:
+        if type(item) is not str:
+            raise ValueError("invalid recovered session")
+        parsed_date = date.fromisoformat(item)
+        if parsed_date.isoformat() != item:
+            raise ValueError("invalid recovered session")
+        if previous is not None and parsed_date <= previous:
+            raise ValueError("invalid recovered session order")
+        parsed.append(item)
+        previous = parsed_date
+    if not parsed or parsed[-1] != end_session:
+        raise ValueError("invalid recovered session end")
+    return tuple(parsed)
+
+
+def _validate_recovered_reference_returns(value: object) -> tuple[float, ...]:
+    if (
+        isinstance(value, (str, bytes, bytearray))
+        or not isinstance(value, Sequence)
+        or len(value) != 252
+    ):
+        raise ValueError("invalid recovered returns")
+    parsed: list[float] = []
+    for item in value:
+        if isinstance(item, bool) or not isinstance(item, (int, float)):
+            raise ValueError("invalid recovered return")
+        try:
+            number = float(item)
+        except (OverflowError, ValueError):
+            raise ValueError("invalid recovered return") from None
+        if not isfinite(number) or number <= -1:
+            raise ValueError("invalid recovered return")
+        parsed.append(number)
+    return tuple(parsed)
+
+
+def _recovered_reference_histories(  # noqa: C901
+    root: Path, day: str
 ) -> tuple[dict[str, ReferenceHistory], list[str]]:
+    try:
+        day_date = _date_parse(day, "reference session")
+        private_root = _validate_private_data_root(root)
+        from rotation4_reference_recovery import (  # noqa: PLC0415
+            recover_reference_history,
+        )
+
+        result = recover_reference_history(private_root)
+        if type(result) is not dict:
+            raise ValueError("invalid recovered result")
+        if result.get("schema") != "rotation4-reference-recovery@v1":
+            raise ValueError("invalid recovered schema")
+        end_session = result.get("end_session")
+        if type(end_session) is not str:
+            raise ValueError("invalid recovered end")
+        end_date = date.fromisoformat(end_session)
+        if end_date.isoformat() != end_session or end_date > day_date:
+            raise ValueError("invalid recovered end")
+        profiles = result.get("profiles")
+        if not isinstance(profiles, Mapping) or set(profiles) != {"0", "25"}:
+            raise ValueError("invalid recovered profiles")
+        histories: dict[str, ReferenceHistory] = {}
+        for source_key, cost_key, extra in (
+            ("0", "25", 0),
+            ("25", "50", 25),
+        ):
+            profile = profiles[source_key]
+            if not isinstance(profile, Mapping):
+                raise ValueError("invalid recovered profile")
+            extra_bps = profile.get("extra_bps")
+            if type(extra_bps) is not int or extra_bps != extra:
+                raise ValueError("invalid recovered extra")
+            sessions = _validate_recovered_reference_sessions(
+                profile.get("return_sessions"), end_session
+            )
+            returns = _validate_recovered_reference_returns(profile.get("returns"))
+            digest = profile.get("recovered_digest")
+            if (
+                type(digest) is not str
+                or len(digest) != 64
+                or any(character not in "0123456789abcdef" for character in digest)
+            ):
+                raise ValueError("invalid recovered digest")
+            histories[cost_key] = ReferenceHistory(
+                extra_bps=extra,
+                sessions=sessions,
+                returns=returns,
+                account_receipt=f"recovered:{digest}",
+                provenance="RECOVERED_HISTORICAL",
+            )
+    except Exception:  # noqa: BLE001 - recovery admission boundary fails closed
+        return {}, ["REFERENCE_HISTORY_RECOVERED_UNAVAILABLE"]
+    return histories, [f"REFERENCE_HISTORY_RECOVERED_ADMITTED:{end_session}"]
+
+
+def _retained_reference_histories(  # noqa: C901
+    root: Path,
+    day: str,
+    exchange_sessions: Sequence[str] | None,
+    now: datetime,
+    *,
+    admit_recovered_reference: bool = False,
+) -> tuple[dict[str, ReferenceHistory], list[str]]:
+    def admit_recovered(
+        live_histories: dict[str, ReferenceHistory],
+        live_warnings: list[str],
+    ) -> tuple[dict[str, ReferenceHistory], list[str]]:
+        try:
+            recovered, recovered_warnings = _recovered_reference_histories(root, day)
+            if not isinstance(recovered, dict) or set(recovered) != {"25", "50"}:
+                raise ValueError("incomplete recovered histories")
+            if not isinstance(recovered_warnings, Sequence) or isinstance(
+                recovered_warnings, (str, bytes, bytearray)
+            ):
+                raise ValueError("invalid recovered warnings")
+            return recovered, sorted(set(live_warnings) | set(recovered_warnings))
+        except Exception:  # noqa: BLE001 - admission boundary fails closed
+            return live_histories, sorted(
+                set(live_warnings) | {"REFERENCE_HISTORY_RECOVERED_UNAVAILABLE"}
+            )
+
     warnings: list[str] = []
     prefix = tuple(session for session in (exchange_sessions or ()) if session <= day)
     if len(prefix) < 253:
         warnings.append(f"REFERENCE_HISTORY_EXCHANGE_SESSIONS:{len(prefix)}:NEEDS_253")
+        if admit_recovered_reference:
+            return admit_recovered({}, warnings)
         return {}, warnings
     needed = prefix[-253:]
     sessions = needed[1:]
@@ -6980,6 +9902,8 @@ def _retained_reference_histories(  # noqa: C901
         import delivery_selective_reference as reference  # noqa: PLC0415
     except Exception:  # noqa: BLE001 - optional import boundary
         warnings.append("REFERENCE_HISTORY_ADAPTER_UNAVAILABLE")
+        if admit_recovered_reference:
+            return admit_recovered({}, warnings)
         return {}, warnings
     provider = research.NseBhavcopyProvider(storage_root=root)
     for cost_bps, extra in ((25, 0), (50, 25)):
@@ -7053,11 +9977,275 @@ def _retained_reference_histories(  # noqa: C901
             returns=tuple(returns),
             account_receipt=verified["account_receipt"],
         )
+    if admit_recovered_reference and set(histories) != {"25", "50"}:
+        return admit_recovered(histories, warnings)
     return histories, sorted(set(warnings))
 
 
+def _valid_quote_status_token(value: object) -> bool:
+    return (
+        type(value) is str
+        and 1 <= len(value) <= 4096
+        and all(0x21 <= ord(character) <= 0x7E for character in value)
+    )
+
+
+def _decompress_quote_status_gzip(
+    compressed: bytes, *, max_decompressed_bytes: int
+) -> bytes:
+    try:
+        with gzip.GzipFile(fileobj=io.BytesIO(compressed), mode="rb") as archive:
+            payload = archive.read(max_decompressed_bytes + 1)
+    except (EOFError, gzip.BadGzipFile, zlib.error, OSError, ValueError):
+        raise ValueError("invalid quote status gzip") from None
+    if len(payload) > max_decompressed_bytes:
+        raise ValueError("quote status gzip too large")
+    return payload
+
+
+def _parse_market_status_payload(raw: bytes, now: datetime) -> str:  # noqa: C901
+    document = _parse_json_strict(
+        raw,
+        "INVALID_QUOTE_STATUS_MARKET_STATUS",
+        "INVALID_QUOTE_STATUS_MARKET_STATUS",
+    )
+    if (
+        not isinstance(document, dict)
+        or set(document) != {"status", "data"}
+        or document.get("status") != "success"
+    ):
+        raise ValueError("invalid market status envelope")
+    data = document.get("data")
+    if not isinstance(data, dict):
+        raise ValueError("invalid market status data")
+    data_keys = set(data)
+    required_keys = {"exchange", "last_updated", "status"}
+    if not required_keys <= data_keys or not data_keys <= required_keys | {
+        "cas_eligible_status"
+    }:
+        raise ValueError("invalid market status data keys")
+    if (
+        data["exchange"] != "NSE"
+        or type(data["status"]) is not str
+        or not data["status"]
+    ):
+        raise ValueError("invalid market status fields")
+    last_updated = data["last_updated"]
+    if type(last_updated) is not int or last_updated < 0:
+        raise ValueError("invalid market status timestamp")
+    if "cas_eligible_status" in data:
+        cas = data["cas_eligible_status"]
+        if (
+            not isinstance(cas, dict)
+            or set(cas) != {"status", "last_updated"}
+            or type(cas["status"]) is not str
+            or type(cas["last_updated"]) is not int
+        ):
+            raise ValueError("invalid market cas status")
+    seconds, millis = divmod(last_updated, 1000)
+    stamp = datetime.fromtimestamp(seconds, UTC).replace(microsecond=millis * 1000)
+    if stamp > now + timedelta(seconds=1):
+        raise ValueError("future market status")
+    if stamp.astimezone(IST).date() != now.astimezone(IST).date():
+        raise ValueError("stale market status")
+    return str(data["status"])
+
+
+def _fetch_quote_status_market_status(
+    transport: Any, token_value: str, now: datetime
+) -> str:
+    url = UPSTOX_MARKET_STATUS_URL
+    response = transport.get(
+        url,
+        {
+            "Accept": "application/json",
+            "Authorization": f"Bearer {token_value}",
+        },
+    )
+    if (
+        response.status_code != 200
+        or response.response_url not in {None, url}
+        or type(response.body) is not bytes
+        or len(response.body) > QUOTE_STATUS_MAX_COMPRESSED_BYTES
+    ):
+        raise ValueError("market status response invalid")
+    return _parse_market_status_payload(response.body, now)
+
+
+def _read_quote_status_catalog(  # noqa: C901
+    transport: Any, url: str, now: datetime
+) -> Any:
+    from swing_trading_ai_assistant.market_data.instruments import (  # noqa: PLC0415
+        InstrumentCatalog,
+        InstrumentCatalogPayloadError,
+    )
+
+    response = transport.get(url, {"Accept": "application/json"})
+    if response.status_code != 200 or response.response_url not in {None, url}:
+        raise ValueError("quote status catalog response invalid")
+    last_modified_value = response.headers.get_single("Last-Modified")
+    if type(last_modified_value) is not str or not last_modified_value.strip():
+        raise ValueError("quote status catalog last-modified missing")
+    try:
+        last_modified = parsedate_to_datetime(last_modified_value)
+    except (TypeError, ValueError, IndexError, OverflowError):
+        raise ValueError("quote status catalog last-modified invalid") from None
+    if last_modified.tzinfo is None or last_modified.utcoffset() is None:
+        raise ValueError("quote status catalog last-modified naive")
+    if last_modified > now + timedelta(seconds=1):
+        raise ValueError("quote status catalog last-modified future")
+    if now - last_modified > QUOTE_STATUS_MAX_FILE_AGE:
+        raise ValueError("quote status catalog last-modified stale")
+    body = response.body
+    if type(body) is not bytes or len(body) > QUOTE_STATUS_MAX_COMPRESSED_BYTES:
+        raise ValueError("quote status catalog body invalid")
+    payload = _decompress_quote_status_gzip(
+        body, max_decompressed_bytes=QUOTE_STATUS_MAX_DECOMPRESSED_BYTES
+    )
+    try:
+        catalog = InstrumentCatalog.from_json_bytes(payload)
+    except InstrumentCatalogPayloadError:
+        raise ValueError("quote status catalog payload invalid") from None
+    if not getattr(catalog, "_instruments", ()):
+        raise ValueError("quote status catalog empty")
+    return catalog
+
+
+def _classify_quote_status_symbol(  # noqa: C901
+    securities: Mapping[str, Security],
+    symbol: str,
+    bod_catalog: Any,
+    suspended_catalog: Any,
+) -> str:
+    from swing_trading_ai_assistant.market_data.instruments import (  # noqa: PLC0415
+        AmbiguousInstrumentError,
+        InstrumentNotFoundError,
+    )
+
+    try:
+        security = securities.get(symbol)
+        if (
+            type(security) is not Security
+            or security.symbol != symbol
+            or security.exchange != "NSE"
+            or security.series != "EQ"
+            or type(security.isin) is not str
+            or not valid_isin(security.isin)
+        ):
+            return "UNVERIFIED"
+        criteria = {
+            "segment": "NSE_EQ",
+            "isin": security.isin,
+            "instrument_key": f"NSE_EQ|{security.isin}",
+            "symbol": symbol,
+            "instrument_type": "EQ",
+        }
+        try:
+            suspended_catalog.resolve(**criteria)
+        except InstrumentNotFoundError:
+            pass
+        except AmbiguousInstrumentError:
+            return "UNVERIFIED"
+        except Exception:
+            return "UNVERIFIED"
+        else:
+            return "SUSPENDED"
+        try:
+            bod_catalog.resolve(**criteria)
+        except InstrumentNotFoundError:
+            return "UNVERIFIED"
+        except AmbiguousInstrumentError:
+            return "UNVERIFIED"
+        except Exception:
+            return "UNVERIFIED"
+        return "ACTIVE"
+    except Exception:
+        return "UNVERIFIED"
+
+
+def _read_public_quote_trading_statuses(  # noqa: C901
+    securities: Mapping[str, Security],
+    symbols: set[str],
+    token: Any,
+    now: datetime,
+) -> tuple[dict[str, str], set[str]]:
+    try:
+        requested = list(symbols)
+        statuses = dict.fromkeys(requested, "UNVERIFIED")
+    except Exception:
+        return {}, {"QUOTE_TRADING_STATUS_PROVIDER_UNAVAILABLE"}
+    provider_unavailable = "QUOTE_TRADING_STATUS_PROVIDER_UNAVAILABLE"
+    try:
+        if not isinstance(now, datetime) or now.utcoffset() is None:
+            raise ValueError("invalid status clock")
+        from swing_trading_ai_assistant.market_data.credentials import (  # noqa: PLC0415
+            AccessToken,
+        )
+        from swing_trading_ai_assistant.market_data.http import (  # noqa: PLC0415
+            UrllibHttpTransport,
+        )
+        from swing_trading_ai_assistant.market_data.instruments import (  # noqa: PLC0415
+            UPSTOX_NSE_INSTRUMENTS_URL,
+        )
+
+        if type(token) is not AccessToken:
+            raise ValueError("invalid status token")
+        token_value = token.reveal()
+        if not _valid_quote_status_token(token_value):
+            raise ValueError("invalid status token")
+        transport = UrllibHttpTransport(
+            max_body_bytes=QUOTE_STATUS_MAX_COMPRESSED_BYTES
+        )
+        market_status = _fetch_quote_status_market_status(transport, token_value, now)
+        if market_status != "NORMAL_OPEN":
+            return (
+                dict.fromkeys(requested, "BLOCKED"),
+                {"QUOTE_TRADING_STATUS_EXCHANGE_NOT_OPEN"},
+            )
+        bod_catalog = _read_quote_status_catalog(
+            transport, UPSTOX_NSE_INSTRUMENTS_URL, now
+        )
+        suspended_catalog = _read_quote_status_catalog(
+            transport, UPSTOX_SUSPENDED_INSTRUMENTS_URL, now
+        )
+    except Exception:
+        return (
+            dict.fromkeys(requested, "UNVERIFIED"),
+            {provider_unavailable},
+        )
+    warnings = {"QUOTE_TRADING_STATUS_UPSTOX_AVAILABILITY_EVIDENCE"}
+    for symbol in requested:
+        status = _classify_quote_status_symbol(
+            securities, symbol, bod_catalog, suspended_catalog
+        )
+        statuses[symbol] = status
+        if status == "UNVERIFIED":
+            warnings.add("QUOTE_TRADING_STATUS_UNVERIFIED")
+        elif status == "SUSPENDED":
+            warnings.add("QUOTE_TRADING_STATUS_SUSPENDED")
+    return statuses, warnings
+
+
+def _quote_status_value(statuses: Mapping[str, str], symbol: str) -> str:
+    try:
+        value = statuses.get(symbol, "UNVERIFIED")
+    except Exception:
+        return "UNVERIFIED"
+    if type(value) is not str or value not in {
+        "ACTIVE",
+        "SUSPENDED",
+        "BLOCKED",
+        "UNVERIFIED",
+    }:
+        return "UNVERIFIED"
+    return value
+
+
 def _read_public_open_quotes(
-    securities: Mapping[str, Security], symbols: set[str]
+    securities: Mapping[str, Security],
+    symbols: set[str],
+    *,
+    now: datetime | None = None,
 ) -> tuple[dict[str, Quote], str | None, set[str]]:  # noqa: C901
     """Fetch public shortlist quotes only; never send private holding identities."""
     from swing_trading_ai_assistant.market_data.credentials import (  # noqa: PLC0415
@@ -7078,6 +10266,15 @@ def _read_public_open_quotes(
         token = EnvironmentAccessTokenProvider().get_access_token()
     except (CredentialNotFoundError, ValueError):
         return {}, "QUOTE_PROVIDER_UNAVAILABLE", {"QUOTE_PROVIDER_UNAVAILABLE"}
+    status_now = datetime.now(UTC) if now is None else now
+    try:
+        statuses, status_warnings = _read_public_quote_trading_statuses(
+            securities, symbols, token, status_now
+        )
+        warnings.update(status_warnings)
+    except Exception:
+        statuses = {}
+        warnings.add("QUOTE_TRADING_STATUS_PROVIDER_UNAVAILABLE")
     client = UpstoxFullQuoteV3Client(
         UrllibHttpTransport(max_body_bytes=1024 * 1024),
         clock=lambda: datetime.now(UTC),
@@ -7092,12 +10289,19 @@ def _read_public_open_quotes(
             warnings.add("QUOTE_PROVIDER_SYMBOL_UNAVAILABLE")
             continue
         try:
+            last_trade_ms = row.last_trade_time_millis
+            if type(last_trade_ms) is not int or last_trade_ms < 0:
+                raise ValueError("invalid last trade timestamp")
+            seconds, millis = divmod(last_trade_ms, 1000)
+            last_traded_at = datetime.fromtimestamp(seconds, UTC).replace(
+                microsecond=millis * 1000
+            )
             quotes[symbol] = Quote(
                 symbol=symbol,
                 isin=security.isin,
                 exchange=security.exchange,
                 series=security.series,
-                trading_status="UNVERIFIED",
+                trading_status=_quote_status_value(statuses, symbol),
                 bid_paise=_decimal_paise(row.best_bid, "quote bid"),
                 ask_paise=_decimal_paise(row.best_ask, "quote ask"),
                 last_paise=_decimal_paise(row.last_price, "quote last"),
@@ -7109,8 +10313,9 @@ def _read_public_open_quotes(
                 ),
                 quoted_at=row.quote_timestamp,
                 retrieved_at=row.retrieved_at,
+                last_traded_at=last_traded_at,
             )
-        except ReadinessError:
+        except (OverflowError, OSError, ValueError, TypeError):
             warnings.add("QUOTE_PROVIDER_SYMBOL_INVALID")
     if quotes:
         warnings.add("QUOTE_TRADING_STATUS_NOT_PROVIDED_BY_UPSTOX_FULL_QUOTE_V3")
@@ -7122,6 +10327,7 @@ def build_real_market_evidence(  # noqa: C901
     *,
     ledger_symbols: Sequence[str] = (),
     now: datetime | None = None,
+    admit_recovered_reference: bool = False,
 ) -> MarketEvidence:
     """Assemble the dated ranking, closing marks, liquidity, actions and quotes."""
     root = _validate_private_data_root(root)
@@ -7229,7 +10435,11 @@ def build_real_market_evidence(  # noqa: C901
                     root, securities, required_for_evidence, read_clock, day_str
                 )
                 reference_history, reference_warnings = _retained_reference_histories(
-                    root, day_str, initial_info["exchange_sessions"], read_clock
+                    root,
+                    day_str,
+                    initial_info["exchange_sessions"],
+                    read_clock,
+                    admit_recovered_reference=admit_recovered_reference,
                 )
                 warnings.extend(reference_warnings)
                 breadth = watch["sources"].get("breadth_pct")
@@ -7272,7 +10482,7 @@ def build_real_market_evidence(  # noqa: C901
     ):
         public_symbols = set(scan.shortlist)
         quotes, quote_error, quote_warnings = _read_public_open_quotes(
-            scan.securities, public_symbols
+            scan.securities, public_symbols, now=read_clock
         )
         warnings.extend(quote_warnings)
         if ledger_set - public_symbols:
@@ -7413,6 +10623,21 @@ def _blocked_private_report(  # noqa: C901
                 }
             )
     cash = snapshot_check["cash"]
+    manual_activity = _classify_broker_trades(None, snapshot)
+    gtt_reconciliation = _reconcile_gtts(None, snapshot)
+    order_reconciliation = _reconcile_pending_orders(None, snapshot)
+    settlement_reconciliation = _reconcile_settlement_state(None, snapshot)
+    unresolved_activity = _build_unresolved_activity(
+        None,
+        manual_activity,
+        gtt_reconciliation,
+        order_reconciliation,
+        settlement_reconciliation,
+    )
+    owner_attestation_summary = _owner_attestation_report_summary(snapshot.funds)
+    owner_attestation_warnings = _owner_attestation_warnings(
+        snapshot.funds, market.get("action_rows", {})
+    )
     report: dict[str, Any] = {
         "schema": REPORT_SCHEMA,
         "policy_version": POLICY_VERSION,
@@ -7429,6 +10654,7 @@ def _blocked_private_report(  # noqa: C901
         "manual_execution_only": True,
         "orders_submitted": 0,
         "account_id": snapshot.account_id,
+        "account_mode": "UNKNOWN",
         "assessment_status": "BLOCKED",
         "blockers": sorted(set(blockers)),
         "ranking_session": scan.session
@@ -7466,6 +10692,11 @@ def _blocked_private_report(  # noqa: C901
         "holdings": [],
         "external_holdings": [],
         "external_gtts": [],
+        "manual_activity": manual_activity,
+        "gtt_reconciliation": gtt_reconciliation,
+        "order_reconciliation": order_reconciliation,
+        "settlement_reconciliation": settlement_reconciliation,
+        "unresolved_activity": unresolved_activity,
         "shortlist_candidates": candidate_rows,
         "off_list_strategy_actions": [],
         "manual_entry_table": [],
@@ -7475,6 +10706,7 @@ def _blocked_private_report(  # noqa: C901
             set(market.get("warnings", []))
             | set(evidence.evidence_warnings)
             | set(snapshot_check.get("warnings", []))
+            | owner_attestation_warnings
         ),
         "evidence_checklist": [
             *snapshot_check.get("checklist", []),
@@ -7489,6 +10721,10 @@ def _blocked_private_report(  # noqa: C901
             "strategy_lots": [],
         },
     }
+    if evidence.action_coverage is not None:
+        report["action_coverage"] = evidence.action_coverage
+    if owner_attestation_summary is not None:
+        report["owner_attestation"] = owner_attestation_summary
     report["report_digest"] = canonical_digest(report)
     report["review_id"] = report["report_digest"][:16]
     report["status"] = "BLOCKED"
@@ -7650,9 +10886,14 @@ def _validate_evidence_inclusion(
             raise ReadinessError("FUNDS_COMPONENT_INCLUSION_INVALID")
 
 
-def _load_funds_evidence(path: Path) -> dict[str, Any]:  # noqa: C901
+def _load_funds_evidence(path: Path) -> dict[str, Any]:
     """Load owner-documented dated cash/payout semantics bound to one account."""
     document, digest, _raw = _read_private_json_input(path, "funds evidence")
+    return _parse_funds_evidence_document(document, digest)
+
+
+def _parse_funds_evidence_document(document: Any, digest: str) -> dict[str, Any]:  # noqa: C901
+    """Validate one funds-evidence v1/v2 mapping with the unchanged loader rules."""
     if not isinstance(document, dict):
         raise ReadinessError("FUNDS_EVIDENCE_INVALID")
     schema = document.get("schema")
@@ -7721,11 +10962,52 @@ def _load_funds_evidence(path: Path) -> dict[str, Any]:  # noqa: C901
     raise ReadinessError("FUNDS_EVIDENCE_INVALID")
 
 
+def _apply_failed_funds_binding(
+    snapshot: BrokerSnapshot, resolution: Mapping[str, Any]
+) -> BrokerSnapshot:
+    """Attach pre-binding evidence errors without copying partial cash inputs."""
+    errors = {str(code) for code in resolution.get("evidence_errors") or ()}
+    resolution_account = resolution.get("account_id")
+    if (
+        isinstance(resolution_account, str)
+        and bool(resolution_account)
+        and snapshot.account_id != resolution_account
+    ):
+        errors.add("FUNDS_EVIDENCE_ACCOUNT_MISMATCH")
+    statement_day = resolution.get("statement_date")
+    ref_label = resolution.get("statement_reference")
+    clean_label = (
+        ref_label
+        if isinstance(ref_label, str) and ref_label.strip()
+        else "funds-statement-unverified"
+    )
+    digest = str(resolution.get("digest") or "")
+    funds = replace(
+        snapshot.funds,
+        statement_reference=f"{clean_label}#sha256:{digest}",
+        statement_date=(
+            statement_day.isoformat() if isinstance(statement_day, date) else None
+        ),
+        evidence_schema=_FUNDS_EVIDENCE_V2,
+        payout_status="UNKNOWN",
+        payout_resolved=False,
+        payout_reference=None,
+        withdrawable_paise=None,
+        component_inclusion=None,
+        component_attested_paise=None,
+        semantics=None,
+        evidence_errors=tuple(sorted(errors)),
+    )
+    return replace(snapshot, funds=funds)
+
+
 def _apply_funds_evidence(  # noqa: C901
     snapshot: BrokerSnapshot, resolution: Mapping[str, Any] | None
 ) -> BrokerSnapshot:
     if resolution is None:
         return snapshot
+    if resolution.get("evidence_errors"):
+        return _apply_failed_funds_binding(snapshot, resolution)
     errors: list[str] = []
     if snapshot.account_id != resolution["account_id"]:
         errors.append("FUNDS_EVIDENCE_ACCOUNT_MISMATCH")
@@ -7809,6 +11091,1146 @@ def _apply_funds_evidence(  # noqa: C901
     return replace(snapshot, funds=funds)
 
 
+class _DuplicateJsonKey(Exception):
+    """Internal signal for duplicate JSON keys in private inputs."""
+
+
+class _NonFiniteJson(Exception):
+    """Internal signal for non-finite JSON constants in private inputs."""
+
+
+def _json_object_no_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise _DuplicateJsonKey
+        result[key] = value
+    return result
+
+
+def _reject_json_constant(_value: str) -> Any:
+    raise _NonFiniteJson
+
+
+def _json_finite_float(value: str) -> float:
+    result = float(value)
+    if not isfinite(result):
+        raise _NonFiniteJson
+    return result
+
+
+def _parse_json_strict(raw: bytes, duplicate_code: str, invalid_code: str) -> Any:
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ReadinessError(invalid_code) from None
+    if "\x00" in text:
+        raise ReadinessError(invalid_code)
+    try:
+        return json.loads(
+            text,
+            object_pairs_hook=_json_object_no_duplicates,
+            parse_constant=_reject_json_constant,
+            parse_float=_json_finite_float,
+        )
+    except _DuplicateJsonKey:
+        raise ReadinessError(duplicate_code) from None
+    except (_NonFiniteJson, ValueError, RecursionError):
+        raise ReadinessError(invalid_code) from None
+
+
+def _same_private_stat(first: os.stat_result, second: os.stat_result) -> bool:
+    left = (
+        first.st_dev,
+        first.st_ino,
+        first.st_size,
+        first.st_mode,
+        first.st_uid,
+        first.st_nlink,
+        first.st_mtime_ns,
+        first.st_ctime_ns,
+    )
+    right = (
+        second.st_dev,
+        second.st_ino,
+        second.st_size,
+        second.st_mode,
+        second.st_uid,
+        second.st_nlink,
+        second.st_mtime_ns,
+        second.st_ctime_ns,
+    )
+    return left == right
+
+
+def _private_input_stat_ok(info: os.stat_result) -> bool:
+    return (
+        stat.S_ISREG(info.st_mode)
+        and info.st_uid == os.getuid()
+        and stat.S_IMODE(info.st_mode) == 0o600
+        and info.st_nlink == 1
+        and 0 < info.st_size <= 2_000_000
+    )
+
+
+def _read_private_bytes_input(path: Path, label: str) -> tuple[bytes, str]:
+    """Read one owner-private 0600 regular file through an O_NOFOLLOW fd."""
+    raw_path = Path(path)
+    if ".." in raw_path.parts:
+        raise ReadinessError("UNSAFE_PRIVATE_INPUT", label)
+    path = _assert_no_symlink_components(raw_path, "UNSAFE_PRIVATE_INPUT")
+    try:
+        named_before = path.lstat()
+    except OSError:
+        raise ReadinessError("PRIVATE_INPUT_MISSING", label) from None
+    fd: int | None = None
+    try:
+        fd = os.open(
+            path,
+            os.O_RDONLY
+            | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_NONBLOCK", 0)
+            | getattr(os, "O_CLOEXEC", 0),
+        )
+        opened_before = os.fstat(fd)
+        if not _private_input_stat_ok(opened_before) or not _same_private_stat(
+            named_before, opened_before
+        ):
+            raise ReadinessError("UNSAFE_PRIVATE_INPUT", label)
+        chunks: list[bytes] = []
+        remaining = opened_before.st_size
+        while remaining > 0:
+            chunk = os.read(fd, min(remaining, 65_536))
+            if not chunk:
+                raise ReadinessError("UNSAFE_PRIVATE_INPUT", label)
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        raw = b"".join(chunks)
+        opened_after = os.fstat(fd)
+        named_after = path.lstat()
+        if not _same_private_stat(
+            opened_before, opened_after
+        ) or not _same_private_stat(opened_after, named_after):
+            raise ReadinessError("UNSAFE_PRIVATE_INPUT", label)
+        return raw, hashlib.sha256(raw).hexdigest()
+    except ReadinessError:
+        raise
+    except OSError:
+        raise ReadinessError("UNSAFE_PRIVATE_INPUT", label) from None
+    finally:
+        if fd is not None:
+            with suppress(OSError):
+                os.close(fd)
+
+
+def _parse_csv_inclusion(text: str) -> dict[str, str]:
+    result: dict[str, str] = {}
+    for part in text.split(";"):
+        if not part or part != part.strip() or part.count("=") != 1:
+            raise ReadinessError("FUNDS_COMPONENT_INCLUSION_INVALID")
+        name, value = part.split("=", 1)
+        if (
+            not name
+            or not value
+            or name != name.strip()
+            or value != value.strip()
+            or name in result
+        ):
+            raise ReadinessError("FUNDS_COMPONENT_INCLUSION_INVALID")
+        result[name] = value
+    return _evidence_inclusion(result)
+
+
+def _csv_statement_values(text: str) -> dict[str, Any]:
+    try:
+        rows = list(csv.reader(io.StringIO(text, newline=""), strict=True))
+    except csv.Error:
+        raise ReadinessError("FUNDS_STATEMENT_CSV_INVALID") from None
+    nonempty = [row for row in rows if row]
+    if (
+        len(nonempty) != 2
+        or tuple(nonempty[0]) != _STATEMENT_EXTRACT_KEYS
+        or len(nonempty[1]) != len(_STATEMENT_EXTRACT_KEYS)
+    ):
+        raise ReadinessError("FUNDS_STATEMENT_CSV_INVALID")
+    values: dict[str, Any] = dict(
+        zip(_STATEMENT_EXTRACT_KEYS, nonempty[1], strict=True)
+    )
+    raw_inc = values["component_inclusion"]
+    if raw_inc == "":
+        values["component_inclusion"] = {}
+    else:
+        try:
+            values["component_inclusion"] = _parse_csv_inclusion(str(raw_inc))
+        except ReadinessError:
+            # Value-grammar failures become binder evidence_errors like JSON.
+            values["component_inclusion"] = raw_inc
+    raw_resolved = values["payout_resolved"]
+    if raw_resolved == "true":
+        values["payout_resolved"] = True
+    elif raw_resolved == "false":
+        values["payout_resolved"] = False
+    return values
+
+
+def _load_funds_statement_extract(path: Path) -> dict[str, Any]:
+    """Load a strict rotation4-funds-statement@v1 JSON or single-row CSV file."""
+    raw, digest = _read_private_bytes_input(Path(path), "funds statement")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ReadinessError("FUNDS_STATEMENT_JSON_INVALID") from None
+    if "\x00" in text:
+        raise ReadinessError("FUNDS_STATEMENT_JSON_INVALID")
+    if text.lstrip().startswith(("{", "[")):
+        document = _parse_json_strict(
+            raw, "FUNDS_STATEMENT_DUPLICATE_KEY", "FUNDS_STATEMENT_JSON_INVALID"
+        )
+        if not isinstance(document, dict):
+            raise ReadinessError("FUNDS_STATEMENT_JSON_INVALID")
+        if set(document) != set(_STATEMENT_EXTRACT_KEYS):
+            raise ReadinessError("FUNDS_STATEMENT_KEYS_INVALID")
+        values: dict[str, Any] = {key: document[key] for key in _STATEMENT_EXTRACT_KEYS}
+    else:
+        values = _csv_statement_values(text)
+    if values.get("schema") != _STATEMENT_EXTRACT_SCHEMA:
+        raise ReadinessError("FUNDS_STATEMENT_KEYS_INVALID")
+    return {**values, "digest": digest}
+
+
+def _load_rms_capture(path: Path) -> dict[str, Any]:
+    """Load a strict rotation4-rms-capture@v1 dated getRMS capture envelope."""
+    raw, digest = _read_private_bytes_input(Path(path), "rms capture")
+    document = _parse_json_strict(
+        raw, "FUNDS_RMS_CAPTURE_DUPLICATE_KEY", "FUNDS_RMS_CAPTURE_JSON_INVALID"
+    )
+    if not isinstance(document, dict):
+        raise ReadinessError("FUNDS_RMS_CAPTURE_JSON_INVALID")
+    if (
+        document.get("schema") != _RMS_CAPTURE_SCHEMA
+        or set(document) != _RMS_CAPTURE_KEYS
+    ):
+        raise ReadinessError("FUNDS_RMS_CAPTURE_KEYS_INVALID")
+    return {**document, "digest": digest}
+
+
+def _valid_local_account_id(value: Any) -> bool:
+    return (
+        isinstance(value, str)
+        and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", value) is not None
+    )
+
+
+def _valid_ref_text(value: Any, max_len: int) -> bool:
+    return (
+        isinstance(value, str)
+        and value == value.strip()
+        and 1 <= len(value) <= max_len
+        and all(32 <= ord(char) < 127 for char in value)
+    )
+
+
+def _normalized_client_code(value: Any) -> tuple[str | None, bool]:
+    if value is None or (isinstance(value, str) and value == ""):
+        return None, True
+    if isinstance(value, str) and re.fullmatch(r"[!-~]{1,32}", value) is not None:
+        return value.upper(), True
+    return None, False
+
+
+def _owner_attestation_reference_now(now: datetime | None) -> datetime:
+    if now is None:
+        return datetime.now(UTC)
+    try:
+        return _now_aware(now, "owner attestation now")
+    except ReadinessError:
+        raise ReadinessError("OWNER_ATTESTATION_INVALID") from None
+
+
+def _owner_attestation_attested_at(value: Any, now: datetime) -> str:
+    if not isinstance(value, str):
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    try:
+        parsed = datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        raise ReadinessError("OWNER_ATTESTATION_INVALID") from None
+    if parsed.utcoffset() is None or parsed > now + timedelta(seconds=1):
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    return value
+
+
+def _owner_attestation_gtt_confirmation(item: Any) -> tuple[str, str]:
+    if not isinstance(item, dict) or set(item) != {"rule_id", "status"}:
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    rule_id = item["rule_id"]
+    status = item["status"]
+    if not _valid_ref_text(rule_id, 200):
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    if not isinstance(status, str) or status not in TERMINAL_GTT_STATUSES:
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    return rule_id, status
+
+
+def _owner_attestation_gtt_confirmations(
+    document: Mapping[str, Any],
+) -> dict[str, str]:
+    if "gtt_status_confirmations" not in document:
+        return {}
+    raw = document["gtt_status_confirmations"]
+    if type(raw) is not list or len(raw) > 100:
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    normalized: dict[str, str] = {}
+    for item in raw:
+        rule_id, status = _owner_attestation_gtt_confirmation(item)
+        if rule_id in normalized:
+            raise ReadinessError("OWNER_ATTESTATION_INVALID")
+        normalized[rule_id] = status
+    return dict(sorted(normalized.items()))
+
+
+def _owner_attestation_validated(document: Any, now: datetime) -> dict[str, Any]:
+    if not isinstance(document, dict) or not (
+        _OWNER_ATTESTATION_REQUIRED_KEYS <= set(document) <= _OWNER_ATTESTATION_KEYS
+    ):
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    if document.get("schema") != _OWNER_ATTESTATION_SCHEMA:
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    account_id = document["account_id"]
+    if not _valid_local_account_id(account_id):
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    for field in ("confirmed_by", "reference"):
+        if not _valid_ref_text(document[field], 200):
+            raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    attested_at = _owner_attestation_attested_at(document["attested_at"], now)
+    reserve_bps = document["cash_reserve_bps"]
+    if type(reserve_bps) is not int or not 0 <= reserve_bps <= 9999:
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    payout = document["attested_utilised_payout_paise"]
+    if type(payout) is not int or not 0 <= payout <= 10**14:
+        raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    for flag in (
+        "accept_null_utilised_as_zero",
+        "accept_warning_only_action_coverage",
+    ):
+        if document[flag] is not True:
+            raise ReadinessError("OWNER_ATTESTATION_INVALID")
+    confirmations = _owner_attestation_gtt_confirmations(document)
+    return {
+        "schema": _OWNER_ATTESTATION_SCHEMA,
+        "account_id": account_id,
+        "confirmed_by": document["confirmed_by"],
+        "attested_at": attested_at,
+        "reference": document["reference"],
+        "cash_reserve_bps": reserve_bps,
+        "attested_utilised_payout_paise": payout,
+        "accept_null_utilised_as_zero": True,
+        "accept_warning_only_action_coverage": True,
+        "gtt_status_confirmations": confirmations,
+        "gtt_status_confirmations_digest": canonical_digest(
+            sorted(confirmations.items())
+        ),
+    }
+
+
+def _owner_attestation_reload(
+    path: Path, now: datetime, prior_reads: int
+) -> dict[str, Any]:
+    try:
+        return _load_owner_attestation(path, now=now)
+    except ReadinessError:
+        if prior_reads > 0:
+            raise ReadinessError("OWNER_ATTESTATION_CHANGED") from None
+        raise
+
+
+def _load_owner_attestation(
+    path: Path, *, now: datetime | None = None
+) -> dict[str, Any]:
+    """Load one strict owner-private rotation4-owner-attestation@v1 file."""
+    reference_now = _owner_attestation_reference_now(now)
+    try:
+        raw, digest = _read_private_bytes_input(Path(path), "owner attestation")
+    except (ReadinessError, OSError, ValueError, TypeError):
+        raise ReadinessError("OWNER_ATTESTATION_UNSAFE") from None
+    try:
+        document = _parse_json_strict(
+            raw, "OWNER_ATTESTATION_INVALID", "OWNER_ATTESTATION_INVALID"
+        )
+        validated = _owner_attestation_validated(document, reference_now)
+    except ReadinessError:
+        raise ReadinessError("OWNER_ATTESTATION_INVALID") from None
+    return {**validated, "digest": digest}
+
+
+def _owner_rms_entries_well_formed(rms: Any) -> bool:
+    if not isinstance(rms, Mapping) or set(rms) != set(_RMS_FIELD_NAMES):
+        return False
+    for entry in rms.values():
+        if not (
+            isinstance(entry, tuple)
+            and len(entry) == 2
+            and entry[0] in _OWNER_RMS_STATUSES
+        ):
+            return False
+        if entry[1] is not None and type(entry[1]) is not int:
+            return False
+    return True
+
+
+def _owner_base_guard_ok(rms: Mapping[str, Any]) -> bool:
+    return all(
+        rms[field][0] == "PRESENT" and type(rms[field][1]) is int and rms[field][1] == 0
+        for field in _OWNER_BASE_GUARD_FIELDS
+    )
+
+
+def _owner_nullable_guard_ok(rms: Mapping[str, Any]) -> bool:
+    for field in _OWNER_NULLABLE_GUARD_FIELDS:
+        status, value = rms[field]
+        if status == "PRESENT":
+            if type(value) is not int or value != 0:
+                return False
+        elif status not in {"NULL", "MISSING", "BLANK"}:
+            return False
+    return True
+
+
+def _owner_positions_clear(snapshot: BrokerSnapshot) -> bool:
+    for row in snapshot.positions.rows:
+        if not isinstance(row, Mapping):
+            return False
+        quantity = row.get("quantity", 0)
+        if type(quantity) is not int or quantity != 0:
+            return False
+    return True
+
+
+def _owner_cash_guard_ok(funds: FundsSnapshot, rms_well_formed: bool, rms: Any) -> bool:
+    if funds.provider_status != "OK":
+        return False
+    available = funds.available_paise
+    net = funds.net_paise
+    if type(available) is not int or available < 0 or type(net) is not int or net < 0:
+        return False
+    if not rms_well_formed:
+        return True
+    available_entry = rms["availablecash"]
+    net_entry = rms["net"]
+    return (
+        available_entry[0] == "PRESENT"
+        and available_entry[1] == available
+        and net_entry[0] == "PRESENT"
+        and net_entry[1] == net
+    )
+
+
+def _owner_payout_guard_ok(
+    funds: FundsSnapshot,
+    rms_well_formed: bool,
+    rms: Any,
+    attested_payout: int,
+) -> bool:
+    payout = funds.utilised_payout_paise
+    if type(payout) is not int or payout < 0 or payout != attested_payout:
+        return False
+    if not rms_well_formed:
+        return True
+    status, value = rms["utilisedpayout"]
+    return status == "PRESENT" and type(value) is int and value == attested_payout
+
+
+def _owner_gtt_confirmation_pairs(
+    attestation: Mapping[str, Any],
+) -> tuple[tuple[str, str], ...] | None:
+    if "gtt_status_confirmations" not in attestation:
+        return ()
+    raw = attestation["gtt_status_confirmations"]
+    if not isinstance(raw, Mapping):
+        return None
+    pairs: list[tuple[str, str]] = []
+    for rule_id, status in raw.items():
+        if not _valid_ref_text(rule_id, 200):
+            return None
+        if not isinstance(status, str) or status not in TERMINAL_GTT_STATUSES:
+            return None
+        pairs.append((rule_id, status))
+    return tuple(sorted(pairs))
+
+
+def _owner_blank_gtt_status(value: Any) -> bool:
+    return value is None or (isinstance(value, str) and not value.strip())
+
+
+def _owner_gtt_confirmation_snapshot(
+    snapshot: BrokerSnapshot, attestation: Mapping[str, Any]
+) -> tuple[BrokerSnapshot, bool]:
+    pairs = _owner_gtt_confirmation_pairs(attestation)
+    if pairs is None:
+        return snapshot, True
+    if not pairs:
+        return snapshot, False
+    rows = list(snapshot.gtts.rows)
+    wanted = {rule_id for rule_id, _status in pairs}
+    matches: dict[str, list[int]] = defaultdict(list)
+    for index, row in enumerate(rows):
+        if not isinstance(row, Mapping):
+            continue
+        rule_id = row.get("rule_id")
+        if isinstance(rule_id, str) and rule_id in wanted:
+            matches[rule_id].append(index)
+    for rule_id, status in pairs:
+        indices = matches.get(rule_id, [])
+        if len(indices) != 1:
+            return snapshot, True
+        index = indices[0]
+        row = rows[index]
+        if not _owner_blank_gtt_status(row.get("status")):
+            return snapshot, True
+        updated_row = dict(row)
+        updated_row["status"] = status
+        rows[index] = updated_row
+    new_section = replace(snapshot.gtts, rows=tuple(rows))
+    return replace(snapshot, gtts=new_section), False
+
+
+def _owner_attestation_provenance(
+    attestation: Mapping[str, Any], *, applied: bool
+) -> dict[str, Any]:
+    pairs = _owner_gtt_confirmation_pairs(attestation) or ()
+    return {
+        "owner_attestation": applied,
+        "owner_attestation_reference": attestation["reference"],
+        "owner_attestation_digest": attestation["digest"],
+        "owner_attestation_reserve_bps": attestation["cash_reserve_bps"],
+        "owner_attestation_attested_at": attestation["attested_at"],
+        "owner_attestation_gtt_confirmations": pairs,
+        "owner_attestation_gtt_confirmations_digest": canonical_digest(pairs),
+    }
+
+
+def _owner_attestation_failure_snapshot(
+    snapshot: BrokerSnapshot,
+    attestation: Mapping[str, Any],
+    blockers: Iterable[str],
+) -> BrokerSnapshot:
+    raw = snapshot.funds
+    errors = tuple(sorted(set(raw.evidence_errors or ()) | set(blockers)))
+    updated = _owner_attestation_provenance(attestation, applied=False)
+    updated["evidence_errors"] = errors
+    return replace(snapshot, funds=replace(raw, **updated))
+
+
+def _owner_attestation_guard_blockers(
+    snapshot: BrokerSnapshot,
+    attestation: Mapping[str, Any],
+) -> set[str]:
+    raw = snapshot.funds
+    rms = raw.rms_fields
+    rms_well_formed = _owner_rms_entries_well_formed(rms)
+    blockers: set[str] = set()
+    if snapshot.account_id != attestation["account_id"]:
+        blockers.add("OWNER_ATTESTATION_ACCOUNT_MISMATCH")
+    if not _owner_cash_guard_ok(raw, rms_well_formed, rms):
+        blockers.add("OWNER_ATTESTATION_CASH_INVALID")
+    if not rms_well_formed or not (
+        _owner_base_guard_ok(rms) and _owner_nullable_guard_ok(rms)
+    ):
+        blockers.add("OWNER_ATTESTATION_GUARD_FAILED")
+    if not _owner_positions_clear(snapshot):
+        blockers.add("OWNER_ATTESTATION_GUARD_FAILED")
+    if not _owner_payout_guard_ok(
+        raw,
+        rms_well_formed,
+        rms,
+        attestation["attested_utilised_payout_paise"],
+    ):
+        blockers.add("OWNER_ATTESTATION_PAYOUT_CHANGED")
+    return blockers
+
+
+def _apply_owner_attestation(
+    snapshot: BrokerSnapshot, attestation: Mapping[str, Any]
+) -> BrokerSnapshot:
+    """Apply the owner-attested usable-cash policy to one fresh raw read."""
+    raw = snapshot.funds
+    blockers = _owner_attestation_guard_blockers(snapshot, attestation)
+    confirmed_snapshot, gtt_confirmation_invalid = _owner_gtt_confirmation_snapshot(
+        snapshot, attestation
+    )
+    if gtt_confirmation_invalid:
+        blockers.add("OWNER_ATTESTATION_GTT_CONFIRMATION_INVALID")
+    if blockers:
+        return _owner_attestation_failure_snapshot(snapshot, attestation, blockers)
+    ceiling = min(raw.available_paise, raw.net_paise)
+    reserve = (ceiling * attestation["cash_reserve_bps"] + 9999) // 10000
+    usable = ceiling - reserve
+    if usable <= 0:
+        return _owner_attestation_failure_snapshot(
+            snapshot,
+            attestation,
+            {"OWNER_ATTESTATION_RESERVE_EXHAUSTS_CASH"},
+        )
+    payout = attestation["attested_utilised_payout_paise"]
+    reference = attestation["reference"]
+    normalized_rms = {
+        **raw.rms_fields,
+        **dict.fromkeys(_OWNER_NULLABLE_GUARD_FIELDS, ("PRESENT", 0)),
+    }
+    updated = {
+        "rms_fields": normalized_rms,
+        "withdrawable_paise": usable,
+        "component_inclusion": {},
+        "component_attested_paise": {"payout": payout} if payout > 0 else None,
+        "payout_status": "COMPLETED" if payout > 0 else "NONE",
+        "payout_resolved": payout > 0,
+        "payout_reference": reference if payout > 0 else None,
+        "statement_reference": reference,
+        "statement_date": None,
+        "semantics": None,
+        "evidence_schema": None,
+        "evidence_errors": (),
+        **_owner_attestation_provenance(attestation, applied=True),
+    }
+    return replace(confirmed_snapshot, funds=replace(raw, **updated))
+
+
+def _owner_attestation_report_summary(
+    funds: FundsSnapshot,
+) -> dict[str, Any] | None:
+    if not _owner_attestation_provenance_active(funds):
+        return None
+    return {
+        "applied": bool(funds.owner_attestation),
+        "cash_reserve_bps": funds.owner_attestation_reserve_bps,
+        "reference": funds.owner_attestation_reference,
+        "attested_at": funds.owner_attestation_attested_at,
+        "digest": funds.owner_attestation_digest,
+    }
+
+
+def _owner_attestation_warnings(
+    funds: FundsSnapshot, action_rows: Mapping[str, Any]
+) -> set[str]:
+    if not _owner_attestation_provenance_active(funds):
+        return set()
+    warnings = {"OWNER_ATTESTED_FUNDS_MODE"}
+    if funds.owner_attestation_reserve_bps is not None:
+        warnings.add(
+            f"OWNER_ATTESTED_CASH_RESERVE_BPS:{funds.owner_attestation_reserve_bps}"
+        )
+    if any(
+        isinstance(row, Mapping) and row.get("status") == "WARNINGS_ONLY_ACCEPTED"
+        for row in action_rows.values()
+    ):
+        warnings.add("OWNER_ATTESTED_ACTION_COVERAGE")
+    if funds.owner_attestation is True and funds.owner_attestation_gtt_confirmations:
+        warnings.add(
+            "OWNER_ATTESTED_GTT_CONFIRMATIONS:"
+            f"{len(funds.owner_attestation_gtt_confirmations)}"
+        )
+    return warnings
+
+
+def build_rms_capture_document(
+    raw_response: Any,
+    *,
+    account_id: str,
+    retrieved_at: str,
+    client_code: str | None = None,
+) -> dict[str, Any]:
+    """Build a dated getRMS capture envelope from a saved raw response offline."""
+    if (
+        not isinstance(raw_response, dict)
+        or raw_response.get("status") is not True
+        or not isinstance(raw_response.get("data"), dict)
+    ):
+        raise ReadinessError("FUNDS_RMS_CAPTURE_RESPONSE_INVALID")
+    if not _valid_local_account_id(account_id):
+        raise ReadinessError("FUNDS_RMS_CAPTURE_ACCOUNT_INVALID")
+    try:
+        _iso_parse(retrieved_at, "retrieved_at")
+    except ReadinessError:
+        raise ReadinessError("FUNDS_RMS_CAPTURE_TIME_INVALID") from None
+    _normalized_cc, cc_ok = _normalized_client_code(client_code)
+    if not cc_ok:
+        raise ReadinessError("FUNDS_RMS_CAPTURE_CLIENT_INVALID")
+    normalized_value = (
+        client_code if isinstance(client_code, str) and client_code != "" else None
+    )
+    return {
+        "schema": _RMS_CAPTURE_SCHEMA,
+        "account_id": account_id,
+        "client_code": normalized_value,
+        "retrieved_at": retrieved_at,
+        "response": copy.deepcopy(raw_response),
+    }
+
+
+def pack_rms_capture(
+    raw_path: Path,
+    *,
+    account_id: str,
+    retrieved_at: str,
+    client_code: str | None = None,
+    output_path: Path,
+) -> Path:
+    """Wrap a saved raw getRMS JSON file into a private cache capture file."""
+    raw, _digest = _read_private_bytes_input(Path(raw_path), "raw rms response")
+    response = _parse_json_strict(
+        raw, "FUNDS_RMS_CAPTURE_DUPLICATE_KEY", "FUNDS_RMS_CAPTURE_JSON_INVALID"
+    )
+    document = build_rms_capture_document(
+        response,
+        account_id=account_id,
+        retrieved_at=retrieved_at,
+        client_code=client_code,
+    )
+    target = Path(output_path)
+    _write_private_file(
+        target, json.dumps(document, indent=2, sort_keys=True, allow_nan=False) + "\n"
+    )
+    return _validate_private_output_path(target)
+
+
+def _statement_amount_paise(value: Any, unit: str) -> tuple[int | None, str]:
+    if value is None or (isinstance(value, str) and value == ""):
+        return None, "MISSING"
+    if unit == "INR":
+        if (
+            not isinstance(value, str)
+            or re.fullmatch(r"(0|[1-9][0-9]{0,12})(\.[0-9]{1,2})?", value) is None
+        ):
+            return None, "INVALID"
+        whole, _sep, frac = value.partition(".")
+        paise = int(whole) * 100 + int(frac.ljust(2, "0"))
+        return (
+            (paise, "OK") if paise <= _MAX_STATEMENT_AMOUNT_PAISE else (None, "INVALID")
+        )
+    if type(value) is int:
+        paise = value
+    elif isinstance(value, str) and re.fullmatch(r"(0|[1-9][0-9]{0,17})", value):
+        paise = int(value)
+    else:
+        return None, "INVALID"
+    if paise < 0 or paise > _MAX_STATEMENT_AMOUNT_PAISE:
+        return None, "INVALID"
+    return paise, "OK"
+
+
+def _statement_amount_values(
+    stmt: Mapping[str, Any] | None, fail: Callable[[str], None]
+) -> dict[str, int | None]:
+    if stmt is None:
+        return dict.fromkeys(_STATEMENT_AMOUNT_FIELDS, None)
+    unit = stmt.get("amount_unit")
+    if not isinstance(unit, str) or unit not in {"INR", "PAISE"}:
+        fail("FUNDS_EVIDENCE_STATEMENT_AMOUNT_UNIT_INVALID")
+        return dict.fromkeys(_STATEMENT_AMOUNT_FIELDS, None)
+    values: dict[str, int | None] = {}
+    for field in _STATEMENT_AMOUNT_FIELDS:
+        amount, state = _statement_amount_paise(stmt.get(field), unit)
+        if state == "MISSING":
+            fail(f"FUNDS_EVIDENCE_STATEMENT_AMOUNT_{field.upper()}_MISSING")
+        elif state == "INVALID":
+            fail(f"FUNDS_EVIDENCE_STATEMENT_AMOUNT_{field.upper()}_INVALID")
+        values[field] = amount
+    return values
+
+
+def _statement_payout_values(
+    stmt: Mapping[str, Any] | None, fail: Callable[[str], None]
+) -> tuple[str, bool, str | None]:
+    if stmt is None:
+        return "UNKNOWN", False, None
+    raw_status = stmt.get("payout_status")
+    status_valid = True
+    if raw_status is None or (isinstance(raw_status, str) and raw_status == ""):
+        fail("FUNDS_EVIDENCE_STATEMENT_PAYOUT_STATUS_MISSING")
+        status_valid = False
+        status = "UNKNOWN"
+    elif (
+        not isinstance(raw_status, str) or raw_status not in _STATEMENT_PAYOUT_STATUSES
+    ):
+        fail("FUNDS_EVIDENCE_STATEMENT_PAYOUT_STATUS_INVALID")
+        status_valid = False
+        status = "UNKNOWN"
+    else:
+        status = raw_status
+    raw_resolved = stmt.get("payout_resolved")
+    resolved_valid = True
+    if raw_resolved is None or (isinstance(raw_resolved, str) and raw_resolved == ""):
+        fail("FUNDS_EVIDENCE_STATEMENT_PAYOUT_RESOLVED_MISSING")
+        resolved_valid = False
+    elif type(raw_resolved) is not bool:
+        fail("FUNDS_EVIDENCE_STATEMENT_PAYOUT_RESOLVED_INVALID")
+        resolved_valid = False
+    resolved = raw_resolved if type(raw_resolved) is bool else False
+    raw_ref = stmt.get("payout_reference")
+    if raw_ref is None or (isinstance(raw_ref, str) and raw_ref == ""):
+        reference = None
+        ref_valid = True
+    elif _valid_ref_text(raw_ref, 200):
+        reference = str(raw_ref)
+        ref_valid = True
+    else:
+        fail("FUNDS_EVIDENCE_STATEMENT_PAYOUT_REFERENCE_INVALID")
+        reference = None
+        ref_valid = False
+    if status_valid and resolved_valid and ref_valid:
+        try:
+            _evidence_payout(
+                {
+                    "payout_status": status,
+                    "payout_resolved": resolved,
+                    "payout_reference": reference,
+                },
+                allow_pending=True,
+            )
+        except ReadinessError as exc:
+            fail(exc.code)
+    return status, resolved, reference
+
+
+def _statement_client_candidates(
+    stmt: Mapping[str, Any] | None,
+    cap: Mapping[str, Any] | None,
+    expected_client_code: str | None,
+) -> list[Any]:
+    candidates: list[Any] = [stmt.get("client_code")] if stmt is not None else []
+    if cap is not None:
+        candidates.append(cap.get("client_code"))
+        response = cap.get("response")
+        data = response.get("data") if isinstance(response, Mapping) else None
+        if isinstance(data, Mapping):
+            candidates.extend(
+                [data[key] for key in ("clientcode", "clientid") if key in data]
+            )
+    if expected_client_code is not None:
+        candidates.append(expected_client_code)
+    return candidates
+
+
+def _statement_declared_codes(
+    stmt: Mapping[str, Any] | None,
+    cap: Mapping[str, Any] | None,
+    expected_client_code: str | None,
+    fail: Callable[[str], None],
+) -> str | None:
+    parsed = [
+        _normalized_client_code(value)
+        for value in _statement_client_candidates(stmt, cap, expected_client_code)
+    ]
+    codes = {code for code, ok in parsed if ok and code is not None}
+    if any(not ok for _code, ok in parsed):
+        fail("FUNDS_EVIDENCE_STATEMENT_CLIENT_CODE_INVALID")
+    if len(codes) > 1:
+        fail("FUNDS_EVIDENCE_STATEMENT_CLIENT_CODE_MISMATCH")
+        return None
+    return next(iter(codes), None)
+
+
+def _verify_statement_identity(
+    single_code: str | None,
+    account_id: str | None,
+    verifier: Callable[[str, str], bool] | None,
+    fail: Callable[[str], None],
+) -> None:
+    if verifier is None or single_code is None or not account_id:
+        return
+    try:
+        matched = bool(verifier(account_id, single_code))
+    except Exception:  # noqa: BLE001 - identity verifier failures fail closed
+        matched = False
+    if not matched:
+        fail("FUNDS_EVIDENCE_STATEMENT_IDENTITY_MISMATCH")
+
+
+def _capture_rms_component_values(
+    cap: Mapping[str, Any] | None, fail: Callable[[str], None]
+) -> dict[str, int | None]:
+    values: dict[str, int | None] = {}
+    if cap is None:
+        return values
+    response = cap.get("response")
+    data = response.get("data") if isinstance(response, Mapping) else None
+    if (
+        not isinstance(response, Mapping)
+        or response.get("status") is not True
+        or not isinstance(data, dict)
+    ):
+        fail("FUNDS_EVIDENCE_STATEMENT_RMS_RESPONSE_INVALID")
+        return values
+    mapped = _adapter_rms_fields(parse_rms_funds_evidence(data)) or {}
+    for field in _RMS_FIELD_NAMES:
+        entry = mapped.get(field)
+        state = entry[0] if isinstance(entry, tuple) and len(entry) == 2 else "INVALID"
+        val = entry[1] if isinstance(entry, tuple) and len(entry) == 2 else None
+        component = _RMS_COMPONENT_BY_FIELD.get(field)
+        if state != "PRESENT":
+            fail(f"FUNDS_EVIDENCE_STATEMENT_RMS_FIELD_{state}_{field.upper()}")
+        elif type(val) is not int:
+            fail(f"FUNDS_EVIDENCE_STATEMENT_RMS_FIELD_INVALID_{field.upper()}")
+        elif val < 0:
+            fail(f"FUNDS_EVIDENCE_STATEMENT_RMS_FIELD_NEGATIVE_{field.upper()}")
+        if component is not None:
+            values[component] = val if type(val) is int and val >= 0 else None
+    return values
+
+
+def _check_statement_dispositions(
+    inclusion: Mapping[str, str],
+    dated_amounts: Mapping[str, int | None],
+    fail: Callable[[str], None],
+) -> None:
+    for component in inclusion:
+        amount = dated_amounts.get(component)
+        if type(amount) is int and amount == 0:
+            fail(f"FUNDS_EVIDENCE_STATEMENT_DISPOSITION_ZERO_{component.upper()}")
+        elif not (type(amount) is int and amount > 0):
+            fail(
+                f"FUNDS_EVIDENCE_STATEMENT_DISPOSITION_AMOUNT_UNKNOWN_{component.upper()}"
+            )
+    for component in _ALL_COMPONENTS:
+        amount = dated_amounts.get(component)
+        if type(amount) is int and amount > 0 and component not in inclusion:
+            fail(f"FUNDS_EVIDENCE_STATEMENT_DISPOSITION_MISSING_{component.upper()}")
+
+
+def _statement_date_value(
+    stmt: Mapping[str, Any] | None, observation: datetime, fail: Callable[[str], None]
+) -> date | None:
+    if stmt is None:
+        return None
+    raw = stmt.get("statement_date")
+    if not isinstance(raw, str) or re.fullmatch(r"\d{4}-\d{2}-\d{2}", raw) is None:
+        fail("FUNDS_EVIDENCE_STATEMENT_DATE_INVALID")
+        return None
+    try:
+        day = _date_parse(raw, "statement_date")
+    except ReadinessError:
+        fail("FUNDS_EVIDENCE_STATEMENT_DATE_INVALID")
+        return None
+    observed_day = observation.astimezone(IST).date()
+    if day > observed_day:
+        fail("FUNDS_EVIDENCE_STATEMENT_FUTURE")
+    elif (observed_day - day).days > 7:
+        fail("FUNDS_EVIDENCE_STATEMENT_STALE")
+    return day
+
+
+def _capture_time_check(
+    cap: Mapping[str, Any] | None, observation: datetime, fail: Callable[[str], None]
+) -> None:
+    if cap is None:
+        return
+    raw = cap.get("retrieved_at")
+    if not isinstance(raw, str):
+        fail("FUNDS_EVIDENCE_STATEMENT_RMS_TIME_INVALID")
+        return
+    try:
+        retrieved = _iso_parse(raw, "retrieved_at")
+    except ReadinessError:
+        fail("FUNDS_EVIDENCE_STATEMENT_RMS_TIME_INVALID")
+        return
+    if retrieved > observation:
+        fail("FUNDS_EVIDENCE_STATEMENT_RMS_FUTURE")
+    retrieved_day = retrieved.astimezone(IST).date()
+    observed_day = observation.astimezone(IST).date()
+    if (observed_day - retrieved_day).days > 7:
+        fail("FUNDS_EVIDENCE_STATEMENT_RMS_STALE")
+
+
+def _binder_account_ids(
+    stmt: Mapping[str, Any] | None,
+    cap: Mapping[str, Any] | None,
+    expected_account_id: str | None,
+    fail: Callable[[str], None],
+) -> tuple[str | None, str | None]:
+    stmt_aid: str | None = None
+    cap_aid: str | None = None
+    if stmt is not None:
+        if _valid_local_account_id(stmt.get("account_id")):
+            stmt_aid = str(stmt["account_id"])
+        else:
+            fail("FUNDS_EVIDENCE_STATEMENT_ACCOUNT_INVALID")
+    if cap is not None:
+        if _valid_local_account_id(cap.get("account_id")):
+            cap_aid = str(cap["account_id"])
+        else:
+            fail("FUNDS_EVIDENCE_STATEMENT_ACCOUNT_INVALID")
+    if stmt_aid is not None and cap_aid is not None and stmt_aid != cap_aid:
+        fail("FUNDS_EVIDENCE_STATEMENT_ACCOUNT_MISMATCH")
+    for aid in (stmt_aid, cap_aid):
+        if (
+            aid is not None
+            and expected_account_id is not None
+            and aid != expected_account_id
+        ):
+            fail("FUNDS_EVIDENCE_STATEMENT_ACCOUNT_MISMATCH")
+    return stmt_aid, cap_aid
+
+
+def _try_complete_funds_binding(
+    *,
+    stmt_aid: str | None,
+    clean_ref: str,
+    statement_day: date | None,
+    amounts: Mapping[str, int | None],
+    inclusion: Mapping[str, str],
+    rms_amounts: Mapping[str, int],
+    payout_status: str,
+    payout_resolved: bool,
+    payout_reference: str | None,
+    stmt_sha: str | None,
+    cap_sha: str | None,
+    fail: Callable[[str], None],
+) -> dict[str, Any] | None:
+    if stmt_aid is None or statement_day is None:
+        return None
+    v2_doc = {
+        "schema": _FUNDS_EVIDENCE_V2,
+        "account_id": stmt_aid,
+        "statement_reference": clean_ref,
+        "statement_date": statement_day.isoformat(),
+        "withdrawable_paise": amounts["withdrawable"],
+        "components_paise": {
+            f"{field}_paise": amounts[field] for field in _NON_RMS_COMPONENTS
+        },
+        "component_inclusion": dict(inclusion),
+        "rms_component_amounts_paise": dict(rms_amounts),
+        "payout_status": payout_status,
+        "payout_resolved": payout_resolved,
+        "payout_reference": payout_reference,
+    }
+    binding_digest = canonical_digest(
+        {"statement_sha256": stmt_sha, "rms_capture_sha256": cap_sha, "v2": v2_doc}
+    )
+    try:
+        return _parse_funds_evidence_document(v2_doc, binding_digest)
+    except ReadinessError as exc:
+        fail(exc.code)
+        return None
+
+
+def bind_funds_statement_sources(
+    statement_path: Path | None,
+    rms_capture_path: Path | None,
+    *,
+    observation_time: datetime,
+    expected_account_id: str | None = None,
+    expected_client_code: str | None = None,
+    client_code_verifier: Callable[[str, str], bool] | None = None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Bind dated statement and getRMS capture inputs into unchanged v2 rules."""
+    observation = _now_aware(observation_time, "observation_time")
+    stmt = _load_funds_statement_extract(statement_path) if statement_path else None
+    cap = _load_rms_capture(rms_capture_path) if rms_capture_path else None
+    errors: list[str] = []
+
+    def fail(code: str) -> None:
+        errors.append(code)
+
+    if stmt is None:
+        fail("FUNDS_EVIDENCE_STATEMENT_SOURCE_MISSING")
+    if cap is None:
+        fail("FUNDS_EVIDENCE_STATEMENT_RMS_CAPTURE_MISSING")
+
+    stmt_aid, cap_aid = _binder_account_ids(stmt, cap, expected_account_id, fail)
+    raw_ref = stmt.get("statement_reference") if stmt is not None else None
+    ref_label = raw_ref if _valid_ref_text(raw_ref, 200) else None
+    if ref_label is None and stmt is not None:
+        fail("FUNDS_EVIDENCE_STATEMENT_REFERENCE_INVALID")
+    clean_ref = ref_label if ref_label is not None else "funds-statement-unverified"
+    statement_day = _statement_date_value(stmt, observation, fail)
+    _capture_time_check(cap, observation, fail)
+
+    single_code = _statement_declared_codes(stmt, cap, expected_client_code, fail)
+    check_aid = expected_account_id or stmt_aid or cap_aid
+    _verify_statement_identity(single_code, check_aid, client_code_verifier, fail)
+
+    amounts = _statement_amount_values(stmt, fail)
+    payout_status, payout_resolved, payout_reference = _statement_payout_values(
+        stmt, fail
+    )
+    rms_values = _capture_rms_component_values(cap, fail)
+    dated_amounts: dict[str, int | None] = {
+        field: amounts[field] for field in _NON_RMS_COMPONENTS
+    }
+    dated_amounts.update(rms_values)
+
+    inclusion: dict[str, str] = {}
+    raw_inclusion = stmt.get("component_inclusion") if stmt is not None else {}
+    try:
+        inclusion = _evidence_inclusion(raw_inclusion)
+    except ReadinessError as exc:
+        fail(exc.code)
+    _check_statement_dispositions(inclusion, dated_amounts, fail)
+    rms_amounts = {
+        component: int(dated_amounts[component])
+        for component in inclusion
+        if component in _RMS_COMPONENTS
+        and type(dated_amounts.get(component)) is int
+        and int(dated_amounts[component]) > 0
+    }
+    non_rms_paise = {
+        f"{field}_paise": int(amounts[field])
+        for field in _NON_RMS_COMPONENTS
+        if type(amounts.get(field)) is int
+    }
+    if not errors:
+        try:
+            _validate_evidence_inclusion(
+                inclusion, non_rms_paise, payout_status, rms_amounts
+            )
+        except ReadinessError as exc:
+            fail(exc.code)
+
+    stmt_sha = stmt["digest"] if stmt is not None else None
+    cap_sha = cap["digest"] if cap is not None else None
+    resolution = None
+    if not errors:
+        resolution = _try_complete_funds_binding(
+            stmt_aid=stmt_aid,
+            clean_ref=clean_ref,
+            statement_day=statement_day,
+            amounts=amounts,
+            inclusion=inclusion,
+            rms_amounts=rms_amounts,
+            payout_status=payout_status,
+            payout_resolved=payout_resolved,
+            payout_reference=payout_reference,
+            stmt_sha=stmt_sha,
+            cap_sha=cap_sha,
+            fail=fail,
+        )
+
+    if resolution is None:
+        binding_digest = canonical_digest(
+            {"statement_sha256": stmt_sha, "rms_capture_sha256": cap_sha}
+        )
+        resolution = {
+            "schema": _FUNDS_EVIDENCE_V2,
+            "account_id": stmt_aid or cap_aid or expected_account_id,
+            "statement_reference": clean_ref,
+            "statement_date": statement_day,
+            "payout_status": payout_status,
+            "payout_resolved": False,
+            "payout_reference": None,
+            "digest": binding_digest,
+            "evidence_errors": tuple(sorted(set(errors))),
+        }
+    code_list = sorted(set(resolution.get("evidence_errors") or ()))
+    info = {
+        "status": "BOUND" if not code_list else "BLOCKED",
+        "evidence_errors": code_list,
+        "unresolved_inputs": [
+            {"code": code, "minimum_evidence": _statement_minimum_evidence(code)}
+            for code in code_list
+        ],
+    }
+    return resolution, info
+
+
 def run_private_review(  # noqa: C901
     root: Path,
     *,
@@ -7821,16 +12243,57 @@ def run_private_review(  # noqa: C901
     market_builder: Callable[..., MarketEvidence] | None = None,
     funds_evidence_path: Path | None = None,
     record: bool = False,
+    funds_statement_path: Path | None = None,
+    rms_capture_path: Path | None = None,
+    client_code_verifier: Callable[[str, str], bool] | None = None,
+    expected_client_code: str | None = None,
+    action_coverage_path: Path | None = None,
+    admit_recovered_reference: bool = False,
+    owner_attestation_path: Path | None = None,
 ) -> dict[str, Any]:
     """Run the real on-demand private review against registered read-only evidence."""
+    stmt_path = Path(funds_statement_path) if funds_statement_path is not None else None
+    cap_path = Path(rms_capture_path) if rms_capture_path is not None else None
+    owner_path = (
+        Path(owner_attestation_path) if owner_attestation_path is not None else None
+    )
+    if owner_path is not None and (
+        funds_evidence_path is not None
+        or stmt_path is not None
+        or cap_path is not None
+        or action_coverage_path is not None
+    ):
+        raise ReadinessError("OWNER_ATTESTATION_SOURCE_CONFLICT")
+    if funds_evidence_path is not None and (
+        stmt_path is not None or cap_path is not None
+    ):
+        raise ReadinessError("FUNDS_EVIDENCE_SOURCE_CONFLICT")
+    statement_mode = stmt_path is not None or cap_path is not None
     if cost_bps not in STRESS_BPS_BY_COST:
         raise ReadinessError("UNSUPPORTED_COST_SCENARIO")
     root = _validate_private_data_root(root)
     if now is not None:
         _now_aware(now, "request_time")
+    owner_attestation = (
+        _load_owner_attestation(
+            owner_path, now=now if now is not None else datetime.now(UTC)
+        )
+        if owner_path is not None
+        else None
+    )
+    owner_accept_warnings = bool(
+        owner_attestation is not None
+        and owner_attestation["accept_warning_only_action_coverage"]
+    )
     funds_path = Path(funds_evidence_path) if funds_evidence_path is not None else None
     if funds_path is not None:
         _load_funds_evidence(funds_path)
+    if stmt_path is not None:
+        _load_funds_statement_extract(stmt_path)
+    if cap_path is not None:
+        _load_rms_capture(cap_path)
+    if action_coverage_path is not None:
+        load_action_coverage_evidence(Path(action_coverage_path))
     using_default_io = snapshot_reader is None and market_builder is None
     account_id: str | None = None
     if using_default_io:
@@ -7883,16 +12346,99 @@ def run_private_review(  # noqa: C901
     )
     reader = snapshot_reader or _default_private_snapshot_reader
     builder = market_builder or build_real_market_evidence
+    owner_reads = 0
+    owner_seen_digest: str | None = None
 
     def read_pair() -> tuple[BrokerSnapshot, MarketEvidence]:
+        nonlocal owner_reads, owner_seen_digest
         observed_at = now if now is not None else datetime.now(UTC)
-        resolution = (
-            _load_funds_evidence(funds_path) if funds_path is not None else None
-        )
-        snapshot = _apply_funds_evidence(
-            reader(root, observed_at, account_id), resolution
-        )
-        evidence = builder(root=root, ledger_symbols=ledger_symbols, now=now)
+        if owner_path is not None:
+            owner_before = _owner_attestation_reload(
+                owner_path, observed_at, owner_reads
+            )
+            raw_snapshot = reader(root, observed_at, account_id)
+            owner_after = _owner_attestation_reload(
+                owner_path, observed_at, owner_reads
+            )
+            if owner_before["digest"] != owner_after["digest"] or (
+                owner_seen_digest is not None
+                and owner_after["digest"] != owner_seen_digest
+            ):
+                raise ReadinessError("OWNER_ATTESTATION_CHANGED")
+            owner_seen_digest = owner_after["digest"]
+            owner_reads += 1
+            snapshot = _apply_owner_attestation(raw_snapshot, owner_after)
+            evidence = builder(
+                root=root,
+                ledger_symbols=ledger_symbols,
+                now=now,
+                admit_recovered_reference=admit_recovered_reference,
+            )
+            owner_final = _owner_attestation_reload(
+                owner_path, observed_at, owner_reads
+            )
+            if owner_final["digest"] != owner_after["digest"]:
+                raise ReadinessError("OWNER_ATTESTATION_CHANGED")
+        elif not statement_mode:
+            resolution = (
+                _load_funds_evidence(funds_path) if funds_path is not None else None
+            )
+            snapshot = _apply_funds_evidence(
+                reader(root, observed_at, account_id), resolution
+            )
+            evidence = builder(
+                root=root,
+                ledger_symbols=ledger_symbols,
+                now=now,
+                admit_recovered_reference=admit_recovered_reference,
+            )
+        else:
+            raw_snapshot = reader(root, observed_at, account_id)
+            verifier = client_code_verifier
+            if verifier is None and using_default_io:
+
+                def _registry_verifier(aid: str, cc: str) -> bool:
+                    return identity_matches(root, account_id=aid, client_code=cc)
+
+                verifier = _registry_verifier
+            resolution, _binding = bind_funds_statement_sources(
+                stmt_path,
+                cap_path,
+                observation_time=raw_snapshot.observed_at,
+                expected_account_id=account_id
+                or expected_account_id
+                or raw_snapshot.account_id,
+                expected_client_code=expected_client_code,
+                client_code_verifier=verifier,
+            )
+            snapshot = _apply_funds_evidence(raw_snapshot, resolution)
+            evidence = builder(
+                root=root,
+                ledger_symbols=ledger_symbols,
+                now=now,
+                admit_recovered_reference=admit_recovered_reference,
+            )
+        if action_coverage_path is not None:
+            bundle_doc, bundle_sha = _load_action_coverage_file(
+                Path(action_coverage_path)
+            )
+            reconcile_for_coverage: Mapping[str, Any] | None = None
+            if ledger is not None:
+                try:
+                    reconcile_for_coverage = reconcile_ledger_to_snapshot(
+                        ledger, snapshot
+                    )
+                except Exception:  # noqa: BLE001 - best-effort coverage symbol set
+                    reconcile_for_coverage = None
+            evidence = apply_action_coverage(
+                evidence,
+                bundle_doc,
+                required_symbols=_coverage_required_symbols(
+                    ledger, snapshot, reconcile_for_coverage
+                ),
+                ledger_symbols=ledger_symbols,
+                source_bundle_sha256=bundle_sha,
+            )
         return snapshot, evidence
 
     snapshot, evidence = read_pair()
@@ -7904,7 +12450,12 @@ def run_private_review(  # noqa: C901
             else None
         )
         required = set(scan.shortlist) if scan is not None else set()
-        market = verify_market_evidence(evidence, required_symbols=required)
+        market = verify_market_evidence(
+            evidence,
+            required_symbols=required,
+            admit_recovered_reference=admit_recovered_reference,
+            accept_warning_only_action_coverage=owner_accept_warnings,
+        )
         blockers: set[str] = {
             "OPENING_LEDGER_MISSING",
             *snapshot_check["blockers"],
@@ -7918,6 +12469,8 @@ def run_private_review(  # noqa: C901
             second_snapshot, second_evidence = read_pair()
         except ReadinessError as exc:
             recheck_issues = sorted({"RECHECK_FAILED", f"RECHECK_FAILED_{exc.code}"})
+            if exc.code == "OWNER_ATTESTATION_CHANGED":
+                recheck_issues = sorted({*recheck_issues, "OWNER_ATTESTATION_CHANGED"})
             blockers.update(recheck_issues)
         except Exception:  # noqa: BLE001 - recheck boundary must fail closed
             recheck_issues = ["RECHECK_FAILED"]
@@ -7930,6 +12483,8 @@ def run_private_review(  # noqa: C901
                 second_snapshot,
                 second_evidence,
                 required_symbols=required,
+                admit_recovered_reference=admit_recovered_reference,
+                accept_warning_only_action_coverage=owner_accept_warnings,
             )
             blockers.update(recheck_issues)
         new_check = _refreshed_snapshot_check(
@@ -7966,6 +12521,8 @@ def run_private_review(  # noqa: C901
         request_time=evidence.request_time,
         cost_bps=cost_bps,
         recheck=recheck,
+        admit_recovered_reference=admit_recovered_reference,
+        accept_warning_only_action_coverage=owner_accept_warnings,
     )
     record_status = None
     if record:
@@ -7981,6 +12538,1073 @@ def run_private_review(  # noqa: C901
     }
 
 
+_SOURCE_TRANSITION_TERMINAL_ORDER_STATES = frozenset(
+    {"REJECTED", "CANCELLED", "EXPIRED", "FILLED"}
+)
+
+
+def _validate_transition_source_ledger(source_ledger: Mapping[str, Any]) -> None:
+    try:
+        _ledger_validate(source_ledger)
+        replay = replay_ledger(source_ledger)
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+        raise ReadinessError("TRANSITION_SOURCE_LEDGER_INVALID") from exc
+    if replay.get("status") != "REPLAY_MATCH":
+        raise ReadinessError("TRANSITION_SOURCE_LEDGER_INVALID")
+
+
+def _source_transition_allocation_blockers(
+    allocations: Mapping[str, Any],
+) -> set[str]:
+    codes: set[str] = set()
+    for key in PHASE_KEYS:
+        part = allocations.get(key, {})
+        if not isinstance(part, Mapping):
+            continue
+        if part.get("reservations_paise", 0) != 0:
+            codes.add("TRANSITION_SOURCE_RESERVATIONS_OPEN")
+        if part.get("pending_sales") or part.get("unsettled_cash_paise", 0) != 0:
+            codes.add("TRANSITION_SOURCE_UNSETTLED_STATE")
+    return codes
+
+
+def _source_transition_state_blockers(source_ledger: Mapping[str, Any]) -> set[str]:
+    codes: set[str] = set()
+    orders = source_ledger.get("orders", [])
+    if isinstance(orders, (list, tuple)) and any(
+        not isinstance(order, Mapping)
+        or order.get("status") not in _SOURCE_TRANSITION_TERMINAL_ORDER_STATES
+        for order in orders
+    ):
+        codes.add("TRANSITION_SOURCE_OPEN_ORDERS")
+    allocations = source_ledger.get("allocations", {})
+    if isinstance(allocations, Mapping):
+        codes |= _source_transition_allocation_blockers(allocations)
+    strategy_lots = source_ledger.get("strategy_lots", [])
+    if isinstance(strategy_lots, (list, tuple)) and any(
+        isinstance(lot, Mapping) and int(lot.get("unsettled_shares", 0)) > 0
+        for lot in strategy_lots
+    ):
+        codes.add("TRANSITION_SOURCE_UNSETTLED_STATE")
+    if source_ledger.get("pending_external_markers"):
+        codes.add("TRANSITION_SOURCE_UNRESOLVED_MARKERS")
+    return codes
+
+
+def source_transition_blockers(
+    source_ledger: Mapping[str, Any], *, target_account_id: str | None = None
+) -> list[str]:
+    """Return clean-source gates for transitioning away from a settled ledger."""
+    if not isinstance(source_ledger, Mapping):
+        raise ReadinessError("TRANSITION_SOURCE_LEDGER_INVALID")
+    _validate_transition_source_ledger(source_ledger)
+    codes = _source_transition_state_blockers(source_ledger)
+    if (
+        target_account_id is not None
+        and source_ledger.get("account_id") == target_account_id
+    ):
+        codes.add("TRANSITION_SOURCE_ACCOUNT_SAME")
+    return sorted(codes)
+
+
+def reconcile_and_save_external_trade(
+    root: Path,
+    *,
+    ledger_path: Path,
+    trade_id: str,
+    source_receipt: str,
+    isin: str | None = None,
+    session: str | None = None,
+    request_time: datetime | None = None,
+    snapshot_reader: Callable[[Path, datetime, str | None], BrokerSnapshot]
+    | None = None,
+) -> dict[str, Any]:
+    """Reconcile one broker-evidenced external trade and save only on apply."""
+    ledger_file = Path(ledger_path)
+    ledger = load_ledger(ledger_file)
+    expected_digest = canonical_digest(ledger)
+    obs = _now_aware(
+        request_time if request_time is not None else datetime.now(UTC),
+        "request_time",
+    )
+    private_root = _validate_private_data_root(Path(root))
+    reader = snapshot_reader or _default_private_snapshot_reader
+    snapshot = reader(private_root, obs, ledger["account_id"])
+    result = reconcile_external_manual_trade(
+        ledger,
+        trade_id=trade_id,
+        source_receipt=source_receipt,
+        snapshot=snapshot,
+        request_time=obs,
+        isin=isin,
+        session=session,
+    )
+    if result["status"] == "EXTERNAL_ACTIVITY_APPLIED":
+        save_ledger(ledger_file, ledger, expected_digest=expected_digest)
+    return result
+
+
+def _verify_sync_snapshot_scope(
+    ledger: Mapping[str, Any],
+    snapshot: BrokerSnapshot,
+    request_time: datetime,
+    section: str,
+    code_account: str,
+    code_invalid: str,
+    allowed_statuses: set[str],
+) -> tuple[datetime, datetime]:
+    if snapshot.account_id != ledger.get("account_id") or any(
+        returned != snapshot.account_id for returned in snapshot.returned_account_ids
+    ):
+        raise ReadinessError(code_account)
+    try:
+        observed_at = _now_aware(snapshot.observed_at, "observed_at")
+    except ReadinessError as exc:
+        raise ReadinessError(code_invalid) from exc
+    now = _now_aware(request_time, "request_time")
+    if (
+        observed_at > now + timedelta(seconds=1)
+        or observed_at.astimezone(IST).date() != now.astimezone(IST).date()
+    ):
+        raise ReadinessError(code_invalid)
+    section_read: Any = getattr(snapshot, section)
+    if (
+        not isinstance(section_read.status, str)
+        or section_read.status not in allowed_statuses
+        or not section_read.pagination_complete
+        or section_read.limitation
+        or section_read.limitations
+        or (section_read.status == "CONFIRMED_EMPTY" and section_read.rows)
+        or not all(isinstance(row, Mapping) for row in section_read.rows)
+    ):
+        raise ReadinessError(code_invalid)
+    return observed_at, now
+
+
+def _validate_sync_rule_ids(
+    rule_ids: Sequence[str] | None,
+    ledger_ids: set[str],
+    broker_ids: set[str],
+) -> set[str] | None:
+    if rule_ids is None:
+        return None
+    if isinstance(rule_ids, (str, bytes)) or not isinstance(rule_ids, Sequence):
+        raise ReadinessError("GTT_SYNC_RULE_INVALID")
+    requested: set[str] = set()
+    for raw in rule_ids:
+        if not isinstance(raw, str) or not raw.strip() or raw != raw.strip():
+            raise ReadinessError("GTT_SYNC_RULE_INVALID")
+        if raw not in ledger_ids and raw not in broker_ids:
+            raise ReadinessError("GTT_RULE_NOT_FOUND")
+        requested.add(raw)
+    return requested
+
+
+def _validate_sync_order_ids(
+    order_ids: Sequence[str] | None,
+    ledger_order_ids: set[str],
+) -> set[str] | None:
+    if order_ids is None:
+        return None
+    if isinstance(order_ids, (str, bytes)) or not isinstance(order_ids, Sequence):
+        raise ReadinessError("ORDER_SYNC_ORDER_INVALID")
+    requested: set[str] = set()
+    for raw in order_ids:
+        if not isinstance(raw, str) or not raw.strip() or raw != raw.strip():
+            raise ReadinessError("ORDER_SYNC_ORDER_INVALID")
+        if raw not in ledger_order_ids:
+            raise ReadinessError("ORDER_NOT_FOUND")
+        requested.add(raw)
+    return requested
+
+
+def _ledger_order_ids(ledger: Mapping[str, Any]) -> set[str]:
+    orders = ledger.get("orders", [])
+    if not isinstance(orders, list):
+        return set()
+    return {str(row.get("order_id")) for row in orders if isinstance(row, Mapping)}
+
+
+def _gtt_broker_ids(snapshot: BrokerSnapshot) -> set[str]:
+    return {
+        str(row.get("rule_id"))
+        for row in snapshot.gtts.rows
+        if isinstance(row, Mapping) and str(row.get("rule_id") or "")
+    }
+
+
+def _parse_last_gtt_event_observed(event: Any) -> datetime:
+    if not isinstance(event, Mapping):
+        raise ReadinessError("GTT_SYNC_TIME_REGRESSION")
+    try:
+        return _iso_parse(str(event.get("observed_at")), "observed_at")
+    except ReadinessError as exc:
+        raise ReadinessError("GTT_SYNC_TIME_REGRESSION") from exc
+
+
+def _gtt_6key_from_broker(
+    rule_id: str,
+    broker_row: Mapping[str, Any],
+    *,
+    force_status: str | None = None,
+) -> dict[str, Any]:
+    status = (
+        force_status
+        if force_status is not None
+        else str(broker_row.get("status") or "").strip().upper()
+    )
+    return {
+        "rule_id": rule_id,
+        "symbol": str(broker_row.get("symbol")),
+        "side": str(broker_row.get("side") or "").upper(),
+        "quantity": broker_row.get("quantity"),
+        "status": status,
+        "managed_by": "EXTERNAL",
+    }
+
+
+def _gtt_status_sync_ops(
+    rules: Sequence[Mapping[str, Any]],
+    snapshot: BrokerSnapshot,
+    requested: set[str] | None,
+) -> list[tuple[str, str, dict[str, Any]]]:
+    broker_rows = _broker_gtt_rows(snapshot)
+    ops: list[tuple[str, str, dict[str, Any]]] = []
+    for rule in sorted(rules, key=lambda item: str(item.get("rule_id"))):
+        rule_id = str(rule.get("rule_id"))
+        if requested is not None and rule_id not in requested:
+            continue
+        if rule.get("classification") != "STATUS_CHANGE" or (
+            rule.get("sync_eligible") is not True
+        ):
+            continue
+        broker_row = broker_rows.get(rule_id)
+        if broker_row is None:
+            continue
+        ops.append(
+            (
+                "STATUS_SYNC",
+                rule_id,
+                _gtt_6key_from_broker(rule_id, broker_row),
+            )
+        )
+    return ops
+
+
+def _gtt_register_ops(
+    ledger: Mapping[str, Any],
+    snapshot: BrokerSnapshot,
+    requested: set[str] | None,
+) -> list[tuple[str, str, dict[str, Any]]]:
+    account_mode = ledger.get("account_mode", "SHARED")
+    ledger_ids = set(_ledger_gtt_rows(ledger))
+    ops: list[tuple[str, str, dict[str, Any]]] = []
+    for row in snapshot.gtts.rows:
+        if not isinstance(row, Mapping):
+            continue
+        rule_id = row.get("rule_id")
+        if not isinstance(rule_id, str) or not rule_id.strip():
+            continue
+        if rule_id in ledger_ids:
+            continue
+        status = str(row.get("status") or "").strip().upper()
+        quantity = row.get("quantity")
+        symbol = row.get("symbol")
+        side = str(row.get("side") or "").upper()
+        gtt_type = row.get("gtt_type")
+        eligible = (
+            status == "NEW"
+            and type(quantity) is int
+            and quantity > 0
+            and isinstance(symbol, str)
+            and bool(symbol.strip())
+            and side in {"BUY", "SELL"}
+            and (gtt_type is None or str(gtt_type).upper() == "SINGLE")
+        )
+        if not eligible:
+            continue
+        if requested is not None and rule_id not in requested:
+            continue
+        if account_mode == "DEDICATED":
+            if requested is not None:
+                raise ReadinessError("EXTERNAL_GTT_ON_DEDICATED_ACCOUNT")
+            continue
+        ops.append(
+            (
+                "REGISTER_EXTERNAL",
+                rule_id,
+                _gtt_6key_from_broker(rule_id, row, force_status="NEW"),
+            )
+        )
+    ops.sort(key=lambda item: item[1])
+    return ops
+
+
+def sync_external_gtts(
+    ledger: dict[str, Any],
+    snapshot: BrokerSnapshot,
+    *,
+    source_receipt: str,
+    request_time: datetime,
+    rule_ids: Sequence[str] | None = None,
+) -> dict[str, Any]:
+    """Apply verified GTT status changes or external registrations to the ledger."""
+    if not isinstance(source_receipt, str) or not source_receipt.strip():
+        raise ReadinessError("GTT_SYNC_EVIDENCE_INVALID")
+    observed_at, _now = _verify_sync_snapshot_scope(
+        ledger,
+        snapshot,
+        request_time,
+        "gtts",
+        "GTT_SYNC_ACCOUNT_MISMATCH",
+        "GTT_SYNC_SNAPSHOT_INVALID",
+        {"OK"},
+    )
+    if _gtt_duplicate_rule_ids(snapshot):
+        raise ReadinessError("DUPLICATE_GTT_RULE_ID")
+    prior_events = ledger.get("external_gtt_events", [])
+    if isinstance(prior_events, list) and prior_events:
+        last_observed = _parse_last_gtt_event_observed(prior_events[-1])
+        if observed_at < last_observed:
+            raise ReadinessError("GTT_SYNC_TIME_REGRESSION")
+    ledger_ids = set(_ledger_gtt_rows(ledger))
+    broker_ids = _gtt_broker_ids(snapshot)
+    requested = _validate_sync_rule_ids(rule_ids, ledger_ids, broker_ids)
+    reconciliation = _reconcile_gtts(ledger, snapshot)
+    operations = _gtt_status_sync_ops(reconciliation["rules"], snapshot, requested)
+    operations.extend(_gtt_register_ops(ledger, snapshot, requested))
+    candidate = copy.deepcopy(ledger)
+    existing_raw = candidate.get("external_gtt_events", [])
+    if not isinstance(existing_raw, list):
+        raise ReadinessError("LEDGER_EXTERNAL_GTT_EVENTS_INVALID")
+    existing_ids = {
+        event["event_id"]
+        for event in existing_raw
+        if isinstance(event, Mapping) and isinstance(event.get("event_id"), str)
+    }
+    gtt_acc = copy.deepcopy(candidate.get("external_gtts", []))
+    snapshot_digest = snapshot.digest()
+    new_events: list[dict[str, Any]] = []
+    for kind, rule_id, gtt in operations:
+        core = {
+            "rule_id": rule_id,
+            "kind": kind,
+            "observed_at": observed_at.isoformat(),
+            "snapshot_digest": snapshot_digest,
+            "source_receipt": source_receipt.strip(),
+            "gtt": gtt,
+        }
+        core_digest = canonical_digest(core)
+        event_id = f"gtt-evt:{core_digest}"
+        without_digest = {**core, "event_id": event_id}
+        event = {
+            **without_digest,
+            "digest": canonical_digest(without_digest),
+        }
+        if event["event_id"] in existing_ids:
+            continue
+        gtt_acc = _apply_external_gtt_event(gtt_acc, event)
+        new_events.append(event)
+        existing_ids.add(event["event_id"])
+    if not new_events:
+        return {
+            "status": "GTT_SYNC_NO_CHANGES",
+            "applied_count": 0,
+        }
+    candidate["external_gtts"] = gtt_acc
+    candidate["external_gtt_events"] = [*existing_raw, *new_events]
+    candidate["revision"] = int(candidate.get("revision", 0)) + 1
+    _ledger_validate(candidate)
+    if replay_ledger(candidate).get("status") != "REPLAY_MATCH":
+        raise ReadinessError("LEDGER_REPLAY_MISMATCH")
+    ledger.clear()
+    ledger.update(candidate)
+    return {
+        "status": "EXTERNAL_GTT_SYNC_APPLIED",
+        "applied_count": len(new_events),
+    }
+
+
+def reconcile_and_save_gtt_sync(
+    root: Path,
+    *,
+    ledger_path: Path,
+    source_receipt: str,
+    rule_ids: Sequence[str] | None = None,
+    request_time: datetime | None = None,
+    snapshot_reader: Callable[[Path, datetime, str | None], BrokerSnapshot]
+    | None = None,
+) -> dict[str, Any]:
+    ledger_file = Path(ledger_path)
+    ledger = load_ledger(ledger_file)
+    expected_digest = canonical_digest(ledger)
+    obs = _now_aware(
+        request_time if request_time is not None else datetime.now(UTC),
+        "request_time",
+    )
+    private_root = _validate_private_data_root(Path(root))
+    reader = snapshot_reader or _default_private_snapshot_reader
+    snapshot = reader(private_root, obs, ledger["account_id"])
+    result = sync_external_gtts(
+        ledger,
+        snapshot,
+        source_receipt=source_receipt,
+        request_time=obs,
+        rule_ids=rule_ids,
+    )
+    if result["applied_count"] > 0:
+        save_ledger(ledger_file, ledger, expected_digest=expected_digest)
+    return result
+
+
+def reconcile_order_statuses(
+    ledger: dict[str, Any],
+    snapshot: BrokerSnapshot,
+    *,
+    source_receipt: str,
+    request_time: datetime,
+    order_ids: Sequence[str] | None = None,
+) -> dict[str, Any]:
+    """Apply verified status-only transitions for real manual strategy orders."""
+    if not isinstance(source_receipt, str) or not source_receipt.strip():
+        raise ReadinessError("ORDER_SYNC_EVIDENCE_INVALID")
+    _verify_sync_snapshot_scope(
+        ledger,
+        snapshot,
+        request_time,
+        "orders",
+        "ORDER_SYNC_ACCOUNT_MISMATCH",
+        "ORDER_SYNC_SNAPSHOT_INVALID",
+        {"OK", "CONFIRMED_EMPTY"},
+    )
+    requested = _validate_sync_order_ids(order_ids, _ledger_order_ids(ledger))
+    pending_orders = _reconcile_pending_orders(ledger, snapshot)["pending_orders"]
+    considered = [
+        entry
+        for entry in pending_orders
+        if requested is None or entry.get("order_id") in requested
+    ]
+    candidate = copy.deepcopy(ledger)
+    applied_count = 0
+    applied_ids: set[str] = set()
+    for entry in considered:
+        if entry.get("sync_eligible") is not True:
+            continue
+        target_status = entry.get("target_status")
+        order_id = entry.get("order_id")
+        if target_status is None:
+            continue
+        for order in candidate["orders"]:
+            if isinstance(order, dict) and order.get("order_id") == order_id:
+                order["status"] = target_status
+                order["broker_status_updated"] = True
+                order["broker_status_reference"] = source_receipt.strip()
+                applied_count += 1
+                applied_ids.add(str(order_id))
+                break
+    skipped = [
+        {
+            "order_id": entry.get("order_id"),
+            "reason_code": entry.get("reason_code") or "NOT_ELIGIBLE",
+        }
+        for entry in considered
+        if str(entry.get("order_id")) not in applied_ids
+    ]
+    if applied_count == 0:
+        return {
+            "status": "ORDER_SYNC_NO_CHANGES",
+            "applied_count": 0,
+            "skipped": skipped,
+        }
+    _recompute_reservations(candidate)
+    candidate["revision"] = int(candidate.get("revision", 0)) + 1
+    _ledger_validate(candidate)
+    if replay_ledger(candidate).get("status") != "REPLAY_MATCH":
+        raise ReadinessError("LEDGER_REPLAY_MISMATCH")
+    ledger.clear()
+    ledger.update(candidate)
+    return {
+        "status": "ORDER_SYNC_APPLIED",
+        "applied_count": applied_count,
+        "skipped": skipped,
+    }
+
+
+def reconcile_and_save_order_statuses(
+    root: Path,
+    *,
+    ledger_path: Path,
+    source_receipt: str,
+    order_ids: Sequence[str] | None = None,
+    request_time: datetime | None = None,
+    snapshot_reader: Callable[[Path, datetime, str | None], BrokerSnapshot]
+    | None = None,
+) -> dict[str, Any]:
+    ledger_file = Path(ledger_path)
+    ledger = load_ledger(ledger_file)
+    expected_digest = canonical_digest(ledger)
+    obs = _now_aware(
+        request_time if request_time is not None else datetime.now(UTC),
+        "request_time",
+    )
+    private_root = _validate_private_data_root(Path(root))
+    reader = snapshot_reader or _default_private_snapshot_reader
+    snapshot = reader(private_root, obs, ledger["account_id"])
+    result = reconcile_order_statuses(
+        ledger,
+        snapshot,
+        source_receipt=source_receipt,
+        request_time=obs,
+        order_ids=order_ids,
+    )
+    if result["applied_count"] > 0:
+        save_ledger(ledger_file, ledger, expected_digest=expected_digest)
+    return result
+
+
+def _strategy_session_from_snapshot(
+    trade: Mapping[str, Any], snapshot: BrokerSnapshot
+) -> str | None:
+    trade_id = trade.get("trade_id")
+    if not isinstance(trade_id, str) or not trade_id.strip():
+        return None
+    matches = [
+        row
+        for row in snapshot.trades.rows
+        if isinstance(row, Mapping) and str(row.get("trade_id")) == trade_id
+    ]
+    if len(matches) != 1:
+        return None
+    reported = matches[0].get("reported_at")
+    if not isinstance(reported, str) or not reported.strip():
+        return None
+    try:
+        kind, value = _parse_broker_timestamp(reported, "trade reported_at")
+    except ReadinessError:
+        return None
+    if kind == "date":
+        return value.isoformat()
+    if kind == "datetime":
+        return value.astimezone(IST).date().isoformat()
+    return None
+
+
+def reconcile_strategy_trade_checked(
+    ledger: dict[str, Any],
+    *,
+    trade: Mapping[str, Any],
+    allocation: str,
+    isin: str,
+    net_cash_paise: int,
+    source_receipt: str,
+    snapshot: BrokerSnapshot,
+    request_time: datetime,
+    session: str | None = None,
+) -> dict[str, Any]:
+    candidate = copy.deepcopy(ledger)
+    effective_session = session
+    if (
+        effective_session is None
+        and isinstance(trade, Mapping)
+        and trade.get("reported_at") is None
+    ):
+        effective_session = _strategy_session_from_snapshot(trade, snapshot)
+    result = reconcile_manual_strategy_trade(
+        candidate,
+        trade=trade,
+        allocation=allocation,
+        isin=isin,
+        net_cash_paise=net_cash_paise,
+        source_receipt=source_receipt,
+        snapshot=snapshot,
+        request_time=request_time,
+        session=effective_session,
+    )
+    if result["status"] == "DUPLICATE_FILL_IGNORED":
+        return result
+    _ledger_validate(candidate)
+    if replay_ledger(candidate).get("status") != "REPLAY_MATCH":
+        raise ReadinessError("LEDGER_REPLAY_MISMATCH")
+    ledger.clear()
+    ledger.update(candidate)
+    return result
+
+
+def reconcile_and_save_strategy_trade(
+    root: Path,
+    *,
+    ledger_path: Path,
+    trade: Mapping[str, Any],
+    allocation: str,
+    isin: str,
+    net_cash_paise: int,
+    source_receipt: str,
+    session: str | None = None,
+    request_time: datetime | None = None,
+    snapshot_reader: Callable[[Path, datetime, str | None], BrokerSnapshot]
+    | None = None,
+) -> dict[str, Any]:
+    ledger_file = Path(ledger_path)
+    ledger = load_ledger(ledger_file)
+    expected_digest = canonical_digest(ledger)
+    obs = _now_aware(
+        request_time if request_time is not None else datetime.now(UTC),
+        "request_time",
+    )
+    private_root = _validate_private_data_root(Path(root))
+    reader = snapshot_reader or _default_private_snapshot_reader
+    snapshot = reader(private_root, obs, ledger["account_id"])
+    result = reconcile_strategy_trade_checked(
+        ledger,
+        trade=trade,
+        allocation=allocation,
+        isin=isin,
+        net_cash_paise=net_cash_paise,
+        source_receipt=source_receipt,
+        snapshot=snapshot,
+        request_time=obs,
+        session=session,
+    )
+    if result["status"] == "RECONCILED_FILL_APPLIED":
+        save_ledger(ledger_file, ledger, expected_digest=expected_digest)
+    return result
+
+
+def _validate_settlement_purchase_items(items: Sequence[Any]) -> None:
+    seen: set[tuple[str, str]] = set()
+    for item in items:
+        if not isinstance(item, Mapping) or set(item) != {
+            "allocation",
+            "symbol",
+            "shares",
+        }:
+            raise ReadinessError("SETTLEMENT_EVIDENCE_ITEM_INVALID")
+        allocation = item.get("allocation")
+        symbol = item.get("symbol")
+        shares = item.get("shares")
+        if (
+            allocation not in PHASE_KEYS
+            or not isinstance(symbol, str)
+            or not symbol.strip()
+            or type(shares) is not int
+            or shares <= 0
+        ):
+            raise ReadinessError("SETTLEMENT_EVIDENCE_ITEM_INVALID")
+        key = (str(allocation), symbol)
+        if key in seen:
+            raise ReadinessError("SETTLEMENT_EVIDENCE_ITEM_INVALID")
+        seen.add(key)
+
+
+def _validate_settlement_sale_items(items: Sequence[Any]) -> None:
+    seen: set[str] = set()
+    for item in items:
+        if not isinstance(item, Mapping) or set(item) != {"fill_id"}:
+            raise ReadinessError("SETTLEMENT_EVIDENCE_ITEM_INVALID")
+        fill_id = item.get("fill_id")
+        if not isinstance(fill_id, str) or not fill_id.strip():
+            raise ReadinessError("SETTLEMENT_EVIDENCE_ITEM_INVALID")
+        if fill_id in seen:
+            raise ReadinessError("SETTLEMENT_EVIDENCE_ITEM_INVALID")
+        seen.add(fill_id)
+
+
+def _validate_settlement_evidence(
+    ledger: Mapping[str, Any],
+    evidence: Mapping[str, Any],
+    request_time: datetime,
+) -> tuple[datetime, str]:
+    request_time = _now_aware(request_time, "request_time")
+    if (
+        not isinstance(evidence, Mapping)
+        or set(evidence) != _SETTLEMENT_EVIDENCE_KEYS
+        or evidence.get("schema") != _SETTLEMENT_EVIDENCE_SCHEMA
+    ):
+        raise ReadinessError("SETTLEMENT_EVIDENCE_SCHEMA_INVALID")
+    account_id = evidence.get("account_id")
+    if (
+        not isinstance(account_id, str)
+        or not account_id.strip()
+        or account_id != ledger.get("account_id")
+    ):
+        raise ReadinessError("SETTLEMENT_EVIDENCE_ACCOUNT_MISMATCH")
+    statement_reference = evidence.get("statement_reference")
+    if not isinstance(statement_reference, str) or not statement_reference.strip():
+        raise ReadinessError("SETTLEMENT_EVIDENCE_INVALID")
+    try:
+        statement_date = _date_parse(evidence.get("statement_date"), "statement_date")
+    except ReadinessError as exc:
+        raise ReadinessError("SETTLEMENT_EVIDENCE_INVALID") from exc
+    try:
+        settled_at = _iso_parse(evidence.get("settled_at"), "settled_at")
+    except ReadinessError as exc:
+        raise ReadinessError("SETTLEMENT_EVIDENCE_INVALID") from exc
+    settled_day = settled_at.astimezone(IST).date()
+    request_day = request_time.astimezone(IST).date()
+    if (
+        settled_at > request_time + timedelta(seconds=1)
+        or settled_day > request_day
+        or statement_date > request_day
+        or statement_date < settled_day
+        or (request_day - statement_date).days > 7
+    ):
+        raise ReadinessError("SETTLEMENT_EVIDENCE_DATE_INVALID")
+    purchases = evidence.get("purchase_settlements")
+    sales = evidence.get("sale_settlements")
+    if not isinstance(purchases, list) or not isinstance(sales, list):
+        raise ReadinessError("SETTLEMENT_EVIDENCE_SCHEMA_INVALID")
+    if len(purchases) + len(sales) == 0:
+        raise ReadinessError("SETTLEMENT_EVIDENCE_EMPTY")
+    _validate_settlement_purchase_items(purchases)
+    _validate_settlement_sale_items(sales)
+    return settled_at, canonical_digest(dict(evidence))
+
+
+def reconcile_settlement_evidence(
+    ledger: dict[str, Any],
+    *,
+    evidence: Mapping[str, Any],
+    request_time: datetime,
+) -> dict[str, Any]:
+    request_time = _now_aware(request_time, "request_time")
+    _ledger_validate(ledger)
+    settled_at, document_digest = _validate_settlement_evidence(
+        ledger, evidence, request_time
+    )
+    candidate = copy.deepcopy(ledger)
+    applied = 0
+    skipped_duplicate = 0
+    for index, item in enumerate(evidence["purchase_settlements"]):
+        result = settle_strategy_purchase(
+            candidate,
+            allocation=item["allocation"],
+            symbol=item["symbol"],
+            shares=item["shares"],
+            settlement_reference=f"docset:{document_digest}:p:{index}",
+            settled_at=settled_at,
+        )
+        if result["status"] == "PURCHASE_SETTLEMENT_APPLIED":
+            applied += 1
+        else:
+            skipped_duplicate += 1
+    for index, item in enumerate(evidence["sale_settlements"]):
+        result = settle_pending_sale(
+            candidate,
+            fill_id=item["fill_id"],
+            settlement_reference=f"docset:{document_digest}:s:{index}",
+            settled_at=settled_at,
+        )
+        if result["status"] == "SETTLEMENT_APPLIED":
+            applied += 1
+        else:
+            skipped_duplicate += 1
+    if applied == 0:
+        return {
+            "status": "DUPLICATE_SETTLEMENT_IGNORED",
+            "applied_count": 0,
+            "skipped_duplicate_count": skipped_duplicate,
+        }
+    _ledger_validate(candidate)
+    if replay_ledger(candidate).get("status") != "REPLAY_MATCH":
+        raise ReadinessError("LEDGER_REPLAY_MISMATCH")
+    ledger.clear()
+    ledger.update(candidate)
+    return {
+        "status": "SETTLEMENT_APPLIED",
+        "applied_count": applied,
+        "skipped_duplicate_count": skipped_duplicate,
+    }
+
+
+def apply_and_save_settlement_evidence(
+    ledger_path: Path,
+    *,
+    evidence_path: Path,
+    request_time: datetime | None = None,
+) -> dict[str, Any]:
+    evidence, _file_sha, _raw = _read_private_json_input(
+        Path(evidence_path), "settlement evidence"
+    )
+    if not isinstance(evidence, Mapping):
+        raise ReadinessError("SETTLEMENT_EVIDENCE_SCHEMA_INVALID")
+    ledger_file = Path(ledger_path)
+    ledger = load_ledger(ledger_file)
+    expected_digest = canonical_digest(ledger)
+    obs = _now_aware(
+        request_time if request_time is not None else datetime.now(UTC),
+        "request_time",
+    )
+    result = reconcile_settlement_evidence(ledger, evidence=evidence, request_time=obs)
+    if result["applied_count"] > 0:
+        save_ledger(ledger_file, ledger, expected_digest=expected_digest)
+    return result
+
+
+def _settlement_snapshot_targets(
+    state: Mapping[str, Any], symbol: str | None
+) -> list[dict[str, Any]]:
+    entries = state.get("symbols", [])
+    if not isinstance(entries, list):
+        return []
+    return [
+        entry
+        for entry in entries
+        if isinstance(entry, Mapping)
+        and int(entry.get("ledger_strategy_unsettled_shares", 0)) > 0
+        and (symbol is None or entry.get("symbol") == symbol)
+    ]
+
+
+def _settlement_symbol_skip_reason(
+    symbol: str,
+    ledger: Mapping[str, Any],
+    snapshot: BrokerSnapshot,
+) -> tuple[str | None, Mapping[str, Any] | None]:
+    rows = [
+        row
+        for row in snapshot.holdings.rows
+        if isinstance(row, Mapping) and row.get("symbol") == symbol
+    ]
+    if len(rows) == 0:
+        return "SETTLEMENT_HOLDING_MISSING", None
+    if len(rows) > 1:
+        return "SETTLEMENT_HOLDING_AMBIGUOUS", None
+    holding_row = rows[0]
+    lots = ledger.get("strategy_lots", [])
+    isins = {
+        lot.get("isin")
+        for lot in lots
+        if isinstance(lot, Mapping) and lot.get("symbol") == symbol
+    }
+    if len(isins) != 1:
+        return "SETTLEMENT_ISIN_MISMATCH", holding_row
+    isin = next(iter(isins))
+    if not valid_isin(isin) or holding_row.get("isin") != isin:
+        return "SETTLEMENT_ISIN_MISMATCH", holding_row
+    return None, holding_row
+
+
+def _settlement_group_lots(
+    candidate: Mapping[str, Any], symbol: str, allocation: str
+) -> list[Mapping[str, Any]]:
+    lots = candidate.get("strategy_lots", [])
+    if not isinstance(lots, list):
+        return []
+    return [
+        lot
+        for lot in lots
+        if isinstance(lot, Mapping)
+        and lot.get("allocation") == allocation
+        and lot.get("symbol") == symbol
+        and (_safe_int(lot.get("unsettled_shares", 0)) or 0) > 0
+    ]
+
+
+def _settlement_group_eligible(
+    group_lots: Sequence[Mapping[str, Any]], observed_day: date
+) -> tuple[int | None, str | None]:
+    eligible = 0
+    for lot in group_lots:
+        try:
+            opened = _date_parse(str(lot.get("opened_session")), "opened_session")
+        except ReadinessError:
+            return None, "SETTLEMENT_LOT_DATE_INVALID"
+        if opened < observed_day:
+            eligible += int(lot.get("unsettled_shares", 0))
+    return eligible, None
+
+
+def _skip_settlement_symbol(
+    candidate: Mapping[str, Any],
+    symbol: str,
+    skipped_items: list[dict[str, Any]],
+    reason_code: str,
+) -> None:
+    skipped_items.extend(
+        {
+            "symbol": symbol,
+            "allocation": allocation,
+            "reason_code": reason_code,
+        }
+        for allocation in PHASE_KEYS
+        if _settlement_group_lots(candidate, symbol, allocation)
+    )
+
+
+def _settlement_release_symbol(
+    candidate: dict[str, Any],
+    snapshot_digest: str,
+    observed_at: datetime,
+    observed_day: date,
+    symbol: str,
+    row_entry: Mapping[str, Any],
+    skipped_items: list[dict[str, Any]],
+) -> tuple[int, int]:
+    headroom = int(row_entry.get("settled_headroom_shares", 0))
+    applied = 0
+    skipped_duplicate = 0
+    for allocation in PHASE_KEYS:
+        group_lots = _settlement_group_lots(candidate, symbol, allocation)
+        if not group_lots:
+            continue
+        eligible, error = _settlement_group_eligible(group_lots, observed_day)
+        if error is not None:
+            skipped_items.append(
+                {
+                    "symbol": symbol,
+                    "allocation": allocation,
+                    "reason_code": error,
+                }
+            )
+            continue
+        eligible_count = eligible or 0
+        shares_to_release = min(eligible_count, headroom)
+        if shares_to_release <= 0:
+            reason = (
+                "PURCHASE_SETTLEMENT_BEFORE_T1"
+                if eligible_count == 0
+                else "PURCHASE_SETTLEMENT_NOT_IN_BROKER_SETTLED"
+            )
+            skipped_items.append(
+                {
+                    "symbol": symbol,
+                    "allocation": allocation,
+                    "reason_code": reason,
+                }
+            )
+            continue
+        reference = (
+            f"snapset:{snapshot_digest}:{allocation}:{symbol}:{shares_to_release}"
+        )
+        result = settle_strategy_purchase(
+            candidate,
+            allocation=allocation,
+            symbol=symbol,
+            shares=shares_to_release,
+            settlement_reference=reference,
+            settled_at=observed_at,
+        )
+        if result["status"] == "PURCHASE_SETTLEMENT_APPLIED":
+            applied += 1
+            headroom -= shares_to_release
+        elif result["status"] == "DUPLICATE_PURCHASE_SETTLEMENT_IGNORED":
+            skipped_duplicate += 1
+    return applied, skipped_duplicate
+
+
+def reconcile_settlement_from_snapshot(
+    ledger: dict[str, Any],
+    snapshot: BrokerSnapshot,
+    *,
+    request_time: datetime,
+    symbol: str | None = None,
+) -> dict[str, Any]:
+    """Release only evidenced settled buy shares from fresh holdings; never sale cash."""
+    if symbol is not None and (
+        not isinstance(symbol, str) or not symbol.strip() or symbol != symbol.strip()
+    ):
+        raise ReadinessError("SETTLEMENT_SYMBOL_INVALID")
+    observed_at, _now = _verify_sync_snapshot_scope(
+        ledger,
+        snapshot,
+        request_time,
+        "holdings",
+        "SETTLEMENT_ACCOUNT_MISMATCH",
+        "SETTLEMENT_SNAPSHOT_INVALID",
+        {"OK"},
+    )
+    for row in snapshot.holdings.rows:
+        if not isinstance(row, Mapping):
+            raise ReadinessError("SETTLEMENT_SNAPSHOT_INVALID")
+        settled = row.get("settled_shares")
+        unsettled = row.get("unsettled_shares", 0)
+        if (
+            type(settled) is not int
+            or settled < 0
+            or type(unsettled) is not int
+            or unsettled < 0
+        ):
+            raise ReadinessError("SETTLEMENT_SNAPSHOT_INVALID")
+    observed_day = observed_at.astimezone(IST).date()
+    snapshot_check = verify_snapshot(snapshot, ledger["account_id"])
+    state = _reconcile_settlement_state(ledger, snapshot, snapshot_check)
+    targets = _settlement_snapshot_targets(state, symbol)
+    candidate = copy.deepcopy(ledger)
+    applied = 0
+    skipped_duplicate = 0
+    skipped_items: list[dict[str, Any]] = []
+    snapshot_digest = snapshot.digest()
+    for row_entry in targets:
+        symbol_name = str(row_entry.get("symbol"))
+        reason, _holding_row = _settlement_symbol_skip_reason(
+            symbol_name, ledger, snapshot
+        )
+        if reason is not None:
+            _skip_settlement_symbol(candidate, symbol_name, skipped_items, reason)
+            continue
+        symbol_applied, symbol_duplicate = _settlement_release_symbol(
+            candidate,
+            snapshot_digest,
+            observed_at,
+            observed_day,
+            symbol_name,
+            row_entry,
+            skipped_items,
+        )
+        applied += symbol_applied
+        skipped_duplicate += symbol_duplicate
+    if applied == 0:
+        status = (
+            "DUPLICATE_SETTLEMENT_IGNORED"
+            if skipped_duplicate > 0
+            else "SETTLEMENT_NO_CHANGES"
+        )
+        return {
+            "status": status,
+            "applied_count": 0,
+            "skipped_duplicate_count": skipped_duplicate,
+            "skipped": skipped_items,
+        }
+    _ledger_validate(candidate)
+    if replay_ledger(candidate).get("status") != "REPLAY_MATCH":
+        raise ReadinessError("LEDGER_REPLAY_MISMATCH")
+    ledger.clear()
+    ledger.update(candidate)
+    return {
+        "status": "SETTLEMENT_APPLIED",
+        "applied_count": applied,
+        "skipped_duplicate_count": skipped_duplicate,
+        "skipped": skipped_items,
+    }
+
+
+def reconcile_and_save_snapshot_settlement(
+    root: Path,
+    *,
+    ledger_path: Path,
+    symbol: str | None = None,
+    request_time: datetime | None = None,
+    snapshot_reader: Callable[[Path, datetime, str | None], BrokerSnapshot]
+    | None = None,
+) -> dict[str, Any]:
+    ledger_file = Path(ledger_path)
+    ledger = load_ledger(ledger_file)
+    expected_digest = canonical_digest(ledger)
+    obs = _now_aware(
+        request_time if request_time is not None else datetime.now(UTC),
+        "request_time",
+    )
+    private_root = _validate_private_data_root(Path(root))
+    reader = snapshot_reader or _default_private_snapshot_reader
+    snapshot = reader(private_root, obs, ledger["account_id"])
+    result = reconcile_settlement_from_snapshot(
+        ledger, snapshot, request_time=obs, symbol=symbol
+    )
+    if result["applied_count"] > 0:
+        save_ledger(ledger_file, ledger, expected_digest=expected_digest)
+    return result
+
+
 def run_opening_proposal(  # noqa: C901
     root: Path,
     *,
@@ -7992,16 +13616,73 @@ def run_opening_proposal(  # noqa: C901
     snapshot_reader: Callable[[Path, datetime, str | None], BrokerSnapshot]
     | None = None,
     funds_evidence_path: Path | None = None,
+    funds_statement_path: Path | None = None,
+    rms_capture_path: Path | None = None,
+    client_code_verifier: Callable[[str, str], bool] | None = None,
+    expected_client_code: str | None = None,
+    account_mode: str = "SHARED",
+    transition_from_ledger_path: Path | None = None,
+    owner_attestation_path: Path | None = None,
 ) -> dict[str, Any]:
     """Read the registered account once and show a proposed opening inventory."""
+    if account_mode not in {"SHARED", "DEDICATED"}:
+        raise ReadinessError("ACCOUNT_MODE_INVALID")
+    if transition_from_ledger_path is not None and account_mode != "DEDICATED":
+        raise ReadinessError("TRANSITION_REQUIRES_DEDICATED_MODE")
+    if account_mode == "DEDICATED" and all_holdings_external:
+        raise ReadinessError("DEDICATED_ALL_HOLDINGS_EXTERNAL_FORBIDDEN")
+    source_ledger: dict[str, Any] | None = None
+    transition_from: dict[str, Any] | None = None
+    if transition_from_ledger_path is not None:
+        source_path = Path(transition_from_ledger_path)
+        source_ledger = load_ledger(source_path)
+        raw_source = source_path.read_bytes()
+        source_sha = hashlib.sha256(raw_source).hexdigest()
+        try:
+            parsed_source = json.loads(raw_source.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError) as exc:
+            raise ReadinessError("TRANSITION_SOURCE_LEDGER_INVALID") from exc
+        if parsed_source != source_ledger:
+            raise ReadinessError("LEDGER_CONCURRENT_MODIFICATION")
+        transition_from = {
+            "source_account_id": str(source_ledger["account_id"]),
+            "source_opening_session": str(source_ledger["opening_session"]),
+            "source_ledger_sha256": source_sha,
+            "source_proposal_digest": str(
+                source_ledger["confirmation"]["proposal_digest"]
+            ),
+        }
+    stmt_path = Path(funds_statement_path) if funds_statement_path is not None else None
+    cap_path = Path(rms_capture_path) if rms_capture_path is not None else None
+    owner_path = (
+        Path(owner_attestation_path) if owner_attestation_path is not None else None
+    )
+    if owner_path is not None and (
+        funds_evidence_path is not None or stmt_path is not None or cap_path is not None
+    ):
+        raise ReadinessError("OWNER_ATTESTATION_SOURCE_CONFLICT")
+    if funds_evidence_path is not None and (
+        stmt_path is not None or cap_path is not None
+    ):
+        raise ReadinessError("FUNDS_EVIDENCE_SOURCE_CONFLICT")
+    statement_mode = stmt_path is not None or cap_path is not None
     root = _validate_private_data_root(root)
     clock = now if now is not None else datetime.now(UTC)
     _now_aware(clock, "request_time")
-    funds_evidence = (
-        _load_funds_evidence(Path(funds_evidence_path))
-        if funds_evidence_path is not None
+    owner_initial = (
+        _load_owner_attestation(owner_path, now=clock)
+        if owner_path is not None
         else None
     )
+    funds_evidence = (
+        _load_funds_evidence(Path(funds_evidence_path))
+        if funds_evidence_path is not None and not statement_mode
+        else None
+    )
+    if stmt_path is not None:
+        _load_funds_statement_extract(stmt_path)
+    if cap_path is not None:
+        _load_rms_capture(cap_path)
     reader = snapshot_reader or _default_private_snapshot_reader
     expected: str | None = None
     if snapshot_reader is None:
@@ -8021,9 +13702,39 @@ def run_opening_proposal(  # noqa: C901
         if opening_session is None:
             raise ReadinessError("OPENING_SESSION_UNVERIFIED")
     _date_parse(opening_session, "opening_session")
-    snapshot = _apply_funds_evidence(reader(root, clock, expected), funds_evidence)
+    snapshot = reader(root, clock, expected)
+    if owner_path is not None:
+        try:
+            owner_current = _load_owner_attestation(owner_path, now=clock)
+        except ReadinessError:
+            raise ReadinessError("OWNER_ATTESTATION_CHANGED") from None
+        if owner_initial is None or owner_current["digest"] != owner_initial["digest"]:
+            raise ReadinessError("OWNER_ATTESTATION_CHANGED")
+        snapshot = _apply_owner_attestation(snapshot, owner_current)
+    if statement_mode:
+        verifier = client_code_verifier
+        if verifier is None and snapshot_reader is None:
+
+            def _proposal_registry_verifier(aid: str, cc: str) -> bool:
+                return identity_matches(root, account_id=aid, client_code=cc)
+
+            verifier = _proposal_registry_verifier
+        funds_evidence, _binding = bind_funds_statement_sources(
+            stmt_path,
+            cap_path,
+            observation_time=snapshot.observed_at,
+            expected_account_id=expected or snapshot.account_id,
+            expected_client_code=expected_client_code,
+            client_code_verifier=verifier,
+        )
+    snapshot = _apply_funds_evidence(snapshot, funds_evidence)
     if expected is not None and snapshot.account_id != expected:
         raise ReadinessError("ACCOUNT_MISMATCH")
+    transition_blockers = (
+        source_transition_blockers(source_ledger, target_account_id=snapshot.account_id)
+        if source_ledger is not None
+        else []
+    )
     assignments: dict[str, Any] = {}
     input_digest: str | None = None
     if assignments_path is not None:
@@ -8074,6 +13785,9 @@ def run_opening_proposal(  # noqa: C901
     ]
     if input_digest is not None:
         receipts.append(f"opening-assignments:{input_digest}")
+    extra_blockers = list(transition_blockers)
+    if account_mode == "DEDICATED" and assignments.get("external_gtts"):
+        extra_blockers.append("DEDICATED_EXTERNAL_GTT_PRESENT")
     proposal = propose_opening_inventory(
         account_id=snapshot.account_id,
         opening_session=opening_session,
@@ -8084,6 +13798,9 @@ def run_opening_proposal(  # noqa: C901
         external_gtts=assignments.get("external_gtts", []),
         ambiguous_fills=assignments.get("ambiguous_fills", []),
         source_receipts=receipts,
+        account_mode=account_mode,
+        transition_from=transition_from,
+        extra_blockers=extra_blockers,
     )
     if output_path is not None:
         _write_private_file(
@@ -8487,6 +14204,1870 @@ def _write_private_file(path: Path, text: str) -> None:
         raise
 
 
+# ---------------------------------------------------------------------------
+# Phase 1.5 corporate-action coverage (source contract, revisions, cancellations)
+# ---------------------------------------------------------------------------
+
+
+def _action_iso(value: Any, code: str) -> datetime:
+    if type(value) is not str or not value or "T" not in value:
+        raise ReadinessError(code)
+    try:
+        parsed = _iso_parse(value, "action timestamp")
+    except ReadinessError:
+        raise ReadinessError(code) from None
+    if parsed.utcoffset() is None:
+        raise ReadinessError(code)
+    return parsed
+
+
+def _action_date(value: Any, code: str) -> date:
+    if type(value) is not str:
+        raise ReadinessError(code)
+    try:
+        return _date_parse(value, "action date")
+    except ReadinessError:
+        raise ReadinessError(code) from None
+
+
+def _is_hex64(value: Any) -> bool:
+    return type(value) is str and re.fullmatch(r"[0-9a-f]{64}", value) is not None
+
+
+def _strict_int(value: Any) -> bool:
+    return type(value) is int
+
+
+def _canon(value: Any) -> str:
+    try:
+        return canonical_digest(value)
+    except (TypeError, ValueError, RecursionError):
+        raise ReadinessError("ACTION_RELEASE_HASH_INVALID") from None
+
+
+def _action_token(value: Any, max_len: int) -> bool:
+    return type(value) is str and 1 <= len(value) <= max_len and value == value.strip()
+
+
+def _assert_no_secret(value: Any) -> None:
+    if type(value) is not str:
+        return
+    lowered = value.lower()
+    for marker in _ACTION_SECRET_MARKERS:
+        if marker in lowered:
+            raise ReadinessError("ACTION_SECRET_MATERIAL_REJECTED")
+
+
+def _validate_action_source_contract(contract: Any) -> str:  # noqa: C901
+    if not isinstance(contract, Mapping):
+        raise ReadinessError("ACTION_CONTRACT_SCHEMA_INVALID")
+    document = dict(contract)
+    if set(document) != _ACTION_CONTRACT_KEYS:
+        raise ReadinessError("ACTION_CONTRACT_KEYS_INVALID")
+    if document["schema"] != _ACTION_CONTRACT_SCHEMA:
+        raise ReadinessError("ACTION_CONTRACT_SCHEMA_INVALID")
+    source_kind = document["source_kind"]
+    if type(source_kind) is not str or source_kind not in _ACTION_COVERAGE_SOURCE_KINDS:
+        raise ReadinessError("ACTION_CONTRACT_SOURCE_KIND_INVALID")
+    auth_method = document["authentication_method"]
+    if (
+        type(auth_method) is not str
+        or auth_method
+        not in {
+            "EXCHANGE_SIGNED_MANIFEST",
+            "EXCHANGE_SIGNED_FILE",
+            "EXCHANGE_TLS_PINNED_MANIFEST",
+        }
+        or document["exchange"] != "NSE"
+        or document["segment"] != "EQUITIES"
+        or document["covered_instruments"] != "ALL_LISTED_NSE_ISINS_IN_COVERED_SERIES"
+        or type(document["member_exposure_limited"]) is not bool
+        or document["member_exposure_limited"] is not False
+        or document["release_chain_model"] != "GENESIS_SNAPSHOT_THEN_HASH_LINKED_DELTAS"
+        or document["record_model"] != "EVENT_SOURCED_NEW_AMENDMENT_CANCELLATION"
+        or document["effective_date_basis"] != "EX_DATE_INCLUSIVE"
+        or document["identity_binding"] != "ISIN_AND_SYMBOL_AND_SERIES"
+        or document["pagination_model"] != "CONTIGUOUS_1_BASED_PAGES_AND_CONTROL_TOTAL"
+        or document["cancellation_policy"] != "EXPLICIT_CANCELLATION_OF_ACTIVE_EVENT"
+        or type(document["ambiguous_cancellation_fails_closed"]) is not bool
+        or document["ambiguous_cancellation_fails_closed"] is not True
+        or document["watermark_semantics"]
+        != "ALL_PUBLICATIONS_THROUGH_WATERMARK_INCLUDED"
+        or document["terms_support_policy"]
+        != "PER_EVENT_UNSUPPORTED_TERMS_LIST_COMPLETE"
+    ):
+        raise ReadinessError("ACTION_CONTRACT_SCOPE_INVALID")
+    if (
+        document["zero_event_semantics"] != "AUTHORITATIVE_COMPLETE_EMPTY_INTERVAL"
+        or type(document["empty_release_certifies_absence"]) is not bool
+        or document["empty_release_certifies_absence"] is not True
+    ):
+        raise ReadinessError("ACTION_ZERO_EVENT_SEMANTICS_UNVERIFIED")
+    if (
+        type(document["amendments_covered"]) is not bool
+        or document["amendments_covered"] is not True
+        or type(document["cancellations_covered"]) is not bool
+        or document["cancellations_covered"] is not True
+    ):
+        raise ReadinessError("ACTION_CORRECTIONS_COVERAGE_UNVERIFIED")
+    event_types = document["event_types_covered"]
+    if (
+        type(event_types) is not list
+        or len(event_types) != 9
+        or any(type(item) is not str for item in event_types)
+        or len(set(event_types)) != 9
+        or set(event_types) != set(_ACTION_COVERAGE_EVENT_TYPES)
+    ):
+        raise ReadinessError("ACTION_CONTRACT_EVENT_TYPES_INCOMPLETE")
+
+    for field_name, max_len in (
+        ("contract_id", 128),
+        ("provider", 128),
+        ("product_code", 128),
+        ("contract_version", 128),
+        ("publisher", 128),
+        ("provenance_note", 512),
+    ):
+        if not _action_token(document[field_name], max_len):
+            raise ReadinessError("ACTION_CONTRACT_FIELD_INVALID")
+    _action_iso(document["issued_at"], "ACTION_RELEASE_TIME_INVALID")
+    valid_from = _action_date(document["valid_from"], "ACTION_CONTRACT_FIELD_INVALID")
+    valid_through = _action_date(
+        document["valid_through"], "ACTION_CONTRACT_FIELD_INVALID"
+    )
+    if valid_from > valid_through:
+        raise ReadinessError("ACTION_CONTRACT_FIELD_INVALID")
+    covered_series = document["covered_series"]
+    if type(covered_series) is not list or not (1 <= len(covered_series) <= 20):
+        raise ReadinessError("ACTION_CONTRACT_FIELD_INVALID")
+    for series in covered_series:
+        if (
+            type(series) is not str
+            or not (1 <= len(series) <= 10)
+            or series != series.strip().upper()
+        ):
+            raise ReadinessError("ACTION_CONTRACT_FIELD_INVALID")
+    if len(set(covered_series)) != len(covered_series):
+        raise ReadinessError("ACTION_CONTRACT_FIELD_INVALID")
+    max_age = document["watermark_max_age_seconds"]
+    if not _strict_int(max_age) or not (1 <= max_age <= 86_400):
+        raise ReadinessError("ACTION_CONTRACT_FIELD_INVALID")
+    max_lag = document["max_publication_lag_seconds"]
+    if not _strict_int(max_lag) or not (0 <= max_lag <= 86_400):
+        raise ReadinessError("ACTION_CONTRACT_FIELD_INVALID")
+
+    license_document = document["license"]
+    if (
+        type(license_document) is not dict
+        or set(license_document) != _ACTION_LICENSE_KEYS
+    ):
+        raise ReadinessError("ACTION_CONTRACT_KEYS_INVALID")
+    if not _action_token(license_document["license_id"], 128) or not _action_token(
+        license_document["license_ref"], 128
+    ):
+        raise ReadinessError("ACTION_LICENSE_INVALID")
+    if not _is_hex64(license_document["terms_sha256"]):
+        raise ReadinessError("ACTION_LICENSE_INVALID")
+    license_from = _action_date(
+        license_document["valid_from"], "ACTION_LICENSE_INVALID"
+    )
+    license_through = _action_date(
+        license_document["valid_through"], "ACTION_LICENSE_INVALID"
+    )
+    if license_from > license_through:
+        raise ReadinessError("ACTION_LICENSE_INVALID")
+    if (
+        type(license_document["local_personal_use_permitted"]) is not bool
+        or license_document["local_personal_use_permitted"] is not True
+    ):
+        raise ReadinessError("ACTION_LICENSE_INVALID")
+
+    for field_name in (
+        "contract_id",
+        "provider",
+        "product_code",
+        "publisher",
+        "provenance_note",
+    ):
+        _assert_no_secret(document[field_name])
+    _assert_no_secret(license_document["license_id"])
+    _assert_no_secret(license_document["license_ref"])
+    return canonical_digest(document)
+
+
+def _action_release_prefix(releases: Sequence[Any], cutoff: datetime | None) -> int:
+    if cutoff is None:
+        return len(releases)
+    count = 0
+    for release in releases:
+        if type(release) is not dict:
+            break
+        parsed: list[datetime] = []
+        observable = True
+        for key in ("watermark", "issued_at", "published_at", "retrieved_at"):
+            try:
+                parsed.append(
+                    _action_iso(release.get(key), "ACTION_RELEASE_TIME_INVALID")
+                )
+            except ReadinessError:
+                observable = False
+                break
+        if not observable or any(value > cutoff for value in parsed):
+            break
+        count += 1
+    return count
+
+
+def _validate_and_fold_chain(  # noqa: C901
+    contract: Mapping[str, Any],
+    releases: Any,
+    *,
+    cutoff: datetime | None,
+) -> dict[str, Any]:
+    if type(releases) is not list or not (1 <= len(releases) <= 64):
+        raise ReadinessError("ACTION_RELEASE_SEQUENCE_INVALID")
+    contract_digest = canonical_digest(contract)
+    release_count = len(releases)
+    applied_count = (
+        release_count if cutoff is None else _action_release_prefix(releases, cutoff)
+    )
+    if applied_count == 0:
+        raise ReadinessError("ACTION_COVERAGE_RELEASE_MISSING")
+    previous_watermark: datetime | None = None
+    previous_published: datetime | None = None
+    previous_retrieved: datetime | None = None
+    previous_effective_from: date | None = None
+    previous_effective_through: date | None = None
+    release_meta: list[dict[str, Any]] = []
+    for index in range(applied_count):
+        seq = index + 1
+        release = releases[index]
+        if type(release) is not dict or set(release) != _ACTION_RELEASE_KEYS:
+            raise ReadinessError("ACTION_RELEASE_KEYS_INVALID")
+        if not _strict_int(release["release_seq"]) or release["release_seq"] != seq:
+            raise ReadinessError("ACTION_RELEASE_SEQUENCE_INVALID")
+        expected_kind = "SNAPSHOT" if seq == 1 else "DELTA"
+        if (
+            type(release["release_kind"]) is not str
+            or release["release_kind"] != expected_kind
+        ):
+            raise ReadinessError("ACTION_RELEASE_KIND_INVALID")
+        if seq == 1:
+            if (
+                release["previous_release_sha256"] is not None
+                or release["since_watermark"] is not None
+            ):
+                raise ReadinessError("ACTION_RELEASE_CHAIN_MISMATCH")
+        else:
+            try:
+                expected_previous = _canon(releases[index - 1])
+            except ReadinessError:
+                raise ReadinessError("ACTION_RELEASE_HASH_INVALID") from None
+            previous_hash = release["previous_release_sha256"]
+            if not _is_hex64(previous_hash) or previous_hash != expected_previous:
+                raise ReadinessError("ACTION_RELEASE_CHAIN_MISMATCH")
+            since_watermark = _action_iso(
+                release["since_watermark"], "ACTION_RELEASE_TIME_INVALID"
+            )
+            if since_watermark != previous_watermark:
+                raise ReadinessError("ACTION_WATERMARK_GAP")
+        watermark_dt = _action_iso(release["watermark"], "ACTION_RELEASE_TIME_INVALID")
+        issued_dt = _action_iso(release["issued_at"], "ACTION_RELEASE_TIME_INVALID")
+        published_dt = _action_iso(
+            release["published_at"], "ACTION_RELEASE_TIME_INVALID"
+        )
+        retrieved_dt = _action_iso(
+            release["retrieved_at"], "ACTION_RELEASE_TIME_INVALID"
+        )
+        if not (watermark_dt <= issued_dt <= published_dt <= retrieved_dt):
+            raise ReadinessError("ACTION_RELEASE_TIME_ORDER_INVALID")
+        if seq > 1:
+            if not (watermark_dt > previous_watermark):
+                raise ReadinessError("ACTION_WATERMARK_REGRESSION")
+            if published_dt < previous_published or retrieved_dt < previous_retrieved:
+                raise ReadinessError("ACTION_RELEASE_ORDER_INVALID")
+        if (published_dt - watermark_dt).total_seconds() > contract[
+            "max_publication_lag_seconds"
+        ]:
+            raise ReadinessError("ACTION_RELEASE_DELAYED")
+        effective_from = _action_date(
+            release["effective_from"], "ACTION_RELEASE_DATE_INVALID"
+        )
+        effective_through = _action_date(
+            release["effective_through"], "ACTION_RELEASE_DATE_INVALID"
+        )
+        if effective_from > effective_through:
+            raise ReadinessError("ACTION_EFFECTIVE_INTERVAL_INVALID")
+        if seq > 1 and (
+            effective_from != previous_effective_from
+            or effective_through != previous_effective_through
+        ):
+            raise ReadinessError("ACTION_EFFECTIVE_INTERVAL_CHANGED")
+        contract_hash = release["contract_sha256"]
+        if not _is_hex64(contract_hash) or contract_hash != contract_digest:
+            raise ReadinessError("ACTION_RELEASE_CONTRACT_MISMATCH")
+        pages = release["pages"]
+        page_count = release["page_count"]
+        if (
+            not _strict_int(page_count)
+            or not (1 <= page_count <= 1000)
+            or type(pages) is not list
+            or len(pages) != page_count
+        ):
+            raise ReadinessError("ACTION_PAGE_COUNT_INVALID")
+        declared_rows = 0
+        for pidx in range(page_count):
+            page = pages[pidx]
+            if type(page) is not dict or set(page) != _ACTION_PAGE_KEYS:
+                raise ReadinessError("ACTION_PAGE_KEYS_INVALID")
+            page_index = page["page_index"]
+            row_count = page["row_count"]
+            events = page["events"]
+            if not _strict_int(page_index) or page_index != pidx + 1:
+                raise ReadinessError("ACTION_PAGE_ORDER_INVALID")
+            if (
+                not _strict_int(row_count)
+                or row_count < 0
+                or type(events) is not list
+                or len(events) != row_count
+            ):
+                raise ReadinessError("ACTION_PAGE_ROW_COUNT_INVALID")
+            try:
+                page_digest = canonical_digest(
+                    {
+                        "page_index": page_index,
+                        "row_count": row_count,
+                        "events": events,
+                    }
+                )
+            except (TypeError, ValueError, RecursionError):
+                raise ReadinessError("ACTION_PAGE_DIGEST_INVALID") from None
+            page_hash = page["page_sha256"]
+            if not _is_hex64(page_hash) or page_hash != page_digest:
+                raise ReadinessError("ACTION_PAGE_DIGEST_INVALID")
+            declared_rows += row_count
+        declared_row_count = release["declared_row_count"]
+        if (
+            not _strict_int(declared_row_count)
+            or declared_row_count < 0
+            or declared_row_count != declared_rows
+        ):
+            raise ReadinessError("ACTION_DECLARED_ROW_COUNT_INVALID")
+        control_total = release["control_total"]
+        if (
+            not _strict_int(control_total)
+            or control_total < 0
+            or control_total != declared_row_count
+        ):
+            raise ReadinessError("ACTION_CONTROL_TOTAL_MISMATCH")
+        try:
+            payload_digest = canonical_digest(pages)
+        except (TypeError, ValueError, RecursionError):
+            raise ReadinessError("ACTION_PAYLOAD_DIGEST_INVALID") from None
+        payload_hash = release["payload_sha256"]
+        if not _is_hex64(payload_hash) or payload_hash != payload_digest:
+            raise ReadinessError("ACTION_PAYLOAD_DIGEST_INVALID")
+        if not _is_hex64(release["source_artifact_sha256"]):
+            raise ReadinessError("ACTION_SOURCE_HASH_INVALID")
+        provenance_receipt = release["provenance_receipt"]
+        if not _action_token(provenance_receipt, 512):
+            raise ReadinessError("ACTION_PROVENANCE_INVALID")
+        _assert_no_secret(provenance_receipt)
+        release_meta.append(
+            {
+                "release": release,
+                "watermark_str": release["watermark"],
+                "watermark_dt": watermark_dt,
+                "retrieved_dt": retrieved_dt,
+                "effective_from_str": release["effective_from"],
+                "effective_through_str": release["effective_through"],
+                "effective_from": effective_from,
+                "effective_through": effective_through,
+            }
+        )
+        previous_watermark = watermark_dt
+        previous_published = published_dt
+        previous_retrieved = retrieved_dt
+        previous_effective_from = effective_from
+        previous_effective_through = effective_through
+
+    active: dict[str, dict[str, Any]] = {}
+    cancelled: dict[str, dict[str, Any]] = {}
+    history: dict[str, list[dict[str, Any]]] = {}
+    all_history_ex_dates_by_isin: dict[str, set[date]] = {}
+    seen_event_ids: set[str] = set()
+    seen_record_ids: set[str] = set()
+    folded_rows = 0
+    covered_series = contract["covered_series"]
+    for meta in release_meta:
+        release = meta["release"]
+        effective_from = meta["effective_from"]
+        effective_through = meta["effective_through"]
+        watermark_dt = meta["watermark_dt"]
+        for page in release["pages"]:
+            for row in page["events"]:
+                folded_rows += 1
+                if folded_rows > 50_000:
+                    raise ReadinessError("ACTION_RELEASE_SIZE_LIMIT")
+                if type(row) is not dict or set(row) != _ACTION_EVENT_KEYS:
+                    raise ReadinessError("ACTION_EVENT_KEYS_INVALID")
+                record_kind = row["record_kind"]
+                if type(record_kind) is not str or record_kind not in {
+                    "NEW",
+                    "AMENDMENT",
+                    "CANCELLATION",
+                }:
+                    raise ReadinessError("ACTION_RECORD_KIND_INVALID")
+                record_id = row["record_id"]
+                event_id = row["event_id"]
+                if not _action_token(record_id, 128) or not _action_token(
+                    event_id, 128
+                ):
+                    raise ReadinessError("ACTION_EVENT_FIELD_INVALID")
+                isin = row["isin"]
+                if type(isin) is not str or not valid_isin(isin):
+                    raise ReadinessError("ACTION_INVALID_ISIN")
+                symbol = row["symbol"]
+                if (
+                    type(symbol) is not str
+                    or not (1 <= len(symbol) <= 32)
+                    or symbol != symbol.strip().upper()
+                ):
+                    raise ReadinessError("ACTION_SYMBOL_INVALID")
+                series = row["series"]
+                if type(series) is not str:
+                    raise ReadinessError("ACTION_EVENT_FIELD_INVALID")
+                if series not in covered_series:
+                    raise ReadinessError("ACTION_UNKNOWN_SERIES")
+                ex_date_value = row["ex_date"]
+                ex_date_obj = _action_date(ex_date_value, "ACTION_RELEASE_DATE_INVALID")
+                if not (effective_from <= ex_date_obj <= effective_through):
+                    raise ReadinessError("ACTION_EVENT_OUTSIDE_INTERVAL")
+                announced_dt = _action_iso(
+                    row["announced_at"], "ACTION_RELEASE_TIME_INVALID"
+                )
+                if announced_dt > watermark_dt:
+                    raise ReadinessError("ACTION_ANNOUNCEMENT_AFTER_WATERMARK")
+                terms = row["terms"]
+                if type(terms) is not dict or not (1 <= len(terms) <= 64):
+                    raise ReadinessError("ACTION_TERMS_INVALID")
+                for key, value in terms.items():
+                    if type(key) is not str or not (1 <= len(key) <= 64):
+                        raise ReadinessError("ACTION_TERMS_INVALID")
+                    if type(value) is str:
+                        if len(value) > 512:
+                            raise ReadinessError("ACTION_TERMS_INVALID")
+                    elif value is None or type(value) is bool or type(value) is int:
+                        pass
+                    elif type(value) is float:
+                        if not isfinite(value):
+                            raise ReadinessError("ACTION_TERMS_INVALID")
+                    else:
+                        raise ReadinessError("ACTION_TERMS_INVALID")
+                try:
+                    encoded_terms = json.dumps(
+                        terms,
+                        sort_keys=True,
+                        separators=(",", ":"),
+                        allow_nan=False,
+                    ).encode()
+                except (TypeError, ValueError, RecursionError):
+                    raise ReadinessError("ACTION_TERMS_INVALID") from None
+                if len(encoded_terms) > 8192:
+                    raise ReadinessError("ACTION_TERMS_INVALID")
+                try:
+                    terms_digest = canonical_digest(terms)
+                except (TypeError, ValueError, RecursionError):
+                    raise ReadinessError("ACTION_TERMS_DIGEST_MISMATCH") from None
+                if (
+                    not _is_hex64(row["terms_sha256"])
+                    or row["terms_sha256"] != terms_digest
+                ):
+                    raise ReadinessError("ACTION_TERMS_DIGEST_MISMATCH")
+                unsupported_terms = row["unsupported_terms"]
+                if type(unsupported_terms) is not list or len(unsupported_terms) > 32:
+                    raise ReadinessError("ACTION_EVENT_FIELD_INVALID")
+                for term in unsupported_terms:
+                    if not _action_token(term, 128):
+                        raise ReadinessError("ACTION_EVENT_FIELD_INVALID")
+                if len(set(unsupported_terms)) != len(unsupported_terms):
+                    raise ReadinessError("ACTION_EVENT_FIELD_INVALID")
+                if type(row["terms_complete"]) is not bool:
+                    raise ReadinessError("ACTION_EVENT_FIELD_INVALID")
+                action_type = row["action_type"]
+                if type(action_type) is not str or not (1 <= len(action_type) <= 64):
+                    raise ReadinessError("ACTION_EVENT_FIELD_INVALID")
+
+                if record_id in seen_record_ids:
+                    raise ReadinessError("ACTION_DUPLICATE_RECORD_ID")
+                seen_record_ids.add(record_id)
+                if record_kind == "NEW":
+                    if event_id in seen_event_ids:
+                        raise ReadinessError("ACTION_DUPLICATE_EVENT")
+                    entry = dict(row)
+                    entry["version"] = 1
+                    entry["last_announced_dt"] = announced_dt
+                    active[event_id] = entry
+                    seen_event_ids.add(event_id)
+                    history.setdefault(event_id, []).append(dict(row))
+                    all_history_ex_dates_by_isin.setdefault(isin, set()).add(
+                        ex_date_obj
+                    )
+                elif record_kind == "AMENDMENT":
+                    if event_id not in active:
+                        raise ReadinessError("ACTION_AMBIGUOUS_AMENDMENT")
+                    current = active[event_id]
+                    if row["action_type"] != current["action_type"]:
+                        raise ReadinessError("ACTION_AMENDMENT_TYPE_CHANGE")
+                    if (
+                        row["isin"] != current["isin"]
+                        or row["series"] != current["series"]
+                    ):
+                        raise ReadinessError("ACTION_IDENTITY_CHANGE_IN_AMENDMENT")
+                    if (
+                        row["symbol"] != current["symbol"]
+                        and row["action_type"] != "SYMBOL_CHANGE"
+                    ):
+                        raise ReadinessError("ACTION_IDENTITY_CHANGE_IN_AMENDMENT")
+                    if announced_dt < current["last_announced_dt"]:
+                        raise ReadinessError("ACTION_BACKDATED_AMENDMENT")
+                    prior_ex_date = _action_date(
+                        current["ex_date"], "ACTION_RELEASE_DATE_INVALID"
+                    )
+                    history_dates = all_history_ex_dates_by_isin.setdefault(
+                        row["isin"], set()
+                    )
+                    history_dates.add(prior_ex_date)
+                    history_dates.add(ex_date_obj)
+                    updated = dict(row)
+                    updated["version"] = current["version"] + 1
+                    updated["last_announced_dt"] = announced_dt
+                    active[event_id] = updated
+                    history.setdefault(event_id, []).append(dict(row))
+                    cancelled.pop(event_id, None)
+                else:
+                    if event_id not in active:
+                        raise ReadinessError("ACTION_AMBIGUOUS_CANCELLATION")
+                    current = active[event_id]
+                    if (
+                        row["action_type"] != current["action_type"]
+                        or row["isin"] != current["isin"]
+                        or row["series"] != current["series"]
+                        or row["symbol"] != current["symbol"]
+                    ):
+                        raise ReadinessError("ACTION_AMBIGUOUS_CANCELLATION")
+                    if announced_dt < current["last_announced_dt"]:
+                        raise ReadinessError("ACTION_BACKDATED_AMENDMENT")
+                    cancelled[event_id] = {
+                        "isin": current["isin"],
+                        "ex_date": current["ex_date"],
+                        "cancellation_record_id": row["record_id"],
+                        "cancelled_watermark": meta["watermark_str"],
+                        "final_version": current["version"],
+                        "history_len": len(history[event_id]) + 1,
+                    }
+                    del active[event_id]
+                    history.setdefault(event_id, []).append(dict(row))
+
+    last_meta = release_meta[-1]
+    last_release = last_meta["release"]
+    last_release_sha256 = canonical_digest(last_release)
+    return {
+        "active": active,
+        "cancelled": cancelled,
+        "history": history,
+        "all_history_ex_dates_by_isin": all_history_ex_dates_by_isin,
+        "releases_applied": applied_count,
+        "release_count_total": release_count,
+        "excluded_after_cutoff": release_count - applied_count,
+        "last_applied_release_seq": applied_count,
+        "last_watermark": last_meta["watermark_str"],
+        "last_release_sha256": last_release_sha256,
+        "effective_from": last_meta["effective_from_str"],
+        "effective_through": last_meta["effective_through_str"],
+        "effective_from_date": last_meta["effective_from"],
+        "effective_through_date": last_meta["effective_through"],
+        "last_watermark_dt": last_meta["watermark_dt"],
+        "retrieved_dates": [
+            meta["retrieved_dt"].astimezone(IST).date() for meta in release_meta
+        ],
+    }
+
+
+def _action_bundle_total(bundle: Any) -> int:
+    if isinstance(bundle, Mapping):
+        releases = bundle.get("releases")
+        if isinstance(releases, list):
+            return len(releases)
+    return 0
+
+
+def _action_bundle_sha256(bundle: Any, source_bundle_sha256: Any) -> str | None:
+    if source_bundle_sha256 is not None:
+        return source_bundle_sha256 if type(source_bundle_sha256) is str else None
+    if bundle is None:
+        return None
+    try:
+        return canonical_digest(bundle)
+    except (TypeError, ValueError, RecursionError, OverflowError):
+        return None
+
+
+def _action_sorted_prior_terms(prior: ActionCheck | None) -> list[str]:
+    if prior is None:
+        return []
+    result: set[str] = set()
+    try:
+        values = list(prior.unsupported_terms)
+    except TypeError:
+        return []
+    for value in values:
+        if isinstance(value, str):
+            result.add(value)
+    return sorted(result)
+
+
+def _action_report_row(
+    *,
+    symbol: str,
+    isin: str | None,
+    series: str | None,
+    outcome: str,
+    detail: str | None,
+    verified_absence: bool,
+    active_event_ids: Sequence[str] = (),
+    active_events: Sequence[str] = (),
+    cancelled_event_ids: Sequence[str] = (),
+    cancelled_events: Sequence[Mapping[str, Any]] = (),
+    revision_history: Sequence[Mapping[str, Any]] = (),
+    prior_warnings: Sequence[Any] = (),
+    prior_observations: Sequence[Any] = (),
+    warnings: Sequence[Any] | None = None,
+    unsupported_terms: Sequence[Any] = (),
+    action_check: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    warnings_list = list(prior_warnings if warnings is None else warnings)
+    return {
+        "symbol": symbol,
+        "isin": isin,
+        "series": series,
+        "coverage_outcome": outcome,
+        "coverage_outcome_detail": detail,
+        "verified_absence": verified_absence,
+        "active_event_ids": list(active_event_ids),
+        "active_events": list(active_events),
+        "cancelled_event_ids": list(cancelled_event_ids),
+        "cancelled_events": [dict(entry) for entry in cancelled_events],
+        "revision_history": [dict(entry) for entry in revision_history],
+        "prior_warnings": list(prior_warnings),
+        "prior_observations": list(prior_observations),
+        "warnings": warnings_list,
+        "unsupported_terms": list(unsupported_terms),
+        "action_check": dict(action_check) if action_check is not None else None,
+    }
+
+
+def _action_check_dict(
+    *,
+    symbol: str,
+    isin: str,
+    checked_through: str,
+    events: Sequence[str],
+    warnings: Sequence[str],
+    revision: str | None,
+    cancelled_revision: str | None,
+    unsupported_terms: Sequence[str],
+) -> dict[str, Any]:
+    return {
+        "symbol": symbol,
+        "isin": isin,
+        "coverage": "VERIFIED",
+        "checked_through": checked_through,
+        "events": list(events),
+        "warnings": list(warnings),
+        "revision": revision,
+        "cancelled_revision": cancelled_revision,
+        "unsupported_terms": list(unsupported_terms),
+    }
+
+
+def _action_counts(per_symbol: Mapping[str, Mapping[str, Any]]) -> dict[str, int]:
+    counts = dict.fromkeys(_ACTION_COVERAGE_OUTCOMES, 0)
+    for row in per_symbol.values():
+        outcome = row.get("coverage_outcome")
+        if outcome in counts:
+            counts[outcome] += 1
+    return counts
+
+
+def _action_summary(
+    *,
+    chain_status: str,
+    all_required_absence: bool,
+    window_from: str | None,
+    window_through: str | None,
+    checked_through: str | None,
+    cutoff: str | None,
+    bundle_sha256: str | None,
+    contract_digest: str | None,
+    contract_id: str | None,
+    provider: str | None,
+    source_kind: str | None,
+    license_id: str | None,
+    license_terms_sha256: str | None,
+    effective_from: str | None,
+    effective_through: str | None,
+    release_count_total: int,
+    releases_applied: int,
+    excluded_after_cutoff: int,
+    last_applied_release_seq: int | None,
+    last_watermark: str | None,
+    last_release_sha256: str | None,
+    errors: Sequence[str],
+    blockers: Sequence[str],
+    per_symbol: Mapping[str, dict[str, Any]],
+) -> dict[str, Any]:
+    return {
+        "schema": _ACTION_COVERAGE_REPORT_SCHEMA,
+        "chain_status": chain_status,
+        "all_required_absence": all_required_absence,
+        "window_from": window_from,
+        "window_through": window_through,
+        "checked_through": checked_through,
+        "cutoff": cutoff,
+        "bundle_sha256": bundle_sha256,
+        "contract_digest": contract_digest,
+        "contract_id": contract_id,
+        "provider": provider,
+        "source_kind": source_kind,
+        "license_id": license_id,
+        "license_terms_sha256": license_terms_sha256,
+        "effective_from": effective_from,
+        "effective_through": effective_through,
+        "release_count_total": release_count_total,
+        "releases_applied": releases_applied,
+        "excluded_after_cutoff": excluded_after_cutoff,
+        "last_applied_release_seq": last_applied_release_seq,
+        "last_watermark": last_watermark,
+        "last_release_sha256": last_release_sha256,
+        "errors": list(errors),
+        "blockers": list(blockers),
+        "counts": _action_counts(per_symbol),
+        "per_symbol": per_symbol,
+    }
+
+
+def _action_prior_for_symbol(
+    prior_checks: Mapping[str, Any] | None, sym: str
+) -> ActionCheck | None:
+    if not isinstance(prior_checks, Mapping):
+        return None
+    value = prior_checks.get(sym)
+    return value if isinstance(value, ActionCheck) else None
+
+
+def _action_prior_explained(
+    observation: Any,
+    *,
+    active_desc_set: set[str],
+    hist_dates: set[date],
+    win_from: date,
+    target: date,
+) -> bool:
+    if not isinstance(observation, str):
+        return False
+    if observation in active_desc_set:
+        return True
+    match = re.fullmatch(r"NSE_NOTICE:(\d{4}-\d{2}-\d{2})", observation)
+    if match is None:
+        match = re.fullmatch(r"UPSTOX_ACTION:(\d{4}-\d{2}-\d{2}):.+", observation)
+    if match is None:
+        return False
+    try:
+        parsed = date.fromisoformat(match.group(1))
+    except ValueError:
+        return False
+    if parsed.isoformat() != match.group(1):
+        return False
+    return win_from <= parsed <= target and parsed in hist_dates
+
+
+def _action_fallback_summary(
+    bundle: Any,
+    required_symbols: Any,
+    source_bundle_sha256: Any,
+) -> dict[str, Any]:
+    try:
+        raw_symbols = list(required_symbols)
+    except Exception:  # noqa: BLE001 - fallback must never raise
+        raw_symbols = []
+    keys = sorted({s for s in raw_symbols if type(s) is str and s})
+    try:
+        total = _action_bundle_total(bundle)
+    except Exception:  # noqa: BLE001 - fallback must never raise
+        total = 0
+    try:
+        bundle_sha = _action_bundle_sha256(bundle, source_bundle_sha256)
+    except Exception:  # noqa: BLE001 - fallback must never raise
+        bundle_sha = None
+    errors = ["ACTION_COVERAGE_INVALID", "ACTION_COVERAGE_UNVERIFIED"]
+    per_symbol = {
+        sym: _action_report_row(
+            symbol=sym,
+            isin=None,
+            series=None,
+            outcome="FAILED_LOOKUP",
+            detail="ACTION_COVERAGE_INVALID",
+            verified_absence=False,
+            action_check=None,
+        )
+        for sym in keys
+    }
+    return _action_summary(
+        chain_status="BLOCKED",
+        all_required_absence=False,
+        window_from=None,
+        window_through=None,
+        checked_through=None,
+        cutoff=None,
+        bundle_sha256=bundle_sha,
+        contract_digest=None,
+        contract_id=None,
+        provider=None,
+        source_kind=None,
+        license_id=None,
+        license_terms_sha256=None,
+        effective_from=None,
+        effective_through=None,
+        release_count_total=total,
+        releases_applied=0,
+        excluded_after_cutoff=total,
+        last_applied_release_seq=None,
+        last_watermark=None,
+        last_release_sha256=None,
+        errors=errors,
+        blockers=errors,
+        per_symbol=per_symbol,
+    )
+
+
+def verify_action_coverage(  # noqa: C901
+    bundle: Mapping[str, Any] | None,
+    *,
+    securities: Mapping[str, Security],
+    required_symbols: Iterable[str],
+    request_time: datetime,
+    coverage_from: str | None = None,
+    prior_checks: Mapping[str, ActionCheck] | None = None,
+    source_bundle_sha256: str | None = None,
+) -> dict[str, Any]:
+    try:
+        return _verify_action_coverage_impl(
+            bundle,
+            securities=securities,
+            required_symbols=required_symbols,
+            request_time=request_time,
+            coverage_from=coverage_from,
+            prior_checks=prior_checks,
+            source_bundle_sha256=source_bundle_sha256,
+        )
+    except Exception:  # noqa: BLE001 - public verifier must never raise
+        return _action_fallback_summary(bundle, required_symbols, source_bundle_sha256)
+
+
+def _verify_action_coverage_impl(  # noqa: C901
+    bundle: Mapping[str, Any] | None,
+    *,
+    securities: Mapping[str, Security],
+    required_symbols: Iterable[str],
+    request_time: datetime,
+    coverage_from: str | None,
+    prior_checks: Mapping[str, ActionCheck] | None,
+    source_bundle_sha256: str | None,
+) -> dict[str, Any]:
+    input_valid = True
+    try:
+        raw_symbols = list(required_symbols)
+    except Exception:  # noqa: BLE001 - non-iterable input is invalid
+        raw_symbols = []
+        input_valid = False
+    for symbol in raw_symbols:
+        if type(symbol) is not str or not symbol or symbol != symbol.strip():
+            input_valid = False
+    per_symbols_keys = sorted({s for s in raw_symbols if type(s) is str and s})
+    securities_is_mapping = isinstance(securities, Mapping)
+    if not securities_is_mapping:
+        input_valid = False
+    prior_is_mapping = isinstance(prior_checks, Mapping)
+    if prior_checks is not None and not prior_is_mapping:
+        input_valid = False
+    if prior_is_mapping:
+        try:
+            prior_values = list(prior_checks.values())
+        except Exception:  # noqa: BLE001 - malformed mapping
+            prior_values = []
+            input_valid = False
+        for value in prior_values:
+            if value is not None and not isinstance(value, ActionCheck):
+                input_valid = False
+                break
+
+    bundle_sha = _action_bundle_sha256(bundle, source_bundle_sha256)
+    try:
+        cutoff = _now_aware(request_time, "request_time")
+    except ReadinessError:
+        cutoff = None
+    if cutoff is None:
+        total = _action_bundle_total(bundle)
+        per_symbol: dict[str, dict[str, Any]] = {}
+        for sym in per_symbols_keys:
+            sec = securities.get(sym) if securities_is_mapping else None
+            row_isin = (
+                sec.isin
+                if isinstance(sec, Security) and type(sec.isin) is str
+                else None
+            )
+            row_series = (
+                sec.series
+                if isinstance(sec, Security) and type(sec.series) is str
+                else None
+            )
+            prior = _action_prior_for_symbol(prior_checks, sym)
+            prior_warnings = list(prior.warnings) if prior is not None else []
+            prior_observations = list(prior.events) if prior is not None else []
+            unsupported = _action_sorted_prior_terms(prior)
+            per_symbol[sym] = _action_report_row(
+                symbol=sym,
+                isin=row_isin,
+                series=row_series,
+                outcome="FAILED_LOOKUP",
+                detail="ACTION_REQUIRED_INPUT_INVALID",
+                verified_absence=False,
+                prior_warnings=prior_warnings,
+                prior_observations=prior_observations,
+                warnings=prior_warnings,
+                unsupported_terms=unsupported,
+                action_check=None,
+            )
+        errors = ["ACTION_COVERAGE_UNVERIFIED", "ACTION_REQUIRED_INPUT_INVALID"]
+        return _action_summary(
+            chain_status="BLOCKED",
+            all_required_absence=False,
+            window_from=None,
+            window_through=None,
+            checked_through=None,
+            cutoff=None,
+            bundle_sha256=bundle_sha,
+            contract_digest=None,
+            contract_id=None,
+            provider=None,
+            source_kind=None,
+            license_id=None,
+            license_terms_sha256=None,
+            effective_from=None,
+            effective_through=None,
+            release_count_total=total,
+            releases_applied=0,
+            excluded_after_cutoff=total,
+            last_applied_release_seq=None,
+            last_watermark=None,
+            last_release_sha256=None,
+            errors=errors,
+            blockers=errors,
+            per_symbol=per_symbol,
+        )
+
+    target = cutoff.astimezone(IST).date()
+    window_through = target.isoformat()
+    checked_through = target.isoformat()
+    cutoff_str = cutoff.isoformat()
+    input_errors: set[str] = set()
+    if not input_valid:
+        input_errors.add("ACTION_REQUIRED_INPUT_INVALID")
+    win_from: date | None = None
+    window_from: str | None = None
+    if coverage_from is None:
+        win_from = target
+        window_from = target.isoformat()
+    else:
+        parsed_coverage_from: date | None = None
+        if type(coverage_from) is str:
+            try:
+                parsed_coverage_from = _date_parse(coverage_from, "coverage_from")
+            except ReadinessError:
+                parsed_coverage_from = None
+        if parsed_coverage_from is not None and parsed_coverage_from <= target:
+            win_from = parsed_coverage_from
+            window_from = parsed_coverage_from.isoformat()
+        else:
+            input_errors.add("ACTION_REQUIRED_INPUT_INVALID")
+
+    release_count_total = _action_bundle_total(bundle)
+    contract_meta: dict[str, str] | None = None
+    contract_clean: dict[str, Any] | None = None
+    chain_result: dict[str, Any] | None = None
+    structural_error: str | None = None
+    prefix_k = 0
+    if bundle is None:
+        structural_error = "ACTION_COVERAGE_BUNDLE_MISSING"
+    elif not isinstance(bundle, Mapping):
+        structural_error = "ACTION_COVERAGE_SCHEMA_INVALID"
+    else:
+        try:
+            bundle_doc = dict(bundle)
+            if (
+                set(bundle_doc) != {"schema", "contract", "releases"}
+                or bundle_doc.get("schema") != _ACTION_COVERAGE_SCHEMA
+            ):
+                raise ReadinessError("ACTION_COVERAGE_SCHEMA_INVALID")
+            contract_document = bundle_doc["contract"]
+            if isinstance(contract_document, Mapping):
+                contract_clean = dict(contract_document)
+            else:
+                contract_clean = contract_document
+            contract_digest = _validate_action_source_contract(contract_clean)
+            contract_meta = {
+                "contract_digest": contract_digest,
+                "contract_id": contract_clean["contract_id"],
+                "provider": contract_clean["provider"],
+                "source_kind": contract_clean["source_kind"],
+                "license_id": contract_clean["license"]["license_id"],
+                "license_terms_sha256": contract_clean["license"]["terms_sha256"],
+            }
+            releases_document = bundle_doc["releases"]
+            if (
+                isinstance(releases_document, list)
+                and 1 <= len(releases_document) <= 64
+            ):
+                prefix_k = _action_release_prefix(releases_document, cutoff)
+            chain_result = _validate_and_fold_chain(
+                contract_clean, releases_document, cutoff=cutoff
+            )
+        except ReadinessError as exc:
+            structural_error = exc.code
+
+    chain_errors = set(input_errors)
+    releases_applied = 0
+    excluded_after_cutoff = release_count_total - prefix_k
+    last_applied_release_seq: int | None = None
+    last_watermark: str | None = None
+    last_release_sha256: str | None = None
+    effective_from: str | None = None
+    effective_through: str | None = None
+    if structural_error is not None:
+        chain_errors.add(structural_error)
+        if contract_meta is None:
+            excluded_after_cutoff = release_count_total
+        else:
+            excluded_after_cutoff = release_count_total - prefix_k
+    elif chain_result is not None:
+        if contract_clean is None or contract_meta is None:
+            raise ReadinessError("ACTION_COVERAGE_INVALID")
+        releases_applied = chain_result["releases_applied"]
+        excluded_after_cutoff = chain_result["excluded_after_cutoff"]
+        last_applied_release_seq = chain_result["last_applied_release_seq"]
+        last_watermark = chain_result["last_watermark"]
+        last_release_sha256 = chain_result["last_release_sha256"]
+        effective_from = chain_result["effective_from"]
+        effective_through = chain_result["effective_through"]
+        license_document = contract_clean["license"]
+        license_from = _action_date(
+            license_document["valid_from"], "ACTION_LICENSE_INVALID"
+        )
+        license_through = _action_date(
+            license_document["valid_through"], "ACTION_LICENSE_INVALID"
+        )
+        if target < license_from:
+            chain_errors.add("ACTION_LICENSE_NOT_YET_VALID")
+        if target > license_through:
+            chain_errors.add("ACTION_LICENSE_EXPIRED")
+        for retrieved_date in chain_result["retrieved_dates"]:
+            if not (license_from <= retrieved_date <= license_through):
+                chain_errors.add("ACTION_LICENSE_INVALID_AT_RETRIEVAL")
+                break
+        contract_from = _action_date(
+            contract_clean["valid_from"], "ACTION_CONTRACT_FIELD_INVALID"
+        )
+        contract_through = _action_date(
+            contract_clean["valid_through"], "ACTION_CONTRACT_FIELD_INVALID"
+        )
+        if target < contract_from:
+            chain_errors.add("ACTION_CONTRACT_NOT_YET_VALID")
+        if target > contract_through:
+            chain_errors.add("ACTION_CONTRACT_EXPIRED")
+        contract_issued_dt = _action_iso(
+            contract_clean["issued_at"], "ACTION_RELEASE_TIME_INVALID"
+        )
+        if contract_issued_dt > cutoff:
+            chain_errors.add("ACTION_CONTRACT_ISSUED_AFTER_CUTOFF")
+        if win_from is not None and not (
+            chain_result["effective_from_date"] <= win_from
+            and chain_result["effective_through_date"] >= target
+        ):
+            chain_errors.add("ACTION_COVERAGE_INTERVAL_INCOMPLETE")
+        watermark_dt = chain_result["last_watermark_dt"]
+        watermark_age = cutoff - watermark_dt
+        max_age = timedelta(seconds=contract_clean["watermark_max_age_seconds"])
+        if watermark_dt.astimezone(IST).date() != target or not (
+            timedelta(0) <= watermark_age <= max_age
+        ):
+            chain_errors.add("ACTION_COVERAGE_STALE")
+
+    if chain_errors:
+        chain_errors.add("ACTION_COVERAGE_UNVERIFIED")
+    errors = sorted(chain_errors)
+    chain_status = "VERIFIED" if not errors else "BLOCKED"
+
+    per_symbol: dict[str, dict[str, Any]] = {}
+    symbol_blockers_list: list[set[str]] = []
+    for sym in per_symbols_keys:
+        sec = securities.get(sym) if securities_is_mapping else None
+        prior = _action_prior_for_symbol(prior_checks, sym)
+        prior_warnings = list(prior.warnings) if prior is not None else []
+        prior_observations = list(prior.events) if prior is not None else []
+        prior_unsupported = _action_sorted_prior_terms(prior)
+        row_isin = (
+            sec.isin if isinstance(sec, Security) and type(sec.isin) is str else None
+        )
+        row_series = (
+            sec.series
+            if isinstance(sec, Security) and type(sec.series) is str
+            else None
+        )
+        identity_valid = (
+            isinstance(sec, Security)
+            and sec.symbol == sym
+            and sec.exchange == "NSE"
+            and type(sec.isin) is str
+            and valid_isin(sec.isin)
+        )
+        if not identity_valid:
+            per_symbol[sym] = _action_report_row(
+                symbol=sym,
+                isin=row_isin,
+                series=row_series,
+                outcome="UNSUPPORTED_IDENTITY",
+                detail="IDENTITY_UNVERIFIED",
+                verified_absence=False,
+                prior_warnings=prior_warnings,
+                prior_observations=prior_observations,
+                warnings=prior_warnings,
+                unsupported_terms=prior_unsupported,
+                action_check=None,
+            )
+            symbol_blockers_list.append(
+                {"ACTION_IDENTITY_UNVERIFIED", "ACTION_COVERAGE_UNVERIFIED"}
+            )
+            continue
+        if chain_status != "VERIFIED":
+            if bundle is None and prior is not None and not prior_observations:
+                outcome = "NO_MATCHING_EVENT"
+                detail: str | None = "POSITIVE_ONLY_LOOKUP_NO_MATCH"
+            else:
+                outcome = "FAILED_LOOKUP"
+                detail = next(
+                    (code for code in errors if code != "ACTION_COVERAGE_UNVERIFIED"),
+                    None,
+                )
+            per_symbol[sym] = _action_report_row(
+                symbol=sym,
+                isin=row_isin,
+                series=row_series,
+                outcome=outcome,
+                detail=detail,
+                verified_absence=False,
+                prior_warnings=prior_warnings,
+                prior_observations=prior_observations,
+                warnings=prior_warnings,
+                unsupported_terms=prior_unsupported,
+                action_check=None,
+            )
+            symbol_blockers_list.append({"ACTION_COVERAGE_UNVERIFIED"})
+            continue
+        if (
+            contract_clean is None
+            or contract_meta is None
+            or chain_result is None
+            or win_from is None
+        ):
+            raise ReadinessError("ACTION_COVERAGE_INVALID")
+        if sec.series not in contract_clean["covered_series"]:
+            per_symbol[sym] = _action_report_row(
+                symbol=sym,
+                isin=row_isin,
+                series=row_series,
+                outcome="UNSUPPORTED_IDENTITY",
+                detail="SERIES_UNCOVERED",
+                verified_absence=False,
+                prior_warnings=prior_warnings,
+                prior_observations=prior_observations,
+                warnings=prior_warnings,
+                unsupported_terms=prior_unsupported,
+                action_check=None,
+            )
+            symbol_blockers_list.append(
+                {"ACTION_SERIES_UNCOVERED", "ACTION_COVERAGE_UNVERIFIED"}
+            )
+            continue
+
+        active: dict[str, dict[str, Any]] = chain_result["active"]
+        cancelled: dict[str, dict[str, Any]] = chain_result["cancelled"]
+        history: dict[str, list[dict[str, Any]]] = chain_result["history"]
+        hist_dates_map: dict[str, set[date]] = chain_result[
+            "all_history_ex_dates_by_isin"
+        ]
+        act_in_win: list[dict[str, Any]] = []
+        for entry in active.values():
+            if entry["isin"] != sec.isin:
+                continue
+            try:
+                entry_ex_date = _action_date(
+                    entry["ex_date"], "ACTION_RELEASE_DATE_INVALID"
+                )
+            except ReadinessError:
+                continue
+            if win_from <= entry_ex_date <= target:
+                act_in_win.append(entry)
+        act_in_win.sort(key=lambda entry: (entry["ex_date"], entry["event_id"]))
+        unsupported_set: set[str] = set()
+        for entry in act_in_win:
+            unsupported_set.update(entry["unsupported_terms"])
+            if entry["action_type"] not in _ACTION_COVERAGE_EVENT_TYPES:
+                unsupported_set.add(f"UNSUPPORTED_ACTION_TYPE:{entry['action_type']}")
+            if not entry["terms_complete"]:
+                unsupported_set.add("TERMS_INCOMPLETE")
+        all_unsupported = sorted(unsupported_set)
+        act_descs = sorted(
+            {
+                f"{entry['event_id']}:{entry['action_type']}:"
+                f"{entry['ex_date']}:{entry['terms_sha256'][:16]}"
+                for entry in act_in_win
+            }
+        )
+        active_event_ids = sorted({entry["event_id"] for entry in act_in_win})
+        hist_dates = hist_dates_map.get(sec.isin, set())
+        active_desc_set = set(act_descs)
+        unexplained_list = [
+            observation
+            for observation in prior_observations
+            if not _action_prior_explained(
+                observation,
+                active_desc_set=active_desc_set,
+                hist_dates=hist_dates,
+                win_from=win_from,
+                target=target,
+            )
+        ]
+        try:
+            unexplained = sorted(set(unexplained_list))
+        except TypeError:
+            unexplained = sorted({str(item) for item in unexplained_list})
+
+        cancelled_event_ids: list[str] = []
+        cancelled_events: list[dict[str, Any]] = []
+        for cid in sorted(cancelled):
+            entry = cancelled[cid]
+            if entry.get("isin") != sec.isin:
+                continue
+            try:
+                cancelled_ex_date = _action_date(
+                    entry["ex_date"], "ACTION_RELEASE_DATE_INVALID"
+                )
+            except ReadinessError:
+                continue
+            if win_from <= cancelled_ex_date <= target:
+                cancelled_event_ids.append(cid)
+                cancelled_events.append(
+                    {
+                        "event_id": cid,
+                        "ex_date": entry["ex_date"],
+                        "cancellation_record_id": entry["cancellation_record_id"],
+                        "cancelled_watermark": entry["cancelled_watermark"],
+                    }
+                )
+        revision_history: list[dict[str, Any]] = []
+        for event_id in sorted(history):
+            records = history[event_id]
+            if not records or records[0].get("isin") != sec.isin or len(records) <= 1:
+                continue
+            touches_window = False
+            for record in records:
+                try:
+                    record_ex_date = _action_date(
+                        record["ex_date"], "ACTION_RELEASE_DATE_INVALID"
+                    )
+                except ReadinessError:
+                    continue
+                if win_from <= record_ex_date <= target:
+                    touches_window = True
+                    break
+            if not touches_window:
+                continue
+            if event_id in active:
+                final_version = active[event_id]["version"]
+            elif event_id in cancelled:
+                final_version = cancelled[event_id]["final_version"]
+            else:
+                final_version = 1
+            revision_history.append(
+                {
+                    "event_id": event_id,
+                    "record_count": len(records),
+                    "final_version": final_version,
+                }
+            )
+        provenance_tag = (
+            f"ACTION_SOURCE_VERIFIED:"
+            f"{contract_meta['contract_digest'][:16]}:{chain_result['releases_applied']}"
+        )
+        prior_flags_unresolved = bool(
+            prior is not None
+            and (
+                prior.revision is not None
+                or prior.cancelled_revision is not None
+                or bool(prior.unsupported_terms)
+            )
+        )
+        if unexplained or prior_flags_unresolved:
+            if unexplained:
+                outcome = "CONFLICT"
+                detail = "PRIOR_OBSERVATION_UNEXPLAINED"
+                blockers = {
+                    "ACTION_PRIOR_OBSERVATION_UNEXPLAINED",
+                    "ACTION_COVERAGE_UNVERIFIED",
+                }
+            else:
+                outcome = "CONFLICT"
+                detail = "PRIOR_FLAGS_UNRESOLVED"
+                blockers = {
+                    "ACTION_PRIOR_FLAGS_UNRESOLVED",
+                    "ACTION_COVERAGE_UNVERIFIED",
+                }
+            per_symbol[sym] = _action_report_row(
+                symbol=sym,
+                isin=row_isin,
+                series=row_series,
+                outcome=outcome,
+                detail=detail,
+                verified_absence=False,
+                active_event_ids=active_event_ids,
+                active_events=act_descs,
+                cancelled_event_ids=cancelled_event_ids,
+                cancelled_events=cancelled_events,
+                revision_history=revision_history,
+                prior_warnings=prior_warnings,
+                prior_observations=prior_observations,
+                warnings=prior_warnings,
+                unsupported_terms=prior_unsupported,
+                action_check=None,
+            )
+            symbol_blockers_list.append(blockers)
+            continue
+        if act_in_win:
+            conflict_map: dict[tuple[str, str], set[str]] = {}
+            for entry in act_in_win:
+                key = (entry["ex_date"], entry["action_type"])
+                conflict_map.setdefault(key, set()).add(entry["event_id"])
+            has_conflict = any(len(ids) > 1 for ids in conflict_map.values())
+            amended_first = next(
+                (entry for entry in act_in_win if entry.get("version", 1) > 1), None
+            )
+            if prior is not None and prior.revision is not None:
+                revision_value = prior.revision
+            elif amended_first is not None:
+                revision_value = (
+                    f"{amended_first['event_id']}:v{amended_first['version']}"
+                )
+            else:
+                revision_value = None
+            check = _action_check_dict(
+                symbol=sym,
+                isin=sec.isin,
+                checked_through=checked_through,
+                events=sorted(
+                    set(act_descs)
+                    | {
+                        observation
+                        for observation in prior_observations
+                        if isinstance(observation, str)
+                    }
+                ),
+                warnings=sorted(
+                    set(prior_warnings)
+                    | {
+                        f"PRIOR_OBSERVATION:{observation}"
+                        for observation in prior_observations
+                        if isinstance(observation, str)
+                    }
+                    | {provenance_tag}
+                ),
+                revision=revision_value,
+                cancelled_revision=(
+                    prior.cancelled_revision if prior is not None else None
+                ),
+                unsupported_terms=all_unsupported,
+            )
+            blockers = {"KNOWN_CORPORATE_ACTION"}
+            if all_unsupported:
+                blockers.add("ACTION_UNSUPPORTED_TERMS")
+            if has_conflict:
+                blockers.add("ACTION_CONFLICTING_EVENTS")
+            detail = (
+                "UNSUPPORTED_TERMS"
+                if all_unsupported
+                else ("CONFLICTING_EVENTS" if has_conflict else "ACTIVE_EVENTS")
+            )
+            per_symbol[sym] = _action_report_row(
+                symbol=sym,
+                isin=row_isin,
+                series=row_series,
+                outcome="KNOWN_ACTION",
+                detail=detail,
+                verified_absence=False,
+                active_event_ids=active_event_ids,
+                active_events=act_descs,
+                cancelled_event_ids=cancelled_event_ids,
+                cancelled_events=cancelled_events,
+                revision_history=revision_history,
+                prior_warnings=prior_warnings,
+                prior_observations=prior_observations,
+                warnings=check["warnings"],
+                unsupported_terms=all_unsupported,
+                action_check=check,
+            )
+            symbol_blockers_list.append(blockers)
+            continue
+
+        cancel_in_win_ids: list[str] = []
+        for cid in sorted(cancelled):
+            entry = cancelled[cid]
+            if entry.get("isin") != sec.isin:
+                continue
+            try:
+                cancelled_ex_date = _action_date(
+                    entry["ex_date"], "ACTION_RELEASE_DATE_INVALID"
+                )
+            except ReadinessError:
+                continue
+            if win_from <= cancelled_ex_date <= target:
+                cancel_in_win_ids.append(cid)
+        has_reconciled = bool(cancel_in_win_ids) or bool(prior_observations)
+        outcome = "RECONCILED_EVENT" if has_reconciled else "VERIFIED_ABSENCE"
+        detail = "RESOLVED_CANCELLATION" if has_reconciled else None
+        warnings_list = sorted(
+            set(prior_warnings)
+            | {
+                f"PRIOR_OBSERVATION:{observation}"
+                for observation in prior_observations
+                if isinstance(observation, str)
+            }
+            | {
+                f"ACTION_CANCELLED_RESOLVED:{cid}:"
+                f"{cancelled[cid]['ex_date']}:"
+                f"{cancelled[cid]['cancellation_record_id']}"
+                for cid in cancel_in_win_ids
+            }
+            | {provenance_tag}
+        )
+        check = _action_check_dict(
+            symbol=sym,
+            isin=sec.isin,
+            checked_through=checked_through,
+            events=[],
+            warnings=warnings_list,
+            revision=None,
+            cancelled_revision=None,
+            unsupported_terms=[],
+        )
+        per_symbol[sym] = _action_report_row(
+            symbol=sym,
+            isin=row_isin,
+            series=row_series,
+            outcome=outcome,
+            detail=detail,
+            verified_absence=True,
+            active_event_ids=active_event_ids,
+            active_events=act_descs,
+            cancelled_event_ids=cancelled_event_ids,
+            cancelled_events=cancelled_events,
+            revision_history=revision_history,
+            prior_warnings=prior_warnings,
+            prior_observations=prior_observations,
+            warnings=warnings_list,
+            unsupported_terms=[],
+            action_check=check,
+        )
+        symbol_blockers_list.append(set())
+
+    blockers_set = set(errors)
+    for item in symbol_blockers_list:
+        blockers_set |= item
+    blockers = sorted(blockers_set)
+    all_required_absence = chain_status == "VERIFIED" and all(
+        row["verified_absence"] for row in per_symbol.values()
+    )
+    return _action_summary(
+        chain_status=chain_status,
+        all_required_absence=all_required_absence,
+        window_from=window_from,
+        window_through=window_through,
+        checked_through=checked_through,
+        cutoff=cutoff_str,
+        bundle_sha256=bundle_sha,
+        contract_digest=contract_meta["contract_digest"] if contract_meta else None,
+        contract_id=contract_meta["contract_id"] if contract_meta else None,
+        provider=contract_meta["provider"] if contract_meta else None,
+        source_kind=contract_meta["source_kind"] if contract_meta else None,
+        license_id=contract_meta["license_id"] if contract_meta else None,
+        license_terms_sha256=(
+            contract_meta["license_terms_sha256"] if contract_meta else None
+        ),
+        effective_from=effective_from,
+        effective_through=effective_through,
+        release_count_total=release_count_total,
+        releases_applied=releases_applied,
+        excluded_after_cutoff=excluded_after_cutoff,
+        last_applied_release_seq=last_applied_release_seq,
+        last_watermark=last_watermark,
+        last_release_sha256=last_release_sha256,
+        errors=errors,
+        blockers=blockers,
+        per_symbol=per_symbol,
+    )
+
+
+def _coverage_required_symbols(  # noqa: C901
+    ledger: Any,
+    snapshot: Any,
+    reconcile: Any,
+) -> set[str]:
+    symbols: set[str] = set()
+
+    def add_symbol(row: Any) -> None:
+        if isinstance(row, Mapping):
+            symbol = row.get("symbol")
+            if type(symbol) is str and symbol:
+                symbols.add(symbol)
+
+    def rows_from(container: Any, key: str) -> list[Any]:
+        if not isinstance(container, Mapping):
+            return []
+        rows = container.get(key)
+        if isinstance(rows, (list, tuple)):
+            return list(rows)
+        return []
+
+    if isinstance(ledger, Mapping):
+        for row in rows_from(ledger, "strategy_lots"):
+            add_symbol(row)
+        for row in rows_from(ledger, "external_holdings"):
+            add_symbol(row)
+        for row in rows_from(ledger, "orders"):
+            if not isinstance(row, Mapping):
+                continue
+            status = row.get("status")
+            if type(status) is str and status in {
+                "ACKNOWLEDGED",
+                "UNKNOWN",
+                "PARTIALLY_FILLED",
+            }:
+                add_symbol(row)
+    if snapshot is not None:
+        try:
+            holdings = snapshot.holdings
+            rows = holdings.rows
+        except AttributeError:
+            rows = None
+        if isinstance(rows, (tuple, list)):
+            for row in rows:
+                add_symbol(row)
+    if isinstance(reconcile, Mapping):
+        manual = reconcile.get("manual_activity")
+        if isinstance(manual, Mapping):
+            for row in rows_from(manual, "trades"):
+                if not isinstance(row, Mapping):
+                    continue
+                classification = row.get("classification")
+                if type(classification) is str and classification in {
+                    "UNATTRIBUTED",
+                    "CONFLICT",
+                }:
+                    add_symbol(row)
+        orders = reconcile.get("order_reconciliation")
+        if isinstance(orders, Mapping):
+            for row in rows_from(orders, "pending_orders"):
+                if not isinstance(row, Mapping):
+                    continue
+                classification = row.get("classification")
+                if classification != "MATCHED_OPEN":
+                    add_symbol(row)
+    return symbols
+
+
+def apply_action_coverage(  # noqa: C901
+    evidence: MarketEvidence,
+    bundle: Mapping[str, Any] | None,
+    *,
+    required_symbols: Iterable[str] = (),
+    ledger_symbols: Iterable[str] = (),
+    source_bundle_sha256: str | None = None,
+) -> MarketEvidence:
+    try:
+        extra_req = {s for s in required_symbols if type(s) is str and s}
+    except Exception:  # noqa: BLE001 - defensive input collection
+        extra_req = set()
+    try:
+        ledger_set = {s for s in ledger_symbols if type(s) is str and s}
+    except Exception:  # noqa: BLE001 - defensive input collection
+        ledger_set = set()
+    scan = None
+    if isinstance(evidence.scans, Mapping) and evidence.latest_completed_session:
+        scan = evidence.scans.get(evidence.latest_completed_session)
+    coverage_symbols = extra_req | ledger_set
+    if scan is not None:
+        with suppress(TypeError):
+            coverage_symbols |= set(scan.shortlist)
+    securities = (
+        scan.securities
+        if scan is not None and isinstance(scan.securities, Mapping)
+        else {}
+    )
+    prior_checks = (
+        scan.action_checks
+        if scan is not None and isinstance(scan.action_checks, Mapping)
+        else {}
+    )
+    coverage_from: str | None = None
+    if scan is not None:
+        try:
+            request_date = (
+                _now_aware(evidence.request_time, "request_time").astimezone(IST).date()
+            )
+            scan_day = _date_parse(scan.session, "scan day")
+            coverage_from = min(scan_day, request_date).isoformat()
+        except ReadinessError:
+            coverage_from = None
+    summary = verify_action_coverage(
+        bundle,
+        securities=securities,
+        required_symbols=set(coverage_symbols),
+        request_time=evidence.request_time,
+        coverage_from=coverage_from,
+        prior_checks=prior_checks,
+        source_bundle_sha256=source_bundle_sha256,
+    )
+    new_checks: dict[str, ActionCheck] = (
+        dict(scan.action_checks) if scan is not None else {}
+    )
+    per_symbol = summary.get("per_symbol", {})
+    if isinstance(per_symbol, Mapping):
+        for sym in sorted(coverage_symbols):
+            row = per_symbol.get(sym)
+            action_check = row.get("action_check") if isinstance(row, Mapping) else None
+            if action_check is None:
+                continue
+            new_checks[sym] = ActionCheck(
+                symbol=action_check["symbol"],
+                isin=action_check["isin"],
+                coverage=action_check["coverage"],
+                checked_through=action_check["checked_through"],
+                events=tuple(action_check["events"]),
+                warnings=tuple(action_check["warnings"]),
+                revision=action_check["revision"],
+                cancelled_revision=action_check["cancelled_revision"],
+                unsupported_terms=tuple(action_check["unsupported_terms"]),
+            )
+    merged_blockers = set(evidence.evidence_blockers) | set(summary["blockers"])
+    request_time_valid = False
+    request_date_ist: date | None = None
+    try:
+        aware_request_time = _now_aware(evidence.request_time, "request_time")
+        request_date_ist = aware_request_time.astimezone(IST).date()
+        request_time_valid = True
+    except ReadinessError:
+        request_time_valid = False
+    if (
+        scan is not None
+        and request_time_valid
+        and request_date_ist is not None
+        and coverage_symbols
+    ):
+        try:
+            tmp_scan = replace(scan, action_checks=new_checks)
+            validator_blockers, _ = _validate_action_checks(
+                tmp_scan, set(coverage_symbols), request_date_ist
+            )
+            merged_blockers |= set(validator_blockers)
+        except ReadinessError:
+            merged_blockers.add("ACTION_COVERAGE_UNVERIFIED")
+    merged_warnings = set(evidence.evidence_warnings)
+    merged_warnings.add(f"ACTION_COVERAGE_BUNDLE:{summary['bundle_sha256']}")
+    merged_warnings.add(
+        f"ACTION_COVERAGE_CHAIN:{summary['chain_status']}:"
+        f"{summary['releases_applied']}:{summary['last_watermark']}"
+    )
+    if isinstance(per_symbol, Mapping):
+        for sym, row in per_symbol.items():
+            if not isinstance(row, Mapping):
+                continue
+            action_check = row.get("action_check")
+            if not isinstance(action_check, Mapping) or action_check.get("events"):
+                continue
+            prior = prior_checks.get(sym) if isinstance(prior_checks, Mapping) else None
+            if isinstance(prior, ActionCheck):
+                for warning in prior.warnings:
+                    if isinstance(warning, str):
+                        merged_warnings.add(f"{sym}:{warning}")
+            for warning in action_check.get("warnings", []):
+                if isinstance(warning, str) and (
+                    warning.startswith("PRIOR_OBSERVATION:")
+                    or warning.startswith("ACTION_CANCELLED_RESOLVED:")
+                ):
+                    merged_warnings.add(f"{sym}:{warning}")
+    if scan is not None:
+        new_scans = dict(evidence.scans)
+        new_scans[evidence.latest_completed_session] = replace(
+            scan, action_checks=new_checks
+        )
+    else:
+        new_scans = evidence.scans
+    return replace(
+        evidence,
+        scans=new_scans,
+        evidence_blockers=tuple(sorted(merged_blockers)),
+        evidence_warnings=tuple(sorted(merged_warnings)),
+        action_coverage=summary,
+    )
+
+
+def _load_action_coverage_file(path: Path) -> tuple[dict[str, Any], str]:
+    raw, file_sha256 = _read_private_bytes_input(Path(path), "action_coverage")
+    document = _parse_json_strict(
+        raw, "ACTION_COVERAGE_DUPLICATE_KEY", "ACTION_COVERAGE_JSON_INVALID"
+    )
+    if (
+        not isinstance(document, dict)
+        or set(document) != {"schema", "contract", "releases"}
+        or document.get("schema") != _ACTION_COVERAGE_SCHEMA
+    ):
+        raise ReadinessError("ACTION_COVERAGE_SCHEMA_INVALID")
+    return document, file_sha256
+
+
+def load_action_coverage_evidence(path: Path) -> dict[str, Any]:
+    document, _ = _load_action_coverage_file(Path(path))
+    return document
+
+
+def build_action_coverage_bundle(  # noqa: C901
+    draft: Mapping[str, Any],
+) -> dict[str, Any]:
+    try:
+        normalized = json.loads(json.dumps(draft, allow_nan=False))
+    except (TypeError, ValueError, RecursionError, OverflowError):
+        raise ReadinessError("ACTION_COVERAGE_JSON_INVALID") from None
+    if (
+        type(normalized) is not dict
+        or set(normalized) != {"schema", "contract", "releases"}
+        or normalized.get("schema") != _ACTION_COVERAGE_DRAFT_SCHEMA
+    ):
+        raise ReadinessError("ACTION_COVERAGE_SCHEMA_INVALID")
+    try:
+        contract = normalized["contract"]
+        contract_digest = _validate_action_source_contract(contract)
+        releases = normalized["releases"]
+        if type(releases) is not list or not (1 <= len(releases) <= 64):
+            raise ReadinessError("ACTION_RELEASE_SEQUENCE_INVALID")
+        built_releases: list[dict[str, Any]] = []
+        for index, draft_release in enumerate(releases):
+            if (
+                type(draft_release) is not dict
+                or set(draft_release) != _ACTION_DRAFT_RELEASE_KEYS
+            ):
+                raise ReadinessError("ACTION_RELEASE_KEYS_INVALID")
+            pages_in = draft_release["pages"]
+            page_count = draft_release["page_count"]
+            if (
+                not _strict_int(page_count)
+                or not (1 <= page_count <= 1000)
+                or type(pages_in) is not list
+                or len(pages_in) != page_count
+            ):
+                raise ReadinessError("ACTION_PAGE_COUNT_INVALID")
+            pages_out: list[dict[str, Any]] = []
+            for pidx, page in enumerate(pages_in):
+                if type(page) is not dict or set(page) != _ACTION_DRAFT_PAGE_KEYS:
+                    raise ReadinessError("ACTION_PAGE_KEYS_INVALID")
+                page_index = page["page_index"]
+                row_count = page["row_count"]
+                events = page["events"]
+                if not _strict_int(page_index) or page_index != pidx + 1:
+                    raise ReadinessError("ACTION_PAGE_ORDER_INVALID")
+                if (
+                    not _strict_int(row_count)
+                    or row_count < 0
+                    or type(events) is not list
+                    or len(events) != row_count
+                ):
+                    raise ReadinessError("ACTION_PAGE_ROW_COUNT_INVALID")
+                try:
+                    page_digest = canonical_digest(
+                        {
+                            "page_index": page_index,
+                            "row_count": row_count,
+                            "events": events,
+                        }
+                    )
+                except (TypeError, ValueError, RecursionError):
+                    raise ReadinessError("ACTION_PAGE_DIGEST_INVALID") from None
+                pages_out.append(
+                    {
+                        "page_index": page_index,
+                        "row_count": row_count,
+                        "events": events,
+                        "page_sha256": page_digest,
+                    }
+                )
+            release_out = dict(draft_release)
+            release_out["pages"] = pages_out
+            try:
+                release_out["payload_sha256"] = canonical_digest(pages_out)
+            except (TypeError, ValueError, RecursionError):
+                raise ReadinessError("ACTION_PAYLOAD_DIGEST_INVALID") from None
+            release_out["contract_sha256"] = contract_digest
+            release_out["previous_release_sha256"] = (
+                None if index == 0 else canonical_digest(built_releases[index - 1])
+            )
+            built_releases.append(release_out)
+        bundle = {
+            "schema": _ACTION_COVERAGE_SCHEMA,
+            "contract": contract,
+            "releases": built_releases,
+        }
+        _validate_and_fold_chain(contract, built_releases, cutoff=None)
+        return bundle
+    except ReadinessError:
+        raise
+    except Exception:  # noqa: BLE001 - packer raises only ReadinessError
+        raise ReadinessError("ACTION_COVERAGE_INVALID") from None
+
+
+def pack_action_coverage(input_path: Path, output_path: Path) -> dict[str, Any]:
+    raw, _ = _read_private_bytes_input(Path(input_path), "action_coverage_draft")
+    draft = _parse_json_strict(
+        raw, "ACTION_COVERAGE_DUPLICATE_KEY", "ACTION_COVERAGE_JSON_INVALID"
+    )
+    bundle = build_action_coverage_bundle(draft)
+    text = json.dumps(bundle, indent=2, sort_keys=True, allow_nan=False) + "\n"
+    _write_private_file(Path(output_path), text)
+    return {
+        "status": "PACKED",
+        "output": str(_validate_private_output_path(Path(output_path))),
+        "bundle_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        "release_count": len(bundle["releases"]),
+    }
+
+
 def _private_review_summary(report: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "status": report.get("assessment_status"),
@@ -8511,6 +16092,12 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
     statement.add_argument("--statement-receipt", required=True)
     statement.add_argument("--reason", required=True)
     statement.add_argument("--output", type=Path)
+    pack = commands.add_parser("pack-rms-capture")
+    pack.add_argument("--input", type=Path, required=True)
+    pack.add_argument("--account-id", required=True)
+    pack.add_argument("--retrieved-at", required=True)
+    pack.add_argument("--client-code")
+    pack.add_argument("--output", type=Path, required=True)
     opening = commands.add_parser("opening-proposal")
     opening.add_argument(
         "--data-root", type=Path, default=Path.home() / "SwingTradingAIAssistantData"
@@ -8519,8 +16106,23 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
     opening.add_argument("--assignments", type=Path)
     opening.add_argument("--all-holdings-external", action="store_true")
     opening.add_argument("--funds-evidence", type=Path)
+    opening.add_argument("--funds-statement", type=Path)
+    opening.add_argument("--rms-capture", type=Path)
+    opening.add_argument("--owner-attestation", type=Path)
     opening.add_argument("--requested-at")
     opening.add_argument("--output", type=Path)
+    opening.add_argument("--account-mode", default="SHARED")
+    opening.add_argument("--transition-from-ledger", type=Path)
+    external = commands.add_parser("reconcile-external-trade")
+    external.add_argument(
+        "--data-root", type=Path, default=Path.home() / "SwingTradingAIAssistantData"
+    )
+    external.add_argument("--ledger", type=Path)
+    external.add_argument("--trade-id", required=True)
+    external.add_argument("--source-receipt", required=True)
+    external.add_argument("--isin")
+    external.add_argument("--session")
+    external.add_argument("--requested-at")
     initialize = commands.add_parser("initialize-ledger")
     initialize.add_argument(
         "--data-root", type=Path, default=Path.home() / "SwingTradingAIAssistantData"
@@ -8541,10 +16143,275 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
     review_command.add_argument("--requested-at")
     review_command.add_argument("--cost-bps", type=int, default=25)
     review_command.add_argument("--funds-evidence", type=Path)
+    review_command.add_argument("--funds-statement", type=Path)
+    review_command.add_argument("--rms-capture", type=Path)
+    review_command.add_argument("--owner-attestation", type=Path)
     review_command.add_argument("--output", type=Path)
     review_command.add_argument("--record", action="store_true")
+    review_command.add_argument("--action-coverage", type=Path, default=None)
+    review_command.add_argument("--admit-recovered-reference", action="store_true")
+    pack_ca = commands.add_parser("pack-action-coverage")
+    pack_ca.add_argument("--input", type=Path, required=True)
+    pack_ca.add_argument("--output", type=Path, required=True)
+    verify_ca = commands.add_parser("verify-action-coverage")
+    verify_ca.add_argument("--input", type=Path, required=True)
+    verify_ca.add_argument("--requested-at", default=None)
+    verify_ca.add_argument("--security", action="append", default=[])
+    verify_ca.add_argument("--window-from", default=None)
+    sync_gtts = commands.add_parser("sync-external-gtts")
+    sync_gtts.add_argument(
+        "--data-root", type=Path, default=Path.home() / "SwingTradingAIAssistantData"
+    )
+    sync_gtts.add_argument("--ledger", type=Path)
+    sync_gtts.add_argument("--source-receipt", required=True)
+    sync_gtts.add_argument("--rule-id", action="append", dest="rule_ids", default=None)
+    sync_gtts.add_argument("--requested-at")
+    sync_orders = commands.add_parser("reconcile-order-status")
+    sync_orders.add_argument(
+        "--data-root", type=Path, default=Path.home() / "SwingTradingAIAssistantData"
+    )
+    sync_orders.add_argument("--ledger", type=Path)
+    sync_orders.add_argument("--source-receipt", required=True)
+    sync_orders.add_argument(
+        "--order-id", action="append", dest="order_ids", default=None
+    )
+    sync_orders.add_argument("--requested-at")
+    strategy_trade = commands.add_parser("reconcile-strategy-trade")
+    strategy_trade.add_argument(
+        "--data-root", type=Path, default=Path.home() / "SwingTradingAIAssistantData"
+    )
+    strategy_trade.add_argument("--ledger", type=Path)
+    strategy_trade.add_argument("--trade-id", required=True)
+    strategy_trade.add_argument("--order-id", required=True)
+    strategy_trade.add_argument("--symbol", required=True)
+    strategy_trade.add_argument("--side", required=True)
+    strategy_trade.add_argument("--quantity", type=int, required=True)
+    strategy_trade.add_argument("--price-paise", type=int, required=True)
+    strategy_trade.add_argument("--exchange", default="NSE")
+    strategy_trade.add_argument("--allocation", required=True)
+    strategy_trade.add_argument("--isin", required=True)
+    strategy_trade.add_argument("--net-cash-paise", type=int, required=True)
+    strategy_trade.add_argument("--source-receipt", required=True)
+    strategy_trade.add_argument("--session", default=None)
+    strategy_trade.add_argument("--requested-at")
+    settlement_command = commands.add_parser("reconcile-settlement")
+    settlement_command.add_argument(
+        "--data-root", type=Path, default=Path.home() / "SwingTradingAIAssistantData"
+    )
+    settlement_command.add_argument("--ledger", type=Path)
+    settlement_modes = settlement_command.add_mutually_exclusive_group(required=True)
+    settlement_modes.add_argument("--settlement-evidence", type=Path)
+    settlement_modes.add_argument("--from-snapshot", action="store_true")
+    settlement_command.add_argument("--symbol", default=None)
+    settlement_command.add_argument("--requested-at")
     args = parser.parse_args(argv)
     try:
+        if args.command == "pack-rms-capture":
+            target = pack_rms_capture(
+                args.input,
+                account_id=args.account_id,
+                retrieved_at=args.retrieved_at,
+                client_code=args.client_code,
+                output_path=args.output,
+            )
+            print(json.dumps({"status": "PACKED", "output": str(target)}))
+            return 0
+        if args.command == "pack-action-coverage":
+            result = pack_action_coverage(args.input, args.output)
+            print(
+                json.dumps(
+                    {
+                        "status": result["status"],
+                        "output": result["output"],
+                        "bundle_sha256": result["bundle_sha256"],
+                    },
+                    sort_keys=True,
+                )
+            )
+            return 0
+        if args.command == "verify-action-coverage":
+            doc, file_sha = _load_action_coverage_file(args.input)
+            cutoff = (
+                _iso_parse(args.requested_at, "requested_at")
+                if args.requested_at
+                else datetime.now(UTC)
+            )
+            security_list: list[Security] = []
+            seen_symbols: set[str] = set()
+            for raw_security in args.security:
+                if type(raw_security) is not str:
+                    raise ReadinessError("ACTION_SECURITY_ARG_INVALID")
+                parts = raw_security.split(":")
+                if len(parts) != 3 or any(
+                    not part or part != part.strip() for part in parts
+                ):
+                    raise ReadinessError("ACTION_SECURITY_ARG_INVALID")
+                symbol, isin, series = parts
+                if symbol in seen_symbols:
+                    raise ReadinessError("ACTION_SECURITY_ARG_INVALID")
+                seen_symbols.add(symbol)
+                security_list.append(
+                    Security(
+                        symbol=symbol,
+                        isin=isin,
+                        industry="SYNTHETIC",
+                        series=series,
+                    )
+                )
+            security_map = {sec.symbol: sec for sec in security_list}
+            summary = verify_action_coverage(
+                doc,
+                securities=security_map,
+                required_symbols=sorted(security_map),
+                request_time=cutoff,
+                coverage_from=args.window_from,
+                source_bundle_sha256=file_sha,
+            )
+            if summary["chain_status"] == "VERIFIED" and not summary["blockers"]:
+                print(
+                    json.dumps(
+                        {
+                            "status": "VERIFIED",
+                            "chain_status": summary["chain_status"],
+                            "all_required_absence": summary["all_required_absence"],
+                            "releases_applied": summary["releases_applied"],
+                            "release_count_total": summary["release_count_total"],
+                            "excluded_after_cutoff": summary["excluded_after_cutoff"],
+                            "bundle_sha256": summary["bundle_sha256"],
+                            "contract_digest": summary["contract_digest"],
+                            "counts": summary["counts"],
+                        },
+                        sort_keys=True,
+                    )
+                )
+                return 0
+            print(
+                json.dumps(
+                    {
+                        "status": "BLOCKED",
+                        "error": summary["blockers"][0]
+                        if summary["blockers"]
+                        else "ACTION_COVERAGE_UNVERIFIED",
+                        "blockers": summary["blockers"],
+                        "chain_status": summary["chain_status"],
+                        "all_required_absence": summary["all_required_absence"],
+                        "counts": summary["counts"],
+                    },
+                    sort_keys=True,
+                )
+            )
+            return 2
+        if args.command == "reconcile-external-trade":
+            ledger_path = (
+                args.ledger
+                if args.ledger is not None
+                else Path(args.data_root) / "rotation4-readiness" / "ledger.json"
+            )
+            result = reconcile_and_save_external_trade(
+                args.data_root,
+                ledger_path=ledger_path,
+                trade_id=args.trade_id,
+                source_receipt=args.source_receipt,
+                isin=args.isin,
+                session=args.session,
+                request_time=_iso_parse(args.requested_at, "requested_at")
+                if args.requested_at
+                else None,
+            )
+            print(json.dumps({"status": result["status"]}))
+            return 0
+        if args.command == "sync-external-gtts":
+            ledger_path = (
+                args.ledger
+                if args.ledger is not None
+                else Path(args.data_root) / "rotation4-readiness" / "ledger.json"
+            )
+            result = reconcile_and_save_gtt_sync(
+                args.data_root,
+                ledger_path=ledger_path,
+                source_receipt=args.source_receipt,
+                rule_ids=args.rule_ids,
+                request_time=_iso_parse(args.requested_at, "requested_at")
+                if args.requested_at
+                else None,
+            )
+            print(json.dumps({"status": result["status"]}))
+            return 0
+        if args.command == "reconcile-order-status":
+            ledger_path = (
+                args.ledger
+                if args.ledger is not None
+                else Path(args.data_root) / "rotation4-readiness" / "ledger.json"
+            )
+            result = reconcile_and_save_order_statuses(
+                args.data_root,
+                ledger_path=ledger_path,
+                source_receipt=args.source_receipt,
+                order_ids=args.order_ids,
+                request_time=_iso_parse(args.requested_at, "requested_at")
+                if args.requested_at
+                else None,
+            )
+            print(json.dumps({"status": result["status"]}))
+            return 0
+        if args.command == "reconcile-strategy-trade":
+            ledger_path = (
+                args.ledger
+                if args.ledger is not None
+                else Path(args.data_root) / "rotation4-readiness" / "ledger.json"
+            )
+            trade = {
+                "trade_id": args.trade_id,
+                "order_id": args.order_id,
+                "symbol": args.symbol,
+                "side": args.side,
+                "quantity": args.quantity,
+                "price_paise": args.price_paise,
+                "exchange": args.exchange,
+            }
+            result = reconcile_and_save_strategy_trade(
+                args.data_root,
+                ledger_path=ledger_path,
+                trade=trade,
+                allocation=args.allocation,
+                isin=args.isin,
+                net_cash_paise=args.net_cash_paise,
+                source_receipt=args.source_receipt,
+                session=args.session,
+                request_time=_iso_parse(args.requested_at, "requested_at")
+                if args.requested_at
+                else None,
+            )
+            print(json.dumps({"status": result["status"]}))
+            return 0
+        if args.command == "reconcile-settlement":
+            if args.symbol is not None and not args.from_snapshot:
+                raise ReadinessError("SETTLEMENT_OPTIONS_CONFLICT")
+            ledger_path = (
+                args.ledger
+                if args.ledger is not None
+                else Path(args.data_root) / "rotation4-readiness" / "ledger.json"
+            )
+            requested = (
+                _iso_parse(args.requested_at, "requested_at")
+                if args.requested_at
+                else None
+            )
+            if args.settlement_evidence is not None:
+                result = apply_and_save_settlement_evidence(
+                    ledger_path,
+                    evidence_path=args.settlement_evidence,
+                    request_time=requested,
+                )
+            else:
+                result = reconcile_and_save_snapshot_settlement(
+                    args.data_root,
+                    ledger_path=ledger_path,
+                    symbol=args.symbol,
+                    request_time=requested,
+                )
+            print(json.dumps({"status": result["status"]}))
+            return 0
         if args.command == "demo":
             ledger, snapshot, evidence = synthetic_demo_fixture()
             review = run_review(
@@ -8575,16 +16442,27 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
             )
             return 0
         if args.command == "opening-proposal":
+            if args.owner_attestation is not None and (
+                args.funds_evidence is not None
+                or args.funds_statement is not None
+                or args.rms_capture is not None
+            ):
+                raise ReadinessError("OWNER_ATTESTATION_SOURCE_CONFLICT")
             proposal = run_opening_proposal(
                 args.data_root,
                 opening_session=args.opening_session,
                 assignments_path=args.assignments,
                 all_holdings_external=args.all_holdings_external,
                 funds_evidence_path=args.funds_evidence,
+                funds_statement_path=args.funds_statement,
+                rms_capture_path=args.rms_capture,
                 output_path=args.output,
                 now=_iso_parse(args.requested_at, "requested_at")
                 if args.requested_at
                 else None,
+                account_mode=args.account_mode,
+                transition_from_ledger_path=args.transition_from_ledger,
+                owner_attestation_path=args.owner_attestation,
             )
             print(
                 json.dumps(
@@ -8631,6 +16509,13 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
             )
             return 0
         if args.command == "review":
+            if args.owner_attestation is not None and (
+                args.funds_evidence is not None
+                or args.funds_statement is not None
+                or args.rms_capture is not None
+                or args.action_coverage is not None
+            ):
+                raise ReadinessError("OWNER_ATTESTATION_SOURCE_CONFLICT")
             requested = (
                 _iso_parse(args.requested_at, "requested_at")
                 if args.requested_at
@@ -8643,7 +16528,12 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
                 cost_bps=args.cost_bps,
                 now=requested if args.requested_at else None,
                 funds_evidence_path=args.funds_evidence,
+                funds_statement_path=args.funds_statement,
+                rms_capture_path=args.rms_capture,
                 record=args.record,
+                action_coverage_path=args.action_coverage,
+                admit_recovered_reference=args.admit_recovered_reference,
+                owner_attestation_path=args.owner_attestation,
             )
             report = result["report"]
             if args.output is not None:
@@ -8655,17 +16545,20 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
                 )
             json_path = output_dir / "rotation4_review.json"
             text_path = output_dir / "rotation4_review.txt"
-            _write_private_file(
-                json_path,
-                json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n",
+            json_text = (
+                json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n"
             )
-            _write_private_file(text_path, render_report_text(report))
+            text_text = render_report_text(report)
+            _write_private_file(json_path, json_text)
+            _write_private_file(text_path, text_text)
             summary = {
                 **_private_review_summary(report),
                 "ledger_loaded": result["ledger_loaded"],
                 "record_status": result.get("record_status"),
                 "json": str(json_path),
                 "text": str(text_path),
+                "json_sha256": hashlib.sha256(json_text.encode("utf-8")).hexdigest(),
+                "text_sha256": hashlib.sha256(text_text.encode("utf-8")).hexdigest(),
             }
             print(json.dumps(summary, indent=2, sort_keys=True))
             return 0

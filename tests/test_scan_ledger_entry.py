@@ -342,7 +342,13 @@ def test_schedule_installer_tracks_every_unit() -> None:
     installer = (root / "install_research_schedule.sh").read_text()
     for unit in units:
         assert unit in installer
-    for placeholder in ("@REPO@", "@STORE@", "@LEDGER@", "@LOGDIR@"):
+    for placeholder in (
+        "@REPO@",
+        "@STORE@",
+        "@LEDGER@",
+        "@LOGDIR@",
+        "@OWNER_ATTESTATION@",
+    ):
         assert placeholder in installer
 
 

@@ -60,15 +60,27 @@ def test_changed_account_rejected(request_case, monkeypatch):
         now.review(fx.root)
 
 
-@pytest.mark.parametrize("prefix", ["rank-first-evening", "scan"])
-def test_newer_unverified_scan_rejected(request_case, prefix):
+def test_newer_unverified_scan_rejected(request_case):
     fx = request_case
     fx.case.clock.current = fx.monday_open - timedelta(days=2)
-    path = fx.evening.parent / f"{prefix}-{fx.friday + timedelta(days=1)}.json"
+    path = fx.evening.parent / f"scan-{fx.friday + timedelta(days=1)}.json"
     path.write_text("{}")
     with pytest.raises(ValueError, match="newer ranking"):
         now.review(fx.root)
     assert not fx.logins
+
+
+def test_retired_legacy_evening_placeholder_is_ignored(request_case):
+    fx = request_case
+    fx.case.clock.current = fx.monday_open - timedelta(days=2)
+    legacy = (
+        fx.evening.parent / f"rank-first-evening-{fx.friday + timedelta(days=1)}.json"
+    )
+    legacy.write_text('{"status":"BLOCKED","confirmed_paper_limits":[]}')
+    result = now.review(fx.root)
+    assert result["ranking_close"] == str(fx.friday)
+    assert result["market_state"] == "CALENDAR_UNKNOWN"
+    assert result["unverified_dates"] == [str(fx.friday + timedelta(days=1))]
 
 
 def test_current_mark_binds_session_and_security(request_case):

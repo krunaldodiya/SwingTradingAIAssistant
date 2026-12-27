@@ -2,7 +2,9 @@
 
 18 December 2026 · [Offline check](delivery_watchlist_audit.py) · [Weekend and retry tests](test_delivery_watchlist_audit.py)
 
-The installed jobs run in watchlist mode. This separate read-only check compares their saved projections with the sealed ranking. A successful comparison gives no authority to trade. It neither initializes an account nor invokes the stock selector. No additional timer is required.
+**25 December 2026 IST:** the scheduled watchlist projections were retired. This tool is retained for manual historical replay over retained `daily-scan/rank-first-*` files only; no scheduled writer produces them and a new session without retained files fails closed. New-session quantities come only from the owner-attested Rotation-4 readiness review.
+
+The installed jobs run in watchlist mode historically. This separate read-only check compares their saved projections with the sealed ranking. A successful comparison gives no authority to trade. It neither initializes an account nor invokes the stock selector. No additional timer is required.
 
 Run from the repository root after the relevant report files exist. Use the actual adjacent exchange session for the morning date. The following dates illustrate the Friday to Monday check.
 

@@ -1,0 +1,291 @@
+{
+  "artifacts": {
+    "gaps_sha256": "31e54c9b31a38c4620d9f18bdac288581e6e8fea8fea8e3ca45fdc09bd98dfa1",
+    "resolutions_sha256": "e523a2e3b5a00b56c6f95f20ae0c241bc177838a6b3cbe2e93e1f1ff9ff76971",
+    "transitions_sha256": "e7238622b2e32cc6a453ca4bdae53560f036db870559eda14405411710928432"
+  },
+  "canonical_dated_observations": {
+    "by_source_kind": {
+      "CONFLICT": 2457,
+      "bhavcopy_legacy": 5063796,
+      "bhavcopy_udiff": 1781609,
+      "official_roster": 12974
+    },
+    "total": 6860836
+  },
+  "gaps": {
+    "by_reason": {
+      "COMPANY_NAME_UNAVAILABLE": 5067601,
+      "IDENTITY_CONFLICT_COMPANY_NAME_CONFLICT": 2455,
+      "IDENTITY_CONFLICT_ISIN_SYMBOL_CONFLICT": 1,
+      "MONTHLY_REPORT_SYMBOL_ONLY_NOT_USED_FOR_IDENTITY": 94,
+      "PRE2015_AMBIGUOUS_NAME_MATCH": 2,
+      "PRE2015_UNRESOLVED_SYMBOL": 9,
+      "SUCCESSION_UNRESOLVED": 4287,
+      "UNAVAILABLE_PRE_2011_06_22": 1
+    },
+    "reason_count": 8,
+    "report_sha256": "31e54c9b31a38c4620d9f18bdac288581e6e8fea8fea8e3ca45fdc09bd98dfa1"
+  },
+  "identity_conflicts": {
+    "by_type": {
+      "COMPANY_NAME_CONFLICT": 2455,
+      "ISIN_SYMBOL_CONFLICT": 1,
+      "SYMBOL_ISIN_CONFLICT": 0
+    },
+    "count": 2456
+  },
+  "inputs": {
+    "bhavcopy": {
+      "digest": "fbf858326f19914d81ba2e62ac1405abea5a08972471bada1c987e408f5f1aaf",
+      "isin_blank": 0,
+      "isin_invalid": 0,
+      "legacy": {
+        "digest": "e80769b41cc2778bd3081bcfb9f741227a856473422da25c03498e82f91c9918",
+        "first_session": "2011-06-22",
+        "isin_blank": 0,
+        "isin_invalid": 0,
+        "last_session": "2023-12-29",
+        "row_count": 5067601,
+        "session_count": 3104
+      },
+      "row_count": 6857384,
+      "session_count": 3845,
+      "udiff": {
+        "digest": "800f7bb2a152798aceb505082d08c6552c32d0ac13164d21fc6f827bca7dc948",
+        "first_session": "2024-01-01",
+        "isin_blank": 0,
+        "isin_invalid": 0,
+        "last_session": "2026-12-24",
+        "row_count": 1789783,
+        "session_count": 741
+      }
+    },
+    "explicit_succession": {
+      "digest": "39cb4149b9f1d7ec605722a1245548b255368487527b5679b4042651ad822970",
+      "verified_document_count": 2,
+      "verified_link_count": 1
+    },
+    "monthly_reports": {
+      "by_status": {
+        "archive_without_nifty500_report": 58,
+        "full_dated_report": 94,
+        "invalid_report": 20
+      },
+      "digest": "9978fc3d3e9e43b4d9e5527c87d538fb572cb56c9f57badf2c6874e53b9d4cf8",
+      "full_dated_symbol_only_count": 94,
+      "receipt_count": 172,
+      "symbol_only_used_for_identity": false,
+      "used_for_company_name_evidence": false
+    },
+    "notices": {
+      "digest": "f7dc63cc749212da836bc454e08dedd9a9e7119fabaef2ba78de4e33d7a49d50",
+      "pre2015": {
+        "by_resolution": {
+          "ROSTER_UNIQUE": 26,
+          "STATED": 504,
+          "UNRESOLVED_SYMBOL": 24
+        },
+        "row_count": 554,
+        "sha256": "2e4c52c6c4240fde7401cc52eb89cdee01dbc5461bb0a6235a72f38b0eb37931",
+        "unresolved_symbol_by_year": {
+          "2010": 8,
+          "2011": 16
+        }
+      },
+      "v2": {
+        "row_count": 2174,
+        "sha256": "2dfa09166943239e119222a7b8b0b2430994ffcc8108b05dc98060fe4476d157"
+      }
+    },
+    "official_rosters": {
+      "archived": {
+        "capture_count": 14,
+        "digest": "6f2e24c467c95f7be17cd5bbbc479a27291b5743b167457f049df32399d1ce33",
+        "observation_count": 7021
+      },
+      "capture_count": 39,
+      "digest": "2469f9b864fd3b4f7a5b7a61ca68bd4aeaa27c90064530b4c68243a0ba2b7bf3",
+      "observation_count": 16530,
+      "same_session": {
+        "capture_count": 8,
+        "digest": "e822bfefc300132a6aca035ed768e8ab7cd4841496fc1dbb80640a69461aec20",
+        "observation_count": 4000
+      },
+      "v2": {
+        "capture_count": 17,
+        "digest": "02fbc31a763c52291e6491471a7e809b6951385656412b703a3d1b8faa355e81",
+        "observation_count": 5509
+      }
+    }
+  },
+  "observations": {
+    "bhavcopy_legacy_missing_company_name": 5067601,
+    "by_source_kind": {
+      "bhavcopy_legacy": 5067601,
+      "bhavcopy_udiff": 1789783,
+      "official_roster": 16530
+    },
+    "by_source_kind_series": {
+      "bhavcopy_legacy": {
+        "BE": 378663,
+        "EQ": 4688938
+      },
+      "bhavcopy_udiff": {
+        "BE": 175545,
+        "EQ": 1614238
+      },
+      "official_roster": {
+        "BE": 95,
+        "EQ": 16405,
+        "RR": 30
+      }
+    },
+    "by_source_kind_year": {
+      "bhavcopy_legacy": {
+        "2011": 193197,
+        "2012": 379065,
+        "2013": 352115,
+        "2014": 365908,
+        "2015": 368375,
+        "2016": 382015,
+        "2017": 394612,
+        "2018": 401775,
+        "2019": 401795,
+        "2020": 418260,
+        "2021": 435935,
+        "2022": 475049,
+        "2023": 499500
+      },
+      "bhavcopy_udiff": {
+        "2024": 541540,
+        "2025": 586998,
+        "2026": 661245
+      },
+      "official_roster": {
+        "2010": 500,
+        "2014": 1000,
+        "2015": 500,
+        "2017": 201,
+        "2018": 702,
+        "2019": 702,
+        "2022": 1002,
+        "2023": 903,
+        "2024": 1202,
+        "2025": 1205,
+        "2026": 8613
+      }
+    },
+    "company_name_available": 1806313,
+    "company_name_missing": 5067601,
+    "evidence_label": "OBSERVED_OFFICIAL_IDENTITY",
+    "isin_available": 6873914,
+    "isin_blank": 0,
+    "isin_invalid": 0,
+    "isin_unavailable": 0,
+    "official_roster_by_family": {
+      "archived": 7021,
+      "same_session": 4000,
+      "v2": 5509
+    },
+    "official_roster_by_index": {
+      "nifty200": 2006,
+      "nifty500": 14524
+    },
+    "total": 6873914,
+    "unique_isins": 4550,
+    "unique_normalized_names": 3844,
+    "unique_symbols": 4446
+  },
+  "pre2015_resolution": {
+    "ambiguous": 2,
+    "by_status": {
+      "AMBIGUOUS_NAME_MATCH": 2,
+      "RESOLVED_OFFICIAL_NAME_MATCH_RETROSPECTIVE": 13,
+      "UNRESOLVED_SYMBOL": 9
+    },
+    "by_year_status": {
+      "2010": {
+        "AMBIGUOUS_NAME_MATCH": 0,
+        "RESOLVED_OFFICIAL_NAME_MATCH_RETROSPECTIVE": 5,
+        "UNRESOLVED_SYMBOL": 3,
+        "total": 8
+      },
+      "2011": {
+        "AMBIGUOUS_NAME_MATCH": 2,
+        "RESOLVED_OFFICIAL_NAME_MATCH_RETROSPECTIVE": 8,
+        "UNRESOLVED_SYMBOL": 6,
+        "total": 16
+      }
+    },
+    "decision_time_proven": false,
+    "input_unresolved_rows": 24,
+    "resolved": 13,
+    "retrospective_only": true,
+    "unresolved": 9
+  },
+  "precedence": [
+    "official_roster",
+    "bhavcopy_udiff",
+    "bhavcopy_legacy"
+  ],
+  "schema": "historical-security-identity@v1",
+  "schema_version": 1,
+  "succession_links": [
+    {
+      "company_name": "Dixon Technologies (India) Ltd.",
+      "decision_time_proven": false,
+      "effective_date": "2021-03-19",
+      "effective_date_wording": "Department: Listing Segment: Capital Market Circular No: MSE/LIST/10209/2021 Date : March 16, 2021 Subject: Change in ISIN of Dixon Technologies (India) Limited To All Members, In terms of provisions of the Rules, Bye-Laws and Regulations of the Exchange, Members of the Exchange are hereby informed that the ISIN code for the equity shares of Dixon Technologies (India) Limited (DIXON) shall be changed w.e.f. March 19, 2021.",
+      "evidence_status": "EXPLICIT_OFFICIAL_SUCCESSION",
+      "ex_date": "2021-03-18",
+      "ex_date_wording": "2/- The New ISIN shall be effective for all trades done on and from the Ex-date i.e. March 18, 2021.",
+      "exchange_circular_date": "2021-03-16",
+      "issuer_filing_date": "2021-03-08",
+      "issuer_filing_wording": "Date: 08 th March, 2021",
+      "link_id": "DIXON:INE935N01012->INE935N01020",
+      "predecessor_isin": "INE935N01012",
+      "reason": "FACE_VALUE_SPLIT_1_TO_5",
+      "record_date": "2021-03-19",
+      "record_date_wording": "Record date : Record Date Purpose Ratio 19 th March 2021",
+      "source_digests": {
+        "issuer_record_date_pdf_sha256": "5536f5b16b63c6bdc502ec8c575215a90d74fe57a7e3d5eda5e3d7828e7159fa",
+        "issuer_record_date_receipt_sha256": "0b6bacd8da5e9464378bd68279b1b13d6d89e6a104aa1c9751424979a29b9d5e",
+        "mse_isin_circular_pdf_sha256": "6909a20177af06c3f8bbd7a781ad56189c79efdd2d59d044c7bf934a8ac82264",
+        "mse_isin_circular_receipt_sha256": "737d3799dc16806047ce149572ea22055881afe7b4ee5d97e6c5505d6ccd5153"
+      },
+      "source_urls": {
+        "issuer_record_date": "https://nsearchives.nseindia.com/corporate/DIXON_08032021162220_IntimationofRecordDate.pdf",
+        "mse_isin_circular": "https://www.msei.in/SX-Content/Circulars/2021/March/Circular-10209.pdf"
+      },
+      "successor_isin": "INE935N01020",
+      "symbol": "DIXON"
+    }
+  ],
+  "transitions": {
+    "by_evidence_label": {
+      "EXPLICIT_OFFICIAL_SUCCESSION": 1,
+      "OBSERVED_OFFICIAL_IDENTITY": 4289
+    },
+    "by_succession_status": {
+      "EXPLICIT_OFFICIAL_SUCCESSION": 3,
+      "SUCCESSION_UNRESOLVED": 4287
+    },
+    "by_type": {
+      "COMPANY_NAME_CONFLICT": 2455,
+      "EXPLICIT_OFFICIAL_SUCCESSION": 1,
+      "ISIN_MULTIPLE_SYMBOLS": 543,
+      "ISIN_SYMBOL_CONFLICT": 1,
+      "NAME_MULTIPLE_ISINS": 467,
+      "NAME_MULTIPLE_SYMBOLS": 176,
+      "SYMBOL_MULTIPLE_ISINS": 647
+    },
+    "isin_to_multiple_symbols": 468,
+    "name_to_multiple_isins": 424,
+    "name_to_multiple_symbols": 157,
+    "row_count": 4290,
+    "same_session_overlap_conflicts": 1,
+    "sha256": "e7238622b2e32cc6a453ca4bdae53560f036db870559eda14405411710928432",
+    "symbol_to_multiple_isins": 600
+  }
+}

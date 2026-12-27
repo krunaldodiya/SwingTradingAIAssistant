@@ -1,0 +1,13 @@
+{
+  "include": ["manage.py", "swing_web", "research_browser"],
+  "exclude": [
+    "**/__pycache__",
+    "**/migrations",
+    "**/tests"
+  ],
+  "pythonVersion": "3.11",
+  "typeCheckingMode": "standard",
+  "reportMissingTypeStubs": "none",
+  "venvPath": ".",
+  "venv": ".venv"
+}

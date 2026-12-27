@@ -1,7 +1,6 @@
 # Swing research web backtester
 
-**Deferred proposal · 16 December 2026**
-Separate project milestone for consideration after the current research work. No implementation or release is authorized by this document. It creates no dependency for the research milestone.
+**Phase 7E requirements · planned.** The [web app PRD](2026-12-23-swing-web-app.md) governs authentication, deployment, navigation and design. The original simulation requirements follow.
 
 ## User outcome
 
@@ -13,11 +12,11 @@ Use the long-term platform as a reference only. Its frontend uses Inertia with R
 
 Provide Docker Compose support for local development with separate web, frontend, worker, PostgreSQL and Redis services. Mount the approved market data read-only and keep job output separate. Verify startup, restart recovery and shutdown without affecting scheduled scans.
 
-Proposed swing implementation lives alongside the existing engine in this repository. Django handles access, forms, job submission and retrieval. React presents results. A worker calls the existing Python engine. PostgreSQL stores job and result references. Redis can queue work. Keep dependencies isolated from scheduled commands. Do not modify the long-term platform, desktop app, research timers or active strategy.
+Proposed swing implementation lives alongside the existing engine in this repository. Django handles access, forms, job submission and retrieval. React presents results. A worker calls the existing Python engine. PostgreSQL stores job and result references. Redis can queue work. Keep dependencies isolated from scheduled commands. Do not modify the long-term platform, research timers or active strategy.
 
 The engine alone owns data validation, historical membership, corporate actions, signal generation, allocation, execution, fees, performance metrics and benchmark calculations. Never duplicate calculations in the browser or Django. Add any missing measures to the engine first.
 
-## First release
+## First backtesting release
 
 1. Select inclusive exchange dates, one registered profile, positive starting cash in rupees and modeled round-trip cost. Default to Nifty 500. Include ₹10 lakh and ₹25 lakh presets. Show explicit profile versions, research labels and supported history. Exclude V5.
 2. Show effective sessions and indicator warm-up separately. Start with cash, no inherited positions. Preserve the engine's review calendar. Reject unsupported ranges and missing required evidence with actionable explanations. Never silently shorten the requested evaluation.
@@ -32,4 +31,4 @@ The engine alone owns data validation, historical membership, corporate actions,
 - Count one closed trade per instrument from first purchase until fully sold. Keep partial sales within that trade. Define streaks in the engine with deterministic ordering for simultaneous closures and explicit treatment of flat results.
 - Reproduce a matched Rank-first run and both control runs against the command-line engine. Compare ordered fills, fees, cash and ending equity to the paisa, and unrounded metrics before display. Any discrepancy blocks publication.
 - Verify holiday boundaries, insufficient history, splits, empty trades, open positions, job failure, cancellation, duplicate requests, unauthorized access and restart recovery. A missing metric must never appear as zero.
-- Keep backtest, walk-forward and paper results visibly separate. No automated portfolio management, live execution, strategy promotion or desktop retirement in this scope.
+- Keep backtest, walk-forward and paper results visibly separate. No automated portfolio management, live execution, or strategy promotion in this scope.

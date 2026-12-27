@@ -172,3 +172,70 @@ generation. This identity change itself starts one deliberate fresh generation.
 - The first scan of the new generation must use `--refresh`; a no-refresh first
   scan with an unreadable/stale retained handle reports
   `OBSERVATION_PAIR_BOOTSTRAP_REQUIRES_REFRESH`.
+
+## Amendment 4 — 2026-12-23: historical completed-session projection across producer runtime refreshes
+
+**Observed failure.** The scheduled 16:45 IST daily research pass on 23 December
+2026 completed its capture, scan, breadth, tracking, strategy, report, ledger
+and coverage stages and sealed the Rank-First evening ranking, then failed in
+the follow-on isolated delivery-simulation projection with
+`Simulation unavailable: ScanDecisionEvidenceUnavailable` (service exit
+`75/TEMPFAIL`). The 18 December simulation origin was being re-read during
+replay; `read_scan_decision_evidence_completed_session_v1` already admitted the
+retained scan page historically, but its single completed-session observation
+lookup called strict `read_stock_observation_v1`. PR #576 refreshed transitive
+source-at-rest manifests after a non-semantic CLI help-string edit, changing the
+recorded observation producer runtime identity while changing no retained
+observation bytes or schema. The old observation's outer record was intact and
+its packet/mapping/captures rebuilt under current code; only the strict
+producer-runtime equality check rejected it.
+
+**Compatibility boundary.** `read_scan_decision_evidence_completed_session_v1`
+is the read-only historical scan projection used by strategy/paper replay. Its
+completed-session observation lookup must accept a retained
+`observation-record@v1` whose recorded producer runtime identity differs from
+the current one only when all of the following pass:
+
+1. Handle is lowercase 64-hex; the file is read through the existing owner-only
+   private observation store (`stock-observations-v1`), lease, descriptor and
+   `private_store` checks; raw bytes hash to the handle; `_closed_json` confirms
+   canonical strict JSON (size, depth, duplicate-key, non-finite and trailing
+   content checks).
+2. The outer record has exactly `contract_version == "observation-record@v1"`,
+   a well-formed 64-hex outer `runtime_code_identity_sha256` equal to the
+   current stock-observation store runtime identity, and a dict `result`.
+3. The inner `result.runtime_code_identity_sha256` is a well-formed 64-hex
+   string (recorded provenance, not required equal to the current producer
+   identity). After substituting only the current producer identity in a
+   private in-memory copy, the existing full `stock_observations._rebuild`
+   validation must succeed: exact result field set, question, limitations,
+   packet mapping/slots/facts, capture revision references and canonical result
+   reproduction under current producer code. Any mismatch fails closed.
+4. Existing completed-session checks remain: the admitted observation must be
+   `question == "CURRENT_STRUCTURE"`, `status == "READY"` and its symbol must
+   equal the scan row symbol; `_completed_session` must produce a valid latest
+   requested date. No provider, network, broker, write, migration or timestamp
+   backdating occurs, and the returned envelope remains exactly the historical
+   scan plus `completed_session` (never the re-admitted result facts).
+
+**Unchanged strict boundaries.** `read_stock_observation_v1` (SDK and
+`stock-observations read/compare`) still requires the current producer runtime
+identity and rejects the same old observation. `read_scan_decision_evidence_v1`
+(strict current read) and `_record_scan_decision_evidence_v1` still require
+current scanner and observation admission. Only the completed-session
+projection may retry the historical boundary after strict rejection; no
+arbitrary historical scan readability is added. This supersedes Amendment 1/3
+only for that read-only completed-session projection when the record's own
+integrity and full current-code rebuild check pass; recorded bytes and
+identities remain unchanged.
+
+**Regression proof.** A synthetic retained observation with only its recorded
+inner producer runtime identity changed must fail with
+`ScanDecisionEvidenceUnavailable` before the fix and return the expected
+`completed_session` after it, while strict `read_stock_observation_v1` and
+strict scan read still reject it. Mutating the outer runtime identity, record
+bytes/handle, packet mapping, capture revision, selection/deadline/known time,
+limitations or result fields must still fail closed. Current-runtime
+observations and all existing scan completion, grading and measurement paths
+must remain behaviorally unchanged. Refresh every source-at-rest manifest that
+transitively binds the edited scan-evidence source before running final gates.

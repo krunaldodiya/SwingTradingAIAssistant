@@ -28,13 +28,29 @@ A read-only replay of the 17 December inputs produced **154 scored names and the
 
 Synthetic checks cover a single score pass, the industry cap, fresh inception, Friday-to-Monday pairing without a forward plan, morning reuse, missing archive or calendar evidence, and receipt replacement. Production forward readiness still depends on authoritative pre-open evidence. The retained corporate-action source authenticates its returned rows but cannot certify complete coverage. This limits real reports to watchlists and no-order confirmations. The workflow supports verified no-order cash carry. It stops if the book would require unsupported custody or fill reconciliation. Reporting here authorizes no execution or strategy promotion.
 
-## Supplemental daily reporting · 17 December 2026 IST
+## Supplemental daily reporting · retired 25 December 2026 IST
 
-Both runner scripts accept `SWING_DAILY_PAPER=watchlist` for research alongside V3. The evening reuses the completed exchange capture. The morning reads the retained decision without reranking and skips the supplement before the first prospective record. Both refuse an existing daily account marker. This mode never starts an account. Unset the variable to disable the supplement. The separate value `1` selects the forward workflow and must not be used to enable watchlist reporting.
+The scheduled wrappers no longer accept `SWING_DAILY_PAPER`; both reject any
+nonempty/nonzero value with exit `78` and write no legacy projection or
+placeholder. The 17 December watchlist/forward behavior recorded above is
+superseded for scheduled operation by the read-only owner-attested Rotation-4
+readiness review of the verified private ledger (`docs/prd/2026-12-25-daily-scan-rotation4-review.md`).
+The manual research CLI commands on this page remain available for research
+replay and tests; the scheduled job no longer calls them, no longer writes
+`rank-first-evening`/`rank-first-morning`/`rank-first-simulation-*` files and
+never turns the sealed ranked watchlist into paper custody. Existing retained
+legacy files are read-only history; `broker_now` ignores retired legacy evening
+placeholders. The dedicated seal helper writes only the ranked watchlist.
 
-## Failed retries · 17 December 2026 IST
+## Failed retries · superseded 25 December 2026 IST
 
-A real retry in either enabled mode now atomically replaces an existing same-date display file with a private blocked result before the primary job runs. A new successful projection replaces that marker. Universe refresh failure, missing custody continuity, or failed primary brief cannot leave prior simulated limits visible as current. The immutable ranking and custody receipts remain separate. Dry runs and skipped duplicate evening scans preserve their prior files. Both runner suites passed 52 checks locally. Scheduled V3 behavior remains unchanged when the supplemental mode is disabled.
+The 17 December retry behavior recorded above is retired for scheduled jobs.
+The scheduled review removes any earlier same-date `rotation4-review-*` and
+`rotation4-ranking-*` pointer before a retry, publishes a new pointer only
+after the read-only review and strict checker pass, and writes no BLOCKED/null
+placeholder on failure. Manual research commands keep their own immutable
+receipts; the historical runner checks for those commands are unchanged except
+for the retired scheduled wrapper.
 
 ## Timely calendar evidence · 17 December 2026 IST
 

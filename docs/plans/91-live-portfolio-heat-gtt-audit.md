@@ -146,7 +146,7 @@ this plan. Edit: `portfolio/cli.py` (subcommand only), `scripts/pass_report.py` 
 premarket brief surface (`scripts/premarket_brief.sh` plumbing only if the brief CLI gains the flag),
 `docs/agent-usage.md` (portfolio section), affected `*_runtime_identity_manifest.py` digests,
 `docs/prd/...` (add file as governing spec). Untouched: `portfolio/angel_one.py` adapters’ transport,
-`market_data/` scan logic, `historical_evaluation/`, `desktop/`, MCP tools.
+`market_data/` scan logic, `historical_evaluation/`, MCP tools.
 No other agent’s worktree/branch is written to.
 
 ## 6. Acceptance evidence (PRD §5 rows 1–2)

@@ -1,4 +1,3 @@
-import json
 import subprocess
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -13,22 +12,14 @@ def test_missing_origin_never_bootstraps(tmp_path):
     assert not list(tmp_path.iterdir())
 
 
-@pytest.mark.parametrize("stage", ["morning", "evening"])
-def test_private_projection_retry(tmp_path, stage):
+def test_retired_projection_wrapper_fails_closed_without_writing(tmp_path):
     script = (
         Path(__file__).resolve().parents[2] / "scripts/daily_delivery_simulation.sh"
     )
     output = tmp_path / "daily-scan"
     output.mkdir()
-    python = tmp_path / ".venv/bin/python"
-    python.parent.mkdir(parents=True)
-    python.write_text("""#!/bin/sh
-printf '{"status":"TEST_ONLY"}'
-""")
-    python.chmod(0o700)
-
-    def run(mode):
-        return subprocess.run(  # noqa: S603 - repository script and isolated test fixture
+    for stage, mode in (("evening", "project"), ("morning", "invalidate")):
+        result = subprocess.run(  # noqa: S603 - repository script and isolated test fixture
             [
                 "/bin/bash",
                 str(script),
@@ -38,20 +29,13 @@ printf '{"status":"TEST_ONLY"}'
                 mode,
                 str(tmp_path),
             ],
+            capture_output=True,
+            text=True,
             check=False,
-        ).returncode
-
-    report = output / f"rank-first-simulation-{stage}-2026-12-18.json"
-    assert run("project") == 0
-    assert report.stat().st_mode & 0o077 == 0
-    assert json.loads(report.read_bytes())["status"] == "TEST_ONLY"
-    assert run("invalidate") == 0
-    assert json.loads(report.read_bytes())["status"] == "BLOCKED"
-    assert run("project") == 0
-    python.write_text("#!/bin/sh\necho partial\nexit 1\n")
-    assert run("project") != 0
-    assert json.loads(report.read_bytes())["purchase_count"] is None
-    assert list(output.iterdir()) == [report]
+        )
+        assert result.returncode == 78
+        assert "legacy_daily_paper_removed" in result.stderr
+    assert not list(output.iterdir())
 
 
 def test_blocked_targets_remain_distinct_from_rejected_and_unfunded():

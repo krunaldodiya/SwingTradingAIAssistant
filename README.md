@@ -1,5 +1,10 @@
 # Swing Trading Research Tool for AI Assistants
 
+[7-phase delivery roadmap](docs/roadmap.md#delivery-roadmap) · [Private web app requirements](docs/prd/2026-12-23-swing-web-app.md)
+
+The planned browser interface uses Django sessions, Inertia, React and Docker Compose. The CLI and MCP remain available. The web app is not yet shipped.
+
+
 ## How to use the assistant
 
 Ask for an outcome in plain language. For example, “Review my portfolio and
@@ -112,7 +117,10 @@ rollback/historical provider; its retained evidence is never relabelled as NSE.
 
 - **Scheduled pass:** `swing-daily-scan.timer` fires at **16:45 IST**, captures
   the NSE raw/adjusted data first, then runs the scan and post-scan research
-  targeting **17:30 IST**.
+  targeting **17:30 IST**. Scheduled quantities come only from the read-only
+  owner-attested Rotation-4 readiness review of the verified private ledger;
+  legacy daily paper simulation and its null/BLOCKED projection files are
+  retired.
 - **Manual scan:** pass `--provider nse-bhavcopy` (as in the scan example above).
 - **Manual research:** `market-data research-run-current --symbol SYM
   --storage-root ROOT --contract-version v6 --provider nse-bhavcopy --output json`.

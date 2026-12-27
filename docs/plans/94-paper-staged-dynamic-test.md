@@ -116,7 +116,7 @@ New: `src/swing_trading_ai_assistant/market_data/staged_paper.py`,
 `scripts/pass_report.py` (scoreboard render), `scripts/daily_after_close_scan.sh`
 (update step), `docs/agent-usage.md` (row + paragraph), manifests if bound (audit).
 Untouched: scan/policy logic, paper_tracking records semantics (reused evaluator only),
-broker/heat paths, desktop/MCP.
+broker/heat paths, MCP.
 
 ## 6. Acceptance evidence
 

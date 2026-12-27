@@ -1,0 +1,624 @@
+{
+  "all_sessions_proven": false,
+  "as_of": "2026-12-14",
+  "excluded_capture_evidence": [
+    {
+      "captured_at_utc": "2024-02-07T23:39:33+00:00",
+      "content_digest": "0189acf6590bc224688c1e74bdc249fe867efd159791b01a86477c048a2e5e71",
+      "path": "universe_snapshots/official-nifty500-archive/20240207233933-0189acf6590bc224688c1e74bdc249fe867efd159791b01a86477c048a2e5e71.json",
+      "reason": "PRE_OPEN_SESSION_CAPTURE_AMBIGUOUS"
+    },
+    {
+      "captured_at_utc": "2024-02-26T22:49:31+00:00",
+      "content_digest": "1d1c8faea08782a6f457fec72bffc5bc096ccad6cb2392d48571a8bd8f7e294e",
+      "path": "universe_snapshots/official-nifty500-archive/20240226224931-1d1c8faea08782a6f457fec72bffc5bc096ccad6cb2392d48571a8bd8f7e294e.json",
+      "reason": "PRE_OPEN_SESSION_CAPTURE_AMBIGUOUS"
+    },
+    {
+      "captured_at_utc": "2026-09-29T20:45:33+00:00",
+      "content_digest": "dc4fbdddd42af38d9c8a479a42af3837518f6fceeaf86a9aef76bbaac7dc1fc0",
+      "path": "universe_snapshots/official-nifty500-archive/20260929204533-dc4fbdddd42af38d9c8a479a42af3837518f6fceeaf86a9aef76bbaac7dc1fc0.json",
+      "reason": "PRE_OPEN_SESSION_CAPTURE_AMBIGUOUS"
+    }
+  ],
+  "excluded_evidence": [
+    {
+      "path": "universe_snapshots/historical-nifty100-nifty500.json",
+      "reason": "STATIC_HISTORICAL_WINDOW_SNAPSHOT_NOT_PROOF",
+      "sha256": "f63d38a1aca71012ab670c7f068862dfd3cd3b0b82e7b233cb85be345c1dcbf9",
+      "size": 6301
+    },
+    {
+      "path": "universe_snapshots/nifty-universe-v3.json",
+      "reason": "WINDOW_UNIVERSE_SNAPSHOT_NOT_SINGLE_SESSION_CAPTURE",
+      "sha256": "0b0aa67e95db6c00d3c19c66af435759d18d4b32096052a6737835c9318d3416",
+      "size": 36047
+    },
+    {
+      "path": "universe_snapshots/nifty100-nifty500.json",
+      "reason": "RETAINED_WINDOW_SNAPSHOT_NOT_SINGLE_SESSION_CAPTURE",
+      "sha256": "a8678e97b7e7ae88e2cde4ecf2388573c6584f53ce8fd9ba839508c2171d839e",
+      "size": 53095
+    },
+    {
+      "path": "universe_snapshots/nifty500-current.json",
+      "reason": "STATIC_CURRENT_SNAPSHOT_NOT_PROOF",
+      "sha256": "3238bf54d6213b9e980a2f995b87bf7137a8c8ca6a59ff3899918af5e3757e3d",
+      "size": 44060
+    },
+    {
+      "file_count": 3,
+      "path": "universe_snapshots/nifty500-notice-supplement-v1",
+      "reason": "NOTICE_SUPPLEMENT_EVIDENCE_OUT_OF_SCOPE",
+      "tree_sha256": "d72d287a3c41677659a7583cfcc02bc9df6bad1ffbc12bdffa16054d9c28a338"
+    },
+    {
+      "file_count": 4,
+      "path": "universe_snapshots/official-dixon-successor",
+      "reason": "SUCCESSOR_IDENTITY_EVIDENCE_OUT_OF_SCOPE",
+      "tree_sha256": "f833ef84be18930acacff3b3f6740666bd7c0918dd59fddeafd8b57b4d73b578"
+    },
+    {
+      "path": "universe_snapshots/official-nifty500-archive/archive-probe.json",
+      "reason": "ARCHIVE_PROBE_NOT_MEMBERSHIP_EVIDENCE",
+      "sha256": "fcaee142762ccd45355f7b271785d5a8bab734157c15147c74019f984b3f6a1c",
+      "size": 77
+    }
+  ],
+  "excluded_evidence_counts": {
+    "ARCHIVE_PROBE_NOT_MEMBERSHIP_EVIDENCE": 1,
+    "NOTICE_SUPPLEMENT_EVIDENCE_OUT_OF_SCOPE": 1,
+    "RETAINED_WINDOW_SNAPSHOT_NOT_SINGLE_SESSION_CAPTURE": 1,
+    "STATIC_CURRENT_SNAPSHOT_NOT_PROOF": 1,
+    "STATIC_HISTORICAL_WINDOW_SNAPSHOT_NOT_PROOF": 1,
+    "SUCCESSOR_IDENTITY_EVIDENCE_OUT_OF_SCOPE": 1,
+    "WINDOW_UNIVERSE_SNAPSHOT_NOT_SINGLE_SESSION_CAPTURE": 1
+  },
+  "expected_monthly_report_month_count": 143,
+  "indexes": {
+    "nifty200": {
+      "all_sessions_proven": false,
+      "by_year": {
+        "2015": {
+          "OFFICIAL_RETROSPECTIVE_ONLY": 0,
+          "PROVEN_DECISION_TIME": 0,
+          "THIRD_PARTY_ONLY": 0,
+          "UNKNOWN": 248
+        },
+        "2016": {
+          "OFFICIAL_RETROSPECTIVE_ONLY": 0,
+          "PROVEN_DECISION_TIME": 0,
+          "THIRD_PARTY_ONLY": 0,
+          "UNKNOWN": 247
+        },
+        "2017": {
+          "OFFICIAL_RETROSPECTIVE_ONLY": 0,
+          "PROVEN_DECISION_TIME": 0,
+          "THIRD_PARTY_ONLY": 0,
+          "UNKNOWN": 248
+        },
+        "2018": {
+          "OFFICIAL_RETROSPECTIVE_ONLY": 0,
+          "PROVEN_DECISION_TIME": 0,
+          "THIRD_PARTY_ONLY": 0,
+          "UNKNOWN": 246
+        },
+        "2019": {
+          "OFFICIAL_RETROSPECTIVE_ONLY": 0,
+          "PROVEN_DECISION_TIME": 0,
+          "THIRD_PARTY_ONLY": 0,
+          "UNKNOWN": 245
+        },
+        "2020": {
+          "OFFICIAL_RETROSPECTIVE_ONLY": 0,
+          "PROVEN_DECISION_TIME": 0,
+          "THIRD_PARTY_ONLY": 0,
+          "UNKNOWN": 251
+        },
+        "2021": {
+          "OFFICIAL_RETROSPECTIVE_ONLY": 0,
+          "PROVEN_DECISION_TIME": 0,
+          "THIRD_PARTY_ONLY": 188,
+          "UNKNOWN": 60
+        },
+        "2022": {
+          "OFFICIAL_RETROSPECTIVE_ONLY": 0,
+          "PROVEN_DECISION_TIME": 0,
+          "THIRD_PARTY_ONLY": 248,
+          "UNKNOWN": 0
+        },
+        "2023": {
+          "OFFICIAL_RETROSPECTIVE_ONLY": 0,
+          "PROVEN_DECISION_TIME": 0,
+          "THIRD_PARTY_ONLY": 246,
+          "UNKNOWN": 0
+        },
+        "2024": {
+          "OFFICIAL_RETROSPECTIVE_ONLY": 0,
+          "PROVEN_DECISION_TIME": 0,
+          "THIRD_PARTY_ONLY": 249,
+          "UNKNOWN": 0
+        },
+        "2025": {
+          "OFFICIAL_RETROSPECTIVE_ONLY": 0,
+          "PROVEN_DECISION_TIME": 0,
+          "THIRD_PARTY_ONLY": 249,
+          "UNKNOWN": 0
+        },
+        "2026": {
+          "OFFICIAL_RETROSPECTIVE_ONLY": 0,
+          "PROVEN_DECISION_TIME": 0,
+          "THIRD_PARTY_ONLY": 235,
+          "UNKNOWN": 0
+        }
+      },
+      "session_count": 2960,
+      "state_counts": {
+        "OFFICIAL_RETROSPECTIVE_ONLY": 0,
+        "PROVEN_DECISION_TIME": 0,
+        "THIRD_PARTY_ONLY": 1415,
+        "UNKNOWN": 1545
+      }
+    },
+    "nifty500": {
+      "all_sessions_proven": false,
+      "by_year": {
+        "2015": {
+          "OFFICIAL_RETROSPECTIVE_ONLY": 12,
+          "PROVEN_DECISION_TIME": 0,
+          "THIRD_PARTY_ONLY": 0,
+          "UNKNOWN": 236
+        },
+        "2016": {
+          "OFFICIAL_RETROSPECTIVE_ONLY": 12,
+          "PROVEN_DECISION_TIME": 0,
+          "THIRD_PARTY_ONLY": 0,
+          "UNKNOWN": 235
+        },
+        "2017": {
+          "OFFICIAL_RETROSPECTIVE_ONLY": 12,
+          "PROVEN_DECISION_TIME": 0,
+          "THIRD_PARTY_ONLY": 0,
+          "UNKNOWN": 236
+        },
+        "2018": {
+          "OFFICIAL_RETROSPECTIVE_ONLY": 12,
+          "PROVEN_DECISION_TIME": 0,
+          "THIRD_PARTY_ONLY": 0,
+          "UNKNOWN": 234
+        },
+        "2019": {
+          "OFFICIAL_RETROSPECTIVE_ONLY": 12,
+          "PROVEN_DECISION_TIME": 0,
+          "THIRD_PARTY_ONLY": 0,
+          "UNKNOWN": 233
+        },
+        "2020": {
+          "OFFICIAL_RETROSPECTIVE_ONLY": 12,
+          "PROVEN_DECISION_TIME": 0,
+          "THIRD_PARTY_ONLY": 0,
+          "UNKNOWN": 239
+        },
+        "2021": {
+          "OFFICIAL_RETROSPECTIVE_ONLY": 12,
+          "PROVEN_DECISION_TIME": 0,
+          "THIRD_PARTY_ONLY": 0,
+          "UNKNOWN": 236
+        },
+        "2022": {
+          "OFFICIAL_RETROSPECTIVE_ONLY": 4,
+          "PROVEN_DECISION_TIME": 0,
+          "THIRD_PARTY_ONLY": 0,
+          "UNKNOWN": 244
+        },
+        "2023": {
+          "OFFICIAL_RETROSPECTIVE_ONLY": 0,
+          "PROVEN_DECISION_TIME": 0,
+          "THIRD_PARTY_ONLY": 0,
+          "UNKNOWN": 246
+        },
+        "2024": {
+          "OFFICIAL_RETROSPECTIVE_ONLY": 0,
+          "PROVEN_DECISION_TIME": 0,
+          "THIRD_PARTY_ONLY": 0,
+          "UNKNOWN": 249
+        },
+        "2025": {
+          "OFFICIAL_RETROSPECTIVE_ONLY": 1,
+          "PROVEN_DECISION_TIME": 0,
+          "THIRD_PARTY_ONLY": 0,
+          "UNKNOWN": 248
+        },
+        "2026": {
+          "OFFICIAL_RETROSPECTIVE_ONLY": 4,
+          "PROVEN_DECISION_TIME": 7,
+          "THIRD_PARTY_ONLY": 0,
+          "UNKNOWN": 224
+        }
+      },
+      "session_count": 2960,
+      "state_counts": {
+        "OFFICIAL_RETROSPECTIVE_ONLY": 93,
+        "PROVEN_DECISION_TIME": 7,
+        "THIRD_PARTY_ONLY": 0,
+        "UNKNOWN": 2860
+      }
+    }
+  },
+  "inputs": {
+    "evidence_manifest_file_count": 344,
+    "evidence_manifest_sha256": "2cb3585cda83a487abe9f2208a1d793fd0fa1a9daec24a804782d2972285b887",
+    "notice_ledger_sha256": "f090ad10181c2b0620e3486fc22a0e68d3b7f19a6c8780a972e70bd2e239e4a3",
+    "sessions_sha256": "0f29833c85247c92422ba87393b284765fa84b7871d22649e94befaa2e5906b1"
+  },
+  "missing_monthly_report_month_count": 56,
+  "missing_monthly_report_months": [
+    "2022-04",
+    "2022-05",
+    "2022-06",
+    "2022-07",
+    "2022-08",
+    "2022-09",
+    "2022-10",
+    "2022-11",
+    "2022-12",
+    "2023-01",
+    "2023-02",
+    "2023-03",
+    "2023-04",
+    "2023-05",
+    "2023-06",
+    "2023-07",
+    "2023-08",
+    "2023-09",
+    "2023-10",
+    "2023-11",
+    "2023-12",
+    "2024-01",
+    "2024-02",
+    "2024-03",
+    "2024-04",
+    "2024-05",
+    "2024-06",
+    "2024-07",
+    "2024-08",
+    "2024-09",
+    "2024-10",
+    "2024-11",
+    "2024-12",
+    "2025-01",
+    "2025-02",
+    "2025-03",
+    "2025-04",
+    "2025-05",
+    "2025-06",
+    "2025-07",
+    "2025-08",
+    "2025-09",
+    "2025-10",
+    "2025-11",
+    "2025-12",
+    "2026-01",
+    "2026-02",
+    "2026-03",
+    "2026-04",
+    "2026-05",
+    "2026-06",
+    "2026-07",
+    "2026-08",
+    "2026-09",
+    "2026-10",
+    "2026-11"
+  ],
+  "monthly_reports": {
+    "gap_counts": {
+      "archive_without_nifty500_report": 56
+    },
+    "missing_months": [
+      {
+        "month": "2022-04",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2022-05",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2022-06",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2022-07",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2022-08",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2022-09",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2022-10",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2022-11",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2022-12",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2023-01",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2023-02",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2023-03",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2023-04",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2023-05",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2023-06",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2023-07",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2023-08",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2023-09",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2023-10",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2023-11",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2023-12",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2024-01",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2024-02",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2024-03",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2024-04",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2024-05",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2024-06",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2024-07",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2024-08",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2024-09",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2024-10",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2024-11",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2024-12",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2025-01",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2025-02",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2025-03",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2025-04",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2025-05",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2025-06",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2025-07",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2025-08",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2025-09",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2025-10",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2025-11",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2025-12",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2026-01",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2026-02",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2026-03",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2026-04",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2026-05",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2026-06",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2026-07",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2026-08",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2026-09",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2026-10",
+        "reason": "archive_without_nifty500_report"
+      },
+      {
+        "month": "2026-11",
+        "reason": "archive_without_nifty500_report"
+      }
+    ],
+    "pre_baseline_valid_excluded": 19,
+    "recovered_wrapped_reports": 12,
+    "valid_reports_in_baseline": 87,
+    "valid_reports_total": 106
+  },
+  "notice_ledger": {
+    "active_actions": 1720,
+    "active_by_index": {
+      "nifty200": 476,
+      "nifty500": 1244
+    },
+    "cancelled_actions": 3,
+    "cancelled_by_index": {
+      "nifty200": 1,
+      "nifty500": 2
+    },
+    "duplicate_rows_collapsed": 0,
+    "nifty200_notices_admitted_as_proof": false,
+    "raw_by_index": {
+      "nifty200": 478,
+      "nifty500": 1248
+    },
+    "raw_rows": 1726,
+    "resolved_keys": 1723,
+    "source_documents": 31
+  },
+  "official_capture_counts": {
+    "admissible_captures": 19,
+    "archived_receipts_validated": 14,
+    "direct_same_session_cutoff_captures": 0,
+    "duplicate_receipts_collapsed": 0,
+    "pre_baseline_excluded": 0,
+    "pre_open_session_captures_excluded": 3,
+    "same_session_after_cutoff_captures": 6,
+    "same_session_receipts_validated": 8,
+    "total_valid_captures": 22,
+    "unique_valid_captures": 22
+  },
+  "official_checkpoint_counts": {
+    "chain_proven_sessions": 7,
+    "consecutive_pairs": 18,
+    "direct_proven_sessions": 0,
+    "empty_pairs": 7,
+    "failed_pairs": 10,
+    "pair_outcomes": {
+      "CHECKPOINT_SET_MISMATCH": 8,
+      "EMPTY_CANDIDATE_INTERVAL": 7,
+      "RECONCILED": 1,
+      "REMOVE_ABSENT_MEMBER": 2
+    },
+    "reconciled_pairs": 1
+  },
+  "proven_segments": [
+    {
+      "anchor_captured_at": "2026-10-09T15:07:03+00:00",
+      "anchor_digest": "0578f0377bd4b7c30b43c44fb3adda998f982a0b0d56fbd3a507bb6a787a599b",
+      "anchor_local_date": "2026-10-09",
+      "anchor_path": "universe_snapshots/official-nifty500-archive/20261009150703-0578f0377bd4b7c30b43c44fb3adda998f982a0b0d56fbd3a507bb6a787a599b.json",
+      "checkpoint_captured_at": "2026-10-22T15:09:13+00:00",
+      "checkpoint_digest": "609a90b99bc6c8e71e061e43750cd794b5a7b81c6367cb5302e6a3806e31a500",
+      "checkpoint_local_date": "2026-10-22",
+      "checkpoint_path": "universe_snapshots/official-nifty500-archive/20261022150913-609a90b99bc6c8e71e061e43750cd794b5a7b81c6367cb5302e6a3806e31a500.json",
+      "end": "2026-10-21",
+      "index": "nifty500",
+      "reason": "OFFICIAL_ANCHOR_RECONCILED_NOTICE_CHAIN",
+      "segment_id": "seg-339732ee6037f7e3",
+      "session_count": 7,
+      "start": "2026-10-12"
+    }
+  ],
+  "schema": "historical-membership-ledger@v1",
+  "sessions": {
+    "count": 2960,
+    "first": "2015-01-01",
+    "last": "2026-12-14"
+  },
+  "state_row_count": 5920,
+  "third_party": {
+    "overlapping_identical_pairs": 0,
+    "valid_snapshots": 14
+  }
+}

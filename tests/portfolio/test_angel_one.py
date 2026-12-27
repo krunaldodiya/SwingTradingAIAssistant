@@ -627,6 +627,30 @@ def test_documented_rms_fields_preserve_values_and_field_states():
     assert "1200" not in repr(evidence)
 
 
+def test_parse_rms_funds_evidence_pure_matches_live_client():
+    fields = {
+        name: str(index * 10) for index, name in enumerate(angel_one.RMS_FIELD_NAMES)
+    }
+    fields["availablecash"] = "999.99"
+    fields["net"] = "888.88"
+
+    class PureTransport(FakeTransport):
+        def __call__(self, method, url, headers, body):
+            if url.endswith(angel_one.FUNDS_PATH):
+                return 200, {"status": True, "data": fields}
+            return super().__call__(method, url, headers, body)
+
+    client = _client(PureTransport())
+    client.login()
+    live = client.funds_evidence()
+    pure = angel_one.parse_rms_funds_evidence(fields)
+    assert pure.field_states == live.field_states
+    assert pure.ceiling == live.ceiling
+    assert pure.limitations == live.limitations
+    for attr in angel_one._RMS_FIELD_ATTRS.values():
+        assert getattr(pure, attr) == getattr(live, attr)
+
+
 @pytest.mark.parametrize(
     ("key", "value", "state"),
     [
