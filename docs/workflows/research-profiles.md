@@ -768,3 +768,63 @@ PYTHONPATH=research/rotation_challenger:src:. \
   tests/historical_evaluation/test_phase3_risk_pooled.py \
   tests/historical_evaluation/test_phase3_risk_pooled_artifacts.py
 ```
+
+## Dual-benchmark & `gate_summary_v2` protocol (27 December 2026)
+
+Use `research/rotation_challenger/research_gates_v2.py` (`gate_summary_v2`,
+schema `phase3-gate-summary@v2`) for all new Phase 3/5 full-account research
+comparisons. Leave `phase3_backtest.py` (`gate_summary` v1) byte-for-byte
+unchanged so SHA-pinned Phase 3 artifacts stay valid.
+
+### Disposition tiers (no tier authorizes live/default promotion)
+
+- **`continuation_candidate`**: passes every absolute target at both 25 and
+  50 bps (`net_cagr_pct >= 15.0`, `max_drawdown_pct <= 25.0`, no `>= 1.00 pp`
+  CAGR or win regression, and `>= 1.00 pp` CAGR or win gain at 25 bps).
+- **`beats_baseline_candidate`**: misses an absolute target or the `1.00 pp`
+  bar, yet strictly improves `net_cagr_delta_pp > 0` and does not worsen max
+  drawdown (`drawdown_improvement_pp >= 0`) at **both** 25 and 50 bps with no
+  `>= 1.00 pp` CAGR or win regression. `failed_gates` still lists every missed
+  absolute target.
+- **`rejected_for_this_milestone`**: everything else (or
+  `blocked_unverified_marks` fail-closed on any `UnverifiedMark`).
+
+### Compare every new experiment against both references (2015–2026 corrected Nifty 500)
+
+| Reference | Role | 25 bps CAGR / ex-2021 / Win / DD / Rec | 50 bps CAGR / ex-2021 / Win / DD / Rec |
+|---|---|---|---|
+| **`BASELINE_R4`** | Frozen formal baseline | `14.83% / 9.34% / 46.69% / 26.19% / 651d` | `12.43% / 7.14% / 44.71% / 28.80% / 700d` |
+| **`GATE_RANK_NOVOL_PLUS_RETAIN`** | Named challenger reference *(exploratory in-sample; `promotion: none`)* | `16.18% / 10.49% / 46.74% / 26.07% / 413d` | `14.21% / 8.79% / 44.93% / 27.34% / 426d` |
+
+Standalone Phase 3 `RETAIN_TOP20_REPLACEMENT` (`15.37% / 13.16%` CAGR,
+`26.09% / 27.09%` DD, `411 / 426d` recovery) also qualifies as a
+`beats_baseline_candidate` under v2.
+
+### Exact `GATE_RANK_NOVOL_PLUS_RETAIN` definition
+
+1. Take the existing eligible `context.rankings[idx]` top-20 list (never
+   re-rank the full ~114-stock pool; full-pool blends regressed to `28.5%–31.6%`
+   DD). Leave ranks 21+ unchanged.
+2. For each top-20 stock with 100 aligned causal adjusted OHLCV sessions ending
+   at `days[idx]` (no unresolved corporate-action uncertainty in the latest 40
+   sessions), compute four `[0, 1]` factors (volume excluded — dropping volume
+   beat volume-included in every matched pair):
+   - **`weekly`**: `1.0` if `close > SMA100` and `20d return > 0`; `0.5` if
+     `close > SMA100` only; else `0.0`.
+   - **`candle` (CLV)**: mean 5-session `(close - low) / (high - low)`.
+   - **`extension`**: `clamp(1 - max(0, (close - prior20_high) / med_range20) / 2, 0, 1)`.
+   - **`risk`**: cross-sectional mid-rank percentile of `-mean(range20) / close`
+     (lower turbulence = higher score). **Load-bearing**: dropping `risk` was
+     the only leave-one-out ablation that broke `beats_baseline_candidate`.
+3. Average the 4 factors, take the mid-rank percentile within the scored
+   top-20, blend `0.75 * original_top20_pct + 0.25 * gate_pct` (neutral
+   fallback when history is unavailable), and re-sort ties by original rank.
+4. Apply `RETAIN_TOP20_REPLACEMENT` using that re-ranked order (same 2-per-industry
+   cap, frozen engine, fees, limits, and exits).
+
+Validation check (27 Dec 2026): beat or tied `BASELINE_R4` in **11/12 years at
+25 bps** (only `2023` trailed by `-0.74 pp`) and **12/12 years at 50 bps**;
+smooth weight basin across `15% / 25% / 35%` (`16.11% / 16.18% / 15.80%` at
+25 bps; `13.79% / 14.21% / 14.04%` at 50 bps; all three
+`beats_baseline_candidate`). Keep live/default rules frozen until hard `<=25%`
+DD and out-of-sample / forward-paper validation pass.
