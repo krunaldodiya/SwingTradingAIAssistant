@@ -82,7 +82,7 @@ Future, separately authorized. Verify broker permissions and registered IP, pres
 
 ### Phase 7 — Authenticated Docker web app
 
-[Web epic #457](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/457) · [Web application PRD](prd/2026-12-23-swing-web-app.md) · [Phase 7A PRD](prd/2026-12-27-phase7a-authenticated-research-browser.md) (Issue #615) · Planned.
+[Web epic #457](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/457) · [Web application PRD](prd/2026-12-23-swing-web-app.md) · [Phase 7A PRD](prd/2026-12-27-phase7a-authenticated-research-browser.md) (Issue #615) · Implementation candidate; hosted verification and closeout pending.
 Start with Django login and a retained research browser using Inertia, React, Vite and Tailwind in Docker Compose. Then add daily research, watchlists, comparison, data coverage and controlled jobs, private portfolio views, paper and backtest reporting, and qualified intelligence. Use Anthropic’s `frontend-design` skill and screenshot review. Keep shared engine, CLI and MCP contracts intact.
 
 **Independent qualification** — [G09 #332](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/332) remains open pending external evidence. Track its required observations separately from the web project.

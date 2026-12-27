@@ -1,0 +1,65 @@
+import '@fontsource-variable/fraunces/wght.css';
+import '@fontsource-variable/archivo/wght.css';
+import './styles.css';
+
+import { createInertiaApp, router } from '@inertiajs/react';
+import { createRoot } from 'react-dom/client';
+import { redirectOnAuthFailure, revalidateHistoryNavigation } from './lib';
+import type { ComponentType } from 'react';
+import Login from './pages/Login';
+import Session from './pages/Session';
+import StockDetail from './pages/StockDetail';
+import Unavailable from './pages/Unavailable';
+import StockUnavailable from './pages/StockUnavailable';
+
+// Protected Inertia history is encrypted and cleared on logout/401. Any
+// browser back/forward navigation still revalidates against the server with a
+// full reload, so an expired session cannot render cached protected state.
+window.addEventListener(
+  'popstate',
+  (event) => {
+    revalidateHistoryNavigation(event, () => window.location.reload());
+  },
+  true,
+);
+
+const pages: Record<string, ComponentType<any>> = {
+  Login,
+  Session,
+  StockDetail,
+  Unavailable,
+  StockUnavailable,
+};
+
+createInertiaApp({
+  resolve: (name) => {
+    const page = pages[name];
+    if (!page) {
+      throw new Error(`Unknown Inertia page: ${name}`);
+    }
+    return page;
+  },
+  setup({ el, App, props }) {
+    if (!el) {
+      throw new Error('Inertia mount point is missing');
+    }
+    createRoot(el).render(<App {...props} />);
+  },
+  progress: false,
+});
+
+router.on('httpException', (event) => {
+  if (redirectOnAuthFailure(event.detail.response.status, (url) => {
+    router.clearHistory();
+    window.location.assign(url);
+  })) {
+    return false;
+  }
+  return undefined;
+});
+
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) {
+    window.location.reload();
+  }
+});
