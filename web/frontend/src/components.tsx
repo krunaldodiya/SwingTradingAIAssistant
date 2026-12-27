@@ -155,6 +155,86 @@ export function StatusPill({ tone, children }: { tone: string; children: ReactNo
   return <span className={`status-pill status-${tone}`}>{children}</span>;
 }
 
+export function WorkspaceNav({
+  active,
+  sessionId,
+}: {
+  active: 'latest' | 'sessions' | 'reports' | 'compare' | 'watchlists' | 'status' | 'company';
+  sessionId?: string;
+}) {
+  const items: Array<{ key: typeof active; label: string; href: string }> = [
+    { key: 'latest', label: 'Latest', href: '/' },
+    { key: 'sessions', label: 'Sessions', href: '/sessions/' },
+    { key: 'compare', label: 'Compare', href: '/compare/' },
+    { key: 'watchlists', label: 'Watchlists', href: '/watchlists/' },
+    { key: 'status', label: 'Status', href: '/status/' },
+  ];
+  if (sessionId) {
+    items.splice(2, 0, {
+      key: 'reports',
+      label: 'Reports',
+      href: `/session/${encodeURIComponent(sessionId)}/reports/`,
+    });
+  }
+  return (
+    <nav className="workspace-nav" aria-label="Workspace navigation">
+      <ul>
+        {items.map((item) => (
+          <li key={item.key}>
+            <Link
+              href={item.href}
+              className={active === item.key ? 'workspace-nav-link is-active' : 'workspace-nav-link'}
+              aria-current={active === item.key ? 'page' : undefined}
+            >
+              {item.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+export function WorkspaceMasthead({
+  title,
+  kicker,
+  active,
+  base,
+  sessionId,
+  subtitle,
+}: {
+  title: string;
+  kicker: string;
+  active: 'latest' | 'sessions' | 'reports' | 'compare' | 'watchlists' | 'status' | 'company';
+  base: BaseProps;
+  sessionId?: string;
+  subtitle?: string;
+}) {
+  return (
+    <header className="session-hero">
+      <div className="hero-rule">
+        <BrandMark />
+        <span>Read-only workspace</span>
+        <span>Retained research</span>
+      </div>
+      <div className="hero-main">
+        <div>
+          <p className="hero-kicker">{kicker}</p>
+          <h1>
+            <span className="hero-title">{title}</span>
+          </h1>
+          {subtitle ? <p className="workspace-subtitle">{subtitle}</p> : null}
+        </div>
+        <div className="hero-account">
+          <span>{base.currentUser}</span>
+          <LogoutButton csrfToken={base.csrfToken} />
+        </div>
+      </div>
+      <WorkspaceNav active={active} sessionId={sessionId} />
+    </header>
+  );
+}
+
 export function SessionMasthead({
   session,
   base,
@@ -184,6 +264,7 @@ export function SessionMasthead({
           <LogoutButton csrfToken={base.csrfToken} />
         </div>
       </div>
+      <WorkspaceNav active="latest" sessionId={session.session_id} />
       {session.fixture ? (
         <p className="fixture-banner" role="note">
           Sanitized synthetic fixture for interface verification — not live market research or advice.

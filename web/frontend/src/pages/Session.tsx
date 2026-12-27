@@ -198,6 +198,23 @@ export default function Session() {
                 are preserved.
               </p>
             </section>
+            <div className="session-actions">
+              <Link href={`/session/${encodeURIComponent(session.session_id)}/reports/`} className="button button-quiet">
+                View reports
+              </Link>
+              <a
+                href={`/exports/session/${encodeURIComponent(session.session_id)}/?format=csv`}
+                className="button button-quiet"
+              >
+                Export CSV
+              </a>
+              <a
+                href={`/exports/session/${encodeURIComponent(session.session_id)}/?format=json`}
+                className="button button-quiet"
+              >
+                Export JSON
+              </a>
+            </div>
             <ShortlistTable
               title="Confirmed research candidates"
               description="Engine-ordered research candidates; decision and safety states are printed as recorded."
