@@ -436,7 +436,11 @@ exact local TRI evidence is present. The historical profile route uses the
 generic matched comparison runner's symmetric reconstructed Nifty 500 panel;
 its recorded legacy metrics and NAV/fill hashes match the retained symmetric
 Rotation-4 account and are kept separate from the corrected-panel
-standard/stress baseline verification.
+standard/stress baseline verification. Implementation delivery: PR #613
+(merged as `581b20c30dcd016cd11b1a2746b6154372969f81`, tree
+`c0dc95b8e16e736a9ed5ff9f1a13ee3642b0a0ab`; final reviews approved; Quality CI
+`51982996937`, main CI `52042823320`, private OCI `52042849688` passed; issue
+#592 closed COMPLETED).
 
 ## Fresh matched universe comparison
 
