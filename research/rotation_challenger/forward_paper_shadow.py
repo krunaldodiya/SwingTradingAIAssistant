@@ -192,12 +192,12 @@ def rerank_top20(
     novol_pct: dict[str, float] = {}
     clenow_pct: dict[str, float] = {}
     if scored_feats:
-        wp = mid_percentiles({s: f["weekly"] for s, f in scored_feats.items()})
-        cp = mid_percentiles({s: f["candle"] for s, f in scored_feats.items()})
-        ep = mid_percentiles({s: f["extension"] for s, f in scored_feats.items()})
         rp = mid_percentiles({s: f["risk"] for s, f in scored_feats.items()})
         novol_pct = mid_percentiles(
-            {s: (wp[s] + cp[s] + ep[s] + rp[s]) / 4.0 for s in scored_feats}
+            {
+                s: (f["weekly"] + f["candle"] + f["extension"] + rp[s]) / 4.0
+                for s, f in scored_feats.items()
+            }
         )
         clenow_pct = mid_percentiles(
             {s: f["clenow90"] for s, f in scored_feats.items()}
@@ -243,27 +243,28 @@ def apply_retain_top20(
     held_symbols: Sequence[str],
     ranking: Sequence[str],
 ) -> list[str]:
-    """Keep held incumbents ranked in ``ranking[:20]`` by replacing lowest new picks."""
+    """Match frozen ``_apply_retention`` in ``phase3_exit_retention.py``.
+
+    Replaces the single lowest-ranked new target with the highest-ranked held
+    incumbent currently ranked in positions 11–20 (even when the new target
+    ranks higher than the incumbent).
+    """
     if not selected or not held_symbols:
         return list(selected)
-    pos = {s: i for i, s in enumerate(ranking)}
+    held_set = set(held_symbols)
     out = list(selected)
     out_set = set(out)
-    incumbents = [s for s in ranking[:20] if s in held_symbols and s not in out_set]
-    for inc in incumbents:
-        candidates = sorted(
-            (s for s in out if s not in held_symbols),
-            key=lambda s: pos.get(s, 9999),
-            reverse=True,
-        )
-        if not candidates:
-            break
-        drop = candidates[0]
-        if pos.get(drop, 9999) <= pos.get(inc, 9999):
-            break
-        out.remove(drop)
-        out.append(inc)
-        out_set.add(inc)
+    pos = {s: i for i, s in enumerate(ranking)}
+    candidates = [s for s in ranking[10:20] if s in held_set and s not in out_set]
+    if not candidates:
+        return out
+    incumbent = candidates[0]
+    new_targets = [s for s in out if s not in held_set]
+    if not new_targets or any(s not in pos for s in new_targets):
+        return out
+    drop = max(new_targets, key=lambda s: pos[s])
+    out.remove(drop)
+    out.append(incumbent)
     return sorted(out, key=lambda s: pos.get(s, 9999))
 
 
@@ -387,6 +388,23 @@ def evaluate_session(
     return entry
 
 
+def verify_entry_digest(entry: Mapping[str, Any]) -> str:
+    """Recompute and verify ``entry_sha256`` against canonical payload bytes."""
+    if not isinstance(entry, Mapping):
+        raise ValueError("forward-paper entry must be a mapping")
+    recorded = entry.get("entry_sha256")
+    if not isinstance(recorded, str) or len(recorded) != 64:
+        raise ValueError("forward-paper entry missing valid entry_sha256")
+    payload = {k: v for k, v in entry.items() if k != "entry_sha256"}
+    expected = _canonical_sha256(payload)
+    if recorded != expected:
+        raise ValueError(
+            f"corrupt forward-paper entry digest for "
+            f"{entry.get('decision_session')}: {recorded} != {expected}"
+        )
+    return expected
+
+
 def read_ledger(path: Path) -> list[dict[str, Any]]:
     if not path.exists():
         return []
@@ -395,19 +413,22 @@ def read_ledger(path: Path) -> list[dict[str, Any]]:
         text = line.strip()
         if not text:
             continue
-        entries.append(json.loads(text))
+        row = json.loads(text)
+        verify_entry_digest(row)
+        entries.append(row)
     return entries
 
 
 def append_ledger_entry(path: Path, entry: Mapping[str, Any]) -> bool:
     """Append ``entry`` idempotently; returns True if written, False if duplicate.
 
-    Raises ``ValueError`` if ``decision_session`` already exists with a different
-    ``entry_sha256`` (fail-closed against silent ledger rewriting).
+    Verifies both stored and incoming canonical SHA-256 digests, rejects
+    conflicting re-records of an existing session, and rejects out-of-order
+    backfills strictly earlier than the ledger's latest recorded session.
     """
+    digest = verify_entry_digest(entry)
     existing = read_ledger(path)
-    session = entry["decision_session"]
-    digest = entry["entry_sha256"]
+    session = str(entry["decision_session"])
     for row in existing:
         if row.get("decision_session") == session:
             if row.get("entry_sha256") != digest:
@@ -416,6 +437,13 @@ def append_ledger_entry(path: Path, entry: Mapping[str, Any]) -> bool:
                     f"{row.get('entry_sha256')} != {digest}"
                 )
             return False
+    if existing:
+        latest = max(str(row.get("decision_session", "")) for row in existing)
+        if session < latest:
+            raise ValueError(
+                f"out-of-order forward-paper backfill rejected: "
+                f"{session} < latest recorded {latest}"
+            )
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(entry, sort_keys=True) + "\n")
@@ -556,9 +584,22 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     session_date = date.fromisoformat(args.session)
     existing = read_ledger(args.ledger)
-    prior_entries = [
-        row for row in existing if str(row.get("decision_session", "")) < args.session
-    ]
+    existing_sessions = {str(row.get("decision_session", "")) for row in existing}
+    if existing and args.session not in existing_sessions:
+        latest = max(existing_sessions)
+        if args.session < latest:
+            raise ValueError(
+                f"out-of-order forward-paper backfill rejected: "
+                f"{args.session} < latest recorded {latest}"
+            )
+    prior_entries = sorted(
+        (
+            row
+            for row in existing
+            if str(row.get("decision_session", "")) < args.session
+        ),
+        key=lambda row: str(row.get("decision_session", "")),
+    )
     prior_state = prior_entries[-1]["profiles"] if prior_entries else None
     session_index = len(prior_entries)
     base_ranking, industries, bars_by_sym, breadth_pct = _load_daily_scan_inputs(
