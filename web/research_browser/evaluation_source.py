@@ -303,7 +303,7 @@ def validate_backtest_report(value: object) -> dict[str, Any]:
     raw = require_mapping(value, _BACKTEST_KEYS)
     if raw["schema"] != BACKTEST_SCHEMA:
         raise ValueError("unsupported backtest schema")
-    if raw["classification"] not in {
+    if type(raw["classification"]) is not str or raw["classification"] not in {
         "SANITIZED_SYNTHETIC_FIXTURE",
         "RETAINED_ENGINE_REPORT",
     }:
@@ -381,7 +381,11 @@ def _validate_paper_profile(value: object) -> dict[str, Any]:
         raise ValueError("unsupported paper profile")
     if row["promotion"] != "NONE":
         raise ValueError("paper promotion must be NONE")
-    if row["status"] not in {"SHADOW_TRACKING", "UNAVAILABLE", "STALE"}:
+    if type(row["status"]) is not str or row["status"] not in {
+        "SHADOW_TRACKING",
+        "UNAVAILABLE",
+        "STALE",
+    }:
         raise ValueError("invalid paper status")
     last = row["last_observation_at"]
     return {
@@ -400,7 +404,7 @@ def validate_paper_report(value: object) -> dict[str, Any]:
     raw = require_mapping(value, _PAPER_KEYS)
     if raw["schema"] != PAPER_SCHEMA:
         raise ValueError("unsupported paper schema")
-    if raw["classification"] not in {
+    if type(raw["classification"]) is not str or raw["classification"] not in {
         "SANITIZED_SYNTHETIC_FIXTURE",
         "RETAINED_PAPER_REPORT",
     }:

@@ -626,3 +626,73 @@ def test_phase7def_default_fixtures_have_no_qualified_items_and_public_assets_sa
     assert monitoring["snapshot"]["statuses"] == []
     assert monitoring["snapshot"]["gate"]["status"] == "UNAVAILABLE"
     assert copy.deepcopy(monitoring["gates"]) == monitoring["gates"]
+
+
+def _load_fixture_json(folder: str, name: str) -> dict[str, Any]:
+    return json.loads((FIXTURES / folder / name).read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("gate_status", ["BLOCKED", "UNPROVEN", "UNAVAILABLE"])
+def test_portfolio_withholds_rows_until_phase1_gate_verified(
+    tmp_path: Path, settings: Any, gate_status: str
+) -> None:
+    raw = _load_fixture_json("portfolio", "portfolio.json")
+    raw["evidence_gate"]["status"] = gate_status
+    _write_json(tmp_path / "portfolio.json", raw)
+    settings.SWING_WEB_PORTFOLIO_DIR = tmp_path
+    loaded = load_portfolio_snapshot()
+    assert loaded == {
+        "status": "UNAVAILABLE",
+        "reason": "PHASE1_GATE_NOT_VERIFIED",
+        "portfolio": None,
+    }
+    client, _ = _client()
+    api = client.get("/api/portfolio")
+    assert api.status_code == 200
+    assert api.json()["status"] == "UNAVAILABLE"
+    assert api.json()["reason"] == "PHASE1_GATE_NOT_VERIFIED"
+    assert api.json()["portfolio"] is None
+    assert "NORTHSTAR" not in api.content.decode()
+    page = client.get("/portfolio/")
+    assert page.status_code == 200
+    assert "PHASE1_GATE_NOT_VERIFIED" in page.content.decode()
+    assert "NORTHSTAR" not in page.content.decode()
+
+
+def test_non_string_enums_fail_closed_across_all_five_loaders(
+    tmp_path: Path, settings: Any
+) -> None:
+    portfolio = _load_fixture_json("portfolio", "portfolio.json")
+    portfolio["classification"] = []
+    _write_json(tmp_path / "portfolio.json", portfolio)
+    settings.SWING_WEB_PORTFOLIO_DIR = tmp_path
+    assert load_portfolio_snapshot() == {
+        "status": "UNAVAILABLE",
+        "reason": "MALFORMED_PORTFOLIO_SNAPSHOT",
+        "portfolio": None,
+    }
+
+    portfolio_nested = _load_fixture_json("portfolio", "portfolio.json")
+    portfolio_nested["commitments"][0]["kind"] = {}
+    _write_json(tmp_path / "portfolio.json", portfolio_nested)
+    assert load_portfolio_snapshot()["reason"] == "MALFORMED_PORTFOLIO_SNAPSHOT"
+
+    backtest = _load_fixture_json("evaluation", "backtest.json")
+    backtest["classification"] = []
+    _write_json(tmp_path / "backtest.json", backtest)
+    paper = _load_fixture_json("evaluation", "paper.json")
+    paper["profiles"][0]["status"] = {}
+    _write_json(tmp_path / "paper.json", paper)
+    settings.SWING_WEB_EVALUATION_DIR = tmp_path
+    assert load_backtest_report()["reason"] == "MALFORMED_BACKTEST_REPORT"
+    assert load_paper_report()["reason"] == "MALFORMED_PAPER_REPORT"
+
+    intelligence = _load_fixture_json("intelligence", "intelligence.json")
+    intelligence["gates"][0]["status"] = []
+    _write_json(tmp_path / "intelligence.json", intelligence)
+    monitoring = _load_fixture_json("intelligence", "monitoring.json")
+    monitoring["classification"] = {}
+    _write_json(tmp_path / "monitoring.json", monitoring)
+    settings.SWING_WEB_INTELLIGENCE_DIR = tmp_path
+    assert load_intelligence_snapshot()["reason"] == "MALFORMED_INTELLIGENCE_SNAPSHOT"
+    assert load_monitoring_snapshot()["reason"] == "MALFORMED_MONITORING_SNAPSHOT"

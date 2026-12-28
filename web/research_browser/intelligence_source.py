@@ -80,7 +80,7 @@ def _validate_gate(value: object) -> dict[str, Any]:
     if row["qualification"] != _GATE_QUALIFICATIONS[capability]:
         raise ValueError("qualification mismatch")
     status = row["status"]
-    if status not in {"QUALIFIED", "UNAVAILABLE"}:
+    if type(status) is not str or status not in {"QUALIFIED", "UNAVAILABLE"}:
         raise ValueError("invalid gate status")
     return {
         "capability": capability,
@@ -192,7 +192,7 @@ def _validate_alerts(
             + (("capability",) if gates is not None else ()),
         )
         severity = row["severity"]
-        if severity not in _ALERT_SEVERITIES:
+        if type(severity) is not str or severity not in _ALERT_SEVERITIES:
             raise ValueError("invalid alert severity")
         if gates is not None:
             capability = row["capability"]
@@ -235,7 +235,7 @@ def validate_intelligence_snapshot(value: object) -> dict[str, Any]:
     )
     if raw["schema"] != INTELLIGENCE_SCHEMA:
         raise ValueError("unsupported intelligence schema")
-    if raw["classification"] not in {
+    if type(raw["classification"]) is not str or raw["classification"] not in {
         "SANITIZED_SYNTHETIC_FIXTURE",
         "RETAINED_QUALIFIED_SNAPSHOT",
     }:
@@ -278,7 +278,7 @@ def validate_monitoring_snapshot(value: object) -> dict[str, Any]:
     )
     if raw["schema"] != MONITORING_SCHEMA:
         raise ValueError("unsupported monitoring schema")
-    if raw["classification"] not in {
+    if type(raw["classification"]) is not str or raw["classification"] not in {
         "SANITIZED_SYNTHETIC_FIXTURE",
         "RETAINED_QUALIFIED_SNAPSHOT",
     }:
@@ -294,7 +294,7 @@ def validate_monitoring_snapshot(value: object) -> dict[str, Any]:
             item, ("id", "name", "status", "observed_at", "detail", "qualified")
         )
         status = row["status"]
-        if status not in _MONITORING_STATUSES:
+        if type(status) is not str or status not in _MONITORING_STATUSES:
             raise ValueError("invalid monitoring status")
         parsed_status = {
             "id": _require_id(row["id"]),

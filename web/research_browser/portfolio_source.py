@@ -196,13 +196,16 @@ def _validate_commitment(value: object) -> dict[str, Any]:
             "note",
         ),
     )
-    if row["kind"] not in {"GTT", "COMMITMENT"}:
+    if type(row["kind"]) is not str or row["kind"] not in {"GTT", "COMMITMENT"}:
         raise ValueError("invalid commitment kind")
-    if row["side"] not in {"BUY", "SELL"}:
+    if type(row["side"]) is not str or row["side"] not in {"BUY", "SELL"}:
         raise ValueError("invalid commitment side")
-    if row["managed_by"] not in {"STRATEGY", "EXTERNAL"}:
+    if type(row["managed_by"]) is not str or row["managed_by"] not in {
+        "STRATEGY",
+        "EXTERNAL",
+    }:
         raise ValueError("invalid commitment manager")
-    if row["status"] not in {
+    if type(row["status"]) is not str or row["status"] not in {
         "ACTIVE",
         "TRIGGERED",
         "EXTERNAL_UNVERIFIED",
@@ -258,7 +261,7 @@ def validate_portfolio_snapshot(value: object) -> dict[str, Any]:
     raw = require_mapping(value, PORTFOLIO_KEYS)
     if raw["schema"] != PORTFOLIO_SCHEMA:
         raise ValueError("unsupported portfolio schema")
-    if raw["classification"] not in {
+    if type(raw["classification"]) is not str or raw["classification"] not in {
         "SANITIZED_SYNTHETIC_FIXTURE",
         "RETAINED_PRIVATE_SNAPSHOT",
     }:
@@ -325,6 +328,12 @@ def load_portfolio_snapshot() -> dict[str, Any]:
             unavailable_code="UNAVAILABLE_PORTFOLIO_SNAPSHOT",
         )
         portfolio = validate_portfolio_snapshot(raw)
+        if portfolio["evidence_gate"]["status"] != "VERIFIED":
+            return {
+                "status": "UNAVAILABLE",
+                "reason": "PHASE1_GATE_NOT_VERIFIED",
+                "portfolio": None,
+            }
         return {"status": "AVAILABLE", "reason": None, "portfolio": portfolio}
     except (SnapshotLoadError, ValueError) as exc:
         reason = (
