@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from django.urls import path
 
-from . import market_data_views, views, workspace_views
+from . import job_views, market_data_views, views, workspace_views
 
 urlpatterns = [
     path("", views.home_view, name="home"),
@@ -53,6 +53,16 @@ urlpatterns = [
     path("query/", market_data_views.query_view, name="query"),
     path("api/coverage", market_data_views.api_coverage, name="api-coverage"),
     path("api/query", market_data_views.api_query, name="api-query"),
+    path("jobs/", job_views.jobs_view, name="jobs"),
+    path("jobs/<uuid:job_id>/", job_views.job_detail_view, name="job-detail"),
+    path("api/jobs", job_views.api_jobs, name="api-jobs"),
+    path("api/jobs/preview", job_views.api_job_preview, name="api-jobs-preview"),
+    path("api/jobs/<uuid:job_id>", job_views.api_job_detail, name="api-job-detail"),
+    path(
+        "api/jobs/<uuid:job_id>/cancel",
+        job_views.api_job_cancel,
+        name="api-job-cancel",
+    ),
     path(
         "exports/session/<str:session_id>/",
         workspace_views.export_session_view,

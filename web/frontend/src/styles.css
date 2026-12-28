@@ -1359,6 +1359,7 @@ select {
 }
 
 .snapshot-note {
+  display: block;
   margin: 1rem 0 1.2rem;
   padding: 0.7rem 0.9rem;
   border: 1px solid #d4a57c;
@@ -1460,6 +1461,239 @@ select {
     grid-template-columns: 1fr;
   }
   .coverage-table {
+    min-width: 900px;
+  }
+}
+
+/* Phase 7C-2 research jobs */
+.jobs-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.9rem;
+  align-items: end;
+}
+
+.jobs-form-action {
+  display: flex;
+  align-items: end;
+  min-height: 42px;
+}
+
+.jobs-operation-note {
+  margin: 0.7rem 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.impact-preview {
+  margin-top: 1.2rem;
+  padding: 1rem;
+  border-top: 3px solid var(--forest);
+  border-bottom: 1px solid var(--line);
+  background: var(--white);
+}
+
+.impact-preview h3 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.35rem;
+  font-weight: 500;
+}
+
+.impact-preview-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.4rem;
+  margin: 0.8rem 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.impact-preview-meta strong {
+  color: var(--ink);
+}
+
+.duplicate-note {
+  display: block;
+  margin: 0.7rem 0;
+  padding: 0.65rem 0.8rem;
+  border-left: 3px solid var(--marigold);
+  background: var(--marigold-soft);
+  color: #6f330b;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.preview-scope {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.5rem 1rem;
+  margin: 0.8rem 0;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--line);
+}
+
+.preview-scope dt,
+.audit-details dt {
+  color: var(--muted);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.preview-scope dd,
+.audit-details dd {
+  margin: 0.15rem 0 0;
+  font-size: 0.83rem;
+  overflow-wrap: anywhere;
+}
+
+.confirm-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin: 0.8rem 0;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--line-strong);
+  background: #f4f8f2;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.confirm-check input {
+  margin-top: 0.2rem;
+  accent-color: var(--forest);
+}
+
+.mode-badge {
+  display: inline-block;
+  padding: 0.18rem 0.45rem;
+  border: 1px solid var(--line-strong);
+  background: #edf3ed;
+  color: var(--forest-deep);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.jobs-table {
+  min-width: 980px;
+}
+
+.jobs-footer {
+  margin-top: 1.8rem;
+}
+
+.progress-panel {
+  margin-bottom: 1.75rem;
+  padding: 1rem;
+  border-top: 3px solid var(--forest);
+  border-bottom: 1px solid var(--line);
+  background: var(--white);
+}
+
+.progress-panel .group-heading {
+  margin-bottom: 0.7rem;
+}
+
+.progress-track {
+  width: 100%;
+  height: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  appearance: none;
+  background: #e7eee6;
+}
+
+.progress-track::-webkit-progress-bar {
+  background: #e7eee6;
+}
+
+.progress-track::-webkit-progress-value {
+  background: linear-gradient(90deg, var(--forest), #2d8d70);
+}
+
+.progress-track::-moz-progress-bar {
+  background: var(--forest);
+}
+
+.progress-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1.2rem;
+  align-items: center;
+  margin: 0.7rem 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.cancel-note {
+  color: #7c4a0f;
+  font-weight: 700;
+}
+
+.audit-timeline {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 2px solid var(--ink);
+  border-bottom: 1px solid var(--line-strong);
+  background: var(--white);
+}
+
+.audit-timeline > li {
+  display: grid;
+  grid-template-columns: minmax(10rem, 0.8fr) minmax(12rem, 1fr) minmax(10rem, 1.4fr);
+  gap: 0.7rem 1rem;
+  align-items: start;
+  padding: 0.75rem 0.85rem;
+  border-bottom: 1px solid #e3e9e1;
+}
+
+.audit-timeline > li:last-child {
+  border-bottom: 0;
+}
+
+.audit-event-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.5rem;
+  align-items: center;
+}
+
+.audit-actor {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.audit-time {
+  font-size: 0.82rem;
+}
+
+.audit-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: 0.35rem 0.75rem;
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .jobs-form {
+    grid-template-columns: 1fr;
+  }
+  .audit-timeline > li {
+    grid-template-columns: 1fr;
+    gap: 0.35rem;
+  }
+  .jobs-table {
     min-width: 900px;
   }
 }

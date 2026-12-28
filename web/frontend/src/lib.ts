@@ -100,6 +100,138 @@ export type QueryReport = {
   payload: QueryPayload | null;
 };
 
+export type JobOperationKey =
+  | 'coverage_refresh'
+  | 'bounded_scan'
+  | 'custom_research'
+  | 'bounded_download';
+
+export type JobAuditEvent = {
+  id: string;
+  event_type: string;
+  actor: string | null;
+  details: JsonRecord;
+  created_at: string;
+};
+
+export type JobRecord = {
+  id: string;
+  operation: JobOperationKey | string;
+  operation_label: string;
+  status: 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED' | string;
+  parameters: JsonRecord;
+  idempotency_key: string;
+  impact_preview: JsonRecord;
+  provider_impact: boolean;
+  confirmation_required: boolean;
+  confirmed_at: string | null;
+  progress_percent: number;
+  progress_message: string;
+  cancel_requested: boolean;
+  attempt_count: number;
+  worker_id: string;
+  lease_expires_at: string | null;
+  result_summary: JsonRecord;
+  error_code: string;
+  error_message: string;
+  execution_mode: string;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  updated_at: string;
+  audit_events?: JobAuditEvent[];
+};
+
+export type JobReference = {
+  id: string;
+  operation: string;
+  status: string;
+  progress_percent: number;
+  provider_impact: boolean;
+  execution_mode: string;
+  created_at: string;
+};
+
+export type JobOperationMeta = {
+  key: JobOperationKey | string;
+  label: string;
+  provider_impact: boolean;
+  confirmation_required: boolean;
+  description: string;
+  profiles: string[];
+  timeframes: string[];
+  execution_mode: string;
+};
+
+export type JobPreviewResponse = {
+  status: 'OK';
+  operation: string;
+  operation_label: string;
+  parameters: JsonRecord;
+  idempotency_key: string;
+  provider_impact: boolean;
+  impact_preview: JsonRecord;
+  duplicate: boolean;
+  existing_job: JobReference | null;
+  requires_confirmation: boolean;
+  execution_mode: string;
+  confirmation_token: string | null;
+  confirmation_expires_at: string | null;
+};
+
+export type JobApiError = {
+  status: string;
+  reason: string;
+  message?: string;
+  existing_job?: JobReference;
+  job?: JobRecord;
+};
+
+export async function postJson<T>(
+  url: string,
+  csrfToken: string,
+  payload: unknown,
+): Promise<{ status: number; data: T | JobApiError | null }> {
+  const response = await fetch(url, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'X-CSRFToken': csrfToken,
+    },
+    body: JSON.stringify(payload),
+  });
+  let data: unknown = null;
+  try {
+    data = await response.json();
+  } catch {
+    data = null;
+  }
+  return {
+    status: response.status,
+    data: data as T | JobApiError | null,
+  };
+}
+
+export function apiErrorText(data: unknown, fallback: string): string {
+  if (data && typeof data === 'object') {
+    const record = data as Record<string, unknown>;
+    const reason = typeof record.reason === 'string' ? record.reason : null;
+    const message = typeof record.message === 'string' ? record.message : null;
+    if (message && reason) {
+      return `${message} (${reason})`;
+    }
+    if (message) {
+      return message;
+    }
+    if (reason) {
+      return reason;
+    }
+  }
+  return fallback;
+}
+
 export type SessionView = {
   session_id: string;
   universe_type: string;
@@ -307,4 +439,53 @@ export function formatCount(value: unknown): string | null {
   return new Intl.NumberFormat('en-IN', {
     maximumFractionDigits: 0,
   }).format(value);
+}
+
+export function jobHref(jobId: string): string {
+  return `/jobs/${encodeURIComponent(jobId)}/`;
+}
+
+export function jobStatusTone(status: string): string {
+  if (status === 'COMPLETED') {
+    return 'pass';
+  }
+  if (status === 'QUEUED' || status === 'RUNNING') {
+    return 'pending';
+  }
+  if (status === 'FAILED' || status === 'CANCELLED') {
+    return 'fail';
+  }
+  return 'other';
+}
+
+export function auditEventTone(eventType: string): string {
+  if (eventType === 'COMPLETED') {
+    return 'pass';
+  }
+  if (
+    eventType === 'FAILED' ||
+    eventType === 'DUPLICATE_REJECTED' ||
+    eventType === 'CANCELLED'
+  ) {
+    return 'fail';
+  }
+  if (
+    eventType === 'PREVIEWED' ||
+    eventType === 'QUEUED' ||
+    eventType === 'STARTED' ||
+    eventType === 'CANCEL_REQUESTED' ||
+    eventType === 'RECOVERED'
+  ) {
+    return 'pending';
+  }
+  return 'other';
+}
+
+export function formatTimestampPair(
+  value: string | null | undefined,
+): { ist: string | null; utc: string | null } {
+  return {
+    ist: formatInstant(value, 'IST'),
+    utc: formatInstant(value, 'UTC'),
+  };
 }
