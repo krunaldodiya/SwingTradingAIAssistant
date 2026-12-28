@@ -6,6 +6,100 @@ export type BaseProps = {
   assetVersion: string;
 };
 
+export type SnapshotResult<T> = {
+  status: 'AVAILABLE' | 'UNAVAILABLE';
+  reason: string | null;
+  report: T | null;
+};
+
+export type PublicFailure = {
+  code: string;
+  run_failure_code: string | null;
+  historical_fetch_code: string | null;
+  failure_category: string | null;
+  validation_reason: string | null;
+  months: string[];
+};
+
+export type CoverageMonthEvidence = {
+  month: string;
+  coverage_state: string;
+  actual_from_ts: string | null;
+  actual_to_ts: string | null;
+  row_count: number | null;
+  checksum_sha256: string | null;
+  candle_schema_version: number | null;
+  validation_policy_version: string | null;
+  schedule_digest_sha256: string | null;
+  failure_category: string | null;
+  validation_reason: string | null;
+  data_cutoff: string | null;
+  session_complete: boolean | null;
+};
+
+export type CoverageRequest = {
+  segment: string;
+  symbol: string;
+  from_date: string;
+  to_date: string;
+};
+
+export type CoveragePayload = {
+  request: CoverageRequest;
+  overall_state: string;
+  planned_count: number;
+  verified_count: number;
+  provisional_count: number;
+  missing_count: number;
+  insufficient_count: number;
+  stale_count: number;
+  corrupt_count: number;
+  schedule_unproven_count: number;
+  months: CoverageMonthEvidence[];
+};
+
+export type CoverageReport = {
+  contract_version: 'v1';
+  command: 'coverage';
+  status: string;
+  failure: PublicFailure | null;
+  provider_attempt_count: number;
+  payload: CoveragePayload | null;
+};
+
+export type QueryField = 'ts' | 'open' | 'high' | 'low' | 'close' | 'volume';
+
+export type QueryRequest = {
+  segment: string;
+  symbol: string;
+  from_date: string;
+  to_date: string;
+  timeframe: string;
+  fields: QueryField[];
+  max_rows: number;
+};
+
+export type QueryRow = Partial<Record<QueryField, string | number | null>>;
+
+export type QueryPayload = {
+  request: QueryRequest;
+  calculation_version?: string;
+  adjustment_state?: string;
+  bucket_minutes?: number;
+  row_count: number;
+  months: CoverageMonthEvidence[];
+  rows: QueryRow[];
+};
+
+export type QueryReport = {
+  contract_version: 'v1';
+  command: 'query';
+  status: string;
+  failure: PublicFailure | null;
+  provider_attempt_count: number;
+  payload: QueryPayload | null;
+};
+
 export type SessionView = {
   session_id: string;
   universe_type: string;
@@ -143,4 +237,74 @@ export function revalidateHistoryNavigation(
 ): void {
   event.stopImmediatePropagation();
   reload();
+}
+
+export function formatMonthLabel(month: string): string {
+  const match = /^(\d{4})-(\d{2})$/.exec(month);
+  if (!match) {
+    return month;
+  }
+  const year = Number(match[1]);
+  const monthIndex = Number(match[2]) - 1;
+  if (monthIndex < 0 || monthIndex > 11) {
+    return month;
+  }
+  const date = new Date(Date.UTC(year, monthIndex, 1));
+  return new Intl.DateTimeFormat('en-IN', {
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+}
+
+export function formatInstant(
+  instant: string | null | undefined,
+  zone: 'IST' | 'UTC',
+): string | null {
+  if (!instant) {
+    return null;
+  }
+  const micros = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})\.(\d{6})Z$/.exec(instant);
+  const parsed = new Date(micros ? `${micros[1]}.${micros[2].slice(0, 3)}Z` : instant);
+  if (Number.isNaN(parsed.getTime())) {
+    return null;
+  }
+  const formatter = new Intl.DateTimeFormat('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: zone === 'IST' ? 'Asia/Kolkata' : 'UTC',
+  });
+  return `${formatter.format(parsed)} ${zone}`;
+}
+
+export function formatPrice(value: unknown): string | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return null;
+  }
+  return new Intl.NumberFormat('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
+export function formatVolume(value: unknown): string | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return null;
+  }
+  return new Intl.NumberFormat('en-IN', {
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
+export function formatCount(value: unknown): string | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return null;
+  }
+  return new Intl.NumberFormat('en-IN', {
+    maximumFractionDigits: 0,
+  }).format(value);
 }

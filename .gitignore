@@ -41,6 +41,8 @@ reports/
 # market data never belong in this exception.
 !tests/fixtures/
 !tests/fixtures/**
+!web/fixtures/data/
+!web/fixtures/data/**
 
 # Editors and operating systems
 .DS_Store

@@ -1,0 +1,71 @@
+{
+  "contract_version": "v1",
+  "command": "coverage",
+  "status": "SUCCEEDED",
+  "failure": null,
+  "provider_attempt_count": 0,
+  "payload": {
+    "request": {
+      "segment": "NSE_EQ",
+      "symbol": "NORTHSTAR",
+      "from_date": "2026-10-01",
+      "to_date": "2026-12-24"
+    },
+    "overall_state": "PROVISIONAL",
+    "planned_count": 3,
+    "verified_count": 2,
+    "provisional_count": 1,
+    "missing_count": 0,
+    "insufficient_count": 0,
+    "stale_count": 0,
+    "corrupt_count": 0,
+    "schedule_unproven_count": 0,
+    "months": [
+      {
+        "month": "2026-10",
+        "coverage_state": "VERIFIED",
+        "actual_from_ts": "2026-10-01T03:45:00.000000Z",
+        "actual_to_ts": "2026-10-30T09:59:00.000000Z",
+        "row_count": 7500,
+        "checksum_sha256": "6443c7f0bbde8306f1d3bbbb2073ce847d335a9337f9f1b2e37f3a05f48ed565",
+        "candle_schema_version": 3,
+        "validation_policy_version": "nse-equity-month@v1+sessions-sha256:36b8ffd3af0cb1f556b73f3baa008c549fbc865471cbf543a1d9caff7f6c674e",
+        "schedule_digest_sha256": "36b8ffd3af0cb1f556b73f3baa008c549fbc865471cbf543a1d9caff7f6c674e",
+        "failure_category": null,
+        "validation_reason": "NONE",
+        "data_cutoff": null,
+        "session_complete": null
+      },
+      {
+        "month": "2026-11",
+        "coverage_state": "VERIFIED",
+        "actual_from_ts": "2026-11-02T03:45:00.000000Z",
+        "actual_to_ts": "2026-11-30T09:59:00.000000Z",
+        "row_count": 7200,
+        "checksum_sha256": "2ea53985dd3c78116b7dbbe328920fe64fc569a047fa07e7f7ff21d396dd8c08",
+        "candle_schema_version": 3,
+        "validation_policy_version": "nse-equity-month@v1+sessions-sha256:36b8ffd3af0cb1f556b73f3baa008c549fbc865471cbf543a1d9caff7f6c674e",
+        "schedule_digest_sha256": "36b8ffd3af0cb1f556b73f3baa008c549fbc865471cbf543a1d9caff7f6c674e",
+        "failure_category": null,
+        "validation_reason": "NONE",
+        "data_cutoff": null,
+        "session_complete": null
+      },
+      {
+        "month": "2026-12",
+        "coverage_state": "PROVISIONAL",
+        "actual_from_ts": "2026-12-01T03:45:00.000000Z",
+        "actual_to_ts": "2026-12-24T09:59:00.000000Z",
+        "row_count": 5100,
+        "checksum_sha256": "b7b52c56f13a005e4f2bb927009e3f15cd4cdf4bb146e842734b5ed41d011c8a",
+        "candle_schema_version": 3,
+        "validation_policy_version": null,
+        "schedule_digest_sha256": "36b8ffd3af0cb1f556b73f3baa008c549fbc865471cbf543a1d9caff7f6c674e",
+        "failure_category": null,
+        "validation_reason": null,
+        "data_cutoff": "2026-12-24T09:59:00.000000Z",
+        "session_complete": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "contract_version": "v1",
+  "command": "query",
+  "status": "SUCCEEDED",
+  "failure": null,
+  "provider_attempt_count": 0,
+  "payload": {
+    "request": {
+      "segment": "NSE_EQ",
+      "symbol": "NORTHSTAR",
+      "from_date": "2026-12-22",
+      "to_date": "2026-12-24",
+      "timeframe": "1d",
+      "fields": [
+        "ts",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "max_rows": 10
+    },
+    "calculation_version": "nse-session-ohlcv@v1",
+    "adjustment_state": "raw",
+    "row_count": 3,
+    "months": [
+      {
+        "month": "2026-12",
+        "coverage_state": "PROVISIONAL",
+        "actual_from_ts": "2026-12-01T03:45:00.000000Z",
+        "actual_to_ts": "2026-12-24T09:59:00.000000Z",
+        "row_count": 5100,
+        "checksum_sha256": "b7b52c56f13a005e4f2bb927009e3f15cd4cdf4bb146e842734b5ed41d011c8a",
+        "candle_schema_version": 3,
+        "validation_policy_version": null,
+        "schedule_digest_sha256": "36b8ffd3af0cb1f556b73f3baa008c549fbc865471cbf543a1d9caff7f6c674e",
+        "failure_category": null,
+        "validation_reason": null,
+        "data_cutoff": "2026-12-24T09:59:00.000000Z",
+        "session_complete": true
+      }
+    ],
+    "rows": [
+      {
+        "ts": "2026-12-22T03:45:00.000000Z",
+        "open": 1280.0,
+        "high": 1292.5,
+        "low": 1275.0,
+        "close": 1288.0,
+        "volume": 1430000
+      },
+      {
+        "ts": "2026-12-23T03:45:00.000000Z",
+        "open": 1288.5,
+        "high": 1298.0,
+        "low": 1282.0,
+        "close": 1294.5,
+        "volume": 1610000
+      },
+      {
+        "ts": "2026-12-24T03:45:00.000000Z",
+        "open": 1295.0,
+        "high": 1304.0,
+        "low": 1289.5,
+        "close": 1300.5,
+        "volume": 1525000
+      }
+    ]
+  }
+}

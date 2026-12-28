@@ -3,11 +3,27 @@ import { Fragment } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import {
   displayValue,
+  formatCount,
+  formatInstant,
+  formatMonthLabel,
   formatSessionDate,
   type BaseProps,
+  type CoverageMonthEvidence,
   type JsonRecord,
+  type PublicFailure,
   type SessionView,
 } from './lib';
+
+export type WorkspaceSection =
+  | 'latest'
+  | 'sessions'
+  | 'reports'
+  | 'compare'
+  | 'watchlists'
+  | 'status'
+  | 'company'
+  | 'coverage'
+  | 'query';
 
 export function IdentityRail() {
   return (
@@ -159,13 +175,15 @@ export function WorkspaceNav({
   active,
   sessionId,
 }: {
-  active: 'latest' | 'sessions' | 'reports' | 'compare' | 'watchlists' | 'status' | 'company';
+  active: WorkspaceSection;
   sessionId?: string;
 }) {
-  const items: Array<{ key: typeof active; label: string; href: string }> = [
+  const items: Array<{ key: WorkspaceSection; label: string; href: string }> = [
     { key: 'latest', label: 'Latest', href: '/' },
     { key: 'sessions', label: 'Sessions', href: '/sessions/' },
     { key: 'compare', label: 'Compare', href: '/compare/' },
+    { key: 'coverage', label: 'Coverage', href: '/coverage/' },
+    { key: 'query', label: 'Query', href: '/query/' },
     { key: 'watchlists', label: 'Watchlists', href: '/watchlists/' },
     { key: 'status', label: 'Status', href: '/status/' },
   ];
@@ -205,7 +223,7 @@ export function WorkspaceMasthead({
 }: {
   title: string;
   kicker: string;
-  active: 'latest' | 'sessions' | 'reports' | 'compare' | 'watchlists' | 'status' | 'company';
+  active: WorkspaceSection;
   base: BaseProps;
   sessionId?: string;
   subtitle?: string;
@@ -458,5 +476,183 @@ export function BackLink({ href, children }: { href: string; children: ReactNode
     <Link href={href} className="back-link">
       <span aria-hidden="true">←</span> {children}
     </Link>
+  );
+}
+
+export function stateTone(state: string): string {
+  if (state === 'VERIFIED' || state === 'SUCCEEDED') {
+    return 'pass';
+  }
+  if (state === 'PROVISIONAL' || state === 'PARTIAL' || state === 'INSUFFICIENT_EVIDENCE') {
+    return 'pending';
+  }
+  return 'fail';
+}
+
+export function FailureNotice({
+  status,
+  failure,
+}: {
+  status: string;
+  failure: PublicFailure;
+}) {
+  const details = [
+    ['Run failure', failure.run_failure_code],
+    ['Historical fetch', failure.historical_fetch_code],
+    ['Failure category', failure.failure_category],
+    ['Validation reason', failure.validation_reason],
+  ].filter((entry): entry is [string, string] => entry[1] !== null);
+  return (
+    <section className="data-alert" aria-label="Report failure details">
+      <div>
+        <span className="timestamp-label">Report status</span>
+        <strong>{status}</strong>
+      </div>
+      <div>
+        <span className="timestamp-label">Failure code</span>
+        <strong role="alert">{failure.code}</strong>
+      </div>
+      {failure.months.length > 0 ? (
+        <div>
+          <span className="timestamp-label">Affected months</span>
+          <strong>{failure.months.join(', ')}</strong>
+        </div>
+      ) : null}
+      {details.length > 0 ? (
+        <dl className="data-alert-details">
+          {details.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+    </section>
+  );
+}
+
+export function CoverageMonthTable({
+  months,
+  label,
+}: {
+  months: CoverageMonthEvidence[];
+  label: string;
+}) {
+  if (months.length === 0) {
+    return <p className="empty-note">No month evidence was retained for this report.</p>;
+  }
+  return (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+    <section className="table-scroll" aria-label={label} tabIndex={0}>
+      <table className="shortlist-table coverage-table">
+        <caption className="sr-only">{label}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Month</th>
+            <th scope="col">State</th>
+            <th scope="col" className="num">
+              Rows
+            </th>
+            <th scope="col">Actual window (UTC)</th>
+            <th scope="col">Checksum</th>
+            <th scope="col">Policy and schedule</th>
+            <th scope="col">Validation</th>
+          </tr>
+        </thead>
+        <tbody>
+          {months.map((month) => (
+            <tr key={month.month}>
+              <td>
+                <strong>{formatMonthLabel(month.month)}</strong>
+                <span className="subline">{month.month}</span>
+              </td>
+              <td>
+                <StatusPill tone={stateTone(month.coverage_state)}>
+                  {month.coverage_state}
+                </StatusPill>
+                {month.session_complete !== null ? (
+                  <span className="subline">
+                    {month.session_complete ? 'Session complete' : 'Session open'}
+                  </span>
+                ) : null}
+              </td>
+              <td className="num">
+                {formatCount(month.row_count) ?? <Missing label="Rows unavailable" />}
+              </td>
+              <td>
+                {month.actual_from_ts && month.actual_to_ts ? (
+                  <>
+                    <span className="instant-pair">
+                      <time dateTime={month.actual_from_ts} title={month.actual_from_ts}>
+                        {formatInstant(month.actual_from_ts, 'UTC') ?? month.actual_from_ts}
+                      </time>
+                      <span>to</span>
+                      <time dateTime={month.actual_to_ts} title={month.actual_to_ts}>
+                        {formatInstant(month.actual_to_ts, 'UTC') ?? month.actual_to_ts}
+                      </time>
+                    </span>
+                    {month.data_cutoff ? (
+                      <span className="subline">
+                        Cutoff{' '}
+                        <time dateTime={month.data_cutoff} title={month.data_cutoff}>
+                          {formatInstant(month.data_cutoff, 'UTC') ?? month.data_cutoff}
+                        </time>
+                      </span>
+                    ) : null}
+                  </>
+                ) : (
+                  <Missing label="Actual window unavailable" />
+                )}
+              </td>
+              <td>
+                {month.checksum_sha256 ? (
+                  <span className="digest" title={month.checksum_sha256}>
+                    {month.checksum_sha256}
+                  </span>
+                ) : (
+                  <Missing label="Checksum unavailable" />
+                )}
+              </td>
+              <td>
+                {month.validation_policy_version ? (
+                  <span className="digest" title={month.validation_policy_version}>
+                    {month.validation_policy_version}
+                  </span>
+                ) : month.coverage_state === 'PROVISIONAL' ? (
+                  <span className="subline">Pending closed-month validation</span>
+                ) : (
+                  <Missing label="Policy unavailable" />
+                )}
+                {month.schedule_digest_sha256 ? (
+                  <span className="subline digest" title={month.schedule_digest_sha256}>
+                    Schedule {month.schedule_digest_sha256}
+                  </span>
+                ) : (
+                  <span className="subline">
+                    <Missing label="Schedule unavailable" />
+                  </span>
+                )}
+              </td>
+              <td>
+                {month.validation_reason ? (
+                  <span>{month.validation_reason}</span>
+                ) : month.coverage_state === 'PROVISIONAL' ? (
+                  <span className="subline">Provisional; not closed-month validated</span>
+                ) : (
+                  <Missing label="Validation reason unavailable" />
+                )}
+                {month.failure_category ? (
+                  <span className="subline">{month.failure_category}</span>
+                ) : month.coverage_state !== 'VERIFIED' &&
+                  month.coverage_state !== 'PROVISIONAL' ? (
+                  <span className="subline">No failure category retained</span>
+                ) : null}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   );
 }
