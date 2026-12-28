@@ -576,7 +576,7 @@ def test_concurrent_duplicate_protection_uses_database_constraint(
     assert len(fake_queue.items) == 1
 
 
-def test_redis_unavailable_fails_closed_without_job(
+def test_redis_unavailable_preserves_job_and_blocks_duplicate_retry(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     client, _ = _client()
@@ -592,20 +592,32 @@ def test_redis_unavailable_fails_closed_without_job(
     )
     assert response.status_code == 503
     payload = response.json()
-    assert payload == {
-        "status": "UNAVAILABLE",
-        "reason": "QUEUE_UNAVAILABLE",
-        "message": "Job queue is unavailable; no job was queued.",
-    }
+    assert payload["status"] == "UNAVAILABLE"
+    assert payload["reason"] == "QUEUE_UNAVAILABLE"
+    assert (
+        payload["message"]
+        == "Job record was saved, but queue dispatch could not be confirmed; do not resubmit until reconciled."
+    )
     assert "secret" not in response.content.decode()
-    assert ResearchJob.objects.count() == 0
-    assert JobAuditEvent.objects.count() == 0
+    assert ResearchJob.objects.count() == 1
+    saved = ResearchJob.objects.get()
+    assert payload["existing_job"]["id"] == str(saved.id)
+    assert saved.status == ResearchJob.Status.QUEUED
+    assert JobAuditEvent.objects.filter(job=saved).count() == 3
     preview = _post_json(
         client,
         "/api/jobs/preview",
         {"operation": "coverage_refresh", "parameters": {}},
     )
-    assert preview.json()["duplicate"] is False
+    assert preview.json()["duplicate"] is True
+    retry = _post_json(
+        client,
+        "/api/jobs",
+        {"operation": "coverage_refresh", "parameters": {}},
+    )
+    assert retry.status_code == 409
+    assert retry.json()["reason"] == "DUPLICATE_JOB"
+    assert ResearchJob.objects.count() == 1
 
 
 def test_auth_csrf_methods_headers_and_owner_isolation() -> None:
@@ -1195,3 +1207,49 @@ def test_worker_requeue_skips_duplicate_queue_entries(
     job.refresh_from_db()
     assert job.status == "COMPLETED"
     assert job.attempt_count == 1
+
+
+def test_worker_recovers_expired_lease_during_loop(
+    fake_queue: FakeQueue,
+) -> None:
+    user = _make_user()
+    job = _create_job(user, "coverage_refresh", {})
+    fake_queue.items.clear()
+    job.status = ResearchJob.Status.RUNNING
+    job.worker_id = "worker-crashed"
+    job.attempt_count = 1
+    job.started_at = timezone.now()
+    # Lease is still valid at worker startup, then expires before next loop sweep.
+    job.lease_expires_at = timezone.now() + timedelta(milliseconds=150)
+    job.save(
+        update_fields=[
+            "status",
+            "worker_id",
+            "attempt_count",
+            "started_at",
+            "lease_expires_at",
+            "updated_at",
+        ]
+    )
+    deadline = time.monotonic() + 2.0
+
+    def _should_stop() -> bool:
+        job.refresh_from_db()
+        return (
+            job.status == ResearchJob.Status.COMPLETED or time.monotonic() >= deadline
+        )
+
+    processed = job_worker.run_worker(
+        once=False,
+        poll_timeout=0,
+        worker_id="worker-replacement",
+        should_stop=_should_stop,
+        recovery_interval=0.05,
+    )
+    job.refresh_from_db()
+    assert processed >= 1
+    assert job.status == ResearchJob.Status.COMPLETED
+    assert job.attempt_count == 2
+    assert JobAuditEvent.objects.filter(
+        job=job, event_type=JobAuditEvent.EventType.RECOVERED
+    ).exists()

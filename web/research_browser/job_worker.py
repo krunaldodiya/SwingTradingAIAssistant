@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import time
 import uuid
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -288,6 +289,22 @@ def process_job(job_id: uuid.UUID, worker_id: str | None = None) -> ResearchJob 
     return complete_job(job_id, worker, summary)
 
 
+def _recovery_interval_seconds() -> float:
+    lease_seconds = int(getattr(settings, "SWING_WEB_JOB_LEASE_SECONDS", 30))
+    default_interval = max(1.0, min(float(lease_seconds) / 2.0, 5.0))
+    configured = getattr(
+        settings, "SWING_WEB_JOB_RECOVERY_INTERVAL_SECONDS", default_interval
+    )
+    return max(0.0, float(configured))
+
+
+def _run_maintenance(*, recover: bool, requeue: bool) -> list[str]:
+    recovered = recover_stale_jobs() if recover else []
+    if requeue:
+        requeue_queued_jobs()
+    return recovered
+
+
 def run_worker(
     *,
     once: bool = False,
@@ -296,12 +313,16 @@ def run_worker(
     should_stop: Callable[[], bool] | None = None,
     recover: bool = True,
     requeue: bool = True,
+    recovery_interval: float | None = None,
 ) -> int:
     worker = _safe_worker_id(worker_id)
-    if recover:
-        recover_stale_jobs()
-    if requeue:
-        requeue_queued_jobs()
+    _run_maintenance(recover=recover, requeue=requeue)
+    interval = (
+        _recovery_interval_seconds()
+        if recovery_interval is None
+        else max(0.0, float(recovery_interval))
+    )
+    next_recovery_at = time.monotonic() + interval
     timeout = (
         int(getattr(settings, "SWING_WEB_JOB_POLL_TIMEOUT_SECONDS", 5))
         if poll_timeout is None
@@ -311,10 +332,16 @@ def run_worker(
     while True:
         if should_stop is not None and should_stop():
             break
+        if (recover or requeue) and time.monotonic() >= next_recovery_at:
+            _run_maintenance(recover=recover, requeue=requeue)
+            next_recovery_at = time.monotonic() + interval
         raw = dequeue_job(timeout if not once else min(timeout, 0))
         if raw is None:
             if once:
                 break
+            if (recover or requeue) and time.monotonic() >= next_recovery_at:
+                _run_maintenance(recover=recover, requeue=requeue)
+                next_recovery_at = time.monotonic() + interval
             continue
         try:
             job_id = uuid.UUID(str(raw))

@@ -111,7 +111,9 @@ class JobConflict(Exception):
 
 
 class JobQueueUnavailable(Exception):
-    pass
+    def __init__(self, existing_job: ResearchJob | None = None) -> None:
+        self.existing_job = existing_job
+        super().__init__("QUEUE_UNAVAILABLE")
 
 
 class JobNotFound(Exception):
@@ -720,8 +722,16 @@ def create_job(owner: Any, payload: object) -> ResearchJob:
     try:
         enqueue_job(str(job.id))
     except JobQueueUnavailable:
-        ResearchJob.objects.filter(pk=job.pk).delete()
-        raise
+        log_job_audit_event(
+            job,
+            JobAuditEvent.EventType.QUEUED,
+            actor=owner,
+            details={
+                "queue": "redis",
+                "dispatch_status": "PENDING_RECOVERY",
+            },
+        )
+        raise JobQueueUnavailable(existing_job=job) from None
     return job
 
 

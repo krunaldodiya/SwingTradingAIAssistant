@@ -170,11 +170,12 @@ def api_job_create(request: HttpRequest) -> JsonResponse:
             exc.message,
             existing_job=exc.existing_job,
         )
-    except JobQueueUnavailable:
+    except JobQueueUnavailable as exc:
         return _json_error(
             503,
             "QUEUE_UNAVAILABLE",
-            "Job queue is unavailable; no job was queued.",
+            "Job record was saved, but queue dispatch could not be confirmed; do not resubmit until reconciled.",
+            existing_job=exc.existing_job,
         )
     return JsonResponse(
         {
