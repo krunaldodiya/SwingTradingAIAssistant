@@ -20,6 +20,20 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - swing_web_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
   web:
     build:
       context: .
@@ -37,6 +51,7 @@ services:
       POSTGRES_PORT: 5432
       SWING_WEB_RESEARCH_DIR: /app/fixtures/research
       SWING_WEB_DATA_DIR: /app/fixtures/data
+      SWING_WEB_REDIS_URL: ${SWING_WEB_REDIS_URL:-redis://redis:6379/0}
       SWING_WEB_FRONTEND_DIST: /app/staticfiles
       GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
     volumes:
@@ -47,6 +62,57 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["python", "manage.py", "run_job_worker"]
+    env_file:
+      - .env
+    environment:
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-}
+      DJANGO_USE_HTTPS: ${DJANGO_USE_HTTPS:-0}
+      POSTGRES_DB: ${POSTGRES_DB:-swingweb}
+      POSTGRES_USER: ${POSTGRES_USER:-swingweb}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      SWING_WEB_RESEARCH_DIR: /app/fixtures/research
+      SWING_WEB_DATA_DIR: /app/fixtures/data
+      SWING_WEB_REDIS_URL: ${SWING_WEB_REDIS_URL:-redis://redis:6379/0}
+    volumes:
+      - ${SWING_WEB_RESEARCH_HOST_DIR:-./fixtures/research}:/app/fixtures/research:ro
+      - ${SWING_WEB_DATA_HOST_DIR:-./fixtures/data}:/app/fixtures/data:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          python -c "import os, redis; os.kill(1, 0);
+          redis.Redis.from_url(os.environ.get('SWING_WEB_REDIS_URL',
+          'redis://redis:6379/0'), socket_timeout=2).ping()"
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
     restart: unless-stopped
     read_only: true
     tmpfs:
@@ -58,6 +124,7 @@ services:
 
 volumes:
   swing_web_postgres_data:
+  swing_web_redis_data:
 
 secrets:
   db_password:

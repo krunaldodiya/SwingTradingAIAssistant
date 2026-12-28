@@ -23,7 +23,8 @@ export type WorkspaceSection =
   | 'status'
   | 'company'
   | 'coverage'
-  | 'query';
+  | 'query'
+  | 'jobs';
 
 export function IdentityRail() {
   return (
@@ -184,6 +185,7 @@ export function WorkspaceNav({
     { key: 'compare', label: 'Compare', href: '/compare/' },
     { key: 'coverage', label: 'Coverage', href: '/coverage/' },
     { key: 'query', label: 'Query', href: '/query/' },
+    { key: 'jobs', label: 'Jobs', href: '/jobs/' },
     { key: 'watchlists', label: 'Watchlists', href: '/watchlists/' },
     { key: 'status', label: 'Status', href: '/status/' },
   ];

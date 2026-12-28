@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 from pathlib import Path
 
@@ -39,6 +40,19 @@ def _env_int(name: str, default: int, *, minimum: int = 1) -> int:
         raise ImproperlyConfigured(f"{name} must be an integer") from exc
     if value < minimum:
         raise ImproperlyConfigured(f"{name} must be >= {minimum}")
+    return value
+
+
+def _env_float(name: str, default: float, *, minimum: float = 0.0) -> float:
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    try:
+        value = float(raw)
+    except ValueError as exc:
+        raise ImproperlyConfigured(f"{name} must be a number") from exc
+    if not math.isfinite(value) or value < minimum:
+        raise ImproperlyConfigured(f"{name} must be finite and >= {minimum}")
     return value
 
 
@@ -173,3 +187,14 @@ _timer_status_raw = os.environ.get("SWING_WEB_TIMER_STATUS_FILE", "").strip()
 SWING_WEB_TIMER_STATUS_FILE: Path | None = (
     Path(_timer_status_raw) if _timer_status_raw else None
 )
+SWING_WEB_REDIS_URL = os.environ.get("SWING_WEB_REDIS_URL", "redis://redis:6379/0")
+SWING_WEB_JOB_QUEUE_KEY = os.environ.get("SWING_WEB_JOB_QUEUE_KEY", "swing:jobs:queue")
+SWING_WEB_JOB_CONFIRMATION_TTL_SECONDS = _env_int(
+    "SWING_WEB_JOB_CONFIRMATION_TTL_SECONDS", 600
+)
+SWING_WEB_JOB_LEASE_SECONDS = _env_int("SWING_WEB_JOB_LEASE_SECONDS", 30)
+SWING_WEB_JOB_QUEUE_TIMEOUT_SECONDS = _env_int("SWING_WEB_JOB_QUEUE_TIMEOUT_SECONDS", 2)
+SWING_WEB_JOB_POLL_TIMEOUT_SECONDS = _env_int("SWING_WEB_JOB_POLL_TIMEOUT_SECONDS", 5)
+SWING_WEB_JOB_MAX_LIST = _env_int("SWING_WEB_JOB_MAX_LIST", 100)
+SWING_WEB_JOB_STEP_DELAY_SECONDS = _env_float("SWING_WEB_JOB_STEP_DELAY_SECONDS", 0.0)
+SWING_WEB_JOB_REQUEST_MAX_BYTES = _env_int("SWING_WEB_JOB_REQUEST_MAX_BYTES", 16_384)
