@@ -889,15 +889,38 @@ def dequeue_job(timeout_seconds: int = 0) -> str | None:
 
 
 def requeue_queued_jobs() -> list[str]:
-    job_ids = list(
-        ResearchJob.objects.filter(status=ResearchJob.Status.QUEUED)
+    job_ids = [
+        str(job_id)
+        for job_id in ResearchJob.objects.filter(status=ResearchJob.Status.QUEUED)
         .order_by("created_at", "id")
         .values_list("id", flat=True)
-    )
+    ]
+    if not job_ids:
+        return []
+    queue_key = str(settings.SWING_WEB_JOB_QUEUE_KEY)
+    try:
+        client = _redis_client()
+    except Exception as exc:
+        raise JobQueueUnavailable() from exc
     enqueued: list[str] = []
-    for job_id in job_ids:
-        enqueue_job(str(job_id))
-        enqueued.append(str(job_id))
+    try:
+        existing_raw = client.lrange(queue_key, 0, -1)
+        existing = {
+            item.decode("utf-8", errors="ignore")
+            if isinstance(item, bytes)
+            else str(item)
+            for item in (existing_raw or [])
+        }
+        for job_id in job_ids:
+            if job_id in existing:
+                continue
+            client.lpush(queue_key, job_id)
+            existing.add(job_id)
+            enqueued.append(job_id)
+    except Exception as exc:
+        raise JobQueueUnavailable() from exc
+    finally:
+        _close_redis(client)
     return enqueued
 
 

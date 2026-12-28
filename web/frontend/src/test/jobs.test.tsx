@@ -621,4 +621,36 @@ describe('Phase 7C-2 research jobs pages', () => {
     );
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
+
+  test('stale preview response is discarded after request fields change', async () => {
+    let resolvePreview: ((value: FetchResult) => void) | undefined;
+    const fetchMock = vi.fn<FetchMock>().mockImplementation(
+      () =>
+        new Promise<FetchResult>((resolve) => {
+          resolvePreview = resolve;
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    render(<Jobs />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview impact' }));
+    fireEvent.change(screen.getByLabelText('Operation'), {
+      target: { value: 'bounded_scan' },
+    });
+    resolvePreview?.({
+      status: 200,
+      json: async () =>
+        previewResponse({
+          operation: 'coverage_refresh',
+          parameters: {},
+          requires_confirmation: false,
+          confirmation_token: null,
+        }),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByText('Impact preview')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Queue job' }),
+    ).not.toBeInTheDocument();
+  });
 });

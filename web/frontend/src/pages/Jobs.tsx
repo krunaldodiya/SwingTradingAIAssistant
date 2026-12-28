@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
   BackLink,
@@ -127,6 +127,7 @@ export default function Jobs() {
   const [conflictJob, setConflictJob] = useState<JobReference | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [createdJobId, setCreatedJobId] = useState<string | null>(null);
+  const previewGenerationRef = useRef(0);
 
   const selectedOperation =
     operations.find((item) => item.key === operationKey) ?? operations[0];
@@ -144,8 +145,10 @@ export default function Jobs() {
   }
 
   function clearPreviewState() {
+    previewGenerationRef.current += 1;
     setPreview(null);
     setConfirmed(false);
+    setPreviewLoading(false);
     setPreviewError(null);
     setCreateError(null);
     setConflictJob(null);
@@ -160,6 +163,8 @@ export default function Jobs() {
 
   async function handlePreview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const requestGeneration = previewGenerationRef.current + 1;
+    previewGenerationRef.current = requestGeneration;
     const parameters = buildParameters(operationKey, {
       profile,
       symbol,
@@ -181,15 +186,23 @@ export default function Jobs() {
         base.csrfToken,
         { operation: operationKey, parameters },
       );
+      if (requestGeneration !== previewGenerationRef.current) {
+        return;
+      }
       if (result.status === 200 && result.data && 'impact_preview' in result.data) {
         setPreview(result.data as JobPreviewResponse);
       } else {
         setPreviewError(apiErrorText(result.data, 'Preview request failed.'));
       }
     } catch {
+      if (requestGeneration !== previewGenerationRef.current) {
+        return;
+      }
       setPreviewError('Preview request failed. Check your connection and try again.');
     } finally {
-      setPreviewLoading(false);
+      if (requestGeneration === previewGenerationRef.current) {
+        setPreviewLoading(false);
+      }
     }
   }
 

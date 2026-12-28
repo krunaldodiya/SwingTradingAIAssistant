@@ -57,6 +57,11 @@ class FakeQueue:
         self.items.insert(0, str(value))
         return len(self.items)
 
+    def lrange(self, key: str, start: int, end: int) -> list[str]:
+        if end == -1:
+            return list(self.items[start:])
+        return list(self.items[start : end + 1])
+
     def rpop(self, key: str) -> str | None:
         return self.items.pop() if self.items else None
 
@@ -1253,3 +1258,18 @@ def test_worker_recovers_expired_lease_during_loop(
     assert JobAuditEvent.objects.filter(
         job=job, event_type=JobAuditEvent.EventType.RECOVERED
     ).exists()
+
+
+def test_requeue_queued_jobs_deduplicates_existing_entries(
+    fake_queue: FakeQueue,
+) -> None:
+    user = _make_user()
+    job = _create_job(user, "coverage_refresh", {})
+    assert fake_queue.items == [str(job.id)]
+    assert jobs.requeue_queued_jobs() == []
+    assert jobs.requeue_queued_jobs() == []
+    assert fake_queue.items == [str(job.id)]
+    fake_queue.items.clear()
+    assert jobs.requeue_queued_jobs() == [str(job.id)]
+    assert jobs.requeue_queued_jobs() == []
+    assert fake_queue.items == [str(job.id)]
