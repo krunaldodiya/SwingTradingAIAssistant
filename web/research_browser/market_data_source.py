@@ -434,7 +434,10 @@ def _read_snapshot_bytes(command: str, filename: str) -> bytes:  # noqa: C901
         if not stat.S_ISDIR(dir_metadata.st_mode):
             raise MarketDataError(missing)
         file_flags = (
-            os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+            os.O_RDONLY
+            | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_CLOEXEC", 0)
+            | getattr(os, "O_NONBLOCK", 0)
         )
         try:
             descriptor = os.open(filename, file_flags, dir_fd=dir_fd)
@@ -1031,8 +1034,17 @@ def _validate_query_payload(  # noqa: C901
             from_date.day,
             tzinfo=_IST,
         ).astimezone(UTC)
-        after = to_date + timedelta(days=1)
-        end = datetime(after.year, after.month, after.day, tzinfo=_IST).astimezone(UTC)
+        end_of_day_ist = datetime(
+            to_date.year,
+            to_date.month,
+            to_date.day,
+            23,
+            59,
+            59,
+            999999,
+            tzinfo=_IST,
+        ).astimezone(UTC)
+        end = end_of_day_ist + timedelta(microseconds=1)
         if any(not start <= timestamp < end for timestamp in timestamps):
             raise ValueError("query row timestamp outside requested window")
         if any(
@@ -1041,9 +1053,14 @@ def _validate_query_payload(  # noqa: C901
         ):
             raise ValueError("query rows are not strictly ordered")
         if payload_kind == "daily":
-            trade_dates = [
-                timestamp.astimezone(_IST).date() for timestamp in timestamps
-            ]
+            try:
+                trade_dates = [
+                    timestamp.astimezone(_IST).date() for timestamp in timestamps
+                ]
+            except OverflowError as exc:
+                raise ValueError(
+                    "query row timestamp outside supported IST calendar"
+                ) from exc
             if len(set(trade_dates)) != len(trade_dates):
                 raise ValueError("duplicate daily query trade date")
     any_uncovered = any(

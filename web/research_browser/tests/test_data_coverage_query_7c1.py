@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -79,6 +81,37 @@ def _write_snapshots(
         json.dumps(query if query is not None else _fixture("query.json"), indent=2),
         encoding="utf-8",
     )
+
+
+def _query_row(timestamp: str) -> dict[str, Any]:
+    return {
+        "ts": timestamp,
+        "open": 1280.0,
+        "high": 1292.5,
+        "low": 1275.0,
+        "close": 1288.0,
+        "volume": 1430000,
+    }
+
+
+def _max_date_query_report(rows: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    report = _fixture("query.json")
+    payload = report["payload"]
+    payload["request"]["from_date"] = "9999-01-01"
+    payload["request"]["to_date"] = "9999-12-31"
+    base_month = payload["months"][0]
+    months: list[dict[str, Any]] = []
+    for month_number in range(1, 13):
+        month = dict(base_month)
+        month["month"] = f"9999-{month_number:02d}"
+        month["actual_from_ts"] = f"9999-{month_number:02d}-01T03:45:00.000000Z"
+        month["actual_to_ts"] = f"9999-{month_number:02d}-28T09:59:00.000000Z"
+        month["data_cutoff"] = month["actual_to_ts"]
+        months.append(month)
+    payload["months"] = months
+    payload["rows"] = rows or []
+    payload["row_count"] = len(payload["rows"])
+    return report
 
 
 def test_fixture_parity_matches_public_report_allowlists(
@@ -302,6 +335,100 @@ def test_malformed_and_oversize_snapshots_fail_closed(tmp_path: Path, settings) 
     assert load_coverage_report()["reason"] == "MALFORMED_COVERAGE_REPORT"
     settings.SWING_WEB_DATA_MAX_BYTES = 64
     assert load_query_report()["reason"] == "MALFORMED_QUERY_REPORT"
+
+
+@pytest.mark.parametrize(
+    ("filename", "loader", "reason"),
+    (
+        ("coverage.json", load_coverage_report, "MALFORMED_COVERAGE_REPORT"),
+        ("query.json", load_query_report, "MALFORMED_QUERY_REPORT"),
+    ),
+)
+def test_fifo_snapshot_fails_closed_without_blocking(
+    tmp_path: Path,
+    settings,
+    filename: str,
+    loader: Any,
+    reason: str,
+) -> None:
+    mkfifo = getattr(os, "mkfifo", None)
+    if mkfifo is None:
+        pytest.skip("os.mkfifo is unavailable")
+    settings.SWING_WEB_DATA_DIR = tmp_path
+    try:
+        mkfifo(tmp_path / filename)
+    except (AttributeError, NotImplementedError, OSError) as exc:
+        pytest.skip(f"FIFO snapshot unsupported: {exc}")
+
+    result: dict[str, Any] = {}
+
+    def _load() -> None:
+        result["value"] = loader()
+
+    worker = threading.Thread(target=_load, daemon=True)
+    started = time.monotonic()
+    worker.start()
+    worker.join(2.0)
+    elapsed = time.monotonic() - started
+    if worker.is_alive():
+        try:
+            writer = os.open(
+                tmp_path / filename,
+                os.O_WRONLY | getattr(os, "O_NONBLOCK", 0),
+            )
+        except OSError:
+            pass
+        else:
+            os.close(writer)
+        worker.join(1.0)
+    assert not worker.is_alive(), "snapshot loader blocked on FIFO"
+    assert elapsed < 2.0
+    assert result["value"] == {
+        "status": "UNAVAILABLE",
+        "reason": reason,
+        "report": None,
+    }
+
+
+def test_max_date_query_snapshot_and_routes_do_not_overflow(
+    tmp_path: Path, settings
+) -> None:
+    settings.SWING_WEB_DATA_DIR = tmp_path
+    _write_snapshots(tmp_path, query=_max_date_query_report())
+    empty_result = load_query_report()
+    assert empty_result["status"] == "AVAILABLE"
+    assert empty_result["report"]["payload"]["rows"] == []
+
+    boundary_row = _query_row("9999-12-31T03:45:00.000000Z")
+    _write_snapshots(tmp_path, query=_max_date_query_report([boundary_row]))
+    loaded = load_query_report()
+    assert loaded["status"] == "AVAILABLE"
+    assert loaded["report"]["payload"]["rows"] == [boundary_row]
+
+    outside_row = _query_row("9999-12-31T23:45:00.000000Z")
+    _write_snapshots(tmp_path, query=_max_date_query_report([outside_row]))
+    assert load_query_report()["reason"] == "MALFORMED_QUERY_REPORT"
+
+    client = _authenticated_client()
+    for api_status, page_status, rows in (
+        (200, 200, []),
+        (200, 200, [boundary_row]),
+        (503, 503, [outside_row]),
+    ):
+        _write_snapshots(tmp_path, query=_max_date_query_report(rows))
+        api_response = client.get("/api/query")
+        page_response = client.get("/query/")
+        assert api_response.status_code == api_status
+        assert page_response.status_code == page_status
+        if api_status == 200:
+            assert api_response.json()["status"] == "AVAILABLE"
+            assert _page(page_response)["props"]["query"]["status"] == "AVAILABLE"
+        else:
+            assert api_response.json()["reason"] == "MALFORMED_QUERY_REPORT"
+            assert (
+                _page(page_response)["props"]["query"]["reason"]
+                == "MALFORMED_QUERY_REPORT"
+            )
 
 
 def test_snapshot_schema_rejects_tampered_reports(  # noqa: C901
