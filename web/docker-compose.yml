@@ -51,12 +51,18 @@ services:
       POSTGRES_PORT: 5432
       SWING_WEB_RESEARCH_DIR: /app/fixtures/research
       SWING_WEB_DATA_DIR: /app/fixtures/data
+      SWING_WEB_PORTFOLIO_DIR: /app/fixtures/portfolio
+      SWING_WEB_EVALUATION_DIR: /app/fixtures/evaluation
+      SWING_WEB_INTELLIGENCE_DIR: /app/fixtures/intelligence
       SWING_WEB_REDIS_URL: ${SWING_WEB_REDIS_URL:-redis://redis:6379/0}
       SWING_WEB_FRONTEND_DIST: /app/staticfiles
       GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
     volumes:
       - ${SWING_WEB_RESEARCH_HOST_DIR:-./fixtures/research}:/app/fixtures/research:ro
       - ${SWING_WEB_DATA_HOST_DIR:-./fixtures/data}:/app/fixtures/data:ro
+      - ${SWING_WEB_PORTFOLIO_HOST_DIR:-./fixtures/portfolio}:/app/fixtures/portfolio:ro
+      - ${SWING_WEB_EVALUATION_HOST_DIR:-./fixtures/evaluation}:/app/fixtures/evaluation:ro
+      - ${SWING_WEB_INTELLIGENCE_HOST_DIR:-./fixtures/intelligence}:/app/fixtures/intelligence:ro
     ports:
       - "127.0.0.1:${SWING_WEB_PORT:-8000}:8000"
     depends_on:
@@ -91,10 +97,16 @@ services:
       POSTGRES_PORT: 5432
       SWING_WEB_RESEARCH_DIR: /app/fixtures/research
       SWING_WEB_DATA_DIR: /app/fixtures/data
+      SWING_WEB_PORTFOLIO_DIR: /app/fixtures/portfolio
+      SWING_WEB_EVALUATION_DIR: /app/fixtures/evaluation
+      SWING_WEB_INTELLIGENCE_DIR: /app/fixtures/intelligence
       SWING_WEB_REDIS_URL: ${SWING_WEB_REDIS_URL:-redis://redis:6379/0}
     volumes:
       - ${SWING_WEB_RESEARCH_HOST_DIR:-./fixtures/research}:/app/fixtures/research:ro
       - ${SWING_WEB_DATA_HOST_DIR:-./fixtures/data}:/app/fixtures/data:ro
+      - ${SWING_WEB_PORTFOLIO_HOST_DIR:-./fixtures/portfolio}:/app/fixtures/portfolio:ro
+      - ${SWING_WEB_EVALUATION_HOST_DIR:-./fixtures/evaluation}:/app/fixtures/evaluation:ro
+      - ${SWING_WEB_INTELLIGENCE_HOST_DIR:-./fixtures/intelligence}:/app/fixtures/intelligence:ro
     depends_on:
       db:
         condition: service_healthy

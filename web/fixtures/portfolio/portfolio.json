@@ -1,0 +1,159 @@
+{
+  "schema": "portfolio-snapshot@v1",
+  "classification": "SANITIZED_SYNTHETIC_FIXTURE",
+  "as_of": "2026-12-28T05:00:00.000000Z",
+  "disclosure": "Read-only synthetic portfolio snapshot for interface verification. No broker call, order submission, GTT edit or quantity verification occurs in this browser.",
+  "evidence_gate": {
+    "phase": "PHASE_1",
+    "issue": "#561",
+    "status": "VERIFIED",
+    "label": "Phase 1 (#561) evidence gate verified",
+    "reason_code": "PHASE1_EVIDENCE_GATE_VERIFIED",
+    "checked_at": "2026-12-28T04:55:00.000000Z",
+    "details": [
+      "Synthetic fixture gate passed for interface verification.",
+      "No live account, broker or quantity source was queried."
+    ]
+  },
+  "strategy_holdings": [
+    {
+      "symbol": "NORTHSTAR",
+      "isin": "INE000A01001",
+      "allocation": "CORE_MOMENTUM",
+      "quantity": 12,
+      "quantity_status": "VERIFIED",
+      "avg_cost_inr": 1180.5,
+      "market_value_inr": 15456.0,
+      "unrealized_pnl_inr": 1290.0,
+      "weight_percent": 42.5,
+      "gate_status": "VERIFIED",
+      "blockers": []
+    },
+    {
+      "symbol": "CANOPYLAB",
+      "isin": "INE000B01018",
+      "allocation": "CORE_MOMENTUM",
+      "quantity": 5,
+      "quantity_status": "VERIFIED",
+      "avg_cost_inr": 820.0,
+      "market_value_inr": 4210.5,
+      "unrealized_pnl_inr": 110.5,
+      "weight_percent": 11.6,
+      "gate_status": "VERIFIED",
+      "blockers": []
+    },
+    {
+      "symbol": "ORBITPHARM",
+      "isin": "INE000C01025",
+      "allocation": "SATELLITE",
+      "quantity": null,
+      "quantity_status": "WITHHELD",
+      "avg_cost_inr": null,
+      "market_value_inr": null,
+      "unrealized_pnl_inr": null,
+      "weight_percent": null,
+      "gate_status": "BLOCKED",
+      "blockers": [
+        "PHASE1_GATE_BLOCKED",
+        "QUANTITY_WITHHELD"
+      ]
+    }
+  ],
+  "external_holdings": [
+    {
+      "symbol": "SUNPEAK",
+      "lot_id": "EXT-LOT-01",
+      "ownership": "EXTERNAL",
+      "managed_by": "EXTERNAL",
+      "action": "HOLD_EXTERNAL",
+      "status": "EXTERNAL_MANAGED",
+      "quantity": 8,
+      "quantity_status": "VERIFIED",
+      "avg_cost_inr": 540.25,
+      "market_value_inr": 4680.0,
+      "unrealized_pnl_inr": 358.0,
+      "note": "External/manual holding retained read-only; not managed by strategy.",
+      "blockers": []
+    },
+    {
+      "symbol": "BLUEHARBOR",
+      "lot_id": "EXT-LOT-02",
+      "ownership": "EXTERNAL",
+      "managed_by": "EXTERNAL",
+      "action": "HOLD_EXTERNAL",
+      "status": "EXTERNAL_MANAGED",
+      "quantity": null,
+      "quantity_status": "WITHHELD",
+      "avg_cost_inr": null,
+      "market_value_inr": null,
+      "unrealized_pnl_inr": null,
+      "note": "Quantity withheld pending Phase 1 evidence review; never shown as zero.",
+      "blockers": [
+        "EXTERNAL_QUANTITY_WITHHELD"
+      ]
+    }
+  ],
+  "commitments": [
+    {
+      "kind": "GTT",
+      "ref_id": "GTT-SYN-001",
+      "symbol": "NORTHSTAR",
+      "side": "SELL",
+      "quantity": 4,
+      "quantity_status": "VERIFIED",
+      "status": "ACTIVE",
+      "managed_by": "STRATEGY",
+      "note": "Synthetic protective GTT rule \u2014 display only; no edit action."
+    },
+    {
+      "kind": "COMMITMENT",
+      "ref_id": "COMMIT-SYN-002",
+      "symbol": "CANOPYLAB",
+      "side": "SELL",
+      "quantity": null,
+      "quantity_status": "WITHHELD",
+      "status": "EXTERNAL_UNVERIFIED",
+      "managed_by": "EXTERNAL",
+      "note": "Unverified commitment retained read-only; withheld quantity is not zero."
+    }
+  ],
+  "stock_blockers": [
+    {
+      "symbol": "ORBITPHARM",
+      "scope": "STRATEGY",
+      "severity": "BLOCKER",
+      "reason_code": "PHASE1_GATE_BLOCKED",
+      "detail": "Phase 1 evidence gate blocks this synthetic holding row."
+    },
+    {
+      "symbol": "ORBITPHARM",
+      "scope": "STRATEGY",
+      "severity": "WARNING",
+      "reason_code": "QUANTITY_WITHHELD",
+      "detail": "Verified quantity is withheld until the blocker clears."
+    },
+    {
+      "symbol": "BLUEHARBOR",
+      "scope": "EXTERNAL",
+      "severity": "WARNING",
+      "reason_code": "EXTERNAL_QUANTITY_WITHHELD",
+      "detail": "External quantity is withheld pending review."
+    }
+  ],
+  "withheld_quantities": [
+    {
+      "symbol": "ORBITPHARM",
+      "scope": "STRATEGY",
+      "reason_code": "QUANTITY_WITHHELD",
+      "detail": "No verified strategy quantity for this row.",
+      "quantity": null
+    },
+    {
+      "symbol": "BLUEHARBOR",
+      "scope": "EXTERNAL",
+      "reason_code": "EXTERNAL_QUANTITY_WITHHELD",
+      "detail": "No verified external quantity for this row.",
+      "quantity": null
+    }
+  ]
+}

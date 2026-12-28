@@ -22,6 +22,12 @@ import Coverage from './pages/Coverage';
 import Query from './pages/Query';
 import Jobs from './pages/Jobs';
 import JobDetail from './pages/JobDetail';
+import Portfolio from './pages/Portfolio';
+import Backtests from './pages/Backtests';
+import BacktestDetail from './pages/BacktestDetail';
+import Paper from './pages/Paper';
+import Intelligence from './pages/Intelligence';
+import Monitoring from './pages/Monitoring';
 
 // Protected Inertia history is encrypted and cleared on logout/401. Any
 // browser back/forward navigation still revalidates against the server with a
@@ -51,6 +57,12 @@ const pages: Record<string, ComponentType<any>> = {
   Query,
   Jobs,
   JobDetail,
+  Portfolio,
+  Backtests,
+  BacktestDetail,
+  Paper,
+  Intelligence,
+  Monitoring,
 };
 
 createInertiaApp({

@@ -73,6 +73,7 @@ class ResearchJob(models.Model):
         BOUNDED_SCAN = "bounded_scan", "Bounded scan"
         CUSTOM_RESEARCH = "custom_research", "Custom research"
         BOUNDED_DOWNLOAD = "bounded_download", "Bounded download"
+        BACKTEST_RUN = "backtest_run", "Backtest run"
 
     class Status(models.TextChoices):
         QUEUED = "QUEUED", "Queued"
@@ -151,6 +152,7 @@ class ResearchJob(models.Model):
                         "bounded_scan",
                         "custom_research",
                         "bounded_download",
+                        "backtest_run",
                     ]
                 ),
                 name="job_operation_allowlist",

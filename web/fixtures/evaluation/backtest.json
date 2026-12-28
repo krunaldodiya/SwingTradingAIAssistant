@@ -1,0 +1,204 @@
+{
+  "schema": "backtest-report@v1",
+  "classification": "SANITIZED_SYNTHETIC_FIXTURE",
+  "report_id": "BT-SYN-2026-001",
+  "generated_at": "2026-12-28T05:10:00.000000Z",
+  "engine_revision": "SANDBOXED_FIXTURE_NO_ENGINE@v1",
+  "profile": "NIFTY_500",
+  "profile_version": "rank-first-r4@v1",
+  "research_label": "Sandboxed synthetic fixture replay \u2014 not live engine output",
+  "supported_history": "Retained synthetic fixture window only",
+  "calendar": "NSE_RETAINED_SYNTHETIC_CALENDAR",
+  "actual_sessions": 24,
+  "indicator_warmup_sessions": 5,
+  "starting_cash_inr": 1000000,
+  "cost_bps": 25,
+  "accounting_policy": "FIFO_RAW_PRICE_SYNTHETIC_FIXTURE",
+  "input_fingerprints": [
+    {
+      "name": "prices",
+      "sha256": "6acdf6bf5a68a0fa10e0df0e0f49f70725f4610e0ac32ec6ccbd46a5b6ec1a5b"
+    },
+    {
+      "name": "profile",
+      "sha256": "1924ba968f35e45bc09d5cb632d593afd4cbfd9549164eccc8926518be2f4003"
+    }
+  ],
+  "metrics": {
+    "net_return_percent": 3.65,
+    "cagr_percent": 42.1,
+    "win_rate_percent": 66.67,
+    "trade_count": 3,
+    "winning_trades": 2,
+    "losing_trades": 1,
+    "profit_factor": 1.84,
+    "max_winning_streak": 2,
+    "max_losing_streak": 1,
+    "max_drawdown_percent": -4.5,
+    "recovery_days": null,
+    "fees_inr": 120.75,
+    "turnover_inr": 84500.0,
+    "invested_capital_inr": 1000000,
+    "benchmark_return_percent": 1.85
+  },
+  "equity_curve": [
+    {
+      "date": "2026-11-02",
+      "equity_inr": 1000000.0,
+      "drawdown_percent": 0.0
+    },
+    {
+      "date": "2026-11-06",
+      "equity_inr": 1006800.0,
+      "drawdown_percent": 0.0
+    },
+    {
+      "date": "2026-11-13",
+      "equity_inr": 979000.0,
+      "drawdown_percent": -2.77
+    },
+    {
+      "date": "2026-11-20",
+      "equity_inr": 955000.0,
+      "drawdown_percent": -4.5
+    },
+    {
+      "date": "2026-11-27",
+      "equity_inr": 991000.0,
+      "drawdown_percent": -1.59
+    },
+    {
+      "date": "2026-12-04",
+      "equity_inr": 1005200.0,
+      "drawdown_percent": 0.0
+    },
+    {
+      "date": "2026-12-11",
+      "equity_inr": 1014200.0,
+      "drawdown_percent": 0.0
+    },
+    {
+      "date": "2026-12-18",
+      "equity_inr": 1023000.0,
+      "drawdown_percent": -0.73
+    },
+    {
+      "date": "2026-12-24",
+      "equity_inr": 1036500.0,
+      "drawdown_percent": -0.12
+    }
+  ],
+  "monthly_returns": [
+    {
+      "period": "2026-11",
+      "return_percent": 2.25,
+      "partial": true
+    },
+    {
+      "period": "2026-12",
+      "return_percent": 1.37,
+      "partial": true
+    }
+  ],
+  "annual_returns": [
+    {
+      "period": "2026",
+      "return_percent": 3.65,
+      "partial": true
+    }
+  ],
+  "regime_breakdown": [
+    {
+      "regime": "TRENDING_UP",
+      "sessions": 10,
+      "net_return_percent": 2.8,
+      "trades": 2
+    },
+    {
+      "regime": "RANGE_OR_TRANSITION",
+      "sessions": 10,
+      "net_return_percent": 0.95,
+      "trades": 1
+    },
+    {
+      "regime": "HIGH_VOLATILITY",
+      "sessions": 4,
+      "net_return_percent": null,
+      "trades": 0
+    }
+  ],
+  "trades": [
+    {
+      "trade_id": "T-SYN-001",
+      "position_id": "POS-SYN-001",
+      "symbol": "NORTHSTAR",
+      "entry_date": "2026-11-03",
+      "exit_date": "2026-11-18",
+      "entry_price_inr": 1210.0,
+      "exit_price_inr": 1268.5,
+      "quantity": 20,
+      "fees_inr": 48.5,
+      "net_pnl_inr": 1121.5,
+      "holding_days": 11,
+      "entry_reason": "Leadership breakout above retained range.",
+      "exit_reason": "Target reached with momentum fade.",
+      "entry_fill_ref": "FILL-SYN-001A",
+      "exit_fill_ref": "FILL-SYN-001B"
+    },
+    {
+      "trade_id": "T-SYN-002",
+      "position_id": "POS-SYN-002",
+      "symbol": "CANOPYLAB",
+      "entry_date": "2026-11-20",
+      "exit_date": "2026-11-27",
+      "entry_price_inr": 830.0,
+      "exit_price_inr": 806.5,
+      "quantity": 15,
+      "fees_inr": 30.0,
+      "net_pnl_inr": -382.5,
+      "holding_days": 5,
+      "entry_reason": "Tight base breakout attempt.",
+      "exit_reason": "Stop breach on closing basis.",
+      "entry_fill_ref": "FILL-SYN-002A",
+      "exit_fill_ref": "FILL-SYN-002B"
+    },
+    {
+      "trade_id": "T-SYN-003",
+      "position_id": "POS-SYN-003",
+      "symbol": "SUNPEAK",
+      "entry_date": "2026-12-02",
+      "exit_date": "2026-12-15",
+      "entry_price_inr": 540.0,
+      "exit_price_inr": 588.0,
+      "quantity": 30,
+      "fees_inr": 42.25,
+      "net_pnl_inr": 1397.75,
+      "holding_days": 9,
+      "entry_reason": "Volume expansion through prior high.",
+      "exit_reason": "Trailing exit after gap continuation.",
+      "entry_fill_ref": "FILL-SYN-003A",
+      "exit_fill_ref": "FILL-SYN-003B"
+    }
+  ],
+  "open_positions": [
+    {
+      "symbol": "ORBITPHARM",
+      "entry_date": "2026-12-18",
+      "quantity": 10,
+      "entry_price_inr": 742.0,
+      "market_price_inr": null,
+      "unrealized_pnl_inr": null,
+      "holding_days": 4,
+      "entry_reason": "Synthetic open position retained for fixture review."
+    }
+  ],
+  "unfilled_signals": [
+    {
+      "signal_id": "SIG-SYN-001",
+      "symbol": "URBANGRID",
+      "signal_date": "2026-12-19",
+      "reason": "Blocked by synthetic liquidity gate."
+    }
+  ],
+  "disclosure": "Retained sandboxed synthetic backtest fixture; not live engine output, not investment advice and not combined with paper results."
+}

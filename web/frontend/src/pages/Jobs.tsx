@@ -11,6 +11,7 @@ import {
 } from '../components';
 import {
   apiErrorText,
+  formatCount,
   formatTimestampPair,
   jobHref,
   jobStatusTone,
@@ -77,8 +78,11 @@ function buildParameters(
     fromDate: string;
     toDate: string;
     timeframe: string;
+    backtestProfile: string;
+    startingCash: string;
+    costBps: string;
   },
-): Record<string, string> {
+): Record<string, string | number> {
   if (operationKey === 'bounded_scan') {
     return {
       profile: fields.profile,
@@ -101,6 +105,15 @@ function buildParameters(
       to_date: fields.toDate,
     };
   }
+  if (operationKey === 'backtest_run') {
+    return {
+      profile: fields.backtestProfile,
+      from_date: fields.fromDate,
+      to_date: fields.toDate,
+      starting_cash_inr: Number(fields.startingCash),
+      cost_bps: Number(fields.costBps),
+    };
+  }
   return {};
 }
 
@@ -118,6 +131,9 @@ export default function Jobs() {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [timeframe, setTimeframe] = useState<string>('1d');
+  const [backtestProfile, setBacktestProfile] = useState<string>('NIFTY_500');
+  const [startingCash, setStartingCash] = useState<string>('1000000');
+  const [costBps, setCostBps] = useState<string>('25');
   const [preview, setPreview] = useState<JobPreviewResponse | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -140,6 +156,15 @@ export default function Jobs() {
     }
     if (meta?.timeframes.length && !meta.timeframes.includes(timeframe)) {
       setTimeframe(meta.timeframes.includes('1d') ? '1d' : meta.timeframes[0]);
+    }
+    if (
+      meta?.backtest_profiles?.length &&
+      !meta.backtest_profiles.includes(backtestProfile)
+    ) {
+      setBacktestProfile(meta.backtest_profiles[0]);
+    }
+    if (meta?.cash_presets?.length) {
+      setStartingCash(String(meta.cash_presets[0]));
     }
     clearPreviewState();
   }
@@ -171,6 +196,9 @@ export default function Jobs() {
       fromDate,
       toDate,
       timeframe,
+      backtestProfile,
+      startingCash,
+      costBps,
     });
     setPreview(null);
     setConfirmed(false);
@@ -348,6 +376,60 @@ export default function Jobs() {
                     ))}
                   </select>
                 </div>
+              ) : null}
+
+              {operationKey === 'backtest_run' ? (
+                <>
+                  <div className="field">
+                    <label htmlFor="job-backtest-profile">Backtest profile</label>
+                    <select
+                      id="job-backtest-profile"
+                      value={backtestProfile}
+                      onChange={(event) =>
+                        updateField(setBacktestProfile, event.target.value)
+                      }
+                    >
+                      {(selectedOperation?.backtest_profiles ?? []).map(
+                        (value) => (
+                          <option key={value} value={value}>
+                            {value}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="job-starting-cash">Starting cash</label>
+                    <select
+                      id="job-starting-cash"
+                      value={startingCash}
+                      onChange={(event) =>
+                        updateField(setStartingCash, event.target.value)
+                      }
+                    >
+                      {(selectedOperation?.cash_presets ?? []).map((value) => (
+                        <option key={value} value={String(value)}>
+                          ₹{formatCount(value) ?? value}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="job-cost-bps">Round-trip cost (bps)</label>
+                    <input
+                      id="job-cost-bps"
+                      name="cost_bps"
+                      type="number"
+                      min={selectedOperation?.cost_bps_min ?? 0}
+                      max={selectedOperation?.cost_bps_max ?? 500}
+                      step={1}
+                      value={costBps}
+                      onChange={(event) =>
+                        updateField(setCostBps, event.target.value)
+                      }
+                    />
+                  </div>
+                </>
               ) : null}
 
               {operationKey === 'custom_research' ||
