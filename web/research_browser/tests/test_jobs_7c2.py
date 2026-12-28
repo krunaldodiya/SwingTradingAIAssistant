@@ -1099,6 +1099,7 @@ def test_job_list_and_detail_serialization_limits_and_timestamps(
         "bounded_scan",
         "custom_research",
         "bounded_download",
+        "backtest_run",
     }
     assert props["truncated"] is False
     listed_ids = [entry["id"] for entry in props["jobs"]]

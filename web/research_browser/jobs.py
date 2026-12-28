@@ -21,6 +21,12 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from .evaluation_source import (
+    BACKTEST_CASH_PRESETS,
+    BACKTEST_COST_BPS_MAX,
+    BACKTEST_COST_BPS_MIN,
+    BACKTEST_PROFILES,
+)
 from .market_data_source import redact_private_text, sanitize_public_json
 from .models import JobAuditEvent, ResearchJob
 from .session_source import _SYMBOL
@@ -31,6 +37,8 @@ SUPPORTED_TIMEFRAMES = ("1m", "3m", "5m", "15m", "30m", "1h", "1d")
 SUPPORTED_SEGMENTS = ("NSE_EQ",)
 MIN_SUPPORTED_DATE = date(2022, 1, 1)
 MAX_TOUCHED_MONTHS = 12
+BACKTEST_MIN_DATE = date(2000, 1, 1)
+BACKTEST_MAX_SPAN_DAYS = 5479
 MAX_TOKEN_LENGTH = 2048
 MAX_PARAM_VALUE_LENGTH = 128
 _SIGNING_DOMAIN = "v1"
@@ -52,12 +60,14 @@ OPERATION_LABELS: dict[str, str] = {
     ResearchJob.Operation.BOUNDED_SCAN.value: "Bounded scan",
     ResearchJob.Operation.CUSTOM_RESEARCH.value: "Custom research",
     ResearchJob.Operation.BOUNDED_DOWNLOAD.value: "Bounded download",
+    ResearchJob.Operation.BACKTEST_RUN.value: "Backtest run",
 }
 OPERATION_PROVIDER_IMPACT: dict[str, bool] = {
     ResearchJob.Operation.COVERAGE_REFRESH.value: False,
     ResearchJob.Operation.BOUNDED_SCAN.value: True,
     ResearchJob.Operation.CUSTOM_RESEARCH.value: True,
     ResearchJob.Operation.BOUNDED_DOWNLOAD.value: True,
+    ResearchJob.Operation.BACKTEST_RUN.value: False,
 }
 OPERATION_DESCRIPTIONS: dict[str, str] = {
     ResearchJob.Operation.COVERAGE_REFRESH.value: (
@@ -72,6 +82,9 @@ OPERATION_DESCRIPTIONS: dict[str, str] = {
     ResearchJob.Operation.BOUNDED_DOWNLOAD.value: (
         "Allowlisted NSE_EQ symbol download over a bounded date window up to 12 months."
     ),
+    ResearchJob.Operation.BACKTEST_RUN.value: (
+        "Bounded retained sandboxed fixture backtest replay with profile, cash and cost allowlists."
+    ),
 }
 _OPERATION_REQUIRED_KEYS: dict[str, frozenset[str]] = {
     ResearchJob.Operation.COVERAGE_REFRESH.value: frozenset(),
@@ -84,12 +97,16 @@ _OPERATION_REQUIRED_KEYS: dict[str, frozenset[str]] = {
     ResearchJob.Operation.BOUNDED_DOWNLOAD.value: frozenset(
         {"symbol", "from_date", "to_date"}
     ),
+    ResearchJob.Operation.BACKTEST_RUN.value: frozenset({"from_date", "to_date"}),
 }
 _OPERATION_OPTIONAL_KEYS: dict[str, frozenset[str]] = {
     ResearchJob.Operation.COVERAGE_REFRESH.value: frozenset(),
     ResearchJob.Operation.BOUNDED_SCAN.value: frozenset(),
     ResearchJob.Operation.CUSTOM_RESEARCH.value: frozenset({"segment"}),
     ResearchJob.Operation.BOUNDED_DOWNLOAD.value: frozenset({"segment"}),
+    ResearchJob.Operation.BACKTEST_RUN.value: frozenset(
+        {"profile", "starting_cash_inr", "cost_bps"}
+    ),
 }
 
 
@@ -202,6 +219,107 @@ def _require_string_parameters(parameters: dict[str, Any]) -> dict[str, str]:
     return cleaned
 
 
+def _parse_backtest_int(
+    value: object,
+    *,
+    default: int,
+    minimum: int,
+    maximum: int,
+    code: str,
+    message: str,
+) -> int:
+    if value is None:
+        return default
+    if type(value) is str and re.fullmatch(r"[0-9]{1,12}", value):
+        parsed = int(value)
+    elif type(value) is int and type(value) is not bool:
+        parsed = value
+    else:
+        raise JobValidationError(code, message)
+    if not minimum <= parsed <= maximum:
+        raise JobValidationError(code, message)
+    return parsed
+
+
+def _validate_backtest_cash(value: object) -> int:
+    starting_cash = _parse_backtest_int(
+        value,
+        default=1_000_000,
+        minimum=1,
+        maximum=1_000_000_000_000,
+        code="INVALID_STARTING_CASH",
+        message="starting_cash_inr must be a bounded positive integer.",
+    )
+    if starting_cash not in BACKTEST_CASH_PRESETS:
+        raise JobValidationError(
+            "INVALID_STARTING_CASH",
+            "starting_cash_inr must use a supported cash preset.",
+        )
+    return starting_cash
+
+
+def _validate_backtest_parameters(parameters: dict[str, Any]) -> dict[str, Any]:
+    if any(type(key) is not str for key in parameters):
+        raise JobValidationError(
+            "INVALID_PARAMETERS", "Parameter keys must be strings."
+        )
+    required = _OPERATION_REQUIRED_KEYS[ResearchJob.Operation.BACKTEST_RUN.value]
+    allowed = (
+        required | _OPERATION_OPTIONAL_KEYS[ResearchJob.Operation.BACKTEST_RUN.value]
+    )
+    keys = frozenset(parameters)
+    if not required <= keys:
+        raise JobValidationError(
+            "INVALID_PARAMETERS", "Missing required parameter for this operation."
+        )
+    if not keys <= allowed:
+        raise JobValidationError(
+            "INVALID_PARAMETERS", "Unexpected parameter for this operation."
+        )
+    raw_profile = parameters.get("profile", "NIFTY_500")
+    if type(raw_profile) is not str or raw_profile not in BACKTEST_PROFILES:
+        raise JobValidationError("INVALID_PROFILE", "Unsupported backtest profile.")
+    from_raw = parameters["from_date"]
+    to_raw = parameters["to_date"]
+    if type(from_raw) is not str or type(to_raw) is not str:
+        raise JobValidationError("INVALID_DATE", "A valid ISO date is required.")
+    try:
+        from_date = _parse_iso_date(from_raw)
+        to_date = _parse_iso_date(to_raw)
+    except ValueError as exc:
+        raise JobValidationError(
+            "INVALID_DATE", "A valid ISO date is required."
+        ) from exc
+    if from_date < BACKTEST_MIN_DATE:
+        raise JobValidationError(
+            "UNSUPPORTED_DATE", "Backtest dates must start on or after 2000-01-01."
+        )
+    if from_date > to_date:
+        raise JobValidationError(
+            "INVALID_DATE_RANGE", "from_date must not be after to_date."
+        )
+    if (to_date - from_date).days > BACKTEST_MAX_SPAN_DAYS:
+        raise JobValidationError(
+            "DATE_RANGE_TOO_WIDE", "Backtest range exceeds the bounded 15-year span."
+        )
+    starting_cash = _validate_backtest_cash(parameters.get("starting_cash_inr"))
+    cost_bps = _parse_backtest_int(
+        parameters.get("cost_bps"),
+        default=25,
+        minimum=BACKTEST_COST_BPS_MIN,
+        maximum=BACKTEST_COST_BPS_MAX,
+        code="INVALID_COST_BPS",
+        message="cost_bps must be an integer within the bounded range.",
+    )
+    return {
+        "profile": raw_profile,
+        "from_date": from_date.isoformat(),
+        "to_date": to_date.isoformat(),
+        "starting_cash_inr": starting_cash,
+        "cost_bps": cost_bps,
+    }
+
+
 def validate_operation_parameters(  # noqa: C901
     operation: object, parameters: object
 ) -> tuple[str, dict[str, Any]]:
@@ -211,6 +329,8 @@ def validate_operation_parameters(  # noqa: C901
         raise JobValidationError(
             "INVALID_PARAMETERS", "parameters must be a JSON object."
         )
+    if operation == ResearchJob.Operation.BACKTEST_RUN.value:
+        return operation, _validate_backtest_parameters(parameters)
     values = _require_string_parameters(parameters)
     required = _OPERATION_REQUIRED_KEYS[operation]
     allowed = required | _OPERATION_OPTIONAL_KEYS[operation]
@@ -273,6 +393,13 @@ def build_impact_preview(operation: str, parameters: dict[str, Any]) -> dict[str
             "engine execution or market write occurs."
         )
         provider_effect = "none_retained_snapshot_read_only"
+    elif operation == ResearchJob.Operation.BACKTEST_RUN.value:
+        summary = (
+            "Replays a bounded retained SANDBOXED_FIXTURE backtest report; no "
+            "live engine execution, provider HTTP call, broker action, order or "
+            "GTT change occurs."
+        )
+        provider_effect = "none_sandboxed_fixture_replay"
     else:
         summary = (
             "Requires explicit provider-impact confirmation. This web build runs "
@@ -542,6 +669,18 @@ def operations_metadata() -> list[dict[str, Any]]:
             "timeframes": list(SUPPORTED_TIMEFRAMES)
             if operation == ResearchJob.Operation.CUSTOM_RESEARCH.value
             else [],
+            "backtest_profiles": list(BACKTEST_PROFILES)
+            if operation == ResearchJob.Operation.BACKTEST_RUN.value
+            else [],
+            "cash_presets": list(BACKTEST_CASH_PRESETS)
+            if operation == ResearchJob.Operation.BACKTEST_RUN.value
+            else [],
+            "cost_bps_min": BACKTEST_COST_BPS_MIN
+            if operation == ResearchJob.Operation.BACKTEST_RUN.value
+            else None,
+            "cost_bps_max": BACKTEST_COST_BPS_MAX
+            if operation == ResearchJob.Operation.BACKTEST_RUN.value
+            else None,
             "execution_mode": EXECUTION_MODE,
         }
         for operation in OPERATION_LABELS

@@ -12,6 +12,7 @@ from typing import Any
 
 from django.conf import settings
 
+from .evaluation_source import load_backtest_report
 from .market_data_source import load_coverage_report
 from .models import ResearchJob
 
@@ -36,6 +37,12 @@ _OPERATION_STEPS: dict[str, tuple[tuple[int, str], ...]] = {
         (35, "Preparing allowlisted symbol window"),
         (60, "Running deterministic sandbox download fixture"),
         (85, "Summarizing sandbox download fixture"),
+    ),
+    ResearchJob.Operation.BACKTEST_RUN.value: (
+        (15, "Validating bounded backtest request"),
+        (35, "Preparing profile and cost assumptions"),
+        (60, "Loading retained sandboxed backtest fixture"),
+        (85, "Sealing immutable backtest report"),
     ),
 }
 
@@ -104,6 +111,32 @@ def execute_operation(
     steps = _OPERATION_STEPS.get(job.operation)
     if steps is None:
         raise ValueError("unsupported job operation")
+    if job.operation == ResearchJob.Operation.BACKTEST_RUN.value:
+        for percent, message in steps:
+            _progress(progress_callback, percent, message)
+        retained = load_backtest_report()
+        if retained["status"] != "AVAILABLE" or not isinstance(
+            retained.get("report"), dict
+        ):
+            raise ValueError("retained backtest fixture unavailable")
+        parameters = job.parameters if isinstance(job.parameters, dict) else {}
+        return {
+            "execution_mode": EXECUTION_MODE,
+            "live_engine_execution": False,
+            "live_provider_effect": False,
+            "provider_requests": 0,
+            "operation": job.operation,
+            "fixture_label": "SANDBOXED_FIXTURE_REPLAY",
+            "requested_parameters": {
+                key: sanitize_parameter_value(value)
+                for key, value in parameters.items()
+            },
+            "report": retained["report"],
+            "summary": (
+                "Retained sandboxed fixture backtest replay; no live engine, "
+                "provider, broker, order or GTT action was executed."
+            ),
+        }
     for percent, message in steps:
         _progress(progress_callback, percent, message)
     parameters = job.parameters if isinstance(job.parameters, dict) else {}

@@ -1,0 +1,16 @@
+{
+  "schema": "monitoring-snapshot@v1",
+  "classification": "SANITIZED_SYNTHETIC_FIXTURE",
+  "as_of": "2026-12-28T05:25:00.000000Z",
+  "disclosure": "Read-only monitoring snapshot; no promotion, order, GTT or alert actions.",
+  "gate": {
+    "capability": "regime_signal_decay_monitoring",
+    "qualification": "#567",
+    "status": "UNAVAILABLE",
+    "reason_code": "PHASE5_QUALIFICATION_UNAVAILABLE",
+    "label": "Regime and signal-decay monitoring (#567) is not qualified yet.",
+    "detail": "Monitoring statuses stay unavailable by default until Phases 4-5 qualify them."
+  },
+  "statuses": [],
+  "alerts": []
+}

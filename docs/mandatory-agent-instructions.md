@@ -274,6 +274,8 @@ A terminal acknowledgement alone is not a saved decision.
 
 ### Research/analysis request protocol
 
+- **Verified quantity lookup rule:** Never report verified share quantities or null/`PORTFOLIO_NOT_ASSESSED` statuses from legacy daily-scan `rank-first-*.json` artifacts. Always read the Rotation-4 readiness ledger and the latest verified review's `manual_entry_table` first; report null only when no verified Rotation-4 review covers that row. Never commit or publish private account values, paths or quantities.
+
 Before any owner-requested research/analysis of stocks, resolve the exact scope
 and depth. The integrated scan (`signal-decisions scan`; see
 `docs/workflows/automated-nifty100-scan.md` and Plan 74) is a screening layer over

@@ -24,7 +24,12 @@ export type WorkspaceSection =
   | 'company'
   | 'coverage'
   | 'query'
-  | 'jobs';
+  | 'jobs'
+  | 'portfolio'
+  | 'backtests'
+  | 'paper'
+  | 'intelligence'
+  | 'monitoring';
 
 export function IdentityRail() {
   return (
@@ -186,6 +191,11 @@ export function WorkspaceNav({
     { key: 'coverage', label: 'Coverage', href: '/coverage/' },
     { key: 'query', label: 'Query', href: '/query/' },
     { key: 'jobs', label: 'Jobs', href: '/jobs/' },
+    { key: 'portfolio', label: 'Portfolio', href: '/portfolio/' },
+    { key: 'backtests', label: 'Backtests', href: '/backtests/' },
+    { key: 'paper', label: 'Paper', href: '/paper/' },
+    { key: 'intelligence', label: 'Intelligence', href: '/intelligence/' },
+    { key: 'monitoring', label: 'Monitoring', href: '/monitoring/' },
     { key: 'watchlists', label: 'Watchlists', href: '/watchlists/' },
     { key: 'status', label: 'Status', href: '/status/' },
   ];

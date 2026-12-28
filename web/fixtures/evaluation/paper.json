@@ -1,0 +1,75 @@
+{
+  "schema": "paper-report@v1",
+  "classification": "SANITIZED_SYNTHETIC_FIXTURE",
+  "report_id": "PAPER-SYN-2026-001",
+  "generated_at": "2026-12-28T05:15:00.000000Z",
+  "as_of": "2026-12-24T10:00:00.000000Z",
+  "promotion_status": "NONE",
+  "disclosure": "Separate shadow-tracker paper report. Not a backtest, not a walk-forward report, not a live account and never promoted from this UI.",
+  "profiles": [
+    {
+      "profile": "BASELINE_R4",
+      "profile_version": "baseline-r4@v1",
+      "promotion": "NONE",
+      "status": "SHADOW_TRACKING",
+      "sessions": 24,
+      "last_observation_at": "2026-12-24T10:00:00.000000Z",
+      "metrics": {
+        "net_return_percent": 1.25,
+        "cagr_percent": 18.5,
+        "max_drawdown_percent": -2.4,
+        "trade_count": 2,
+        "open_positions": 1
+      },
+      "notes": "Shadow observations retained separately from backtests."
+    },
+    {
+      "profile": "GATE_RANK_NOVOL_PLUS_RETAIN",
+      "profile_version": "gate-rank@v1",
+      "promotion": "NONE",
+      "status": "SHADOW_TRACKING",
+      "sessions": 24,
+      "last_observation_at": "2026-12-24T10:00:00.000000Z",
+      "metrics": {
+        "net_return_percent": 2.1,
+        "cagr_percent": 31.2,
+        "max_drawdown_percent": -3.1,
+        "trade_count": 3,
+        "open_positions": 1
+      },
+      "notes": "No promotion implied; shadow-only observation."
+    },
+    {
+      "profile": "NOVOL15_CLENOW10_BREADTH42_CAP30",
+      "profile_version": "novol15-cap30@v1",
+      "promotion": "NONE",
+      "status": "SHADOW_TRACKING",
+      "sessions": 24,
+      "last_observation_at": "2026-12-24T10:00:00.000000Z",
+      "metrics": {
+        "net_return_percent": null,
+        "cagr_percent": null,
+        "max_drawdown_percent": -1.9,
+        "trade_count": 1,
+        "open_positions": 1
+      },
+      "notes": "Missing metrics stay unavailable, never zero."
+    },
+    {
+      "profile": "NOVOL15_CL10_WEEKLY3D_B42C30",
+      "profile_version": "novol15-weekly3d@v1",
+      "promotion": "NONE",
+      "status": "SHADOW_TRACKING",
+      "sessions": 24,
+      "last_observation_at": "2026-12-24T10:00:00.000000Z",
+      "metrics": {
+        "net_return_percent": 0.85,
+        "cagr_percent": 12.1,
+        "max_drawdown_percent": -1.2,
+        "trade_count": 2,
+        "open_positions": 0
+      },
+      "notes": "Shadow tracking only; no live feed."
+    }
+  ]
+}

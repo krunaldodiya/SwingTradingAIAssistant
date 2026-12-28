@@ -2,7 +2,15 @@ from __future__ import annotations
 
 from django.urls import path
 
-from . import job_views, market_data_views, views, workspace_views
+from . import (
+    evaluation_views,
+    intelligence_views,
+    job_views,
+    market_data_views,
+    portfolio_views,
+    views,
+    workspace_views,
+)
 
 urlpatterns = [
     path("", views.home_view, name="home"),
@@ -62,6 +70,38 @@ urlpatterns = [
         "api/jobs/<uuid:job_id>/cancel",
         job_views.api_job_cancel,
         name="api-job-cancel",
+    ),
+    path("portfolio/", portfolio_views.portfolio_view, name="portfolio"),
+    path("api/portfolio", portfolio_views.api_portfolio, name="api-portfolio"),
+    path("backtests/", evaluation_views.backtests_view, name="backtests"),
+    path(
+        "backtests/<uuid:job_id>/",
+        evaluation_views.backtest_detail_view,
+        name="backtest-detail",
+    ),
+    path("paper/", evaluation_views.paper_view, name="paper"),
+    path("api/backtests", evaluation_views.api_backtests, name="api-backtests"),
+    path("api/paper", evaluation_views.api_paper, name="api-paper"),
+    path(
+        "exports/backtest/<uuid:job_id>/",
+        evaluation_views.export_backtest_trades_view,
+        name="export-backtest",
+    ),
+    path(
+        "intelligence/",
+        intelligence_views.intelligence_view,
+        name="intelligence",
+    ),
+    path("monitoring/", intelligence_views.monitoring_view, name="monitoring"),
+    path(
+        "api/intelligence",
+        intelligence_views.api_intelligence,
+        name="api-intelligence",
+    ),
+    path(
+        "api/monitoring",
+        intelligence_views.api_monitoring,
+        name="api-monitoring",
     ),
     path(
         "exports/session/<str:session_id>/",

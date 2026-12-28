@@ -1,0 +1,27 @@
+{
+  "schema": "intelligence-snapshot@v1",
+  "classification": "SANITIZED_SYNTHETIC_FIXTURE",
+  "as_of": "2026-12-28T05:20:00.000000Z",
+  "disclosure": "Qualified intelligence is read-only and never triggers promotion, order or alert actions.",
+  "gates": [
+    {
+      "capability": "events_news_conditions",
+      "qualification": "#571",
+      "status": "UNAVAILABLE",
+      "reason_code": "PHASE5_QUALIFICATION_UNAVAILABLE",
+      "label": "Events, news and conditions (#571) are not qualified yet.",
+      "detail": "Phase 4-5 qualification is unavailable by default; no qualified event/news evidence is displayed."
+    },
+    {
+      "capability": "regime_signal_decay_monitoring",
+      "qualification": "#567",
+      "status": "UNAVAILABLE",
+      "reason_code": "PHASE5_QUALIFICATION_UNAVAILABLE",
+      "label": "Regime and signal-decay monitoring (#567) is not qualified yet.",
+      "detail": "Monitoring remains unavailable by default until Phases 4-5 qualify it."
+    }
+  ],
+  "evidence": [],
+  "alternative_explanations": [],
+  "alerts": []
+}

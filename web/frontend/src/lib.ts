@@ -160,6 +160,10 @@ export type JobOperationMeta = {
   description: string;
   profiles: string[];
   timeframes: string[];
+  backtest_profiles?: string[];
+  cash_presets?: number[];
+  cost_bps_min?: number | null;
+  cost_bps_max?: number | null;
   execution_mode: string;
 };
 
@@ -489,3 +493,372 @@ export function formatTimestampPair(
     utc: formatInstant(value, 'UTC'),
   };
 }
+
+export function formatInr(value: unknown): string | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return null;
+  }
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
+export function formatPercent(value: unknown, signed = false): string | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return null;
+  }
+  const formatted = new Intl.NumberFormat('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
+  if (signed && value > 0) {
+    return `+${formatted}%`;
+  }
+  return `${formatted}%`;
+}
+
+export function formatRatio(value: unknown): string | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return null;
+  }
+  return new Intl.NumberFormat('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
+export function valueTone(value: unknown): 'positive' | 'negative' | 'neutral' {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value === 0) {
+    return 'neutral';
+  }
+  return value > 0 ? 'positive' : 'negative';
+}
+
+export type PortfolioEvidenceGate = {
+  phase: string;
+  issue: string;
+  status: string;
+  label: string;
+  reason_code: string;
+  checked_at: string;
+  details: string[];
+};
+
+export type PortfolioStrategyHolding = {
+  symbol: string;
+  isin: string;
+  allocation: string;
+  quantity: number | null;
+  quantity_status: string;
+  avg_cost_inr: number | null;
+  market_value_inr: number | null;
+  unrealized_pnl_inr: number | null;
+  weight_percent: number | null;
+  gate_status: string;
+  blockers: string[];
+};
+
+export type PortfolioExternalHolding = {
+  symbol: string;
+  lot_id: string;
+  ownership: string;
+  managed_by: string;
+  action: string;
+  status: string;
+  quantity: number | null;
+  quantity_status: string;
+  avg_cost_inr: number | null;
+  market_value_inr: number | null;
+  unrealized_pnl_inr: number | null;
+  note: string;
+  blockers: string[];
+};
+
+export type PortfolioCommitment = {
+  kind: string;
+  ref_id: string;
+  symbol: string;
+  side: string;
+  quantity: number | null;
+  quantity_status: string;
+  status: string;
+  managed_by: string;
+  note: string;
+};
+
+export type PortfolioBlocker = {
+  symbol: string;
+  scope: string;
+  severity: string;
+  reason_code: string;
+  detail: string;
+};
+
+export type PortfolioWithheld = {
+  symbol: string;
+  scope: string;
+  reason_code: string;
+  detail: string;
+  quantity: null;
+};
+
+export type PortfolioSnapshot = {
+  schema: string;
+  classification: string;
+  as_of: string;
+  disclosure: string;
+  evidence_gate: PortfolioEvidenceGate;
+  strategy_holdings: PortfolioStrategyHolding[];
+  external_holdings: PortfolioExternalHolding[];
+  commitments: PortfolioCommitment[];
+  stock_blockers: PortfolioBlocker[];
+  withheld_quantities: PortfolioWithheld[];
+};
+
+export type PortfolioResult = {
+  status: 'AVAILABLE' | 'UNAVAILABLE';
+  reason: string | null;
+  portfolio: PortfolioSnapshot | null;
+};
+
+export type BacktestMetrics = {
+  net_return_percent: number | null;
+  cagr_percent: number | null;
+  win_rate_percent: number | null;
+  trade_count: number | null;
+  winning_trades: number | null;
+  losing_trades: number | null;
+  profit_factor: number | null;
+  max_winning_streak: number | null;
+  max_losing_streak: number | null;
+  max_drawdown_percent: number | null;
+  recovery_days: number | null;
+  fees_inr: number | null;
+  turnover_inr: number | null;
+  invested_capital_inr: number | null;
+  benchmark_return_percent: number | null;
+};
+
+export type BacktestEquityPoint = {
+  date: string;
+  equity_inr: number;
+  drawdown_percent: number;
+};
+
+export type BacktestPeriodicReturn = {
+  period: string;
+  return_percent: number | null;
+  partial: boolean;
+};
+
+export type BacktestRegimeRow = {
+  regime: string;
+  sessions: number;
+  net_return_percent: number | null;
+  trades: number;
+};
+
+export type BacktestTrade = {
+  trade_id: string;
+  position_id: string;
+  symbol: string;
+  entry_date: string;
+  exit_date: string;
+  entry_price_inr: number;
+  exit_price_inr: number;
+  quantity: number;
+  fees_inr: number;
+  net_pnl_inr: number;
+  holding_days: number;
+  entry_reason: string;
+  exit_reason: string;
+  entry_fill_ref: string;
+  exit_fill_ref: string;
+};
+
+export type BacktestOpenPosition = {
+  symbol: string;
+  entry_date: string;
+  quantity: number;
+  entry_price_inr: number;
+  market_price_inr: number | null;
+  unrealized_pnl_inr: number | null;
+  holding_days: number;
+  entry_reason: string;
+};
+
+export type BacktestUnfilledSignal = {
+  signal_id: string;
+  symbol: string;
+  signal_date: string;
+  reason: string;
+};
+
+export type BacktestReport = {
+  schema: string;
+  classification: string;
+  report_id: string;
+  generated_at: string;
+  engine_revision: string;
+  profile: string;
+  profile_version: string;
+  research_label: string;
+  supported_history: string;
+  calendar: string;
+  actual_sessions: number;
+  indicator_warmup_sessions: number;
+  starting_cash_inr: number;
+  cost_bps: number;
+  accounting_policy: string;
+  input_fingerprints: Array<{ name: string; sha256: string }>;
+  metrics: BacktestMetrics;
+  equity_curve: BacktestEquityPoint[];
+  monthly_returns: BacktestPeriodicReturn[];
+  annual_returns: BacktestPeriodicReturn[];
+  regime_breakdown: BacktestRegimeRow[];
+  trades: BacktestTrade[];
+  open_positions: BacktestOpenPosition[];
+  unfilled_signals: BacktestUnfilledSignal[];
+  disclosure: string;
+};
+
+export type ReportResult<T> = {
+  status: 'AVAILABLE' | 'UNAVAILABLE';
+  reason: string | null;
+  report: T | null;
+};
+
+export type BacktestFormOptions = {
+  profiles: string[];
+  cash_presets: number[];
+  cost_bps_min: number;
+  cost_bps_max: number;
+  default_profile: string;
+  default_cash_inr: number;
+  default_cost_bps: number;
+  execution_mode: string;
+};
+
+export type PaperMetrics = {
+  net_return_percent: number | null;
+  cagr_percent: number | null;
+  max_drawdown_percent: number | null;
+  trade_count: number | null;
+  open_positions: number | null;
+};
+
+export type PaperProfile = {
+  profile: string;
+  profile_version: string;
+  promotion: string;
+  status: string;
+  sessions: number;
+  last_observation_at: string | null;
+  metrics: PaperMetrics;
+  notes: string;
+};
+
+export type PaperReport = {
+  schema: string;
+  classification: string;
+  report_id: string;
+  generated_at: string;
+  as_of: string;
+  promotion_status: string;
+  disclosure: string;
+  profiles: PaperProfile[];
+};
+
+export type QualificationGate = {
+  capability: string;
+  qualification: string;
+  status: string;
+  reason_code: string;
+  label: string;
+  detail: string;
+};
+
+export type IntelligenceEvidence = {
+  id: string;
+  capability: string;
+  title: string;
+  summary: string;
+  observed_at: string;
+  source_label: string;
+  qualified: boolean;
+};
+
+export type IntelligenceExplanation = {
+  id: string;
+  capability: string;
+  topic: string;
+  explanation: string;
+  evidence_refs: string[];
+  qualified: boolean;
+};
+
+export type IntelligenceAlert = {
+  id: string;
+  severity: string;
+  title: string;
+  detail: string;
+  observed_at: string;
+  qualified: boolean;
+  capability?: string;
+};
+
+export type WithheldCounts = {
+  evidence?: number;
+  alternative_explanations?: number;
+  alerts?: number;
+  statuses?: number;
+};
+
+export type IntelligenceSnapshot = {
+  schema: string;
+  classification: string;
+  as_of: string;
+  disclosure: string;
+  gates: QualificationGate[];
+  evidence: IntelligenceEvidence[];
+  alternative_explanations: IntelligenceExplanation[];
+  alerts: IntelligenceAlert[];
+  withheld_counts: WithheldCounts;
+};
+
+export type IntelligenceResult = {
+  status: 'AVAILABLE' | 'UNAVAILABLE';
+  reason: string | null;
+  snapshot: IntelligenceSnapshot | null;
+  gates: QualificationGate[];
+};
+
+export type MonitoringStatus = {
+  id: string;
+  name: string;
+  status: string;
+  observed_at: string;
+  detail: string;
+  qualified: boolean;
+};
+
+export type MonitoringSnapshot = {
+  schema: string;
+  classification: string;
+  as_of: string;
+  disclosure: string;
+  gate: QualificationGate;
+  statuses: MonitoringStatus[];
+  alerts: IntelligenceAlert[];
+  withheld_counts: WithheldCounts;
+};
+
+export type MonitoringResult = {
+  status: 'AVAILABLE' | 'UNAVAILABLE';
+  reason: string | null;
+  snapshot: MonitoringSnapshot | null;
+  gates: QualificationGate[];
+};
