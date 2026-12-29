@@ -16,6 +16,7 @@ from django.utils import timezone
 from .job_executor import (
     JobCancelled,
     JobLeaseLost,
+    LocalEngineError,
     LocalEngineNotWired,
     execute_operation,
 )
@@ -225,7 +226,25 @@ def failed_job(job_id: uuid.UUID, worker_id: str) -> ResearchJob | None:
         return job
 
 
-def local_engine_unavailable(job_id: uuid.UUID, worker_id: str) -> ResearchJob | None:
+def local_engine_unavailable(
+    job_id: uuid.UUID,
+    worker_id: str,
+    *,
+    code: str = "LOCAL_ENGINE_NOT_WIRED",
+    message: str | None = None,
+) -> ResearchJob | None:
+    safe_code = (
+        code
+        if isinstance(code, str) and 1 <= len(code) <= 64
+        else "LOCAL_ENGINE_FAILED"
+    )
+    if message is None:
+        safe_message = (
+            "Local engine execution is unavailable in this build; "
+            "no fixture fallback was executed."
+        )
+    else:
+        safe_message = sanitize_text(message, limit=480)
     with transaction.atomic():
         job = ResearchJob.objects.select_for_update().filter(pk=job_id).first()
         if (
@@ -236,11 +255,8 @@ def local_engine_unavailable(job_id: uuid.UUID, worker_id: str) -> ResearchJob |
             return None
         job.status = ResearchJob.Status.FAILED
         job.execution_mode = ResearchJob.ExecutionMode.UNAVAILABLE.value
-        job.error_code = "LOCAL_ENGINE_NOT_WIRED"
-        job.error_message = (
-            "Local engine execution is not wired in this build; "
-            "no fixture fallback was executed."
-        )
+        job.error_code = safe_code
+        job.error_message = safe_message
         job.progress_message = "Unavailable"
         job.finished_at = timezone.now()
         job.lease_expires_at = None
@@ -259,7 +275,7 @@ def local_engine_unavailable(job_id: uuid.UUID, worker_id: str) -> ResearchJob |
         log_job_audit_event(
             job,
             JobAuditEvent.EventType.FAILED,
-            details={"error_code": "LOCAL_ENGINE_NOT_WIRED"},
+            details={"error_code": safe_code},
         )
         return job
 
@@ -324,8 +340,14 @@ def process_job(job_id: uuid.UUID, worker_id: str | None = None) -> ResearchJob 
         return cancel_running_job(job_id, worker)
     except JobLeaseLost:
         return None
-    except LocalEngineNotWired:
-        return local_engine_unavailable(job_id, worker)
+    except LocalEngineNotWired as exc:
+        return local_engine_unavailable(
+            job_id, worker, code="LOCAL_ENGINE_NOT_WIRED", message=exc.message
+        )
+    except LocalEngineError as exc:
+        return local_engine_unavailable(
+            job_id, worker, code=exc.code, message=exc.message
+        )
     except Exception:
         return failed_job(job_id, worker)
     return complete_job(job_id, worker, summary)

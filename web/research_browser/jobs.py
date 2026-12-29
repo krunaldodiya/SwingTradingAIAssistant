@@ -37,6 +37,9 @@ from .evaluation_source import (
     BACKTEST_MAX_SPAN_DAYS,
     BACKTEST_MIN_DATE,
     BACKTEST_PROFILES,
+    BacktestProfileError,
+    backtest_profile_registry,
+    resolve_backtest_profile,
 )
 from .market_data_source import redact_private_text, sanitize_public_json
 from .models import JobAuditEvent, ResearchJob
@@ -175,8 +178,18 @@ def _execution_mode_for(operation: str) -> str:
 
 
 def ensure_backtest_execution_available() -> None:
-    if configured_backtest_execution_mode() == BACKTEST_LOCAL_EXECUTION_MODE:
-        raise JobEngineUnavailable()
+    """Validate mode-level availability; LOCAL_ENGINE wiring fails at execution.
+
+    The feature flag defaults to false and keeps SANDBOXED_FIXTURE as the safe
+    default. When explicitly enabled, validated LOCAL_ENGINE jobs run in an
+    isolated subprocess and report concrete execution errors instead of
+    falling back to fixture data.
+    """
+    mode = configured_backtest_execution_mode()
+    if mode not in {BACKTEST_DEFAULT_EXECUTION_MODE, BACKTEST_LOCAL_EXECUTION_MODE}:
+        raise JobEngineUnavailable(
+            "LOCAL_ENGINE_DISABLED", "Unsupported execution mode."
+        )
 
 
 def sanitize_text(value: object, *, limit: int = 500) -> str:
@@ -307,19 +320,42 @@ def _validate_backtest_profiles(value: object) -> list[str]:
             "INVALID_PROFILES",
             f"profiles must contain between 1 and {BACKTEST_MAX_PROFILES} entries.",
         )
-    selected: set[str] = set()
+    seen_raw: set[str] = set()
+    selected: list[str] = []
+    seen_canonical: set[str] = set()
+    local_mode = configured_backtest_execution_mode() == BACKTEST_LOCAL_EXECUTION_MODE
     for raw_profile in value:
         if type(raw_profile) is not str:
             raise JobValidationError(
                 "INVALID_PROFILES", "profiles entries must be strings."
             )
-        if raw_profile in selected:
+        if raw_profile in seen_raw:
             raise JobValidationError(
                 "INVALID_PROFILES", "profiles must not contain duplicates."
             )
+        seen_raw.add(raw_profile)
         if raw_profile not in BACKTEST_PROFILES:
             raise JobValidationError("INVALID_PROFILE", "Unsupported backtest profile.")
-        selected.add(raw_profile)
+        try:
+            entry = resolve_backtest_profile(raw_profile)
+        except BacktestProfileError as exc:
+            raise JobValidationError("INVALID_PROFILE", exc.message) from None
+        canonical = entry["canonical_profile"]
+        if local_mode and (canonical is None or not entry["local_engine_supported"]):
+            raise JobValidationError(
+                "UNSUPPORTED_PROFILE",
+                (
+                    f"Profile {raw_profile} is not supported for LOCAL_ENGINE "
+                    f"execution ({entry['reason'] or 'capability unavailable'})."
+                ),
+            )
+        dedupe_key = canonical if canonical is not None else raw_profile
+        if dedupe_key in seen_canonical:
+            # Deduplicate aliases after canonical normalization. The first
+            # requested web profile token is retained for fixture selection.
+            continue
+        seen_canonical.add(dedupe_key)
+        selected.append(raw_profile)
     return [profile for profile in BACKTEST_PROFILES if profile in selected]
 
 
@@ -463,11 +499,12 @@ def build_impact_preview(operation: str, parameters: dict[str, Any]) -> dict[str
     elif operation == ResearchJob.Operation.BACKTEST_RUN.value:
         if _execution_mode_for(operation) == BACKTEST_LOCAL_EXECUTION_MODE:
             summary = (
-                "LOCAL_ENGINE execution is not wired in this build and fails closed; "
-                "no fixture fallback, provider HTTP call, broker action, order or GTT "
-                "change occurs."
+                "Validated LOCAL_ENGINE execution runs in an isolated local "
+                "subprocess worker with job-parameter binding, strict envelope "
+                "validation and worker lease/cancellation checks; no fixture fallback, "
+                "provider HTTP call, broker action, order or GTT change occurs."
             )
-            provider_effect = "local_engine_unavailable_no_fallback"
+            provider_effect = "local_engine_isolated_worker"
         else:
             summary = (
                 "Replays a bounded retained SANDBOXED_FIXTURE backtest report; no "
@@ -773,6 +810,12 @@ def operations_metadata() -> list[dict[str, Any]]:
             "cost_bps_max": BACKTEST_COST_BPS_MAX
             if operation == ResearchJob.Operation.BACKTEST_RUN.value
             else None,
+            "backtest_profile_registry": list(backtest_profile_registry().values())
+            if operation == ResearchJob.Operation.BACKTEST_RUN.value
+            else [],
+            "profile_registry": list(backtest_profile_registry().values())
+            if operation == ResearchJob.Operation.BACKTEST_RUN.value
+            else [],
             "execution_mode": _execution_mode_for(operation),
         }
         for operation in OPERATION_LABELS
