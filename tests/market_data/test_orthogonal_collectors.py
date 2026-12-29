@@ -1,0 +1,842 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import stat
+from datetime import date, datetime
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from swing_trading_ai_assistant.market_data import orthogonal_collectors as collectors
+from swing_trading_ai_assistant.market_data.orthogonal_collectors import (
+    BoardMeetingRecord,
+    BrentCrudeRecord,
+    CollectionSource,
+    CollectionStatus,
+    IndiaVixRecord,
+    UsdInrReferenceRecord,
+)
+from swing_trading_ai_assistant.market_data.orthogonal_evidence import (
+    IST,
+    CorporateAnnouncement,
+    CorporateAnnouncementUnavailable,
+    EvidenceStatus,
+    FiiDiiFlowVintage,
+    NseMtoDeliveryRow,
+    NseSecBhavdataDeliveryRow,
+    VintageType,
+)
+from swing_trading_ai_assistant.market_data.runtime_identity_manifest import (
+    MARKET_DATA_RUNTIME_SOURCE_SHA256_V1,
+)
+
+_SESSION = date(2026, 12, 28)
+_OBSERVED = datetime(2026, 12, 28, 18, 0, tzinfo=IST)
+_BASE_URLS = {
+    source: collectors._source_url(source, _SESSION)
+    for source in collectors.SOURCE_ORDER
+}
+
+
+def _sec_csv(*, session_text: str = "28-Dec-2026") -> bytes:
+    header = (
+        "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, "
+        "LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, "
+        "NO_OF_TRADES, DELIV_QTY, DELIV_PER"
+    )
+    rows = [
+        f"INFY,EQ,{session_text},100,101,102,99,101,100,100.5,1200,0.5,12,600,50.00",
+        f"TCS,EQ,{session_text},200,201,202,199,201,200,200.5,2000,1.2,20,-,-",
+    ]
+    return ("\n".join([header, *rows]) + "\n").encode()
+
+
+def _mto_dat() -> bytes:
+    return (
+        b"Security Wise Delivery Position - Compulsory Rolling Settlement\n"
+        b"10,MTO,28122026,3000,0000002\n"
+        b"Trade Date <28-DEC-2026>,Settlement Type \n"
+        b"Record Type,Sr No,Name of Security,Quantity Traded,"
+        b"Deliverable Quantity(gross across client level),"
+        b"% of Deliverable Quantity to Traded Quantity\n"
+        b"20,1,INFY,EQ,1000,400,40.00\n"
+        b"20,2,TCS,EQ,2000,-,-\n"
+    )
+
+
+def _announcements_json() -> bytes:
+    return json.dumps(
+        [
+            {
+                "symbol": "INFY",
+                "isin": "INE009A01021",
+                "subject": "Board Meeting",
+                "broadcast_at_ist": "2026-12-28T15:30:00+05:30",
+                "attachment_url": "https://nsearchives.nseindia.com/corporate/example.pdf",
+            }
+        ]
+    ).encode()
+
+
+def _board_meetings_json() -> bytes:
+    return json.dumps(
+        {
+            "data": [
+                {
+                    "symbol": "TCS",
+                    "isin": "INE467B01029",
+                    "meeting_date": "2026-12-30",
+                    "purpose": "Financial Results",
+                    "broadcast_at": "2026-12-28 16:00:00",
+                    "attachment": "-",
+                }
+            ]
+        }
+    ).encode()
+
+
+def _india_vix_csv() -> bytes:
+    header = (
+        "Index Name,Index Date,Open Index Value,High Index Value,Low Index Value,"
+        "Closing Index Value,Points Change,Change(%),Volume,Turnover (Rs. Cr.),"
+        "P/E,P/B,Div Yield"
+    )
+    row = "India VIX,28-Dec-2026,13.10,13.45,12.90,13.25,0.15,1.15,0,0,0,0,0"
+    return f"{header}\n{row}\n".encode()
+
+
+def _usd_inr_csv() -> bytes:
+    return b"observation_date,DEXINUS\n2026-12-28,84.2500\n"
+
+
+def _brent_csv() -> bytes:
+    return b"observation_date,DCOILBRENTEU\n2026-12-27,72.15\n2026-12-28,72.80\n"
+
+
+def _fii_dii_json(*, vintage: str = "PROVISIONAL") -> bytes:
+    return json.dumps(
+        {
+            "vintage": vintage,
+            "data": [
+                {
+                    "date": "28-Dec-2026",
+                    "category": "FII/FPI",
+                    "buyValue": "1234.56",
+                    "sellValue": "1200.00",
+                    "netValue": "34.56",
+                },
+                {
+                    "date": "28-Dec-2026",
+                    "category": "DII",
+                    "buyValue": "900.00",
+                    "sellValue": "910.50",
+                    "netValue": "-10.50",
+                },
+            ],
+        }
+    ).encode()
+
+
+def _happy_responses() -> dict[str, tuple[int, str, bytes]]:
+    return {
+        _BASE_URLS[CollectionSource.NSE_SEC_BHAVDATA_FULL]: (
+            200,
+            "text/csv",
+            _sec_csv(),
+        ),
+        _BASE_URLS[CollectionSource.NSE_MTO_DELIVERY]: (
+            200,
+            "text/plain",
+            _mto_dat(),
+        ),
+        _BASE_URLS[CollectionSource.NSE_ANNOUNCEMENTS]: (
+            200,
+            "application/json",
+            _announcements_json(),
+        ),
+        _BASE_URLS[CollectionSource.NSE_BOARD_MEETINGS]: (
+            200,
+            "application/json",
+            _board_meetings_json(),
+        ),
+        _BASE_URLS[CollectionSource.NSE_INDIA_VIX]: (
+            200,
+            "text/csv",
+            _india_vix_csv(),
+        ),
+        _BASE_URLS[CollectionSource.USD_INR_REFERENCE]: (
+            200,
+            "text/csv",
+            _usd_inr_csv(),
+        ),
+        _BASE_URLS[CollectionSource.BRENT_CRUDE]: (
+            200,
+            "text/csv",
+            _brent_csv(),
+        ),
+        _BASE_URLS[CollectionSource.NSE_FII_DII_FLOWS]: (
+            200,
+            "application/json",
+            _fii_dii_json(),
+        ),
+    }
+
+
+class _FetchCall:
+    def __init__(self, url: str, timeout_seconds: float, max_bytes: int) -> None:
+        self.url = url
+        self.timeout_seconds = timeout_seconds
+        self.max_bytes = max_bytes
+
+
+class _FakeFetch:
+    def __init__(
+        self,
+        responses: dict[str, tuple[int, str, bytes] | Exception],
+    ) -> None:
+        self.responses = responses
+        self.calls: list[_FetchCall] = []
+
+    def __call__(
+        self, url: str, *, timeout_seconds: float, max_bytes: int
+    ) -> tuple[int, str, bytes]:
+        self.calls.append(_FetchCall(url, timeout_seconds, max_bytes))
+        response = self.responses[url]
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+
+def _results_by_source(
+    bundle: collectors.DailyOrthogonalBundle,
+) -> dict[CollectionSource, collectors.SourceCollectionResult]:
+    return {result.receipt.source: result for result in bundle.results}
+
+
+def _file_snapshot(root: Path) -> dict[str, tuple[int, int, bytes, int]]:
+    snapshot: dict[str, tuple[int, int, bytes, int]] = {}
+    for path in sorted(root.rglob("*")):
+        if path.is_file():
+            info = path.stat()
+            snapshot[path.relative_to(root).as_posix()] = (
+                info.st_ino,
+                info.st_mtime_ns,
+                path.read_bytes(),
+                stat.S_IMODE(info.st_mode),
+            )
+    return snapshot
+
+
+def test_happy_bundle_collects_all_sources_with_immutable_provenance(
+    tmp_path: Path,
+) -> None:
+    responses = _happy_responses()
+    fetch = _FakeFetch(responses)
+    sleeps: list[float] = []
+    root = tmp_path / "orthogonal-store"
+
+    bundle = collectors.collect_daily_orthogonal_bundle(
+        root,
+        session=_SESSION,
+        fetch=fetch,
+        clock=lambda: _OBSERVED,
+        sleep=sleeps.append,
+        spacing_seconds=0.25,
+    )
+
+    assert [result.receipt.source for result in bundle.results] == list(
+        collectors.SOURCE_ORDER
+    )
+    assert len(fetch.calls) == 8
+    assert [call.url for call in fetch.calls] == [
+        _BASE_URLS[source] for source in collectors.SOURCE_ORDER
+    ]
+    assert all(call.timeout_seconds == 20.0 for call in fetch.calls)
+    assert all(call.max_bytes == 8 * 1024 * 1024 for call in fetch.calls)
+    assert sleeps == [0.25] * 7
+    assert bundle.observed_at_ist == _OBSERVED
+    assert bundle.coverage_document["all_collected"] is True
+    assert bundle.coverage_document["source_count"] == 8
+    assert bundle.coverage_document["status_counts"] == {
+        "COLLECTED": 8,
+        "UNAVAILABLE": 0,
+        "BLOCKED_UPSTREAM": 0,
+        "MALFORMED": 0,
+    }
+    assert bundle.coverage_document["missing_day_sources"] == []
+    assert bundle.coverage_manifest_path == (
+        "manifests/orthogonal-daily-coverage/2026-12-28/SNAPSHOT.json"
+    )
+
+    by_source = _results_by_source(bundle)
+    expected_vintages = {
+        CollectionSource.NSE_SEC_BHAVDATA_FULL: VintageType.FINAL,
+        CollectionSource.NSE_MTO_DELIVERY: VintageType.FINAL,
+        CollectionSource.NSE_ANNOUNCEMENTS: VintageType.SNAPSHOT,
+        CollectionSource.NSE_BOARD_MEETINGS: VintageType.SNAPSHOT,
+        CollectionSource.NSE_INDIA_VIX: VintageType.FINAL,
+        CollectionSource.USD_INR_REFERENCE: VintageType.FINAL,
+        CollectionSource.BRENT_CRUDE: VintageType.FINAL,
+        CollectionSource.NSE_FII_DII_FLOWS: VintageType.PROVISIONAL,
+    }
+    for source in collectors.SOURCE_ORDER:
+        result = by_source[source]
+        body = responses[_BASE_URLS[source]][2]
+        receipt = result.receipt
+        assert receipt.status is CollectionStatus.COLLECTED
+        assert receipt.observed_at_ist == _OBSERVED
+        assert receipt.missing_day is False
+        assert receipt.missing_reason is None
+        assert receipt.error_code is None
+        assert receipt.byte_length == len(body)
+        assert receipt.payload_sha256 == hashlib.sha256(body).hexdigest()
+        assert receipt.vintage_type is expected_vintages[source]
+        assert receipt.row_count == len(result.records)
+        assert result.artifact is not None
+        assert receipt.artifact_manifest_path == (
+            f"manifests/{source.value}/2026-12-28/"
+            f"{expected_vintages[source].value}.json"
+        )
+        assert result.artifact.raw_path.read_bytes() == body
+        assert stat.S_IMODE(result.artifact.raw_path.stat().st_mode) == 0o600
+        assert stat.S_IMODE(result.artifact.manifest_path.stat().st_mode) == 0o600
+        manifest = json.loads(result.artifact.manifest_path.read_text())
+        assert manifest["source"] == source.value
+        assert manifest["url"] == _BASE_URLS[source]
+        assert manifest["session"] == "2026-12-28"
+        assert manifest["vintage_type"] == expected_vintages[source].value
+        assert manifest["status"] == "OK"
+        assert manifest["missing_reason"] is None
+        assert manifest["fetched_at_ist"] == _OBSERVED.isoformat()
+        assert manifest["payload_sha256"] == receipt.payload_sha256
+
+    sec = by_source[CollectionSource.NSE_SEC_BHAVDATA_FULL]
+    assert sec.records[0] == NseSecBhavdataDeliveryRow(
+        symbol="INFY",
+        series="EQ",
+        session=_SESSION,
+        deliverable_qty=600,
+        delivery_percent=Decimal("50.00"),
+    )
+    mto = by_source[CollectionSource.NSE_MTO_DELIVERY]
+    assert len(mto.records) == 2
+    assert isinstance(mto.records[0], NseMtoDeliveryRow)
+    announcements = by_source[CollectionSource.NSE_ANNOUNCEMENTS]
+    assert len(announcements.records) == 1
+    announcement = announcements.records[0]
+    assert isinstance(announcement, CorporateAnnouncement)
+    assert announcement.broadcast_at_ist == datetime(2026, 12, 28, 15, 30, tzinfo=IST)
+    assert announcement.first_observed_at_ist == _OBSERVED
+    board = by_source[CollectionSource.NSE_BOARD_MEETINGS]
+    meeting = board.records[0]
+    assert isinstance(meeting, BoardMeetingRecord)
+    assert meeting.meeting_date == date(2026, 12, 30)
+    assert meeting.purpose == "Financial Results"
+    assert meeting.broadcast_at_ist == datetime(2026, 12, 28, 16, 0, tzinfo=IST)
+    vix = by_source[CollectionSource.NSE_INDIA_VIX]
+    vix_record = vix.records[0]
+    assert isinstance(vix_record, IndiaVixRecord)
+    assert vix_record.close_value == Decimal("13.25")
+    assert vix_record.open_value == Decimal("13.10")
+    fx = by_source[CollectionSource.USD_INR_REFERENCE]
+    fx_record = fx.records[0]
+    assert isinstance(fx_record, UsdInrReferenceRecord)
+    assert fx_record.rate == Decimal("84.25")
+    assert fx_record.basis == "FRED_DEXINUS_NOON_BUYING_RATE"
+    assert fx_record.source_published_at_ist is None
+    brent = by_source[CollectionSource.BRENT_CRUDE]
+    brent_record = brent.records[0]
+    assert isinstance(brent_record, BrentCrudeRecord)
+    assert brent_record.close_usd_per_barrel == Decimal("72.80")
+    assert brent_record.series_id == "DCOILBRENTEU"
+    flows = by_source[CollectionSource.NSE_FII_DII_FLOWS]
+    assert len(flows.records) == 2
+    assert {record.category for record in flows.records} == {"FII", "DII"}
+    assert all(
+        isinstance(record, FiiDiiFlowVintage)
+        and record.vintage_type is VintageType.PROVISIONAL
+        for record in flows.records
+    )
+
+    assert bundle.coverage_artifact is not None
+    coverage_manifest = json.loads(bundle.coverage_artifact.manifest_path.read_text())
+    assert coverage_manifest["source"] == collectors.COVERAGE_SOURCE
+    assert coverage_manifest["session"] == "2026-12-28"
+    assert coverage_manifest["fetched_at_ist"] == _OBSERVED.isoformat()
+    assert (
+        coverage_manifest["payload_sha256"]
+        == hashlib.sha256(bundle.coverage_artifact.raw_path.read_bytes()).hexdigest()
+    )
+    assert json.loads(bundle.coverage_artifact.raw_path.read_text()) == (
+        bundle.coverage_document
+    )
+    assert bundle.to_document()["dry_run"] is False
+    assert bundle.to_document()["coverage_manifest_path"] == (
+        "manifests/orthogonal-daily-coverage/2026-12-28/SNAPSHOT.json"
+    )
+
+
+def test_rerun_same_session_is_idempotent_without_clobber(tmp_path: Path) -> None:
+    root = tmp_path / "orthogonal-store"
+    responses = _happy_responses()
+    first = collectors.collect_daily_orthogonal_bundle(
+        root,
+        session=_SESSION,
+        fetch=_FakeFetch(responses),
+        clock=lambda: _OBSERVED,
+        sleep=lambda _seconds: None,
+    )
+    before = _file_snapshot(root)
+    second = collectors.collect_daily_orthogonal_bundle(
+        root,
+        session=_SESSION,
+        fetch=_FakeFetch(responses),
+        clock=lambda: _OBSERVED,
+        sleep=lambda _seconds: None,
+    )
+    after = _file_snapshot(root)
+    assert after == before
+    assert not list(root.rglob(".orthogonal-*.tmp"))
+    assert second.coverage_artifact is not None
+    assert first.coverage_artifact is not None
+    assert second.coverage_artifact.manifest_path == (
+        first.coverage_artifact.manifest_path
+    )
+    assert second.coverage_artifact.manifest_sha256 == (
+        first.coverage_artifact.manifest_sha256
+    )
+    assert [result.receipt for result in second.results] == [
+        result.receipt for result in first.results
+    ]
+
+
+def test_blocked_upstream_and_missing_day_do_not_hide_siblings(
+    tmp_path: Path,
+) -> None:
+    responses: dict[str, tuple[int, str, bytes] | Exception] = dict(_happy_responses())
+    responses[_BASE_URLS[CollectionSource.NSE_SEC_BHAVDATA_FULL]] = (
+        403,
+        "application/json",
+        b'{"status":false}',
+    )
+    responses[_BASE_URLS[CollectionSource.NSE_MTO_DELIVERY]] = (
+        429,
+        "application/json",
+        b'{"status":false}',
+    )
+    responses[_BASE_URLS[CollectionSource.NSE_ANNOUNCEMENTS]] = (
+        200,
+        "text/html",
+        b"<html><body>Verify you are human - CAPTCHA challenge</body></html>",
+    )
+    responses[_BASE_URLS[CollectionSource.NSE_BOARD_MEETINGS]] = (
+        collectors.HttpFetchError("HTTP2_RESET")
+    )
+    responses[_BASE_URLS[CollectionSource.NSE_INDIA_VIX]] = (
+        503,
+        "text/plain",
+        b"temporarily unavailable",
+    )
+    responses[_BASE_URLS[CollectionSource.USD_INR_REFERENCE]] = (
+        404,
+        "text/plain",
+        b"not found",
+    )
+    fetch = _FakeFetch(responses)
+    sleeps: list[float] = []
+    root = tmp_path / "orthogonal-store"
+
+    bundle = collectors.collect_daily_orthogonal_bundle(
+        root,
+        session=_SESSION,
+        fetch=fetch,
+        clock=lambda: _OBSERVED,
+        sleep=sleeps.append,
+        spacing_seconds=0.5,
+    )
+    by_source = _results_by_source(bundle)
+    expected_errors = {
+        CollectionSource.NSE_SEC_BHAVDATA_FULL: (
+            CollectionStatus.BLOCKED_UPSTREAM,
+            "HTTP_403",
+        ),
+        CollectionSource.NSE_MTO_DELIVERY: (
+            CollectionStatus.BLOCKED_UPSTREAM,
+            "HTTP_429",
+        ),
+        CollectionSource.NSE_ANNOUNCEMENTS: (
+            CollectionStatus.BLOCKED_UPSTREAM,
+            "HTML_CHALLENGE",
+        ),
+        CollectionSource.NSE_BOARD_MEETINGS: (
+            CollectionStatus.BLOCKED_UPSTREAM,
+            "HTTP2_RESET",
+        ),
+        CollectionSource.NSE_INDIA_VIX: (
+            CollectionStatus.BLOCKED_UPSTREAM,
+            "HTTP_503",
+        ),
+        CollectionSource.USD_INR_REFERENCE: (
+            CollectionStatus.UNAVAILABLE,
+            "HTTP_404",
+        ),
+    }
+    for source, (status, error_code) in expected_errors.items():
+        result = by_source[source]
+        assert result.receipt.status is status
+        assert result.receipt.error_code == error_code
+        assert result.artifact is None
+        assert result.records == ()
+    assert by_source[CollectionSource.USD_INR_REFERENCE].receipt.missing_day is True
+    assert (
+        by_source[CollectionSource.NSE_SEC_BHAVDATA_FULL].receipt.missing_day is False
+    )
+    assert by_source[CollectionSource.BRENT_CRUDE].receipt.status is (
+        CollectionStatus.COLLECTED
+    )
+    assert by_source[CollectionSource.NSE_FII_DII_FLOWS].receipt.status is (
+        CollectionStatus.COLLECTED
+    )
+    assert by_source[CollectionSource.BRENT_CRUDE].artifact is not None
+    assert by_source[CollectionSource.NSE_FII_DII_FLOWS].artifact is not None
+    assert len(fetch.calls) == 8
+    assert len({call.url for call in fetch.calls}) == 8
+    assert sleeps == [0.5] * 7
+    assert bundle.coverage_document["all_collected"] is False
+    assert bundle.coverage_document["blocked_sources"] == [
+        "nse-announcements",
+        "nse-board-meetings",
+        "nse-india-vix",
+        "nse-mto-delivery",
+        "nse-sec-bhavdata-full",
+    ]
+    assert bundle.coverage_document["unavailable_sources"] == ["usd-inr-reference"]
+    assert bundle.coverage_document["missing_day_sources"] == ["usd-inr-reference"]
+    assert bundle.coverage_document["status_counts"] == {
+        "COLLECTED": 2,
+        "UNAVAILABLE": 1,
+        "BLOCKED_UPSTREAM": 5,
+        "MALFORMED": 0,
+    }
+
+
+def test_missing_broadcast_at_stays_none_and_is_not_backfilled(
+    tmp_path: Path,
+) -> None:
+    responses = _happy_responses()
+    responses[_BASE_URLS[CollectionSource.NSE_ANNOUNCEMENTS]] = (
+        200,
+        "application/json",
+        json.dumps(
+            [
+                {
+                    "symbol": "INFY",
+                    "isin": "INE009A01021",
+                    "subject": "Board Meeting",
+                    "attachment_url": "-",
+                }
+            ]
+        ).encode(),
+    )
+    responses[_BASE_URLS[CollectionSource.NSE_BOARD_MEETINGS]] = (
+        200,
+        "application/json",
+        json.dumps(
+            [
+                {
+                    "symbol": "TCS",
+                    "isin": "INE467B01029",
+                    "meeting_date": "2026-12-30",
+                    "purpose": "Financial Results",
+                }
+            ]
+        ).encode(),
+    )
+    bundle = collectors.collect_daily_orthogonal_bundle(
+        tmp_path / "store",
+        session=_SESSION,
+        fetch=_FakeFetch(responses),
+        clock=lambda: _OBSERVED,
+        sleep=lambda _seconds: None,
+        sources=[
+            CollectionSource.NSE_ANNOUNCEMENTS,
+            CollectionSource.NSE_BOARD_MEETINGS,
+        ],
+    )
+    by_source = _results_by_source(bundle)
+    announcement_result = by_source[CollectionSource.NSE_ANNOUNCEMENTS]
+    announcement = announcement_result.records[0]
+    assert isinstance(announcement, CorporateAnnouncementUnavailable)
+    assert announcement.broadcast_at_ist is None
+    assert announcement.first_observed_at_ist == _OBSERVED
+    assert announcement.status is EvidenceStatus.UNAVAILABLE
+    assert announcement.subject == "Board Meeting"
+    assert announcement_result.receipt.flags == ("MISSING_BROADCAST_TIMESTAMP",)
+    meeting_result = by_source[CollectionSource.NSE_BOARD_MEETINGS]
+    meeting = meeting_result.records[0]
+    assert isinstance(meeting, BoardMeetingRecord)
+    assert meeting.broadcast_at_ist is None
+    assert meeting.first_observed_at_ist == _OBSERVED
+    assert meeting.meeting_date == date(2026, 12, 30)
+    assert meeting.purpose == "Financial Results"
+    assert meeting_result.receipt.flags == ("MISSING_BROADCAST_TIMESTAMP",)
+
+
+def test_oversized_and_malformed_payloads_fail_closed_without_hiding_siblings(
+    tmp_path: Path,
+) -> None:
+    responses: dict[str, tuple[int, str, bytes] | Exception] = dict(_happy_responses())
+    responses[_BASE_URLS[CollectionSource.NSE_SEC_BHAVDATA_FULL]] = (
+        200,
+        "text/csv",
+        b"x" * 2000,
+    )
+    responses[_BASE_URLS[CollectionSource.NSE_MTO_DELIVERY]] = (
+        200,
+        "text/plain",
+        b"not an MTO file",
+    )
+    responses[_BASE_URLS[CollectionSource.NSE_ANNOUNCEMENTS]] = (
+        200,
+        "application/json",
+        b"{not-json",
+    )
+    responses[_BASE_URLS[CollectionSource.NSE_BOARD_MEETINGS]] = (
+        200,
+        "application/json",
+        b"[",
+    )
+    responses[_BASE_URLS[CollectionSource.NSE_INDIA_VIX]] = (
+        200,
+        "text/csv",
+        b"wrong,header\n1,2\n",
+    )
+    responses[_BASE_URLS[CollectionSource.NSE_FII_DII_FLOWS]] = (
+        200,
+        "application/json",
+        b'{"data":"not-a-list"}',
+    )
+    bundle = collectors.collect_daily_orthogonal_bundle(
+        tmp_path / "store",
+        session=_SESSION,
+        fetch=_FakeFetch(responses),
+        clock=lambda: _OBSERVED,
+        sleep=lambda _seconds: None,
+        max_bytes=1500,
+    )
+    by_source = _results_by_source(bundle)
+    sec = by_source[CollectionSource.NSE_SEC_BHAVDATA_FULL]
+    assert sec.receipt.status is CollectionStatus.MALFORMED
+    assert sec.receipt.error_code == "RESPONSE_TOO_LARGE"
+    assert sec.receipt.byte_length == 2000
+    assert sec.receipt.payload_sha256 is None
+    assert sec.artifact is None
+    assert by_source[CollectionSource.NSE_MTO_DELIVERY].receipt.error_code == (
+        "MALFORMED_DAT"
+    )
+    assert by_source[CollectionSource.NSE_ANNOUNCEMENTS].receipt.error_code == (
+        "MALFORMED_JSON"
+    )
+    assert by_source[CollectionSource.NSE_BOARD_MEETINGS].receipt.error_code == (
+        "MALFORMED_JSON"
+    )
+    assert by_source[CollectionSource.NSE_INDIA_VIX].receipt.status is (
+        CollectionStatus.MALFORMED
+    )
+    assert by_source[CollectionSource.NSE_INDIA_VIX].receipt.error_code in {
+        "MALFORMED_CSV",
+        "MALFORMED_CSV_SCHEMA",
+    }
+    assert by_source[CollectionSource.NSE_FII_DII_FLOWS].receipt.error_code == (
+        "MALFORMED_JSON_SCHEMA"
+    )
+    assert by_source[CollectionSource.USD_INR_REFERENCE].receipt.status is (
+        CollectionStatus.COLLECTED
+    )
+    assert by_source[CollectionSource.BRENT_CRUDE].receipt.status is (
+        CollectionStatus.COLLECTED
+    )
+    assert by_source[CollectionSource.USD_INR_REFERENCE].artifact is not None
+    assert by_source[CollectionSource.BRENT_CRUDE].artifact is not None
+    assert bundle.coverage_document["malformed_sources"] == [
+        "nse-announcements",
+        "nse-board-meetings",
+        "nse-fii-dii-flows",
+        "nse-india-vix",
+        "nse-mto-delivery",
+        "nse-sec-bhavdata-full",
+    ]
+
+
+def test_cli_dry_run_performs_zero_filesystem_writes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path / "never-created-store"
+    fetch = _FakeFetch(_happy_responses())
+    code = collectors.main(
+        [
+            "--storage-root",
+            str(root),
+            "--session",
+            "2026-12-28",
+            "--dry-run",
+            "--output",
+            "json",
+        ],
+        fetch=fetch,
+        clock=lambda: _OBSERVED,
+        sleep=lambda _seconds: None,
+    )
+    assert code == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    document = json.loads(captured.out)
+    assert document["dry_run"] is True
+    assert document["all_collected"] is True
+    assert document["source_count"] == 8
+    assert document["coverage_manifest_path"] is None
+    assert not root.exists()
+    assert list(tmp_path.iterdir()) == []
+    assert len(fetch.calls) == 8
+
+    subset_fetch = _FakeFetch(_happy_responses())
+    subset_code = collectors.main(
+        [
+            "--storage-root",
+            str(root),
+            "--session",
+            "2026-12-28",
+            "--sources",
+            "nse-announcements",
+            "nse-india-vix",
+            "--dry-run",
+        ],
+        fetch=subset_fetch,
+        clock=lambda: _OBSERVED,
+        sleep=lambda _seconds: None,
+    )
+    assert subset_code == 0
+    subset_document = json.loads(capsys.readouterr().out)
+    assert subset_document["source_count"] == 2
+    assert [source["source"] for source in subset_document["sources"]] == [
+        "nse-announcements",
+        "nse-india-vix",
+    ]
+    assert len(subset_fetch.calls) == 2
+    assert not root.exists()
+
+
+def test_fii_dii_vintage_variants_and_missing_indicator_fail_closed(
+    tmp_path: Path,
+) -> None:
+    responses = _happy_responses()
+    responses[_BASE_URLS[CollectionSource.NSE_FII_DII_FLOWS]] = (
+        200,
+        "application/json",
+        json.dumps(
+            [
+                {
+                    "date": "2026-12-28",
+                    "category": "FII/FPI",
+                    "buyValue": "10.00",
+                    "sellValue": "8.00",
+                    "netValue": "2.00",
+                    "provisional": False,
+                },
+                {
+                    "date": "2026-12-28",
+                    "category": "DII",
+                    "buyValue": "5.00",
+                    "sellValue": "5.00",
+                    "netValue": "0.00",
+                    "vintage_type": "FINAL",
+                },
+            ]
+        ).encode(),
+    )
+    final_bundle = collectors.collect_daily_orthogonal_bundle(
+        tmp_path / "final",
+        session=_SESSION,
+        fetch=_FakeFetch(responses),
+        clock=lambda: _OBSERVED,
+        sleep=lambda _seconds: None,
+        sources=[CollectionSource.NSE_FII_DII_FLOWS],
+    )
+    final_result = final_bundle.results[0]
+    assert final_result.receipt.status is CollectionStatus.COLLECTED
+    assert final_result.receipt.vintage_type is VintageType.FINAL
+    assert all(
+        isinstance(record, FiiDiiFlowVintage)
+        and record.vintage_type is VintageType.FINAL
+        for record in final_result.records
+    )
+
+    missing_indicator = dict(responses)
+    missing_indicator[_BASE_URLS[CollectionSource.NSE_FII_DII_FLOWS]] = (
+        200,
+        "application/json",
+        json.dumps(
+            [
+                {
+                    "date": "2026-12-28",
+                    "category": "FII",
+                    "buyValue": "10.00",
+                    "sellValue": "8.00",
+                    "netValue": "2.00",
+                }
+            ]
+        ).encode(),
+    )
+    malformed_bundle = collectors.collect_daily_orthogonal_bundle(
+        tmp_path / "missing-vintage",
+        session=_SESSION,
+        fetch=_FakeFetch(missing_indicator),
+        clock=lambda: _OBSERVED,
+        sleep=lambda _seconds: None,
+        sources=[CollectionSource.NSE_FII_DII_FLOWS],
+        dry_run=True,
+    )
+    malformed_result = malformed_bundle.results[0]
+    assert malformed_result.receipt.status is CollectionStatus.MALFORMED
+    assert malformed_result.receipt.error_code == "VINTAGE_INDICATOR_MISSING"
+
+
+def test_connection_reset_and_fetch_error_map_to_blocked_upstream(
+    tmp_path: Path,
+) -> None:
+    responses: dict[str, tuple[int, str, bytes] | Exception] = dict(_happy_responses())
+    responses[_BASE_URLS[CollectionSource.NSE_ANNOUNCEMENTS]] = ConnectionResetError(
+        "HTTP/2 stream reset"
+    )
+    responses[_BASE_URLS[CollectionSource.NSE_BOARD_MEETINGS]] = (
+        collectors.HttpFetchError("HTTP2_RESET")
+    )
+    bundle = collectors.collect_daily_orthogonal_bundle(
+        tmp_path / "store",
+        session=_SESSION,
+        fetch=_FakeFetch(responses),
+        clock=lambda: _OBSERVED,
+        sleep=lambda _seconds: None,
+        sources=[
+            CollectionSource.NSE_ANNOUNCEMENTS,
+            CollectionSource.NSE_BOARD_MEETINGS,
+        ],
+    )
+    by_source = _results_by_source(bundle)
+    for source in (
+        CollectionSource.NSE_ANNOUNCEMENTS,
+        CollectionSource.NSE_BOARD_MEETINGS,
+    ):
+        result = by_source[source]
+        assert result.receipt.status is CollectionStatus.BLOCKED_UPSTREAM
+        assert result.receipt.error_code == "HTTP2_RESET"
+        assert result.artifact is None
+
+
+def test_collectors_module_is_bound_in_runtime_identity_manifest() -> None:
+    module_path = Path(collectors.__file__)
+    digest = hashlib.sha256(module_path.read_bytes()).hexdigest()
+    assert MARKET_DATA_RUNTIME_SOURCE_SHA256_V1["orthogonal_collectors.py"] == digest
+    assert "orthogonal_evidence.py" in MARKET_DATA_RUNTIME_SOURCE_SHA256_V1
