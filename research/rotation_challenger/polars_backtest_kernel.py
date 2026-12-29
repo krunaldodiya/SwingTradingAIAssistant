@@ -271,9 +271,7 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def ohlcv_source_input_digest(source: Path | str) -> str:
-    """Hash sorted Parquet source files by relative path and file bytes."""
-    files, base = _discover_parquet_files(source)
+def _hash_parquet_files(files: Sequence[Path], base: Path) -> str:
     digest = hashlib.sha256()
     digest.update(b"ohlcv-source-input@v1\n")
     for path in files:
@@ -287,6 +285,12 @@ def ohlcv_source_input_digest(source: Path | str) -> str:
         digest.update(file_digest.encode("ascii"))
         digest.update(b"\n")
     return digest.hexdigest()
+
+
+def ohlcv_source_input_digest(source: Path | str) -> str:
+    """Hash sorted Parquet source files by relative path and file bytes."""
+    files, base = _discover_parquet_files(source)
+    return _hash_parquet_files(files, base)
 
 
 def _numeric_dtypes(pl: Any) -> tuple[object, ...]:
@@ -744,8 +748,8 @@ def build_ohlcv_parquet_cache(  # noqa: C901 - atomic cache publish boundary
     root_path = Path(cache_root)
 
     if isinstance(source, (Path, str)):
-        files, _base = _discover_parquet_files(source)
-        input_digest = ohlcv_source_input_digest(source)
+        files, base = _discover_parquet_files(source)
+        input_digest = _hash_parquet_files(files, base)
         try:
             raw_frame = (
                 pl.scan_parquet([str(path) for path in files])
@@ -754,6 +758,8 @@ def build_ohlcv_parquet_cache(  # noqa: C901 - atomic cache publish boundary
             )
         except Exception:  # noqa: BLE001 - source parquet schema/read fail closed
             raise OhlcvSchemaError("could not read OHLCV Parquet source") from None
+        if ohlcv_source_input_digest(source) != input_digest:
+            raise CacheIntegrityError("OHLCV source changed during cache build")
         canonical_raw = _canonical_ohlcv_frame(pl, raw_frame)
     else:
         canonical_raw = _canonical_ohlcv_frame(pl, source)

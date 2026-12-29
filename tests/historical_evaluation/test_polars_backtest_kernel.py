@@ -857,3 +857,28 @@ def test_cache_build_recovers_from_interrupted_orphan_payload(tmp_path: Path) ->
     )
     assert loaded.manifest["compression"] == "uncompressed"
     assert loaded.frame.height == bars.height
+
+
+def test_cache_build_rejects_source_mutation_during_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pl = pytest.importorskip("polars")
+    source_dir = tmp_path / "source"
+    source_dir.mkdir()
+    sessions = _synthetic_sessions(5)
+    part1 = source_dir / "part1.parquet"
+    part2 = source_dir / "part2.parquet"
+    _synthetic_ohlcv(pl, ["AAA"], sessions).write_parquet(part1)
+    extra = _synthetic_ohlcv(pl, ["BBB"], sessions)
+
+    original_scan = pl.scan_parquet
+
+    def _mutating_scan(*args: object, **kwargs: object) -> object:
+        extra.write_parquet(part2)
+        return original_scan(*args, **kwargs)
+
+    monkeypatch.setattr(pl, "scan_parquet", _mutating_scan)
+    cache_root = tmp_path / "cache"
+    with pytest.raises(kernel.CacheIntegrityError, match="changed during cache build"):
+        kernel.build_ohlcv_parquet_cache(source_dir, cache_root=cache_root)
+    assert not list(cache_root.rglob("*.parquet"))
