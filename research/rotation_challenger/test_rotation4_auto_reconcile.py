@@ -1430,3 +1430,209 @@ def test_private_snapshot_serialization_round_trip(tmp_path):
     assert reparsed.account_id == snapshot.account_id
     assert reparsed.trades.rows == snapshot.trades.rows
     assert reparsed.orders.rows == snapshot.orders.rows
+
+
+def test_external_and_strategy_sells_share_single_dp_debit_and_retry(tmp_path):
+    ledger, _ = _ledger(tmp_path)
+    holding = _base_holding(ledger)
+    symbol = str(holding["symbol"])
+    ext_buy_order = _raw_order(
+        unique_order_id="order-uuid-ext-buy-0",
+        trade_order_id="9200",
+        symbol=symbol,
+        side="BUY",
+        quantity=4,
+        filled=4,
+        price="119.00",
+        updated_at="18-Dec-2026 15:00:00",
+    )
+    ext_buy_trade = _raw_trade(
+        fill_id="fill-ext-buy-0",
+        order_id="9200",
+        symbol=symbol,
+        side="BUY",
+        quantity=4,
+        price="119.00",
+        fill_time="14:59:00",
+    )
+    ext_order = _raw_order(
+        unique_order_id="order-uuid-ext-sell-1",
+        trade_order_id="9201",
+        symbol=symbol,
+        side="SELL",
+        quantity=2,
+        filled=2,
+        price="120.00",
+        updated_at="18-Dec-2026 15:10:00",
+    )
+    ext_trade = _raw_trade(
+        fill_id="fill-ext-sell-1",
+        order_id="9201",
+        symbol=symbol,
+        side="SELL",
+        quantity=2,
+        price="120.00",
+        fill_time="15:09:00",
+    )
+    strat_order = _raw_order(
+        unique_order_id="order-uuid-strat-sell-2",
+        trade_order_id="9202",
+        symbol=symbol,
+        side="SELL",
+        quantity=2,
+        filled=2,
+        price="121.00",
+        updated_at="18-Dec-2026 15:20:00",
+    )
+    strat_trade = _raw_trade(
+        fill_id="fill-strat-sell-2",
+        order_id="9202",
+        symbol=symbol,
+        side="SELL",
+        quantity=2,
+        price="121.00",
+        fill_time="15:19:00",
+    )
+    snapshot = auto.snapshot_from_document(
+        _snapshot_document(
+            orders=[ext_buy_order, ext_order, strat_order],
+            trades=[ext_buy_trade, ext_trade, strat_trade],
+            holdings=[holding],
+        )
+    )
+
+    ext_buy_plan = auto.auto_reconcile(
+        ledger,
+        snapshot=snapshot,
+        attribution="external",
+        order_id="9200",
+        request_time=REQUEST,
+        apply=True,
+    )
+    assert ext_buy_plan["status"] == "APPLIED"
+    assert readiness.replay_ledger(ledger)["status"] == "REPLAY_MATCH"
+
+    ext_plan = auto.auto_reconcile(
+        ledger,
+        snapshot=snapshot,
+        attribution="external",
+        order_id="9201",
+        request_time=REQUEST,
+        apply=True,
+    )
+    assert ext_plan["status"] == "APPLIED"
+    assert ext_plan["order"]["dp_debit_applied"] is True
+    assert ext_plan["order"]["dp_debit_basis"] == "FIRST_SELL_ORDER_FOR_SESSION_ISIN"
+    ext_receipt = ext_plan["fills"][0]["source_receipt"]
+    ledger_after_ext = json.dumps(ledger, sort_keys=True)
+
+    strat_plan = auto.auto_reconcile(
+        ledger,
+        snapshot=snapshot,
+        attribution="strategy",
+        allocation="0",
+        order_id="9202",
+        request_time=REQUEST,
+        apply=True,
+    )
+    assert strat_plan["status"] == "APPLIED"
+    assert strat_plan["order"]["dp_debit_applied"] is False
+    assert (
+        strat_plan["order"]["dp_debit_basis"]
+        == "DP_DEBIT_ALREADY_RECORDED_FOR_SESSION_ISIN"
+    )
+    strat_components, strat_total = _estimate_components(24_200, "SELL", False, 2)
+    assert strat_plan["order"]["estimated_charges_paise"]["components"] == (
+        strat_components
+    )
+    assert strat_components["demat_paise"] == 0
+    assert strat_plan["order"]["estimated_charges_paise"]["total_paise"] == strat_total
+    ledger_after_both = json.dumps(ledger, sort_keys=True)
+
+    # Retrying the external sell must reuse DP=True and the identical receipt (no-op).
+    ext_retry = auto.auto_reconcile(
+        ledger,
+        snapshot=snapshot,
+        attribution="external",
+        order_id="9201",
+        request_time=REQUEST,
+        apply=True,
+    )
+    assert ext_retry["status"] == "NO_CHANGES"
+    assert ext_retry["ledger_would_change"] is False
+    assert ext_retry["order"]["dp_debit_applied"] is True
+    assert ext_retry["fills"][0]["source_receipt"] == ext_receipt
+    assert json.dumps(ledger, sort_keys=True) == ledger_after_both
+
+    # Retrying the strategy sell must also stay an idempotent no-op with DP=False.
+    strat_retry = auto.auto_reconcile(
+        ledger,
+        snapshot=snapshot,
+        attribution="strategy",
+        allocation="0",
+        order_id="9202",
+        request_time=REQUEST,
+        apply=True,
+    )
+    assert strat_retry["status"] == "NO_CHANGES"
+    assert strat_retry["order"]["dp_debit_applied"] is False
+    assert json.dumps(ledger, sort_keys=True) == ledger_after_both
+    assert ledger_after_ext != ledger_after_both
+
+
+def test_external_sell_unrecognized_receipt_fails_closed(tmp_path):
+    ledger, _ = _ledger(tmp_path)
+    holding = _base_holding(ledger)
+    symbol = str(holding["symbol"])
+    isin = str(holding["isin"])
+    ledger["external_events"].append(
+        {
+            "event_id": "external:fill-legacy",
+            "lot_id": "external:fill-legacy",
+            "trade_id": "fill-legacy",
+            "order_id": "9301",
+            "managed_by": "EXTERNAL",
+            "side": "SELL",
+            "symbol": symbol,
+            "isin": isin,
+            "shares": 1,
+            "session": "2026-12-18",
+            "price_paise": 12_000,
+            "source_receipt": "manual:legacy-non-tariff-receipt",
+            "reported_at": "2026-12-18T09:35:00+00:00",
+            "product_type": "DELIVERY",
+        }
+    )
+    strat_order = _raw_order(
+        unique_order_id="order-uuid-strat-9302",
+        trade_order_id="9302",
+        symbol=symbol,
+        side="SELL",
+        quantity=1,
+        filled=1,
+        price="121.00",
+    )
+    strat_trade = _raw_trade(
+        fill_id="fill-strat-9302",
+        order_id="9302",
+        symbol=symbol,
+        side="SELL",
+        quantity=1,
+        price="121.00",
+    )
+    snapshot = auto.snapshot_from_document(
+        _snapshot_document(
+            orders=[strat_order], trades=[strat_trade], holdings=[holding]
+        )
+    )
+    with pytest.raises(readiness.ReadinessError) as exc_info:
+        auto.auto_reconcile(
+            ledger,
+            snapshot=snapshot,
+            attribution="strategy",
+            allocation="0",
+            order_id="9302",
+            request_time=REQUEST,
+            apply=False,
+        )
+    assert _error_code(exc_info) == "DP_DEBIT_STATE_AMBIGUOUS"

@@ -1152,38 +1152,136 @@ def _allocate_fees(
 
 def _ledger_sell_events(
     ledger: Mapping[str, Any], *, session: str, isin: str, symbol: str
-) -> list[Mapping[str, Any]]:
-    events = ledger.get("fill_events", [])
-    if not isinstance(events, list):
-        return []
-    matches: list[Mapping[str, Any]] = []
-    for event in events:
-        if not isinstance(event, Mapping):
+) -> list[tuple[str, Mapping[str, Any]]]:
+    matches: list[tuple[str, Mapping[str, Any]]] = []
+    for source_kind, field in (
+        ("strategy", "fill_events"),
+        ("external", "external_events"),
+    ):
+        events = ledger.get(field, [])
+        if not isinstance(events, list):
             continue
-        if str(event.get("side") or "").upper() != "SELL":
-            continue
-        if str(event.get("session") or "") != session:
-            continue
-        event_isin = str(event.get("isin") or "")
-        if event_isin:
-            if event_isin != isin:
+        for event in events:
+            if not isinstance(event, Mapping):
                 continue
-        elif str(event.get("symbol") or "") != symbol:
-            continue
-        matches.append(event)
+            if str(event.get("side") or "").upper() != "SELL":
+                continue
+            if str(event.get("session") or "") != session:
+                continue
+            event_isin = str(event.get("isin") or "")
+            if event_isin:
+                if event_isin != isin:
+                    continue
+            elif str(event.get("symbol") or "") != symbol:
+                continue
+            matches.append((source_kind, event))
     return matches
 
 
 def _sell_events_by_order(
-    events: Sequence[Mapping[str, Any]],
-) -> dict[str, list[Mapping[str, Any]]]:
-    grouped: dict[str, list[Mapping[str, Any]]] = {}
-    for event in events:
+    events: Sequence[tuple[str, Mapping[str, Any]]],
+) -> dict[str, tuple[str, list[Mapping[str, Any]]]]:
+    grouped: dict[str, tuple[str, list[Mapping[str, Any]]]] = {}
+    for source_kind, event in events:
         order_id = str(event.get("order_id") or "")
         if not order_id:
             _raise("LEDGER_INVALID", "recorded sell fill is missing order_id")
-        grouped.setdefault(order_id, []).append(event)
+        existing = grouped.get(order_id)
+        if existing is None:
+            grouped[order_id] = (source_kind, [event])
+            continue
+        if existing[0] != source_kind:
+            _raise(
+                "TRADE_OWNERSHIP_CONFLICT",
+                "recorded sell order spans strategy and external events",
+            )
+        existing[1].append(event)
     return grouped
+
+
+def _classify_recorded_external_sell_order(
+    *,
+    account_id: str,
+    isin: str,
+    events: Sequence[Mapping[str, Any]],
+) -> tuple[bool, dict[str, int]]:
+    rows: list[dict[str, Any]] = []
+    receipt_by_trade: dict[str, str] = {}
+    total_gross = 0
+    total_quantity = 0
+    for event in events:
+        trade_id = str(event.get("trade_id") or "")
+        if not trade_id or trade_id in receipt_by_trade:
+            _raise("LEDGER_INVALID", "recorded external sell trade id is invalid")
+        price_paise = _integer(
+            event.get("price_paise"), "recorded external sell price", minimum=1
+        )
+        shares = _integer(
+            event.get("shares"), "recorded external sell shares", minimum=1
+        )
+        source_receipt = str(event.get("source_receipt") or "").strip()
+        if not source_receipt:
+            _raise(
+                "DP_DEBIT_STATE_AMBIGUOUS",
+                "recorded external sell is missing source_receipt",
+            )
+        gross = price_paise * shares
+        receipt_by_trade[trade_id] = source_receipt
+        total_gross += gross
+        total_quantity += shares
+        rows.append(
+            {
+                "trade_id": trade_id,
+                "order_id": str(event.get("order_id") or ""),
+                "symbol": _symbol(event.get("symbol")),
+                "exchange": "NSE",
+                "side": "SELL",
+                "product_type": _product_type(event.get("product_type")),
+                "quantity": shares,
+                "price_paise": price_paise,
+                "gross_value_paise": gross,
+                "reported_at": str(event.get("reported_at") or ""),
+            }
+        )
+    matched: list[bool] = []
+    for candidate_debit in (True, False):
+        _, candidate_total_fees = _charges_in_paise(
+            total_gross,
+            side="SELL",
+            debit=candidate_debit,
+            quantity=total_quantity,
+        )
+        allocated_fees = _allocate_fees(rows, candidate_total_fees)
+        all_match = True
+        for row, fee in zip(rows, allocated_fees, strict=True):
+            net_cash = row["gross_value_paise"] - fee
+            if net_cash <= 0:
+                all_match = False
+                break
+            candidate_row = {
+                **row,
+                "allocated_fees_paise": fee,
+                "net_cash_paise": net_cash,
+            }
+            expected_receipt = _stable_source_receipt(
+                account_id=account_id,
+                fill=candidate_row,
+                isin=isin,
+                attribution="external",
+                allocation=None,
+                dp_debit_applied=candidate_debit,
+            )
+            if receipt_by_trade[row["trade_id"]] != expected_receipt:
+                all_match = False
+                break
+        if all_match:
+            matched.append(candidate_debit)
+    if len(matched) == 1:
+        return matched[0], {}
+    _raise(
+        "DP_DEBIT_STATE_AMBIGUOUS",
+        "recorded external sell source receipt does not uniquely determine DP debit",
+    )
 
 
 def _classify_recorded_sell_order(
@@ -1235,13 +1333,15 @@ def _sell_debit_for_order(
     fills: Sequence[Mapping[str, Any]],
     isin: str,
     session: str,
+    attribution: str,
 ) -> tuple[bool, str, dict[str, int] | None]:
     """Assign or reuse the single session/ISIN delivery DP debit.
 
-    Already reconciled orders reuse their recorded DP classification and
-    per-fill net cash. Otherwise the first sell order actually reconciled for
-    the session/ISIN takes the single DP charge, even when orders are applied
-    out of chronological order.
+    Already reconciled strategy and external orders reuse their recorded DP
+    classification (and per-fill net cash for strategy sells). Otherwise the
+    first sell order actually reconciled for the session/ISIN takes the single
+    DP charge, even when orders are applied out of chronological order or span
+    strategy and external attribution.
     """
     symbol = _symbol(selected_order.get("symbol"))
     if _side(selected_order.get("side")) != "SELL":
@@ -1253,22 +1353,49 @@ def _sell_debit_for_order(
     groups = _sell_events_by_order(
         _ledger_sell_events(ledger, session=session, isin=isin, symbol=symbol)
     )
-    classified = {
-        order_id: _classify_recorded_sell_order(group)
-        for order_id, group in groups.items()
+    account_id = str(ledger.get("account_id") or "")
+    classified: dict[str, tuple[str, bool, dict[str, int]]] = {}
+    for existing_order_id, (source_kind, group) in groups.items():
+        if source_kind == "strategy":
+            applied, net_cash_by_trade = _classify_recorded_sell_order(group)
+        else:
+            applied, net_cash_by_trade = _classify_recorded_external_sell_order(
+                account_id=account_id,
+                isin=isin,
+                events=group,
+            )
+        classified[existing_order_id] = (source_kind, applied, net_cash_by_trade)
+    dp_orders = {
+        existing_order_id
+        for existing_order_id, (_, applied, _) in classified.items()
+        if applied
     }
-    dp_orders = {order_id for order_id, (applied, _) in classified.items() if applied}
     if len(dp_orders) > 1:
         _raise(
             "DP_DEBIT_STATE_AMBIGUOUS",
             "multiple sell orders recorded a session DP debit",
         )
     if selected_key in classified:
-        applied, net_cash_by_trade = classified[selected_key]
-        selected_trade_ids = {str(fill.get("trade_id") or "") for fill in fills}
-        if selected_trade_ids != set(net_cash_by_trade):
+        source_kind, applied, net_cash_by_trade = classified[selected_key]
+        if source_kind != attribution:
             _raise(
-                "DUPLICATE_FILL_CONFLICT",
+                "TRADE_OWNERSHIP_CONFLICT",
+                "recorded sell order belongs to a different attribution path",
+            )
+        selected_trade_ids = {str(fill.get("trade_id") or "") for fill in fills}
+        recorded_trade_ids = (
+            set(net_cash_by_trade)
+            if source_kind == "strategy"
+            else {str(ev.get("trade_id") or "") for ev in groups[selected_key][1]}
+        )
+        if selected_trade_ids != recorded_trade_ids:
+            conflict_code = (
+                "DUPLICATE_FILL_CONFLICT"
+                if source_kind == "strategy"
+                else "DUPLICATE_EXTERNAL_EVENT_CONFLICT"
+            )
+            _raise(
+                conflict_code,
                 "recorded sell fills do not match selected order snapshot",
             )
         basis = (
@@ -1276,7 +1403,7 @@ def _sell_debit_for_order(
             if applied
             else "DP_DEBIT_ALREADY_RECORDED_FOR_SESSION_ISIN"
         )
-        return applied, basis, net_cash_by_trade
+        return applied, basis, net_cash_by_trade if source_kind == "strategy" else None
     if dp_orders:
         return False, "DP_DEBIT_ALREADY_RECORDED_FOR_SESSION_ISIN", None
     return True, "FIRST_SELL_ORDER_FOR_SESSION_ISIN", None
@@ -1370,6 +1497,7 @@ def auto_reconcile(  # noqa: C901
         fills=fills,
         isin=isin,
         session=session,
+        attribution=attribution,
     )
     fill_rows: list[dict[str, Any]] = []
     for fill in fills:
