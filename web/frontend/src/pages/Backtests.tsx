@@ -5,6 +5,7 @@ import { IdentityRail, PageHead, StatusPill, WorkspaceMasthead } from '../compon
 import {
   apiErrorText,
   formatCount,
+  formatInr,
   formatTimestampPair,
   jobHref,
   jobStatusTone,
@@ -31,10 +32,13 @@ type CreateResponse = {
   job: JobRecord;
 };
 
-function cashLabel(value: number): string {
-  const lakh = value / 100_000;
-  return `₹${formatCount(value) ?? value} (₹${lakh}L)`;
-}
+type BacktestParameters = {
+  profiles: string[];
+  from_date: string;
+  to_date: string;
+  starting_cash_inr: number;
+  cost_bps: number;
+};
 
 function TimestampCell({ value }: { value: string | null | undefined }) {
   const pair = formatTimestampPair(value);
@@ -57,12 +61,55 @@ function TimestampCell({ value }: { value: string | null | undefined }) {
   );
 }
 
+function jobProfileList(job: JobRecord): string[] {
+  const raw = job.parameters.profiles;
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return raw.filter((value): value is string => typeof value === 'string');
+}
+
+function parseWholeNumber(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^[0-9]+$/.test(trimmed)) {
+    return null;
+  }
+  const parsed = Number(trimmed);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
+function dateMillis(value: string): number | null {
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value)) {
+    return null;
+  }
+  const parsed = Date.parse(`${value}T00:00:00Z`);
+  if (!Number.isFinite(parsed)) {
+    return null;
+  }
+  return parsed;
+}
+
 export default function Backtests() {
   const { props } = usePage<BacktestsProps>();
   const { jobs: initialJobs, truncated, options, retainedStatus, retainedReason, ...base } =
     props;
+  const maxProfiles = options.max_profiles || 4;
+  const availableProfiles = options.profiles.filter(
+    (value) => !value.toLowerCase().includes('v5'),
+  );
+  const initialProfiles = (
+    options.default_profiles?.length
+      ? options.default_profiles
+      : [options.default_profile]
+  )
+    .filter((value) => availableProfiles.includes(value))
+    .slice(0, maxProfiles);
   const [jobs, setJobs] = useState<JobRecord[]>(initialJobs);
-  const [profile, setProfile] = useState(options.default_profile);
+  const [selectedProfiles, setSelectedProfiles] = useState<string[]>(
+    initialProfiles.length > 0
+      ? initialProfiles
+      : [availableProfiles[0]].filter(Boolean),
+  );
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [startingCash, setStartingCash] = useState(String(options.default_cash_inr));
@@ -72,21 +119,127 @@ export default function Backtests() {
   const [notice, setNotice] = useState<string | null>(null);
   const [createdJobId, setCreatedJobId] = useState<string | null>(null);
   const [duplicateJob, setDuplicateJob] = useState<JobReference | null>(null);
+  const executionMode = options.execution_mode || 'SANDBOXED_FIXTURE';
+  const localEngineSelected = executionMode === 'LOCAL_ENGINE';
 
-  async function handleRun(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
+  function clearMessages() {
     setError(null);
     setNotice(null);
     setCreatedJobId(null);
     setDuplicateJob(null);
-    const parameters = {
-      profile,
-      from_date: fromDate,
-      to_date: toDate,
-      starting_cash_inr: Number(startingCash),
-      cost_bps: Number(costBps),
+  }
+
+  function toggleProfile(value: string) {
+    clearMessages();
+    if (selectedProfiles.includes(value)) {
+      if (selectedProfiles.length <= 1) {
+        setError('Select at least one profile.');
+        return;
+      }
+      setSelectedProfiles(selectedProfiles.filter((item) => item !== value));
+      return;
+    }
+    if (selectedProfiles.length >= maxProfiles) {
+      setError(`Select at most ${maxProfiles} profiles.`);
+      return;
+    }
+    setSelectedProfiles([...selectedProfiles, value]);
+  }
+
+  function selectPresetCash(value: number) {
+    clearMessages();
+    setStartingCash(String(value));
+  }
+
+  function validateParameters(): { parameters: BacktestParameters | null; message: string | null } {
+    if (selectedProfiles.length < 1) {
+      return { parameters: null, message: 'Select at least one profile.' };
+    }
+    if (selectedProfiles.length > maxProfiles) {
+      return {
+        parameters: null,
+        message: `Select at most ${maxProfiles} profiles.`,
+      };
+    }
+    if (selectedProfiles.some((value) => !availableProfiles.includes(value))) {
+      return {
+        parameters: null,
+        message: 'One or more selected profiles are not available in this simulator.',
+      };
+    }
+    const fromMs = dateMillis(fromDate);
+    const toMs = dateMillis(toDate);
+    if (fromMs === null || toMs === null) {
+      return {
+        parameters: null,
+        message: 'Enter both From and To dates as ISO dates (YYYY-MM-DD).',
+      };
+    }
+    const minMs = dateMillis(options.date_bounds.min_date);
+    const maxMs = dateMillis(options.date_bounds.max_date);
+    if ((minMs !== null && fromMs < minMs) || (maxMs !== null && toMs > maxMs)) {
+      return {
+        parameters: null,
+        message: `Dates must be between ${options.date_bounds.min_date} and ${options.date_bounds.max_date}.`,
+      };
+    }
+    if (fromMs >= toMs) {
+      return { parameters: null, message: 'From date must be before To date.' };
+    }
+    const spanDays = Math.round((toMs - fromMs) / 86_400_000);
+    if (spanDays > options.date_bounds.max_span_days) {
+      return {
+        parameters: null,
+        message: `Date range exceeds the bounded ${options.date_bounds.max_span_days}-day span.`,
+      };
+    }
+    const cash = parseWholeNumber(startingCash);
+    if (
+      cash === null ||
+      cash < options.cash_bounds.min ||
+      cash > options.cash_bounds.max
+    ) {
+      return {
+        parameters: null,
+        message: `Starting capital must be a whole INR amount between ${formatInr(options.cash_bounds.min) ?? options.cash_bounds.min} and ${formatInr(options.cash_bounds.max) ?? options.cash_bounds.max}.`,
+      };
+    }
+    const cost = parseWholeNumber(costBps);
+    if (
+      cost === null ||
+      cost < options.cost_bps_min ||
+      cost > options.cost_bps_max
+    ) {
+      return {
+        parameters: null,
+        message: `Round-trip cost must be a whole number between ${options.cost_bps_min} and ${options.cost_bps_max} bps.`,
+      };
+    }
+    return {
+      parameters: {
+        profiles: selectedProfiles,
+        from_date: fromDate,
+        to_date: toDate,
+        starting_cash_inr: cash,
+        cost_bps: cost,
+      },
+      message: null,
     };
+  }
+
+  async function handleRun(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setNotice(null);
+    setCreatedJobId(null);
+    setDuplicateJob(null);
+    const validation = validateParameters();
+    if (validation.parameters === null) {
+      setError(validation.message ?? 'Backtest request validation failed.');
+      return;
+    }
+    const parameters = validation.parameters;
+    setBusy(true);
     try {
       const previewResult = await postJson<JobPreviewResponse>(
         '/api/jobs/preview',
@@ -122,7 +275,9 @@ export default function Backtests() {
           created,
           ...current.filter((item) => item.id !== created.id),
         ]);
-        setNotice('Backtest job queued. Execution remains SANDBOXED_FIXTURE replay only.');
+        setNotice(
+          `Backtest job queued. Execution remains ${preview.execution_mode || executionMode} replay only.`,
+        );
         setCreatedJobId(created.id);
       } else if (createResult.status === 409) {
         const conflict = createResult.data as JobApiError | null;
@@ -156,7 +311,7 @@ export default function Backtests() {
           kicker="Reproducible historical evaluation"
           active="backtests"
           base={base}
-          subtitle="Queue a bounded backtest through the CSRF and duplicate-protected job API, then inspect the immutable retained report. This web slice replays a retained SANDBOXED_FIXTURE only — it never pretends live engine execution or provider activity."
+          subtitle="Queue a bounded multi-profile backtest through the CSRF and duplicate-protected job API, then compare immutable canonical backtest-performance@v1 reports. This web slice replays a retained SANDBOXED_FIXTURE only — it never pretends live engine execution or provider activity."
         />
         <main className="workspace-main" id="backtests-main" tabIndex={-1}>
           {retainedStatus !== 'AVAILABLE' ? (
@@ -164,10 +319,15 @@ export default function Backtests() {
               Retained backtest fixture unavailable ({retainedReason ?? 'NO_RETAINED_BACKTEST_REPORT'}). New
               backtest jobs fail closed until an evaluation snapshot is available.
             </p>
+          ) : localEngineSelected ? (
+            <p className="fixture-banner" role="note">
+              LOCAL_ENGINE is selected but is not wired in this build; requests fail closed
+              with LOCAL_ENGINE_NOT_WIRED and never fall back to fixture output.
+            </p>
           ) : (
             <p className="snapshot-note" role="note">
-              Retained evaluation snapshot available — execution is SANDBOXED_FIXTURE
-              replay only, not live engine output.
+              Retained canonical backtest-performance@v1 snapshot available — execution is
+              SANDBOXED_FIXTURE replay only, not live engine output.
             </p>
           )}
 
@@ -186,45 +346,58 @@ export default function Backtests() {
             </div>
             <div>
               <span className="timestamp-label">Execution mode</span>
-              <strong className="summary-mode">SANDBOXED_FIXTURE</strong>
+              <strong className="summary-mode">{executionMode}</strong>
             </div>
           </section>
 
           <section className="workspace-section" aria-label="Run a backtest">
             <div className="group-heading">
               <div>
-                <h2>Run a bounded backtest</h2>
+                <h2>Run a bounded multi-profile backtest</h2>
                 <p>
-                  Inclusive exchange dates, registered profile excluding V5, ₹10L or
-                  ₹25L preset and bounded round-trip cost. Duplicate identical
-                  requests are rejected.
+                  Inclusive ISO dates with a bounded span, one or more registered profiles
+                  excluding V5, custom bounded initial capital or ₹10L/₹25L presets, and
+                  bounded round-trip cost. Duplicate identical requests are rejected.
                 </p>
               </div>
-              <span className="group-count">{options.execution_mode}</span>
+              <span className="mode-badge">{executionMode}</span>
             </div>
-            <form className="jobs-form" onSubmit={handleRun}>
-              <div className="field">
-                <label htmlFor="backtest-profile">Registered profile</label>
-                <select
-                  id="backtest-profile"
-                  value={profile}
-                  onChange={(event) => setProfile(event.target.value)}
-                >
-                  {options.profiles.map((value) => (
-                    <option key={value} value={value}>
-                      {value}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            <form className="jobs-form" onSubmit={handleRun} noValidate>
+              <fieldset className="field profile-picker">
+                <legend>Profiles</legend>
+                <p className="subline">
+                  Select 1 to {maxProfiles} registered profiles ({selectedProfiles.length}{' '}
+                  selected). V5 is excluded.
+                </p>
+                <div className="checkbox-grid">
+                  {availableProfiles.map((value) => {
+                    const checked = selectedProfiles.includes(value);
+                    return (
+                      <label key={value} className="confirm-check profile-check">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleProfile(value)}
+                        />
+                        <span>{value}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
               <div className="field">
                 <label htmlFor="backtest-from-date">From date</label>
                 <input
                   id="backtest-from-date"
                   name="from_date"
                   type="date"
+                  min={options.date_bounds.min_date}
+                  max={options.date_bounds.max_date}
                   value={fromDate}
-                  onChange={(event) => setFromDate(event.target.value)}
+                  onChange={(event) => {
+                    clearMessages();
+                    setFromDate(event.target.value);
+                  }}
                 />
               </div>
               <div className="field">
@@ -233,23 +406,50 @@ export default function Backtests() {
                   id="backtest-to-date"
                   name="to_date"
                   type="date"
+                  min={options.date_bounds.min_date}
+                  max={options.date_bounds.max_date}
                   value={toDate}
-                  onChange={(event) => setToDate(event.target.value)}
+                  onChange={(event) => {
+                    clearMessages();
+                    setToDate(event.target.value);
+                  }}
                 />
               </div>
               <div className="field">
-                <label htmlFor="backtest-starting-cash">Starting cash preset</label>
-                <select
+                <label htmlFor="backtest-starting-cash">Starting capital (₹)</label>
+                <input
                   id="backtest-starting-cash"
+                  name="starting_cash_inr"
+                  type="number"
+                  min={options.cash_bounds.min}
+                  max={options.cash_bounds.max}
+                  step={1}
                   value={startingCash}
-                  onChange={(event) => setStartingCash(event.target.value)}
-                >
+                  onChange={(event) => {
+                    clearMessages();
+                    setStartingCash(event.target.value);
+                  }}
+                />
+                <fieldset className="preset-buttons">
+                  <legend className="sr-only">Starting capital presets</legend>
                   {options.cash_presets.map((value) => (
-                    <option key={value} value={String(value)}>
-                      {cashLabel(value)}
-                    </option>
+                    <button
+                      key={value}
+                      type="button"
+                      className={`button button-quiet preset-button${
+                        Number(startingCash) === value ? ' is-active' : ''
+                      }`}
+                      aria-pressed={Number(startingCash) === value}
+                      onClick={() => selectPresetCash(value)}
+                    >
+                      ₹{formatCount(value) ?? value}
+                    </button>
                   ))}
-                </select>
+                </fieldset>
+                <span className="subline">
+                  Allowed: {formatInr(options.cash_bounds.min) ?? options.cash_bounds.min}{' '}
+                  to {formatInr(options.cash_bounds.max) ?? options.cash_bounds.max}
+                </span>
               </div>
               <div className="field">
                 <label htmlFor="backtest-cost-bps">Round-trip cost (bps)</label>
@@ -261,7 +461,10 @@ export default function Backtests() {
                   max={options.cost_bps_max}
                   step={1}
                   value={costBps}
-                  onChange={(event) => setCostBps(event.target.value)}
+                  onChange={(event) => {
+                    clearMessages();
+                    setCostBps(event.target.value);
+                  }}
                 />
               </div>
               <div className="jobs-form-action">
@@ -271,8 +474,10 @@ export default function Backtests() {
               </div>
             </form>
             <p className="jobs-operation-note">
-              Default profile NIFTY_500 · V5 excluded · bounded 15-year history ·
-              no live provider or broker connection.
+              Default profiles {options.default_profiles?.join(', ') || options.default_profile}{' '}
+              · V5 excluded · bounded 15-year history and custom capital · no inherited
+              holdings · fixture reports replay retained synthetic values and never
+              recalculate metrics in the browser · no live provider or broker connection.
             </p>
             {error ? (
               <p className="form-error" role="alert">
@@ -309,7 +514,7 @@ export default function Backtests() {
                 <h2>Backtest jobs</h2>
                 <p>
                   Owner-scoped backtest queue records; refresh a detail page to follow
-                  progress or reopen the immutable report after completion.
+                  progress or reopen the immutable canonical reports after completion.
                 </p>
               </div>
               <span className="group-count">
@@ -334,9 +539,9 @@ export default function Backtests() {
                   <thead>
                     <tr>
                       <th scope="col">Job</th>
-                      <th scope="col">Profile / window</th>
+                      <th scope="col">Profiles / window</th>
                       <th scope="col" className="num">
-                        Starting cash
+                        Starting capital
                       </th>
                       <th scope="col" className="num">
                         Cost
@@ -350,54 +555,59 @@ export default function Backtests() {
                     </tr>
                   </thead>
                   <tbody>
-                    {jobs.map((job) => (
-                      <tr key={job.id}>
-                        <td>
-                          <Link
-                            href={`/backtests/${job.id}/`}
-                            className="symbol-link"
-                            aria-label={`Open backtest job ${job.id}`}
-                          >
-                            {job.id.slice(0, 8)}
-                          </Link>
-                          <span className="subline">SANDBOXED_FIXTURE</span>
-                        </td>
-                        <td>
-                          <strong>{String(job.parameters.profile ?? 'Unavailable')}</strong>
-                          <span className="subline">
-                            {String(job.parameters.from_date ?? 'Unavailable')} to{' '}
-                            {String(job.parameters.to_date ?? 'Unavailable')}
-                          </span>
-                        </td>
-                        <td className="num">
-                          {formatCount(job.parameters.starting_cash_inr) ?? 'Unavailable'}
-                        </td>
-                        <td className="num">
-                          {job.parameters.cost_bps !== undefined
-                            ? `${String(job.parameters.cost_bps)} bps`
-                            : 'Unavailable'}
-                        </td>
-                        <td>
-                          <StatusPill tone={jobStatusTone(job.status)}>
-                            {job.status}
-                          </StatusPill>
-                        </td>
-                        <td className="num">
-                          {job.progress_percent}%
-                          <span className="subline">
-                            {job.progress_message || 'Awaiting worker'}
-                          </span>
-                        </td>
-                        <td>
-                          <TimestampCell value={job.created_at} />
-                        </td>
-                        <td>
-                          <Link href={`/backtests/${job.id}/`} className="text-link">
-                            Report
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
+                    {jobs.map((job) => {
+                      const profiles = jobProfileList(job);
+                      return (
+                        <tr key={job.id}>
+                          <td>
+                            <Link
+                              href={`/backtests/${job.id}/`}
+                              className="symbol-link"
+                              aria-label={`Open backtest job ${job.id}`}
+                            >
+                              {job.id.slice(0, 8)}
+                            </Link>
+                            <span className="subline">{job.execution_mode}</span>
+                          </td>
+                          <td>
+                            <strong>
+                              {profiles.length > 0 ? profiles.join(', ') : 'Unavailable'}
+                            </strong>
+                            <span className="subline">
+                              {String(job.parameters.from_date ?? 'Unavailable')} to{' '}
+                              {String(job.parameters.to_date ?? 'Unavailable')}
+                            </span>
+                          </td>
+                          <td className="num">
+                            {formatInr(job.parameters.starting_cash_inr) ?? 'Unavailable'}
+                          </td>
+                          <td className="num">
+                            {job.parameters.cost_bps !== undefined
+                              ? `${String(job.parameters.cost_bps)} bps`
+                              : 'Unavailable'}
+                          </td>
+                          <td>
+                            <StatusPill tone={jobStatusTone(job.status)}>
+                              {job.status}
+                            </StatusPill>
+                          </td>
+                          <td className="num">
+                            {job.progress_percent}%
+                            <span className="subline">
+                              {job.progress_message || 'Awaiting worker'}
+                            </span>
+                          </td>
+                          <td>
+                            <TimestampCell value={job.created_at} />
+                          </td>
+                          <td>
+                            <Link href={`/backtests/${job.id}/`} className="text-link">
+                              Report
+                            </Link>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </section>

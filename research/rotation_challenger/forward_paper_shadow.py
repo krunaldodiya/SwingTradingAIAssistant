@@ -1,12 +1,14 @@
 """Read-only out-of-sample forward-paper shadow tracker (schema v1).
 
-Compares frozen ``BASELINE_R4`` side by side against our three verified
-research champions using strictly causal daily OHLCV bars and an append-only,
-digest-verified JSONL ledger:
+Compares owner-approved primary research default
+``GATE_RANK_NOVOL_PLUS_RETAIN`` (alias ``NOVOL25_RETAIN``) side by side with
+frozen ``BASELINE_R4`` and our other verified research champions using strictly
+causal daily OHLCV bars and an append-only, digest-verified JSONL ledger:
 
-1. ``BASELINE_R4`` — frozen formal control (top-10, 2/industry cap).
-2. ``GATE_RANK_NOVOL_PLUS_RETAIN`` — daily top-20 ``75%`` base + ``25%``
-   4-factor ``NOVOL`` (weekly, CLV, extension, risk) + ``RETAIN_TOP20``.
+1. ``GATE_RANK_NOVOL_PLUS_RETAIN`` — primary research default: daily top-20
+   ``75%`` base + ``25%`` 4-factor ``NOVOL`` (weekly, CLV, extension, risk) +
+   ``RETAIN_TOP20``. Uncapped exposure; breadth is displayed only.
+2. ``BASELINE_R4`` — frozen formal comparison control (top-10, 2/industry cap).
 3. ``NOVOL15_CLENOW10_BREADTH42_CAP30`` — daily top-20 ``75%`` base + ``15%``
    ``NOVOL`` + ``10%`` Clenow 90d log-slope*R^2 + ``RETAIN_TOP20`` +
    ``breadth < 42% -> 30%`` max equity exposure cap.
@@ -14,7 +16,10 @@ digest-verified JSONL ledger:
    ``NOVOL15_CLENOW10_BREADTH42_CAP30``.
 
 Read-only research tooling only: never places orders, modifies broker/GTT
-state, changes production defaults, or installs scheduled timers.
+state, changes live/production defaults, or installs scheduled timers.  The
+owner-approved research-default disclosure is explicit: research only, no
+automatic execution, and historical 25 bps max drawdown ``26.07%`` remains
+``+1.07 pp`` above the strict ``25%`` ceiling.
 """
 
 from __future__ import annotations
@@ -28,16 +33,70 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 import pyarrow.parquet as pq
 
 SCHEMA_ENTRY = "forward-paper-shadow-entry@v1"
 SCHEMA_SUMMARY = "forward-paper-shadow-summary@v1"
 
+PRIMARY_PROFILE: Final = "GATE_RANK_NOVOL_PLUS_RETAIN"
+PRIMARY_PROFILE_ALIAS: Final = "NOVOL25_RETAIN"
+DEFAULT_RESEARCH_PROFILE = PRIMARY_PROFILE
+RESEARCH_DEFAULT_PROFILE = PRIMARY_PROFILE
+COMPARISON_PROFILE: Final = "BASELINE_R4"
+PROMOTION_RESEARCH_DEFAULT: Final = "owner_approved_research_default_2026_12_29"
+
+_PROMOTION_METADATA_KEYS: Final[frozenset[str]] = frozenset(
+    {
+        "breadth_policy",
+        "breadth_parity",
+        "primary_profile",
+        "primary_profile_alias",
+        "default_research_profile",
+        "comparison_profile",
+        "profile_order",
+        "research_only",
+        "promotion",
+        "historical_max_dd_25bps_pct",
+        "historical_max_dd_25bps_excess_pp",
+        "historical_max_dd_ceiling_pct",
+        "no_auto_execution",
+        "research_default",
+    }
+)
+
+RESEARCH_DEFAULT_METADATA: Final[dict[str, Any]] = {
+    "research_only": True,
+    "promotion": PROMOTION_RESEARCH_DEFAULT,
+    "historical_max_dd_25bps_pct": 26.07,
+    "historical_max_dd_25bps_excess_pp": 1.07,
+    "historical_max_dd_ceiling_pct": 25.0,
+    "no_auto_execution": True,
+}
+BREADTH_PARITY_METADATA: Final[dict[str, str]] = {
+    "status": "EXACT_DISCREPANCY_DOCUMENTED",
+    "cli_field": "breadth_v2_latest.pct_positive_60d",
+    "cli_definition": (
+        "percentage of valid scanned symbols with close(T) > close(T-60) "
+        "(positive 60-session return), rounded to 0.1 pp"
+    ),
+    "backtest_field": "context.features[1][4]",
+    "backtest_definition": (
+        "percentage of symbols with close(T) > SMA50(T) over 50 sessions "
+        "including T, unrounded 0-100 float"
+    ),
+    "default_profile_exposure_cap": "NONE_DISPLAY_ONLY",
+    "note": (
+        "CLI pct_positive_60d and backtest context.features[1][4] are not "
+        "identical metrics; uncapped NOVOL25_RETAIN displays breadth only and "
+        "never caps exposure from it."
+    ),
+}
+
 PROFILE_ORDER: tuple[str, ...] = (
-    "BASELINE_R4",
-    "GATE_RANK_NOVOL_PLUS_RETAIN",
+    PRIMARY_PROFILE,
+    COMPARISON_PROFILE,
     "NOVOL15_CLENOW10_BREADTH42_CAP30",
     "NOVOL15_CL10_WEEKLY3D_B42C30",
 )
@@ -66,6 +125,20 @@ PROFILE_SPECS: dict[str, ProfileSpec] = {
         "NOVOL15_CL10_WEEKLY3D_B42C30", 0.15, 0.10, True, 42.0, 0.30, 3
     ),
 }
+
+
+def research_default_metadata() -> dict[str, Any]:
+    """Return a copy of the owner-approved research-default disclosure."""
+    return {
+        **RESEARCH_DEFAULT_METADATA,
+        "primary_profile": PRIMARY_PROFILE,
+        "primary_profile_alias": PRIMARY_PROFILE_ALIAS,
+        "default_research_profile": DEFAULT_RESEARCH_PROFILE,
+        "comparison_profile": COMPARISON_PROFILE,
+        "profile_order": list(PROFILE_ORDER),
+        "default_profile_exposure_cap": "NONE_DISPLAY_ONLY",
+        "breadth_parity": dict(BREADTH_PARITY_METADATA),
+    }
 
 
 def mid_percentiles(values: Mapping[str, float]) -> dict[str, float]:
@@ -178,7 +251,14 @@ def rerank_top20(
     w_novol: float,
     w_clenow: float,
 ) -> tuple[list[str], dict[str, float], dict[str, float]]:
-    """Re-rank only ``base_ranking[:20]``; leave ranks 21+ untouched."""
+    """Re-rank only ``base_ranking[:20]``; leave ranks 21+ untouched.
+
+    Frozen raw-bounded NOVOL parity: ``weekly``, ``candle`` and ``extension``
+    stay on their raw ``[0, 1]`` scales, ``risk`` is cross-sectionally
+    mid-rank percentiled, their average is mid-rank percentiled once within the
+    scored top-20, and the base/gate blend uses ``0.75/0.25``.  Percentiling
+    all four components individually is a different strategy and is not used.
+    """
     base_list = list(base_ranking)
     if w_novol == 0.0 and w_clenow == 0.0:
         return base_list, {}, {}
@@ -210,8 +290,8 @@ def rerank_top20(
         bp = 1.0 - (pos / (m - 1)) if m > 1 else 0.5
         scores[sym] = (
             w_base * bp
-            + w_novol * novol_pct.get(sym, bp)
-            + w_clenow * clenow_pct.get(sym, bp)
+            + w_novol * novol_pct.get(sym, 0.5)
+            + w_clenow * clenow_pct.get(sym, 0.5)
         )
     reranked = sorted(top20, key=lambda s: (-scores[s], top20_idx[s])) + rest
     return reranked, novol_pct, clenow_pct
@@ -355,7 +435,15 @@ def evaluate_session(
             rebalanced = True
 
         total_exp = round(sum(weights.values()), 6)
+        role = (
+            "PRIMARY_DEFAULT_RESEARCH"
+            if name == PRIMARY_PROFILE
+            else "COMPARISON_BASELINE"
+            if name == COMPARISON_PROFILE
+            else "SECONDARY_RESEARCH"
+        )
         profiles_out[name] = {
+            "role": role,
             "symbols": selected,
             "target_weights": weights,
             "target_exposure": total_exp,
@@ -379,10 +467,18 @@ def evaluate_session(
         "decision_session": decision_session.isoformat(),
         "session_index": session_index,
         "breadth_pct": round(breadth_pct, 4) if breadth_pct is not None else None,
+        "breadth_policy": "DISPLAY_ONLY_NO_EXPOSURE_CAP",
+        "breadth_parity": dict(BREADTH_PARITY_METADATA),
         "top20_scored": len(feats),
         "top20_total": len(top20),
+        "primary_profile": PRIMARY_PROFILE,
+        "primary_profile_alias": PRIMARY_PROFILE_ALIAS,
+        "default_research_profile": DEFAULT_RESEARCH_PROFILE,
+        "comparison_profile": COMPARISON_PROFILE,
+        "profile_order": list(PROFILE_ORDER),
+        **RESEARCH_DEFAULT_METADATA,
+        "research_default": research_default_metadata(),
         "profiles": profiles_out,
-        "promotion": "none",
     }
     entry["entry_sha256"] = _canonical_sha256(entry)
     return entry
@@ -419,12 +515,39 @@ def read_ledger(path: Path) -> list[dict[str, Any]]:
     return entries
 
 
+def _is_pre_promotion_entry(row: Mapping[str, Any]) -> bool:
+    if row.get("promotion", "none") != "none":
+        return False
+    return not any(key in row for key in (_PROMOTION_METADATA_KEYS - {"promotion"}))
+
+
+def _core_entry_payload(entry: Mapping[str, Any]) -> dict[str, Any]:
+    """Return canonical entry payload without additive promotion metadata."""
+    core = {
+        key: value
+        for key, value in entry.items()
+        if key != "entry_sha256" and key not in _PROMOTION_METADATA_KEYS
+    }
+    raw_profiles = entry.get("profiles")
+    if isinstance(raw_profiles, Mapping):
+        core["profiles"] = {
+            name: (
+                {k: v for k, v in pdata.items() if k != "role"}
+                if isinstance(pdata, Mapping)
+                else pdata
+            )
+            for name, pdata in raw_profiles.items()
+        }
+    return core
+
+
 def append_ledger_entry(path: Path, entry: Mapping[str, Any]) -> bool:
     """Append ``entry`` idempotently; returns True if written, False if duplicate.
 
-    Verifies both stored and incoming canonical SHA-256 digests, rejects
-    conflicting re-records of an existing session, and rejects out-of-order
-    backfills strictly earlier than the ledger's latest recorded session.
+    Verifies both stored and incoming canonical SHA-256 digests, preserves
+    idempotent replay for unchanged pre-promotion v1 entries whose core payload
+    matches, rejects conflicting re-records of an existing session, and rejects
+    out-of-order backfills strictly earlier than the ledger's latest session.
     """
     digest = verify_entry_digest(entry)
     existing = read_ledger(path)
@@ -432,6 +555,10 @@ def append_ledger_entry(path: Path, entry: Mapping[str, Any]) -> bool:
     for row in existing:
         if row.get("decision_session") == session:
             if row.get("entry_sha256") != digest:
+                if _is_pre_promotion_entry(row) and (
+                    _core_entry_payload(row) == _core_entry_payload(entry)
+                ):
+                    return False
                 raise ValueError(
                     f"conflicting forward-paper entry for {session}: "
                     f"{row.get('entry_sha256')} != {digest}"
@@ -494,8 +621,15 @@ def summarize_ledger(
         "sessions_recorded": len(entries),
         "first_session": entries[0]["decision_session"] if entries else None,
         "last_session": entries[-1]["decision_session"] if entries else None,
+        "primary_profile": PRIMARY_PROFILE,
+        "primary_profile_alias": PRIMARY_PROFILE_ALIAS,
+        "default_research_profile": DEFAULT_RESEARCH_PROFILE,
+        "comparison_profile": COMPARISON_PROFILE,
+        "profile_order": list(PROFILE_ORDER),
+        **RESEARCH_DEFAULT_METADATA,
+        "research_default": research_default_metadata(),
+        "breadth_parity": dict(BREADTH_PARITY_METADATA),
         "profiles": by_profile,
-        "promotion": "none",
     }
 
 
@@ -524,7 +658,9 @@ def _load_daily_scan_inputs(
     if br_path.exists():
         br = json.loads(br_path.read_text(encoding="utf-8"))
         latest = br.get("breadth_v2_latest") or {}
-        raw_val = latest.get("pct_positive_60d") or latest.get("pct_positive_20d")
+        raw_val = latest.get("pct_positive_60d")
+        if raw_val is None:
+            raw_val = latest.get("pct_positive_20d")
         if isinstance(raw_val, str) and raw_val.endswith("%"):
             breadth_pct = float(raw_val[:-1])
         elif isinstance(raw_val, (int, float)):
@@ -565,9 +701,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Read-only forward-paper shadow tracker"
     )
-    parser.add_argument(
-        "--ledger", type=Path, required=True, help="Append-only JSONL ledger path"
-    )
+    parser.add_argument("--ledger", type=Path, help="Append-only JSONL ledger path")
     sub = parser.add_subparsers(dest="command", required=True)
 
     rec = sub.add_parser("record", help="Record one retained daily session read-only")
@@ -576,8 +710,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     rec.add_argument("--adjusted-daily-root", type=Path, required=True)
 
     sub.add_parser("summary", help="Print JSON summary of recorded ledger sessions")
+    sub.add_parser(
+        "metadata",
+        help="Print owner-approved research-default profile metadata and parity notes",
+    )
 
     args = parser.parse_args(argv)
+    if args.command == "metadata":
+        print(json.dumps(research_default_metadata(), indent=2))
+        return 0
+    if args.ledger is None:
+        parser.error("--ledger is required for record and summary")
     if args.command == "summary":
         print(json.dumps(summarize_ledger(read_ledger(args.ledger)), indent=2))
         return 0
@@ -623,6 +766,15 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "entry_sha256": entry["entry_sha256"],
                 "top20_scored": entry["top20_scored"],
                 "breadth_pct": entry["breadth_pct"],
+                "primary_profile": PRIMARY_PROFILE,
+                "primary_profile_alias": PRIMARY_PROFILE_ALIAS,
+                "comparison_profile": COMPARISON_PROFILE,
+                "profiles": {
+                    PRIMARY_PROFILE: entry["profiles"][PRIMARY_PROFILE],
+                    COMPARISON_PROFILE: entry["profiles"][COMPARISON_PROFILE],
+                },
+                **RESEARCH_DEFAULT_METADATA,
+                "research_default": research_default_metadata(),
             },
             indent=2,
         )

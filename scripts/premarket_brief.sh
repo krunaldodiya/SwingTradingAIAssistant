@@ -14,6 +14,8 @@
 #   SWING_PREMARKET_LEASE_PYTHON (interpreter for the default lease probe)
 set -u
 export SWING_SCAN_UNIVERSE=${SWING_SCAN_UNIVERSE:-nifty500}
+export SWING_DEFAULT_RESEARCH_PROFILE=${SWING_DEFAULT_RESEARCH_PROFILE:-GATE_RANK_NOVOL_PLUS_RETAIN}
+export SWING_COMPARISON_PROFILE=${SWING_COMPARISON_PROFILE:-BASELINE_R4}
 
 REPO=${SWING_REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 STORE=${SWING_STORAGE_ROOT:-$HOME/SwingTradingAIAssistantData}
@@ -159,6 +161,96 @@ fi
 
 SWING_REQUIRE_STRATEGY=1 "$MARKET_DATA" "${ARGS[@]}" >> "$LOG" 2>&1
 code=$?
+
+# Issue #644: surface the latest *computed* forward-paper research-default
+# ranking (NOVOL25_RETAIN vs BASELINE_R4) separately from the legacy
+# premarket-brief (swing-growth-v3) watch without touching live/broker/GTT/order state.
+(
+  umask 077
+  python3 - "$STORE/daily-scan" "$STORE/daily-scan/premarket/research-default-$STAMP.json" \
+    "$LOG" "$STAMP" <<'PY'
+import json
+import sys
+from datetime import date
+from pathlib import Path
+
+scan_dir = Path(sys.argv[1])
+out_path = Path(sys.argv[2])
+log_path = Path(sys.argv[3])
+stamp = sys.argv[4]
+target_date = date.fromisoformat(stamp)
+
+latest_computed = None
+latest_source = None
+latest_session = None
+for candidate in sorted(scan_dir.glob("research-default-*.json")):
+    try:
+        data = json.loads(candidate.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        continue
+    if not (
+        isinstance(data, dict)
+        and data.get("status") == "COMPUTED"
+        and isinstance(data.get("profiles"), dict)
+    ):
+        continue
+    decision_session = data.get("decision_session")
+    if not isinstance(decision_session, str):
+        continue
+    try:
+        decision_date = date.fromisoformat(decision_session)
+    except ValueError:
+        continue
+    if decision_date >= target_date:
+        continue
+    if latest_session is None or (decision_date, candidate.name) > (
+        latest_session,
+        latest_source or "",
+    ):
+        latest_computed = data
+        latest_source = candidate.name
+        latest_session = decision_date
+
+if latest_computed is not None:
+    payload = {
+        **latest_computed,
+        "for_session": stamp,
+        "source_artifact": latest_source,
+        "legacy_brief_profile": "swing-growth-v3",
+    }
+else:
+    payload = {
+        "schema": "research-default-profile@v1",
+        "status": "NOT_COMPUTED",
+        "reason": "no_computed_research_default_found",
+        "for_session": stamp,
+        "decision_session": None,
+        "source_artifact": None,
+        "default_research_profile": "GATE_RANK_NOVOL_PLUS_RETAIN",
+        "default_research_profile_alias": "NOVOL25_RETAIN",
+        "comparison_profile": "BASELINE_R4",
+        "profile_order": ["GATE_RANK_NOVOL_PLUS_RETAIN", "BASELINE_R4"],
+        "legacy_brief_profile": "swing-growth-v3",
+        "research_only": True,
+        "promotion": "owner_approved_research_default_2026_12_29",
+        "historical_max_dd_25bps_pct": 26.07,
+        "historical_max_dd_25bps_excess_pp": 1.07,
+        "historical_max_dd_ceiling_pct": 25.0,
+        "no_auto_execution": True,
+        "breadth_policy": "DISPLAY_ONLY_NO_EXPOSURE_CAP",
+        "breadth_parity": "EXACT_DISCREPANCY_DOCUMENTED",
+        "entry_sha256": None,
+        "profiles": None,
+    }
+
+out_path.write_text(
+    json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+)
+with log_path.open("a", encoding="utf-8") as fh:
+    fh.write(json.dumps(payload, sort_keys=True, separators=(",", ":")) + "\n")
+PY
+)
+
 case "$code" in
   0) ;;
   # A closed day is a successful decision, not a unit failure. The artifact

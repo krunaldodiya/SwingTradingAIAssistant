@@ -84,6 +84,7 @@ class ResearchJob(models.Model):
 
     class ExecutionMode(models.TextChoices):
         SANDBOXED_FIXTURE = "SANDBOXED_FIXTURE", "Sandboxed fixture"
+        LOCAL_ENGINE = "LOCAL_ENGINE", "Local engine"
         UNAVAILABLE = "UNAVAILABLE", "Unavailable"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -171,7 +172,11 @@ class ResearchJob(models.Model):
             ),
             models.CheckConstraint(
                 condition=models.Q(
-                    execution_mode__in=["SANDBOXED_FIXTURE", "UNAVAILABLE"]
+                    execution_mode__in=[
+                        "SANDBOXED_FIXTURE",
+                        "LOCAL_ENGINE",
+                        "UNAVAILABLE",
+                    ]
                 ),
                 name="job_execution_mode_allowlist",
             ),

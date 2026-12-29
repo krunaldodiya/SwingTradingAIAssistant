@@ -12,6 +12,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from .inertia import render_inertia
 from .jobs import (
     JobConflict,
+    JobEngineUnavailable,
     JobNotFound,
     JobQueueUnavailable,
     JobValidationError,
@@ -153,6 +154,8 @@ def api_job_preview(request: HttpRequest) -> JsonResponse:
         preview = preview_job(request.user, body)
     except JobValidationError as exc:
         return _json_error(400, exc.code, exc.message)
+    except JobEngineUnavailable as exc:
+        return _json_error(503, exc.code, exc.message)
     return JsonResponse(preview, status=200)
 
 
@@ -170,6 +173,8 @@ def api_job_create(request: HttpRequest) -> JsonResponse:
             exc.message,
             existing_job=exc.existing_job,
         )
+    except JobEngineUnavailable as exc:
+        return _json_error(503, exc.code, exc.message)
     except JobQueueUnavailable as exc:
         return _json_error(
             503,
