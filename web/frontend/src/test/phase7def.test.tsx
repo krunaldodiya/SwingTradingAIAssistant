@@ -1214,6 +1214,44 @@ describe('Phase 7D/7E/7F pages', () => {
     );
   });
 
+  test('backtest detail preserves unavailable partial_period classification', () => {
+    const nullPeriodReport = backtestReport('BASELINE_R4', {
+      report_id: 'rpt-null-period',
+    });
+    nullPeriodReport.metrics.partial_period = null;
+    nullPeriodReport.unavailable = {
+      ...nullPeriodReport.unavailable,
+      partial_period: ['NO_DAILY_SERIES'],
+    };
+    state.props = {
+      ...base,
+      job: jobRecord({ status: 'SUCCEEDED' }),
+      reports: [nullPeriodReport],
+      reportRefs: [],
+      reportReason: null,
+    };
+    const { unmount } = render(<BacktestDetail />);
+    expect(
+      screen.getByText('Period unavailable (NO_DAILY_SERIES)'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Complete period')).not.toBeInTheDocument();
+    unmount();
+
+    const completeReport = backtestReport('BASELINE_R4', {
+      report_id: 'rpt-complete-period',
+    });
+    completeReport.metrics.partial_period = false;
+    state.props = {
+      ...base,
+      job: jobRecord({ status: 'SUCCEEDED' }),
+      reports: [completeReport],
+      reportRefs: [],
+      reportReason: null,
+    };
+    render(<BacktestDetail />);
+    expect(screen.getByText('Complete period')).toBeInTheDocument();
+  });
+
   test('paper page is visibly separate from backtests and marks promotion none', () => {
     state.props = {
       ...base,

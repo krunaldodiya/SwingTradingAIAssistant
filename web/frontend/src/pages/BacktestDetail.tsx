@@ -866,7 +866,11 @@ export default function BacktestDetail() {
                   </p>
                 </div>
                 <span className="group-count">
-                  {selectedReport.metrics.partial_period ? 'Partial period' : 'Complete period'}
+                  {selectedReport.metrics.partial_period === true
+                    ? 'Partial period'
+                    : selectedReport.metrics.partial_period === false
+                      ? 'Complete period'
+                      : `Period unavailable (${unavailableReason(selectedReport, 'partial_period')})`}
                 </span>
               </div>
               {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
