@@ -171,28 +171,45 @@ code=$?
     "$LOG" "$STAMP" <<'PY'
 import json
 import sys
+from datetime import date
 from pathlib import Path
 
 scan_dir = Path(sys.argv[1])
 out_path = Path(sys.argv[2])
 log_path = Path(sys.argv[3])
 stamp = sys.argv[4]
+target_date = date.fromisoformat(stamp)
 
 latest_computed = None
 latest_source = None
-for candidate in sorted(scan_dir.glob("research-default-*.json"), reverse=True):
+latest_session = None
+for candidate in sorted(scan_dir.glob("research-default-*.json")):
     try:
         data = json.loads(candidate.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         continue
-    if (
+    if not (
         isinstance(data, dict)
         and data.get("status") == "COMPUTED"
         and isinstance(data.get("profiles"), dict)
     ):
+        continue
+    decision_session = data.get("decision_session")
+    if not isinstance(decision_session, str):
+        continue
+    try:
+        decision_date = date.fromisoformat(decision_session)
+    except ValueError:
+        continue
+    if decision_date >= target_date:
+        continue
+    if latest_session is None or (decision_date, candidate.name) > (
+        latest_session,
+        latest_source or "",
+    ):
         latest_computed = data
         latest_source = candidate.name
-        break
+        latest_session = decision_date
 
 if latest_computed is not None:
     payload = {

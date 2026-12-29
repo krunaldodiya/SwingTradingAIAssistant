@@ -347,8 +347,31 @@ def test_premarket_surfaces_latest_computed_research_default(tmp_path: Path) -> 
     (scan_dir / "research-default-2026-11-30.json").write_text(
         json.dumps(computed), encoding="utf-8"
     )
-    # A newer NOT_COMPUTED file must not hide the latest COMPUTED artifact.
+    # A newer NOT_COMPUTED file, same-day COMPUTED, and future COMPUTED must
+    # never leak into or hide the latest pre-session COMPUTED artifact.
     (scan_dir / "research-default-2026-12-01.json").write_text(
+        json.dumps(
+            {
+                **computed,
+                "decision_session": "2026-12-01",
+                "entry_sha256": "b" * 64,
+                "profiles": {"GATE_RANK_NOVOL_PLUS_RETAIN": {"symbols": ["SAME"]}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (scan_dir / "research-default-2026-12-02.json").write_text(
+        json.dumps(
+            {
+                **computed,
+                "decision_session": "2026-12-02",
+                "entry_sha256": "c" * 64,
+                "profiles": {"GATE_RANK_NOVOL_PLUS_RETAIN": {"symbols": ["FUTURE"]}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (scan_dir / "research-default-2026-11-30-not-computed.json").write_text(
         json.dumps({"schema": "research-default-profile@v1", "status": "NOT_COMPUTED"}),
         encoding="utf-8",
     )
@@ -368,3 +391,38 @@ def test_premarket_surfaces_latest_computed_research_default(tmp_path: Path) -> 
         "BBB",
     ]
     assert payload["profiles"]["BASELINE_R4"]["symbols"] == ["AAA", "CCC"]
+
+
+def test_premarket_returns_not_computed_when_only_future_or_same_day_exist(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(tmp_path)
+    _market_data(repo, 0)
+    scan_dir = tmp_path / "data" / "daily-scan"
+    scan_dir.mkdir(parents=True)
+    for session in ("2026-12-01", "2026-12-02"):
+        (scan_dir / f"research-default-{session}.json").write_text(
+            json.dumps(
+                {
+                    "schema": "research-default-profile@v1",
+                    "status": "COMPUTED",
+                    "decision_session": session,
+                    "profiles": {
+                        "GATE_RANK_NOVOL_PLUS_RETAIN": {"symbols": ["LEAK"]},
+                        "BASELINE_R4": {"symbols": ["LEAK"]},
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+
+    result = _run(repo, tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(
+        (scan_dir / "premarket" / "research-default-2026-12-01.json").read_text()
+    )
+    assert payload["status"] == "NOT_COMPUTED"
+    assert payload["reason"] == "no_computed_research_default_found"
+    assert payload["decision_session"] is None
+    assert payload["profiles"] is None
