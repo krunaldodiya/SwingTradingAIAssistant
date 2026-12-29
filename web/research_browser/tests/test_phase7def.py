@@ -816,13 +816,12 @@ def test_backtest_operation_validation_and_job_completion(
         assert exc.value.code == reason
 
 
-def test_backtest_local_engine_fails_closed_without_fixture_fallback(
+def test_backtest_local_engine_flag_modes_and_fail_closed_forgery(
     settings: Any, fake_queue: FakeQueue
 ) -> None:
     assert settings.SWING_WEB_LOCAL_BACKTEST_ENABLED is False
     assert jobs.configured_backtest_execution_mode() == "SANDBOXED_FIXTURE"
-    settings.SWING_WEB_LOCAL_BACKTEST_ENABLED = True
-    assert jobs.configured_backtest_execution_mode() == "LOCAL_ENGINE"
+    user = _make_user()
     params = {
         "profiles": ["BASELINE_R4"],
         "from_date": "2026-01-01",
@@ -830,50 +829,13 @@ def test_backtest_local_engine_fails_closed_without_fixture_fallback(
         "starting_cash_inr": 1_000_000,
         "cost_bps": 25,
     }
-    user = _make_user()
-    with pytest.raises(jobs.JobEngineUnavailable) as exc_info:
-        jobs.preview_job(user, {"operation": "backtest_run", "parameters": params})
-    assert exc_info.value.code == "LOCAL_ENGINE_NOT_WIRED"
-    with pytest.raises(jobs.JobEngineUnavailable) as exc_info:
-        jobs.create_job(user, {"operation": "backtest_run", "parameters": params})
-    assert exc_info.value.code == "LOCAL_ENGINE_NOT_WIRED"
-    assert ResearchJob.objects.count() == 0
 
-    client, _ = _client("local-engine-owner")
-    rejected = client.post(
-        "/api/jobs/preview",
-        data=json.dumps({"operation": "backtest_run", "parameters": params}),
-        content_type="application/json",
-    )
-    assert rejected.status_code == 503
-    assert rejected.json()["status"] == "UNAVAILABLE"
-    assert rejected.json()["reason"] == "LOCAL_ENGINE_NOT_WIRED"
-    assert "fixture" in rejected.json()["message"].lower()
-    rejected_create = client.post(
-        "/api/jobs",
-        data=json.dumps({"operation": "backtest_run", "parameters": params}),
-        content_type="application/json",
-    )
-    assert rejected_create.status_code == 503
-    assert rejected_create.json()["reason"] == "LOCAL_ENGINE_NOT_WIRED"
-    assert ResearchJob.objects.count() == 0
-
-    page = client.get("/backtests/")
-    props = _props(page)
-    assert props["options"]["execution_mode"] == "LOCAL_ENGINE"
-    assert props["options"]["local_engine_wired"] is False
-
-    # Defence in depth: a forged/manually stored LOCAL_ENGINE job must not fall back.
+    # Forged/manually stored LOCAL_ENGINE job while feature flag is false must
+    # fail closed with no fixture fallback and no persisted result summary.
     manual = ResearchJob.objects.create(
         owner=_make_user("manual-local-engine"),
         operation="backtest_run",
-        parameters={
-            "profiles": ["BASELINE_R4"],
-            "from_date": "2026-01-01",
-            "to_date": "2026-12-31",
-            "starting_cash_inr": 1_000_000,
-            "cost_bps": 25,
-        },
+        parameters=params,
         idempotency_key="d" * 64,
         execution_mode="LOCAL_ENGINE",
     )
@@ -889,9 +851,45 @@ def test_backtest_local_engine_fails_closed_without_fixture_fallback(
     manual.refresh_from_db()
     assert manual.status == "FAILED"
     assert manual.execution_mode == "UNAVAILABLE"
-    assert manual.error_code == "LOCAL_ENGINE_NOT_WIRED"
+    assert manual.error_code == "LOCAL_ENGINE_DISABLED"
     assert manual.result_summary == {}
     assert "fixture" in manual.error_message.lower()
+
+    # When explicitly enabled, validated LOCAL_ENGINE preview/create are
+    # allowed for wired profiles and unsupported registered profiles fail with
+    # an explicit UNSUPPORTED_PROFILE validation error (HTTP 400).
+    settings.SWING_WEB_LOCAL_BACKTEST_ENABLED = True
+    assert jobs.configured_backtest_execution_mode() == "LOCAL_ENGINE"
+    preview = jobs.preview_job(
+        user, {"operation": "backtest_run", "parameters": params}
+    )
+    assert preview["execution_mode"] == "LOCAL_ENGINE"
+    assert preview["provider_impact"] is False
+    assert (
+        preview["impact_preview"]["provider_effect"] == "local_engine_isolated_worker"
+    )
+    created = jobs.create_job(user, {"operation": "backtest_run", "parameters": params})
+    assert created.execution_mode == "LOCAL_ENGINE"
+    assert created.status == "QUEUED"
+
+    unsupported = {**params, "profiles": ["NIFTY_500"]}
+    with pytest.raises(jobs.JobValidationError) as exc_info:
+        jobs.preview_job(user, {"operation": "backtest_run", "parameters": unsupported})
+    assert exc_info.value.code == "UNSUPPORTED_PROFILE"
+    client, _ = _client("local-engine-owner")
+    rejected = client.post(
+        "/api/jobs/preview",
+        data=json.dumps({"operation": "backtest_run", "parameters": unsupported}),
+        content_type="application/json",
+    )
+    assert rejected.status_code == 400
+    assert rejected.json()["reason"] == "UNSUPPORTED_PROFILE"
+
+    page = client.get("/backtests/")
+    props = _props(page)
+    assert props["options"]["execution_mode"] == "LOCAL_ENGINE"
+    assert props["options"]["local_engine_wired"] is True
+    assert len(props["options"]["profile_registry"]) == 8
 
 
 def test_evaluation_routes_csv_export_and_auth(

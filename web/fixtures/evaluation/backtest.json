@@ -6,7 +6,7 @@
   "engine_revision": "SANDBOXED_FIXTURE_NO_ENGINE@v1",
   "profile": "NIFTY_500",
   "profile_version": "rank-first-r4@v1",
-  "research_label": "Sandboxed synthetic fixture replay \u2014 not live engine output",
+  "research_label": "Sandboxed synthetic fixture replay — not live engine output",
   "supported_history": "Retained synthetic fixture window only",
   "calendar": "NSE_RETAINED_SYNTHETIC_CALENDAR",
   "actual_sessions": 24,
@@ -25,19 +25,19 @@
     }
   ],
   "metrics": {
-    "net_return_percent": 3.65,
-    "cagr_percent": 42.1,
-    "win_rate_percent": 66.67,
+    "net_return_percent": 3.6499999999999977,
+    "cagr_percent": 28.025364841128898,
+    "win_rate_percent": 66.66666666666667,
     "trade_count": 3,
     "winning_trades": 2,
     "losing_trades": 1,
-    "profit_factor": 1.84,
-    "max_winning_streak": 2,
+    "profit_factor": 6.586274509803921,
+    "max_winning_streak": 1,
     "max_losing_streak": 1,
-    "max_drawdown_percent": -4.5,
+    "max_drawdown_percent": -5.145013905442985,
     "recovery_days": null,
     "fees_inr": 120.75,
-    "turnover_inr": 84500.0,
+    "turnover_inr": 107957.5,
     "invested_capital_inr": 1000000,
     "benchmark_return_percent": 1.85
   },
@@ -55,22 +55,22 @@
     {
       "date": "2026-11-13",
       "equity_inr": 979000.0,
-      "drawdown_percent": -2.77
+      "drawdown_percent": -2.761223678982916
     },
     {
       "date": "2026-11-20",
       "equity_inr": 955000.0,
-      "drawdown_percent": -4.5
+      "drawdown_percent": -5.145013905442985
     },
     {
       "date": "2026-11-27",
       "equity_inr": 991000.0,
-      "drawdown_percent": -1.59
+      "drawdown_percent": -1.569328565752881
     },
     {
       "date": "2026-12-04",
       "equity_inr": 1005200.0,
-      "drawdown_percent": 0.0
+      "drawdown_percent": -0.158919348430675
     },
     {
       "date": "2026-12-11",
@@ -80,12 +80,12 @@
     {
       "date": "2026-12-18",
       "equity_inr": 1023000.0,
-      "drawdown_percent": -0.73
+      "drawdown_percent": 0.0
     },
     {
       "date": "2026-12-24",
       "equity_inr": 1036500.0,
-      "drawdown_percent": -0.12
+      "drawdown_percent": 0.0
     }
   ],
   "monthly_returns": [

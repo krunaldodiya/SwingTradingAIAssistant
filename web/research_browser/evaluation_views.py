@@ -20,6 +20,8 @@ from .evaluation_source import (
     BACKTEST_DEFAULT_CASH_INR,
     BACKTEST_DEFAULT_COST_BPS,
     BACKTEST_DEFAULT_PROFILES,
+    BACKTEST_ENGINE_SCHEMA,
+    BACKTEST_ENGINE_SCHEMA_ALIASES,
     BACKTEST_LOCAL_EXECUTION_MODE,
     BACKTEST_MAX_DATE,
     BACKTEST_MAX_PROFILES,
@@ -27,10 +29,13 @@ from .evaluation_source import (
     BACKTEST_MIN_DATE,
     BACKTEST_PERFORMANCE_SCHEMA,
     BACKTEST_PROFILES,
+    BacktestProfileError,
+    backtest_profile_registry,
     load_backtest_performance_suite,
     load_paper_report,
-    validate_backtest_performance_report,
+    resolve_backtest_profile,
     validate_backtest_report,
+    validate_stored_backtest_report,
 )
 from .inertia import render_inertia
 from .jobs import configured_backtest_execution_mode, serialize_job
@@ -49,35 +54,91 @@ def _backtest_jobs(owner: Any) -> tuple[list[ResearchJob], bool]:
     return rows[:max_items], len(rows) > max_items
 
 
-def _stored_reports(
+def _stored_reports_full(  # noqa: C901
     job: ResearchJob,
-) -> tuple[list[dict[str, Any]] | None, dict[str, Any] | None, str | None]:
+) -> tuple[
+    list[dict[str, Any]] | None,
+    dict[str, Any] | None,
+    str | None,
+    list[dict[str, Any]],
+]:
     if job.status != ResearchJob.Status.COMPLETED:
-        return None, None, None
+        return None, None, None, []
     summary = job.result_summary if isinstance(job.result_summary, dict) else {}
+    if (
+        "execution_mode" in summary
+        and summary.get("execution_mode") != job.execution_mode
+    ):
+        return None, None, "MALFORMED_BACKTEST_REPORT", []
+    is_local_job = job.execution_mode == ResearchJob.ExecutionMode.LOCAL_ENGINE.value
     raw_reports = summary.get("reports")
     if isinstance(raw_reports, list):
         if not raw_reports:
-            return None, None, "BACKTEST_REPORT_NOT_RETAINED"
+            return None, None, "BACKTEST_REPORT_NOT_RETAINED", []
         if len(raw_reports) > BACKTEST_MAX_PROFILES:
-            return None, None, "MALFORMED_BACKTEST_REPORT"
+            return None, None, "MALFORMED_BACKTEST_REPORT", []
         try:
-            reports = [
-                validate_backtest_performance_report(item) for item in raw_reports
+            validated = [
+                validate_stored_backtest_report(item, job=job) for item in raw_reports
             ]
-        except ValueError:
-            return None, None, "MALFORMED_BACKTEST_REPORT"
+        except (ValueError, BacktestProfileError):
+            return None, None, "MALFORMED_BACKTEST_REPORT", []
+        reports: list[dict[str, Any]] = []
+        engine_envelopes: list[dict[str, Any]] = []
+        for item in validated:
+            if item.get("schema") in BACKTEST_ENGINE_SCHEMA_ALIASES:
+                engine_envelopes.append(item)
+                reports.append(item["report"])
+            else:
+                reports.append(item)
         if len({item["profile"] for item in reports}) != len(reports):
-            return None, None, "MALFORMED_BACKTEST_REPORT"
-        return reports, None, None
+            return None, None, "MALFORMED_BACKTEST_REPORT", []
+        if is_local_job and len(engine_envelopes) != len(validated):
+            return None, None, "MALFORMED_BACKTEST_REPORT", []
+        if engine_envelopes:
+            if not is_local_job:
+                return None, None, "MALFORMED_BACKTEST_REPORT", []
+            summary_revision = summary.get("run_revision")
+            if type(summary_revision) is not str or not summary_revision:
+                return None, None, "MALFORMED_BACKTEST_REPORT", []
+            if any(
+                envelope.get("run_revision") != summary_revision
+                for envelope in engine_envelopes
+            ):
+                return None, None, "MALFORMED_BACKTEST_REPORT", []
+            # Every requested canonical profile must be represented by exactly one
+            # validated engine envelope; aliases are normalized before comparison.
+            raw_parameters = job.parameters if isinstance(job.parameters, dict) else {}
+            requested_profiles = raw_parameters.get("profiles")
+            if not isinstance(requested_profiles, list):
+                return None, None, "MALFORMED_BACKTEST_REPORT", []
+            try:
+                requested_canonical = {
+                    resolve_backtest_profile(profile)["canonical_profile"]
+                    for profile in requested_profiles
+                }
+            except BacktestProfileError:
+                return None, None, "MALFORMED_BACKTEST_REPORT", []
+            if {item["profile"] for item in engine_envelopes} != requested_canonical:
+                return None, None, "MALFORMED_BACKTEST_REPORT", []
+        return reports, None, None, engine_envelopes
     legacy_raw = summary.get("report")
     if isinstance(legacy_raw, dict):
+        if is_local_job:
+            return None, None, "MALFORMED_BACKTEST_REPORT", []
         try:
             legacy = validate_backtest_report(legacy_raw)
         except ValueError:
-            return None, None, "MALFORMED_BACKTEST_REPORT"
-        return None, legacy, None
-    return None, None, "BACKTEST_REPORT_NOT_RETAINED"
+            return None, None, "MALFORMED_BACKTEST_REPORT", []
+        return None, legacy, None, []
+    return None, None, "BACKTEST_REPORT_NOT_RETAINED", []
+
+
+def _stored_reports(
+    job: ResearchJob,
+) -> tuple[list[dict[str, Any]] | None, dict[str, Any] | None, str | None]:
+    reports, legacy, reason, _engine_envelopes = _stored_reports_full(job)
+    return reports, legacy, reason
 
 
 def _report_refs(
@@ -128,7 +189,8 @@ def _backtest_form_options() -> dict[str, Any]:
         "default_cost_bps": BACKTEST_DEFAULT_COST_BPS,
         "execution_mode": execution_mode,
         "local_engine_enabled": execution_mode == BACKTEST_LOCAL_EXECUTION_MODE,
-        "local_engine_wired": False,
+        "local_engine_wired": True,
+        "profile_registry": list(backtest_profile_registry().values()),
     }
 
 
@@ -175,20 +237,19 @@ def backtest_detail_view(request: HttpRequest, job_id: uuid.UUID) -> HttpRespons
             },
             status=404,
         )
-    reports, legacy_report, report_reason = _stored_reports(job)
+    reports, legacy_report, report_reason, engine_envelopes = _stored_reports_full(job)
     resolved = reports or []
-    return render_inertia(
-        request,
-        "BacktestDetail",
-        {
-            **_base_props(request),
-            "job": serialize_job(job),
-            "reports": resolved,
-            "legacyReport": legacy_report,
-            "reportRefs": _report_refs(resolved, legacy_report),
-            "reportReason": report_reason,
-        },
-    )
+    props: dict[str, Any] = {
+        **_base_props(request),
+        "job": serialize_job(job),
+        "reports": resolved,
+        "legacyReport": legacy_report,
+        "reportRefs": _report_refs(resolved, legacy_report),
+        "reportReason": report_reason,
+    }
+    if engine_envelopes:
+        props["engineEnvelopes"] = engine_envelopes
+    return render_inertia(request, "BacktestDetail", props)
 
 
 @require_GET
@@ -248,7 +309,7 @@ def api_backtest_detail(request: HttpRequest, job_id: uuid.UUID) -> JsonResponse
             },
             status=409,
         )
-    reports, legacy_report, report_reason = _stored_reports(job)
+    reports, legacy_report, report_reason, engine_envelopes = _stored_reports_full(job)
     if reports is None and legacy_report is None:
         return JsonResponse(
             {
@@ -284,17 +345,19 @@ def api_backtest_detail(request: HttpRequest, job_id: uuid.UUID) -> JsonResponse
             },
             status=503,
         )
-    return JsonResponse(
-        {
-            "status": "AVAILABLE",
-            "reason": None,
-            "schema": BACKTEST_PERFORMANCE_SCHEMA,
-            "job": serialize_job(job),
-            "reports": reports,
-            "reportRefs": _report_refs(reports),
-            "execution_mode": job.execution_mode,
-        }
-    )
+    payload: dict[str, Any] = {
+        "status": "AVAILABLE",
+        "reason": None,
+        "schema": BACKTEST_PERFORMANCE_SCHEMA,
+        "job": serialize_job(job),
+        "reports": reports,
+        "reportRefs": _report_refs(reports),
+        "execution_mode": job.execution_mode,
+    }
+    if engine_envelopes:
+        payload["engineEnvelopeSchema"] = BACKTEST_ENGINE_SCHEMA
+        payload["engineEnvelopes"] = engine_envelopes
+    return JsonResponse(payload)
 
 
 @require_GET
