@@ -335,3 +335,50 @@ def test_metadata_output_discloses_research_default_and_breadth_discrepancy(
     assert payload["no_auto_execution"] is True
     assert payload["default_profile_exposure_cap"] == "NONE_DISPLAY_ONLY"
     assert payload["breadth_parity"]["status"] == "EXACT_DISCREPANCY_DOCUMENTED"
+
+
+def test_append_ledger_preserves_idempotent_replay_for_pre_promotion_entry(
+    tmp_path: Path,
+) -> None:
+    d0 = date(2026, 12, 24)
+    ranking = ["A", "B", "C"]
+    industries = {"A": "I1", "B": "I2", "C": "I3"}
+    current = fps.evaluate_session(
+        decision_session=d0,
+        session_index=0,
+        base_ranking=ranking,
+        industries=industries,
+        bars_by_symbol={},
+        breadth_pct=50.0,
+    )
+    # Build an authentic pre-promotion v1 entry without #644 metadata or profile roles.
+    legacy = fps._core_entry_payload(current)  # noqa: SLF001 - verify migration replay
+    legacy["entry_sha256"] = fps._canonical_sha256(legacy)  # noqa: SLF001
+    ledger = tmp_path / "legacy.jsonl"
+    ledger.write_text(json.dumps(legacy, sort_keys=True) + "\n", encoding="utf-8")
+    before = ledger.read_text(encoding="utf-8")
+
+    # Re-recording unchanged inputs must be a clean idempotent no-op.
+    assert fps.append_ledger_entry(ledger, current) is False
+    assert ledger.read_text(encoding="utf-8") == before
+
+    # Any actual core field drift must still fail closed.
+    drifted = fps.evaluate_session(
+        decision_session=d0,
+        session_index=0,
+        base_ranking=ranking,
+        industries=industries,
+        bars_by_symbol={},
+        breadth_pct=60.0,
+    )
+    with pytest.raises(ValueError, match="conflicting forward-paper entry"):
+        fps.append_ledger_entry(ledger, drifted)
+
+    # A post-promotion ledger entry with altered metadata must also fail closed.
+    post_ledger = tmp_path / "post.jsonl"
+    assert fps.append_ledger_entry(post_ledger, current) is True
+    altered_meta = {k: v for k, v in current.items() if k != "entry_sha256"}
+    altered_meta["promotion"] = "other_promotion_tag"
+    altered_meta["entry_sha256"] = fps._canonical_sha256(altered_meta)  # noqa: SLF001
+    with pytest.raises(ValueError, match="conflicting forward-paper entry"):
+        fps.append_ledger_entry(post_ledger, altered_meta)

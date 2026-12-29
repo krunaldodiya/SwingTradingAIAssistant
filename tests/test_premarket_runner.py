@@ -300,6 +300,10 @@ def test_research_default_disclosure_is_written_read_only(tmp_path: Path) -> Non
     assert payload["default_research_profile"] == "GATE_RANK_NOVOL_PLUS_RETAIN"
     assert payload["default_research_profile_alias"] == "NOVOL25_RETAIN"
     assert payload["comparison_profile"] == "BASELINE_R4"
+    assert payload["status"] == "NOT_COMPUTED"
+    assert payload["reason"] == "no_computed_research_default_found"
+    assert payload["legacy_brief_profile"] == "swing-growth-v3"
+    assert payload["profiles"] is None
     assert payload["research_only"] is True
     assert payload["promotion"] == "owner_approved_research_default_2026_12_29"
     assert payload["historical_max_dd_25bps_pct"] == 26.07
@@ -309,3 +313,58 @@ def test_research_default_disclosure_is_written_read_only(tmp_path: Path) -> Non
     assert '"default_research_profile":"GATE_RANK_NOVOL_PLUS_RETAIN"' in log
     assert '"promotion":"owner_approved_research_default_2026_12_29"' in log
     assert '"comparison_profile":"BASELINE_R4"' in log
+    assert '"status":"NOT_COMPUTED"' in log
+
+
+def test_premarket_surfaces_latest_computed_research_default(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    _market_data(repo, 0)
+    scan_dir = tmp_path / "data" / "daily-scan"
+    scan_dir.mkdir(parents=True)
+    computed = {
+        "schema": "research-default-profile@v1",
+        "status": "COMPUTED",
+        "reason": None,
+        "decision_session": "2026-11-30",
+        "default_research_profile": "GATE_RANK_NOVOL_PLUS_RETAIN",
+        "default_research_profile_alias": "NOVOL25_RETAIN",
+        "comparison_profile": "BASELINE_R4",
+        "profile_order": ["GATE_RANK_NOVOL_PLUS_RETAIN", "BASELINE_R4"],
+        "research_only": True,
+        "promotion": "owner_approved_research_default_2026_12_29",
+        "historical_max_dd_25bps_pct": 26.07,
+        "historical_max_dd_25bps_excess_pp": 1.07,
+        "historical_max_dd_ceiling_pct": 25.0,
+        "no_auto_execution": True,
+        "breadth_policy": "DISPLAY_ONLY_NO_EXPOSURE_CAP",
+        "breadth_parity": "EXACT_DISCREPANCY_DOCUMENTED",
+        "entry_sha256": "a" * 64,
+        "profiles": {
+            "GATE_RANK_NOVOL_PLUS_RETAIN": {"symbols": ["AAA", "BBB"]},
+            "BASELINE_R4": {"symbols": ["AAA", "CCC"]},
+        },
+    }
+    (scan_dir / "research-default-2026-11-30.json").write_text(
+        json.dumps(computed), encoding="utf-8"
+    )
+    # A newer NOT_COMPUTED file must not hide the latest COMPUTED artifact.
+    (scan_dir / "research-default-2026-12-01.json").write_text(
+        json.dumps({"schema": "research-default-profile@v1", "status": "NOT_COMPUTED"}),
+        encoding="utf-8",
+    )
+
+    result = _run(repo, tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(
+        (scan_dir / "premarket" / "research-default-2026-12-01.json").read_text()
+    )
+    assert payload["status"] == "COMPUTED"
+    assert payload["decision_session"] == "2026-11-30"
+    assert payload["source_artifact"] == "research-default-2026-11-30.json"
+    assert payload["legacy_brief_profile"] == "swing-growth-v3"
+    assert payload["profiles"]["GATE_RANK_NOVOL_PLUS_RETAIN"]["symbols"] == [
+        "AAA",
+        "BBB",
+    ]
+    assert payload["profiles"]["BASELINE_R4"]["symbols"] == ["AAA", "CCC"]

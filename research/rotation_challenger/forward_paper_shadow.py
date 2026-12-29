@@ -47,6 +47,25 @@ RESEARCH_DEFAULT_PROFILE = PRIMARY_PROFILE
 COMPARISON_PROFILE: Final = "BASELINE_R4"
 PROMOTION_RESEARCH_DEFAULT: Final = "owner_approved_research_default_2026_12_29"
 
+_PROMOTION_METADATA_KEYS: Final[frozenset[str]] = frozenset(
+    {
+        "breadth_policy",
+        "breadth_parity",
+        "primary_profile",
+        "primary_profile_alias",
+        "default_research_profile",
+        "comparison_profile",
+        "profile_order",
+        "research_only",
+        "promotion",
+        "historical_max_dd_25bps_pct",
+        "historical_max_dd_25bps_excess_pp",
+        "historical_max_dd_ceiling_pct",
+        "no_auto_execution",
+        "research_default",
+    }
+)
+
 RESEARCH_DEFAULT_METADATA: Final[dict[str, Any]] = {
     "research_only": True,
     "promotion": PROMOTION_RESEARCH_DEFAULT,
@@ -496,12 +515,37 @@ def read_ledger(path: Path) -> list[dict[str, Any]]:
     return entries
 
 
+def _is_pre_promotion_entry(row: Mapping[str, Any]) -> bool:
+    return not any(key in row for key in _PROMOTION_METADATA_KEYS)
+
+
+def _core_entry_payload(entry: Mapping[str, Any]) -> dict[str, Any]:
+    """Return canonical entry payload without additive promotion metadata."""
+    core = {
+        key: value
+        for key, value in entry.items()
+        if key != "entry_sha256" and key not in _PROMOTION_METADATA_KEYS
+    }
+    raw_profiles = entry.get("profiles")
+    if isinstance(raw_profiles, Mapping):
+        core["profiles"] = {
+            name: (
+                {k: v for k, v in pdata.items() if k != "role"}
+                if isinstance(pdata, Mapping)
+                else pdata
+            )
+            for name, pdata in raw_profiles.items()
+        }
+    return core
+
+
 def append_ledger_entry(path: Path, entry: Mapping[str, Any]) -> bool:
     """Append ``entry`` idempotently; returns True if written, False if duplicate.
 
-    Verifies both stored and incoming canonical SHA-256 digests, rejects
-    conflicting re-records of an existing session, and rejects out-of-order
-    backfills strictly earlier than the ledger's latest recorded session.
+    Verifies both stored and incoming canonical SHA-256 digests, preserves
+    idempotent replay for unchanged pre-promotion v1 entries whose core payload
+    matches, rejects conflicting re-records of an existing session, and rejects
+    out-of-order backfills strictly earlier than the ledger's latest session.
     """
     digest = verify_entry_digest(entry)
     existing = read_ledger(path)
@@ -509,6 +553,10 @@ def append_ledger_entry(path: Path, entry: Mapping[str, Any]) -> bool:
     for row in existing:
         if row.get("decision_session") == session:
             if row.get("entry_sha256") != digest:
+                if _is_pre_promotion_entry(row) and (
+                    _core_entry_payload(row) == _core_entry_payload(entry)
+                ):
+                    return False
                 raise ValueError(
                     f"conflicting forward-paper entry for {session}: "
                     f"{row.get('entry_sha256')} != {digest}"
@@ -719,6 +767,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "primary_profile": PRIMARY_PROFILE,
                 "primary_profile_alias": PRIMARY_PROFILE_ALIAS,
                 "comparison_profile": COMPARISON_PROFILE,
+                "profiles": {
+                    PRIMARY_PROFILE: entry["profiles"][PRIMARY_PROFILE],
+                    COMPARISON_PROFILE: entry["profiles"][COMPARISON_PROFILE],
+                },
                 **RESEARCH_DEFAULT_METADATA,
                 "research_default": research_default_metadata(),
             },
