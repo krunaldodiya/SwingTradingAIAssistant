@@ -626,6 +626,20 @@ def test_validate_accepts_canonical_engine_period_returns_and_benchmark_blocks()
     missing_benchmark_fields["benchmark_unavailable_reason"] = None
     with pytest.raises(ValueError):
         validate_backtest_performance_report(missing_benchmark_fields)
+    for bad_basis in ([], {"kind": "TOTAL_RETURN"}):
+        bad_payload = copy.deepcopy(base)
+        bad_payload["period_returns"] = _canonical_period_returns()
+        bad_bench = _canonical_benchmark_block("AVAILABLE")
+        bad_bench["metadata"]["basis"] = bad_basis
+        bad_payload["benchmark_relative"] = bad_bench
+        bad_payload["benchmark_unavailable_reason"] = None
+        bad_payload["unavailable"] = {
+            k: v
+            for k, v in bad_payload["unavailable"].items()
+            if not k.startswith("benchmark_relative")
+        }
+        with pytest.raises(ValueError):
+            validate_backtest_performance_report(bad_payload)
 
 
 def test_backtest_operation_validation_and_job_completion(

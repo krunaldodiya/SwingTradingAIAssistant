@@ -877,7 +877,8 @@ def _validate_benchmark_metadata(
             raw = value.get(field)
             if type(raw) is not str or not raw.strip():
                 raise ValueError("benchmark metadata incomplete")
-        if value.get("basis") not in {"TOTAL_RETURN", "PRICE_RETURN"}:
+        basis = value.get("basis")
+        if type(basis) is not str or basis not in {"TOTAL_RETURN", "PRICE_RETURN"}:
             raise ValueError("benchmark metadata incomplete")
     return dict(value)
 
