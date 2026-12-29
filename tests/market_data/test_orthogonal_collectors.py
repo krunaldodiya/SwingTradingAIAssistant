@@ -3,6 +3,8 @@ from __future__ import annotations
 import hashlib
 import json
 import stat
+import time
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -1066,3 +1068,235 @@ def test_date_only_broadcast_value_is_treated_as_missing_timestamp(
     assert len(result.records) == 1
     assert isinstance(result.records[0], CorporateAnnouncementUnavailable)
     assert "MISSING_BROADCAST_TIMESTAMP" in result.receipt.flags
+
+
+_STANDALONE_COLLECTORS = {
+    CollectionSource.NSE_SEC_BHAVDATA_FULL: (
+        collectors.collect_nse_sec_bhavdata_delivery
+    ),
+    CollectionSource.NSE_MTO_DELIVERY: collectors.collect_nse_mto_delivery,
+    CollectionSource.NSE_ANNOUNCEMENTS: collectors.collect_nse_announcements,
+    CollectionSource.NSE_BOARD_MEETINGS: collectors.collect_nse_board_meetings,
+    CollectionSource.NSE_INDIA_VIX: collectors.collect_india_vix,
+    CollectionSource.USD_INR_REFERENCE: collectors.collect_usd_inr_reference,
+    CollectionSource.BRENT_CRUDE: collectors.collect_brent_crude,
+    CollectionSource.NSE_FII_DII_FLOWS: collectors.collect_fii_dii_flows,
+}
+
+
+def _iter_clock(values: list[datetime]) -> Callable[[], datetime]:
+    iterator = iter(values)
+
+    def _clock() -> datetime:
+        return next(iterator)
+
+    return _clock
+
+
+def test_standalone_default_clock_observed_at_is_sampled_after_fetch_returns() -> None:
+    fetch_completed_at: datetime | None = None
+
+    def _fetch(
+        url: str, *, timeout_seconds: float, max_bytes: int
+    ) -> tuple[int, str, bytes]:
+        nonlocal fetch_completed_at
+        assert url.endswith(".csv")
+        assert timeout_seconds > 0
+        assert max_bytes > 0
+        time.sleep(0.002)
+        fetch_completed_at = datetime.now(IST)
+        return (200, "text/csv", _sec_csv())
+
+    result = collectors.collect_nse_sec_bhavdata_delivery(_SESSION, fetch=_fetch)
+    receipt = result.receipt
+    assert receipt.status is CollectionStatus.COLLECTED
+    assert fetch_completed_at is not None
+    assert receipt.request_started_at_ist < receipt.observed_at_ist
+    assert receipt.observed_at_ist >= fetch_completed_at
+    assert receipt.response_completed_at_ist == receipt.observed_at_ist
+    assert receipt.first_usable_at_ist == receipt.response_completed_at_ist
+    assert receipt.decision_cutoff_ist is None
+    assert receipt.eligible_for_decision_cutoff is None
+
+
+def test_in_flight_fetch_spanning_cutoff_is_ineligible_in_standalone_and_bundle(
+    tmp_path: Path,
+) -> None:
+    start = _OBSERVED
+    cutoff = _OBSERVED + timedelta(seconds=5)
+    finish = _OBSERVED + timedelta(seconds=10)
+    source = CollectionSource.NSE_SEC_BHAVDATA_FULL
+
+    standalone = collectors.collect_nse_sec_bhavdata_delivery(
+        _SESSION,
+        fetch=_FakeFetch(_happy_responses()),
+        clock=_iter_clock([start, finish]),
+        decision_cutoff_ist=cutoff,
+    )
+    bundle = collectors.collect_daily_orthogonal_bundle(
+        tmp_path / "cutoff-span",
+        session=_SESSION,
+        fetch=_FakeFetch(_happy_responses()),
+        clock=_iter_clock([start, finish]),
+        sleep=lambda _seconds: None,
+        sources=[source],
+        decision_cutoff_ist=cutoff,
+        dry_run=True,
+    )
+    for receipt in (standalone.receipt, bundle.results[0].receipt):
+        assert receipt.status is CollectionStatus.COLLECTED
+        assert receipt.request_started_at_ist == start
+        assert receipt.response_completed_at_ist == finish
+        assert receipt.observed_at_ist == finish
+        assert receipt.first_usable_at_ist == finish
+        assert receipt.decision_cutoff_ist == cutoff
+        assert (
+            receipt.request_started_at_ist < cutoff < receipt.response_completed_at_ist
+        )
+        assert receipt.eligible_for_decision_cutoff is False
+
+    early_finish = cutoff - timedelta(seconds=1)
+    early = collectors.collect_nse_sec_bhavdata_delivery(
+        _SESSION,
+        fetch=_FakeFetch(_happy_responses()),
+        clock=_iter_clock([start, early_finish]),
+        decision_cutoff_ist=cutoff,
+    )
+    assert early.receipt.eligible_for_decision_cutoff is True
+    assert early.receipt.request_started_at_ist == start
+    assert early.receipt.response_completed_at_ist == early_finish
+
+
+def test_bundle_and_standalone_share_timing_invariants_for_all_sources(
+    tmp_path: Path,
+) -> None:
+    base = _OBSERVED
+    paired_times = [
+        (base + timedelta(seconds=2 * index), base + timedelta(seconds=2 * index + 1))
+        for index in range(len(collectors.SOURCE_ORDER))
+    ]
+    cutoff = base + timedelta(seconds=5)
+    bundle_timeline = [value for pair in paired_times for value in pair]
+    bundle = collectors.collect_daily_orthogonal_bundle(
+        tmp_path / "parity",
+        session=_SESSION,
+        fetch=_FakeFetch(_happy_responses()),
+        clock=_iter_clock(bundle_timeline),
+        sleep=lambda _seconds: None,
+        decision_cutoff_ist=cutoff,
+        dry_run=True,
+    )
+    by_source = _results_by_source(bundle)
+    assert bundle.observed_at_ist == paired_times[-1][1]
+    assert len(bundle.coverage_document["sources"]) == len(collectors.SOURCE_ORDER)
+
+    for index, source in enumerate(collectors.SOURCE_ORDER):
+        before, after = paired_times[index]
+        standalone = _STANDALONE_COLLECTORS[source](
+            _SESSION,
+            fetch=_FakeFetch(_happy_responses()),
+            clock=_iter_clock([before, after]),
+            decision_cutoff_ist=cutoff,
+        )
+        bundle_receipt = by_source[source].receipt
+        for receipt in (standalone.receipt, bundle_receipt):
+            assert receipt.source is source
+            assert receipt.status is CollectionStatus.COLLECTED
+            assert receipt.request_started_at_ist == before
+            assert receipt.response_completed_at_ist == after
+            assert receipt.observed_at_ist == after
+            assert receipt.first_usable_at_ist == after
+            assert receipt.decision_cutoff_ist == cutoff
+            assert receipt.eligible_for_decision_cutoff is (after <= cutoff)
+        assert standalone.receipt == bundle_receipt
+
+    first_document = bundle.coverage_document["sources"][0]
+    assert first_document["request_started_at_ist"] == paired_times[0][0].isoformat()
+    assert first_document["response_completed_at_ist"] == paired_times[0][1].isoformat()
+    assert first_document["observed_at_ist"] == paired_times[0][1].isoformat()
+    assert first_document["first_usable_at_ist"] == paired_times[0][1].isoformat()
+    assert first_document["decision_cutoff_ist"] == cutoff.isoformat()
+    assert first_document["eligible_for_decision_cutoff"] is True
+
+
+def test_non_collected_receipt_has_explicit_null_first_usable_time() -> None:
+    start = _OBSERVED
+    finish = _OBSERVED + timedelta(seconds=1)
+    source = CollectionSource.NSE_ANNOUNCEMENTS
+    responses: dict[str, tuple[int, str, bytes] | Exception] = {
+        _BASE_URLS[source]: (404, "text/plain", b"not found"),
+    }
+    result = collectors.collect_nse_announcements(
+        _SESSION,
+        fetch=_FakeFetch(responses),
+        clock=_iter_clock([start, finish]),
+        decision_cutoff_ist=_OBSERVED + timedelta(seconds=5),
+    )
+    receipt = result.receipt
+    assert receipt.status is CollectionStatus.UNAVAILABLE
+    assert receipt.request_started_at_ist == start
+    assert receipt.response_completed_at_ist == finish
+    assert receipt.observed_at_ist == finish
+    assert receipt.first_usable_at_ist is None
+    assert receipt.eligible_for_decision_cutoff is True
+
+
+@pytest.mark.parametrize(
+    ("source", "payload", "collector"),
+    [
+        (
+            CollectionSource.NSE_ANNOUNCEMENTS,
+            [
+                {
+                    "symbol": "INFY",
+                    "isin": "INE009A01021",
+                    "subject": "Board Meeting",
+                    "attachment_url": "-",
+                }
+            ],
+            collectors.collect_nse_announcements,
+        ),
+        (
+            CollectionSource.NSE_BOARD_MEETINGS,
+            [
+                {
+                    "symbol": "TCS",
+                    "isin": "INE467B01029",
+                    "meeting_date": "2026-12-30",
+                    "purpose": "Financial Results",
+                }
+            ],
+            collectors.collect_nse_board_meetings,
+        ),
+    ],
+)
+def test_missing_broadcast_at_stays_null_with_distinct_collector_timing(
+    source: CollectionSource,
+    payload: list[dict[str, str]],
+    collector: Callable[..., collectors.SourceCollectionResult],
+) -> None:
+    start = _OBSERVED
+    finish = _OBSERVED + timedelta(seconds=3)
+    responses = {
+        _BASE_URLS[source]: (
+            200,
+            "application/json",
+            json.dumps(payload).encode("utf-8"),
+        )
+    }
+    result = collector(
+        _SESSION,
+        fetch=_FakeFetch(responses),
+        clock=_iter_clock([start, finish]),
+    )
+    receipt = result.receipt
+    record = result.records[0]
+    assert receipt.status is CollectionStatus.COLLECTED
+    assert receipt.request_started_at_ist == start
+    assert receipt.response_completed_at_ist == finish
+    assert receipt.observed_at_ist == finish
+    assert receipt.first_usable_at_ist == finish
+    assert record.broadcast_at_ist is None
+    assert record.first_observed_at_ist == finish
+    assert record.first_observed_at_ist != receipt.request_started_at_ist
+    assert "MISSING_BROADCAST_TIMESTAMP" in receipt.flags
