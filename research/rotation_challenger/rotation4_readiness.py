@@ -9303,6 +9303,7 @@ def snapshot_from_angel_one_client(  # noqa: C901
             "product_type": optional_text(getattr(row, "product_type", None)),
             "variety": optional_text(getattr(row, "variety", None)),
             "status": row.status,
+            "status_message": optional_text(getattr(row, "status_message", None)),
             "quantity": whole_quantity(row.quantity, "order quantity"),
             "filled_quantity": whole_quantity(
                 row.filled_quantity, "order filled quantity"
@@ -16232,6 +16233,7 @@ _HEALTH_STATIC_BLOCKERS = frozenset(
         "UNRECORDED_ACTIVE_GTT",
         "TRADE_OWNERSHIP_CONFLICT",
         "UNRECONCILED_MANUAL_TRADES_PRESENT",
+        "ORDER_REVISION_UNVERIFIED",
         "LEDGER_SETTLED_SHARES_EXCEED_BROKER",
         "GTT_MISSING_FROM_BROKER_LIST",
         "GTT_STATUS_UNVERIFIED",

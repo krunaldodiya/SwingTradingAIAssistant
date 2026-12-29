@@ -1055,12 +1055,275 @@ def _record_side(value: object) -> str:
 
 _FULL_FILL_ORDER_STATUSES = frozenset({"COMPLETE", "TRADED", "FILLED"})
 _OPEN_ORDER_STATUSES = frozenset({"OPEN", "PENDING", "TRIGGER PENDING"})
+_ORDER_STATUS_ALIASES = ("orderstatus", "status")
+_ORDER_TYPE_ALIASES = ("ordertype", "order_type")
+_ORDER_QUANTITY_ALIASES = ("quantity",)
+_ORDER_FILLED_ALIASES = ("filledshares", "filled_quantity")
+_ORDER_PENDING_ALIASES = ("unfilledshares", "pending_quantity")
+_ORDER_PRICE_ALIASES = ("price_paise", "price", "limit_price", "limit_price_paise")
+_ORDER_PRICE_PAISE_ALIASES = frozenset({"price_paise", "limit_price_paise"})
+_ORDER_TRIGGER_ALIASES = ("trigger_price_paise", "triggerprice", "trigger_price")
+_ORDER_TRIGGER_PAISE_ALIASES = frozenset({"trigger_price_paise"})
+_ORDER_AVERAGE_ALIASES = (
+    "average_fill_price_paise",
+    "averageprice",
+    "average_fill_price",
+)
+_ORDER_AVERAGE_PAISE_ALIASES = frozenset({"average_fill_price_paise"})
+_TRADE_PRICE_ALIASES = ("price_paise", "fillprice", "price")
+_TRADE_PRICE_PAISE_ALIASES = frozenset({"price_paise"})
 
 
 def _whole_share_count(value: Decimal, field: str) -> Decimal:
     if not value.is_finite() or value != value.to_integral_value() or value < 0:
         raise ValueError(f"{field} must be a non-negative whole-share count")
     return value
+
+
+def _alias_present(value: object) -> bool:
+    return value is not None and not (isinstance(value, str) and not value.strip())
+
+
+def _alias_decimal(value: object, field: str) -> Decimal:
+    if isinstance(value, bool) or value is None:
+        raise ValueError(f"{field} is invalid")
+    try:
+        number = Decimal(str(value).strip())
+    except (InvalidOperation, ValueError) as exc:
+        raise ValueError(f"{field} is invalid") from exc
+    if not number.is_finite():
+        raise ValueError(f"{field} is invalid")
+    magnitude = number.copy_abs()
+    if not magnitude.is_zero() and (
+        magnitude > MAX_ABS_DECIMAL or magnitude < MIN_ABS_DECIMAL
+    ):
+        raise ValueError(f"{field} is out of range")
+    return number
+
+
+def _is_integral_decimal(number: Decimal) -> bool:
+    exponent = number.as_tuple().exponent
+    if not isinstance(exponent, int):
+        return False
+    if exponent >= 0:
+        return True
+    digits = number.as_tuple().digits
+    return all(digit == 0 for digit in digits[exponent:])
+
+
+def _normalize_code_alias(value: object, field: str, max_len: int) -> str:
+    if not isinstance(value, str):
+        raise ValueError(f"{field} is invalid")
+    text = value.strip()
+    if not text or len(text) > max_len or not text.isascii():
+        raise ValueError(f"{field} is invalid")
+    if any(ord(char) < 32 or ord(char) == 127 for char in text):
+        raise ValueError(f"{field} is invalid")
+    return text.upper()
+
+
+def _resolve_order_code_alias(
+    row: Mapping[str, object],
+    keys: tuple[str, ...],
+    *,
+    field: str,
+    default: str,
+    max_len: int,
+) -> str:
+    selected: str | None = None
+    found = False
+    for key in keys:
+        if key not in row:
+            continue
+        value = row[key]
+        if not _alias_present(value):
+            continue
+        normalized = _normalize_code_alias(value, field, max_len)
+        if found and normalized != selected:
+            raise ValueError(f"{field} aliases conflict")
+        selected = normalized
+        found = True
+    if not found:
+        return default
+    return cast(str, selected)
+
+
+def _resolve_whole_alias(
+    row: Mapping[str, object],
+    keys: tuple[str, ...],
+    *,
+    field: str,
+) -> Decimal | None:
+    selected: Decimal | None = None
+    found = False
+    for key in keys:
+        if key not in row:
+            continue
+        value = row[key]
+        if not _alias_present(value):
+            continue
+        number = _alias_decimal(value, field)
+        if number < 0 or not _is_integral_decimal(number):
+            raise ValueError(f"{field} must be a non-negative whole-share count")
+        normalized = Decimal(int(number))
+        if found and normalized != selected:
+            raise ValueError(f"{field} aliases conflict")
+        selected = normalized
+        found = True
+    return selected if found else None
+
+
+def _normalize_paise_alias(
+    value: object,
+    *,
+    field: str,
+    in_paise: bool,
+    zero_as_none: bool,
+) -> int | None:
+    number = _alias_decimal(value, field)
+    if number < 0:
+        raise ValueError(f"{field} is invalid")
+    if in_paise:
+        if not _is_integral_decimal(number):
+            raise ValueError(f"{field} must be whole paise")
+        amount = int(number)
+    else:
+        with localcontext() as context:
+            context.prec = max(60, len(number.as_tuple().digits) + 10)
+            paise = number * Decimal(100)
+        if not _is_integral_decimal(paise):
+            raise ValueError(f"{field} has fractional paise")
+        amount = int(paise)
+    if zero_as_none and amount == 0:
+        return None
+    return amount
+
+
+def _resolve_price_alias(
+    row: Mapping[str, object],
+    keys: tuple[str, ...],
+    paise_keys: frozenset[str],
+    *,
+    field: str,
+    zero_as_none: bool,
+    default: int | None,
+) -> int | None:
+    selected: int | None = None
+    found = False
+    for key in keys:
+        if key not in row:
+            continue
+        value = row[key]
+        if not _alias_present(value):
+            continue
+        normalized = _normalize_paise_alias(
+            value,
+            field=field,
+            in_paise=key in paise_keys,
+            zero_as_none=zero_as_none,
+        )
+        if found and normalized != selected:
+            raise ValueError(f"{field} aliases conflict")
+        selected = normalized
+        found = True
+    return selected if found else default
+
+
+@dataclass(frozen=True)
+class ResolvedOrderAliases:
+    """Canonical order fields after strict alias conflict detection."""
+
+    status: str
+    order_type: str
+    quantity: Decimal
+    filled_quantity: Decimal | None
+    pending_quantity: Decimal | None
+    price_paise: int | None
+    trigger_price_paise: int | None
+    average_fill_price_paise: int | None
+
+
+def resolve_order_aliases(
+    row: Mapping[str, object],
+    *,
+    default_price_paise: int | None = 0,
+) -> ResolvedOrderAliases:
+    """Resolve supported order-field aliases and reject populated conflicts.
+
+    Aliases are normalized before quantity derivation or price validation:
+    strings are trimmed/case-normalized, whole-share counts are compared as
+    exact Decimals, and prices are compared as exact paise integers. Fields
+    ending in ``_paise`` are exact integer paise; ``price``/``limit_price`` and
+    the other unsuffixed price fields are INR Decimal/text amounts multiplied
+    by 100 with no float rounding. Blank/null values fall back to the populated
+    alias or the caller's default.
+    """
+    status = _resolve_order_code_alias(
+        row,
+        _ORDER_STATUS_ALIASES,
+        field="order status",
+        default="UNKNOWN",
+        max_len=64,
+    )
+    order_type = _resolve_order_code_alias(
+        row,
+        _ORDER_TYPE_ALIASES,
+        field="order_type",
+        default="UNKNOWN",
+        max_len=32,
+    )
+    quantity = _resolve_whole_alias(row, _ORDER_QUANTITY_ALIASES, field="quantity")
+    if quantity is None:
+        raise ValueError("quantity is required")
+    return ResolvedOrderAliases(
+        status=status,
+        order_type=order_type,
+        quantity=quantity,
+        filled_quantity=_resolve_whole_alias(
+            row, _ORDER_FILLED_ALIASES, field="filledshares"
+        ),
+        pending_quantity=_resolve_whole_alias(
+            row, _ORDER_PENDING_ALIASES, field="unfilledshares"
+        ),
+        price_paise=_resolve_price_alias(
+            row,
+            _ORDER_PRICE_ALIASES,
+            _ORDER_PRICE_PAISE_ALIASES,
+            field="price",
+            zero_as_none=False,
+            default=default_price_paise,
+        ),
+        trigger_price_paise=_resolve_price_alias(
+            row,
+            _ORDER_TRIGGER_ALIASES,
+            _ORDER_TRIGGER_PAISE_ALIASES,
+            field="triggerprice",
+            zero_as_none=True,
+            default=None,
+        ),
+        average_fill_price_paise=_resolve_price_alias(
+            row,
+            _ORDER_AVERAGE_ALIASES,
+            _ORDER_AVERAGE_PAISE_ALIASES,
+            field="averageprice",
+            zero_as_none=True,
+            default=None,
+        ),
+    )
+
+
+def resolve_trade_price_paise(
+    row: Mapping[str, object], *, default: int | None = None
+) -> int | None:
+    """Resolve fill-price aliases to exact paise and reject conflicts."""
+    return _resolve_price_alias(
+        row,
+        _TRADE_PRICE_ALIASES,
+        _TRADE_PRICE_PAISE_ALIASES,
+        field="fillprice",
+        zero_as_none=False,
+        default=default,
+    )
 
 
 def _derive_filled_quantity(
@@ -1102,12 +1365,16 @@ def resolve_order_quantities(
 ) -> tuple[Decimal, Decimal]:
     """Validate whole-share order counts with status-aware invariants.
 
-    Missing counts are derived only when the status makes the value
-    unambiguous. Cancellations/rejections/expiries/unknown statuses never infer
-    a fill from zero pending quantity.
+    Total quantity must be strictly positive. Missing counts are derived only
+    for full-fill/open statuses where the invariant makes them unambiguous.
+    Cancellations/rejections/expiries/unknown statuses never infer a fill from
+    zero pending quantity and require an explicit pending count when filled is
+    provided.
     """
     normalized_status = status.strip().upper()
     total = _whole_share_count(quantity, "quantity")
+    if total <= 0:
+        raise ValueError("quantity must be positive")
     filled = (
         None
         if filled_quantity is None
@@ -1127,34 +1394,18 @@ def resolve_order_quantities(
     elif pending is None:
         if filled > total:
             raise ValueError("filledshares exceeds quantity")
-        pending = total - filled
+        if normalized_status in _FULL_FILL_ORDER_STATUSES:
+            pending = Decimal(0)
+        elif normalized_status in _OPEN_ORDER_STATUSES:
+            pending = total - filled
+        else:
+            raise ValueError("unfilledshares is required for this order status")
     _check_order_quantity_invariants(normalized_status, total, filled, pending)
     return filled, pending
 
 
-def _first_nonblank_field(
-    row: Mapping[str, object], keys: tuple[str, ...]
-) -> str | None:
-    selected: str | None = None
-    for key in keys:
-        if key not in row:
-            continue
-        value = row[key]
-        if value is None or (isinstance(value, str) and not value.strip()):
-            continue
-        if not isinstance(value, str):
-            raise PortfolioError("MALFORMED_RESPONSE", "order field is invalid")
-        if selected is None:
-            selected = value
-    return selected
-
-
-def _optional_code_text(
-    value: object, field: str, *, default: str, max_len: int
-) -> str:
-    if value is None or (isinstance(value, str) and not value.strip()):
-        return default
-    return _upper_text(value, field, max_len=max_len)
+def _paise_decimal(paise: int) -> Decimal:
+    return Decimal(paise) / Decimal(100)
 
 
 def _position_row(raw: object) -> tuple[PositionRecord, tuple[str, ...]]:
@@ -1239,33 +1490,56 @@ def _order_row(raw: object) -> tuple[OrderRecord, tuple[str, ...]]:
     exchange = _record_exchange(row.get("exchange"))
     symbol_token = _optional_identifier(row.get("symboltoken"), "symboltoken")
     side = _record_side(row.get("transactiontype"))
-    order_type = _optional_code_text(
-        row.get("ordertype"), "ordertype", default="UNKNOWN", max_len=24
-    )
+    try:
+        aliases = resolve_order_aliases(row, default_price_paise=None)
+    except ValueError:
+        raise PortfolioError("MALFORMED_RESPONSE", "order fields are invalid") from None
+    order_type = aliases.order_type
     product_type = _upper_text(row.get("producttype"), "producttype", max_len=24)
     variety = _optional_upper_text(row.get("variety"), "variety", max_len=24)
-    raw_status = _first_nonblank_field(row, ("orderstatus", "status"))
-    status = _optional_code_text(
-        raw_status, "orderstatus", default="UNKNOWN", max_len=64
+    status = aliases.status
+    message_values: list[str] = []
+    for key in ("text", "status_message"):
+        if key not in row:
+            continue
+        raw_message = row[key]
+        if raw_message is None or (
+            isinstance(raw_message, str) and not raw_message.strip()
+        ):
+            continue
+        if not isinstance(raw_message, str):
+            raise PortfolioError("MALFORMED_RESPONSE", "text is invalid")
+        message_values.append(raw_message.strip())
+    if len(set(message_values)) > 1:
+        raise PortfolioError("MALFORMED_RESPONSE", "status message aliases conflict")
+    status_message = _optional_message_text(
+        message_values[0] if message_values else None, "text"
     )
-    status_message = _optional_message_text(row.get("text"), "text")
-    quantity = _non_negative(row.get("quantity"), "quantity")
-    filled_value = _optional_non_negative(row.get("filledshares"), "filledshares")
-    pending_value = _optional_non_negative(row.get("unfilledshares"), "unfilledshares")
+    quantity = aliases.quantity
     try:
         filled_quantity, pending_quantity = resolve_order_quantities(
             status=status,
             quantity=quantity,
-            filled_quantity=filled_value,
-            pending_quantity=pending_value,
+            filled_quantity=aliases.filled_quantity,
+            pending_quantity=aliases.pending_quantity,
         )
     except ValueError:
         raise PortfolioError(
             "MALFORMED_RESPONSE", "order quantities are invalid"
         ) from None
-    price = _non_negative(row.get("price"), "price")
-    trigger_price = _optional_positive(row.get("triggerprice"), "triggerprice")
-    average_fill_price = _optional_positive(row.get("averageprice"), "averageprice")
+    if aliases.price_paise is None:
+        raise PortfolioError("MALFORMED_RESPONSE", "price is invalid")
+    price = _paise_decimal(aliases.price_paise)
+    trigger_price = (
+        None
+        if aliases.trigger_price_paise is None
+        else _paise_decimal(aliases.trigger_price_paise)
+    )
+    average_fill_price = (
+        None
+        if aliases.average_fill_price_paise is None
+        else _paise_decimal(aliases.average_fill_price_paise)
+    )
     validity = _optional_upper_text(row.get("duration"), "duration", max_len=16)
     reported_at = _optional_record_text(
         row.get("updatetime"), "updatetime", max_len=64
@@ -1310,7 +1584,13 @@ def _trade_row(raw: object) -> tuple[TradeRecord, tuple[str, ...]]:
     side = _record_side(row.get("transactiontype"))
     product_type = _upper_text(row.get("producttype"), "producttype", max_len=24)
     quantity = _positive(row.get("fillsize"), "fillsize")
-    price = _positive(row.get("fillprice"), "fillprice")
+    try:
+        price_paise = resolve_trade_price_paise(row, default=None)
+    except ValueError:
+        raise PortfolioError("MALFORMED_RESPONSE", "fillprice is invalid") from None
+    if price_paise is None or price_paise <= 0:
+        raise PortfolioError("MALFORMED_RESPONSE", "fillprice is invalid")
+    price = _paise_decimal(price_paise)
     raw_value = row.get("tradevalue")
     limitations: tuple[str, ...] = ()
     if raw_value is None or (isinstance(raw_value, str) and not raw_value.strip()):
@@ -1510,12 +1790,15 @@ __all__ = [
     "OrdersSnapshot",
     "PositionRecord",
     "PositionsSnapshot",
+    "ResolvedOrderAliases",
     "Section",
     "TradeRecord",
     "TradesSnapshot",
     "generate_totp",
     "load_credentials",
     "parse_rms_funds_evidence",
+    "resolve_order_aliases",
     "resolve_order_quantities",
+    "resolve_trade_price_paise",
     "review_payload",
 ]

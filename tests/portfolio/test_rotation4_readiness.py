@@ -4536,7 +4536,7 @@ def test_snapshot_adapter_preserves_trade_timestamps_and_identity_evidence(
                         product_type="DELIVERY",
                         variety="NORMAL",
                         status="COMPLETE",
-                        status_message=None,
+                        status_message="Order modified",
                         quantity=Decimal("2"),
                         filled_quantity=Decimal("2"),
                         pending_quantity=Decimal("0"),
@@ -4618,6 +4618,7 @@ def test_snapshot_adapter_preserves_trade_timestamps_and_identity_evidence(
     assert snapshot.orders.rows[0]["trade_order_id"] == "raw-1"
     assert snapshot.orders.rows[0]["exchange_order_id"] == "ex-1"
     assert snapshot.orders.rows[0]["average_fill_price_paise"] == 10_000
+    assert snapshot.orders.rows[0]["status_message"] == "Order modified"
     assert snapshot.trades.rows[0]["reported_at"] == "2026-12-18T15:20:01+05:30"
     assert snapshot.trades.rows[0]["trade_value_paise"] == 20_000
     assert snapshot.trades.rows[0]["symbol_token"] == "12345"  # noqa: S105

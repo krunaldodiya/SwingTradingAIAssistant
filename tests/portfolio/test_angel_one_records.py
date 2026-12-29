@@ -1,4 +1,5 @@
 import json
+from decimal import Decimal
 
 import pytest
 from credentials_fixture import TEST_API, TEST_CLIENT, TEST_MPIN, TEST_TOTP
@@ -959,3 +960,191 @@ def test_missing_one_order_quantity_derived_strictly_by_status(
     parsed = snapshot.rows[0]
     assert parsed.filled_quantity == expected_filled
     assert parsed.pending_quantity == expected_pending
+
+
+def _order_with(**changes: object) -> dict[str, object]:
+    row = dict(_ORDERS["data"][0])
+    row.update(changes)
+    return row
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"orderstatus": "complete", "status": "cancelled"},
+        {"orderstatus": "cancelled", "status": "complete"},
+        {"ordertype": "LIMIT", "order_type": "MARKET"},
+        {"ordertype": "MARKET", "order_type": "LIMIT"},
+        {"filledshares": "10", "filled_quantity": "9"},
+        {"filledshares": "9", "filled_quantity": "10"},
+        {"unfilledshares": "0", "pending_quantity": "1"},
+        {"unfilledshares": "1", "pending_quantity": "0"},
+        {"price": "100.00", "price_paise": "9999"},
+        {"price": "99.99", "price_paise": "10000"},
+        {"price": "100.00", "limit_price": "99.99"},
+        {"limit_price": "99.99", "price_paise": "10000"},
+    ],
+)
+def test_conflicting_order_aliases_rejected(changes: dict[str, object]) -> None:
+    row = _order_with(**changes)
+    with pytest.raises(PortfolioError) as error:
+        _logged_in(FakeTransport(orders={"status": True, "data": [row]})).orders()
+    assert error.value.code == "MALFORMED_RESPONSE"
+
+
+def test_equivalent_order_aliases_accepted() -> None:
+    row = _order_with(
+        status=" complete ",
+        order_type=" limit ",
+        filled_quantity="10.0",
+        pending_quantity="0.0",
+        price_paise="10000",
+        limit_price="100.0",
+        limit_price_paise="10000.0",
+        trigger_price="0.0",
+        trigger_price_paise="0",
+        average_fill_price="100.5",
+        average_fill_price_paise="10050",
+    )
+    snapshot = _logged_in(
+        FakeTransport(orders={"status": True, "data": [row]})
+    ).orders()
+    parsed = snapshot.rows[0]
+    assert parsed.status == "COMPLETE"
+    assert parsed.order_type == "LIMIT"
+    assert parsed.quantity == 10
+    assert parsed.filled_quantity == 10
+    assert parsed.pending_quantity == 0
+    assert parsed.price == Decimal("100.00")
+    assert parsed.trigger_price is None
+    assert parsed.average_fill_price == Decimal("100.50")
+
+
+def test_blank_order_alias_fallbacks_preserved() -> None:
+    row = _order_with(
+        status="",
+        order_type=None,
+        filled_quantity=None,
+        pending_quantity="",
+        price_paise=None,
+        limit_price="",
+    )
+    parsed = (
+        _logged_in(FakeTransport(orders={"status": True, "data": [row]}))
+        .orders()
+        .rows[0]
+    )
+    assert parsed.status == "COMPLETE"
+    assert parsed.order_type == "LIMIT"
+    assert parsed.filled_quantity == 10
+    assert parsed.pending_quantity == 0
+    assert parsed.price == Decimal("100.00")
+
+
+def test_zero_total_order_quantity_rejected() -> None:
+    row = _order_with(quantity="0", filledshares="0", unfilledshares="0")
+    with pytest.raises(PortfolioError) as error:
+        _logged_in(FakeTransport(orders={"status": True, "data": [row]})).orders()
+    assert error.value.code == "MALFORMED_RESPONSE"
+
+
+@pytest.mark.parametrize("status", ["cancelled", "rejected", "expired", "failed"])
+def test_terminal_order_missing_pending_quantity_rejected(status: str) -> None:
+    row = dict(_FNO_ORDER)
+    row.update(
+        orderstatus=status,
+        filledshares="0",
+        unfilledshares=None,
+    )
+    with pytest.raises(PortfolioError) as error:
+        _logged_in(FakeTransport(orders={"status": True, "data": [row]})).orders()
+    assert error.value.code == "MALFORMED_RESPONSE"
+
+
+def test_shared_quantity_resolver_positive_total_and_terminal_pending() -> None:
+    assert angel_one.resolve_order_quantities(
+        status="CANCELLED",
+        quantity=Decimal("50"),
+        filled_quantity=Decimal("0"),
+        pending_quantity=Decimal("0"),
+    ) == (Decimal(0), Decimal(0))
+    for status in ("COMPLETE", "OPEN", "CANCELLED"):
+        with pytest.raises(ValueError):
+            angel_one.resolve_order_quantities(
+                status=status,
+                quantity=Decimal("0"),
+                filled_quantity=Decimal("0"),
+                pending_quantity=Decimal("0"),
+            )
+    for status in ("CANCELLED", "REJECTED", "EXPIRED", "FAILED", "UNKNOWN"):
+        with pytest.raises(ValueError):
+            angel_one.resolve_order_quantities(
+                status=status,
+                quantity=Decimal("50"),
+                filled_quantity=Decimal("0"),
+                pending_quantity=None,
+            )
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"fillprice": "175.00", "price_paise": "17499"},
+        {"fillprice": "175.00", "price": "174.00"},
+        {"fillprice": "174.00", "price_paise": "17500"},
+    ],
+)
+def test_conflicting_trade_price_aliases_rejected(
+    changes: dict[str, object],
+) -> None:
+    row = dict(_TRADES["data"][0])
+    row.update(changes)
+    with pytest.raises(PortfolioError) as error:
+        _logged_in(FakeTransport(trades={"status": True, "data": [row]})).trades()
+    assert error.value.code == "MALFORMED_RESPONSE"
+
+
+def test_equivalent_trade_price_aliases_accepted() -> None:
+    row = dict(_TRADES["data"][0])
+    row.update(price_paise="17500", price="175.0")
+    snapshot = _logged_in(
+        FakeTransport(trades={"status": True, "data": [row]})
+    ).trades()
+    assert snapshot.rows[0].price == Decimal("175.00")
+
+
+def test_order_status_message_alias_matches_text_equivalently() -> None:
+    row = _order_with(text="", status_message="Order modified")
+    parsed = (
+        _logged_in(FakeTransport(orders={"status": True, "data": [row]}))
+        .orders()
+        .rows[0]
+    )
+    assert parsed.status_message == "Order modified"
+    conflicting = _order_with(text="Order modified", status_message="Other text")
+    with pytest.raises(PortfolioError) as error:
+        _logged_in(
+            FakeTransport(orders={"status": True, "data": [conflicting]})
+        ).orders()
+    assert error.value.code == "MALFORMED_RESPONSE"
+
+
+def test_exact_paise_alias_equivalence_has_no_decimal_rounding() -> None:
+    equivalent = _order_with(
+        price="100.0000000000000000000000000000",
+        price_paise="10000",
+    )
+    parsed = (
+        _logged_in(FakeTransport(orders={"status": True, "data": [equivalent]}))
+        .orders()
+        .rows[0]
+    )
+    assert parsed.price == Decimal("100.00")
+    for price in (
+        "100.0000000000000000000000000001",
+        "100.005",
+    ):
+        row = _order_with(price=price)
+        with pytest.raises(PortfolioError) as error:
+            _logged_in(FakeTransport(orders={"status": True, "data": [row]})).orders()
+        assert error.value.code == "MALFORMED_RESPONSE"
