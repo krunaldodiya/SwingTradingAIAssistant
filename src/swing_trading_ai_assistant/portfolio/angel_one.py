@@ -1414,18 +1414,6 @@ def _time_on_reference_date(value: dt_time) -> datetime:
     return datetime.combine(_TIMESTAMP_REFERENCE_DATE, value)
 
 
-def _time_component_in_ist(kind: str, value: date | datetime | dt_time) -> dt_time:
-    if kind == "time":
-        time_value = cast(dt_time, value)
-        if time_value.tzinfo is None:
-            return time_value
-        return _time_on_reference_date(time_value).astimezone(_ORDER_IST).time()
-    datetime_value = cast(datetime, value)
-    if datetime_value.tzinfo is None:
-        return datetime_value.time()
-    return datetime_value.astimezone(_ORDER_IST).time()
-
-
 def _timestamp_values_equivalent(
     first: tuple[str, date | datetime | dt_time],
     second: tuple[str, date | datetime | dt_time],
@@ -1448,13 +1436,13 @@ def _trade_timestamp_values_equivalent(
     first: tuple[str, date | datetime | dt_time],
     second: tuple[str, date | datetime | dt_time],
 ) -> bool:
-    """Equivalence for fill timestamps before an order session date is linked.
+    """Compare normalized fill timestamps as absolute instants.
 
-    Same-kind full datetimes compare absolute instants (timezone preserved).
-    Time-only values compare absolute instants on a reference date, treating
-    naive provider filltime as IST.  A time-only value compared with a full
-    datetime checks the IST time-of-day only; the later normalization boundary
-    must validate the date against the linked order session.
+    Full datetimes compare absolute instants with timezone and date rollover
+    preserved.  Time-only values compare absolute instants on a reference date,
+    treating naive provider filltime as IST.  Mixed kinds are normalized against
+    the full datetime's IST date before this comparison and otherwise fail
+    closed.
     """
     kind_first, value_first = first
     kind_second, value_second = second
@@ -1466,10 +1454,6 @@ def _trade_timestamp_values_equivalent(
         return _time_on_reference_date(
             cast(dt_time, value_first)
         ) == _time_on_reference_date(cast(dt_time, value_second))
-    if {kind_first, kind_second} == {"time", "datetime"}:
-        return _time_component_in_ist(
-            kind_first, value_first
-        ) == _time_component_in_ist(kind_second, value_second)
     return False
 
 
@@ -1505,24 +1489,35 @@ def resolve_order_timestamp_alias(
     return exchange_time
 
 
+def _combine_time_with_date(value: dt_time, target_date: date) -> datetime:
+    if value.tzinfo is None:
+        return datetime.combine(target_date, value, tzinfo=_ORDER_IST)
+    return datetime.combine(target_date, value)
+
+
 def _normalize_trade_timestamp_candidate(
-    value: object,
-    field: str,
+    timestamp: tuple[str, date | datetime | dt_time],
     *,
     session_date: date | None,
 ) -> tuple[str, date | datetime | dt_time]:
-    kind, parsed = parse_provider_timestamp(value, field)
+    kind, parsed = timestamp
     if kind == "time" and session_date is not None:
-        time_value = cast(dt_time, parsed)
-        if time_value.tzinfo is None:
-            return "datetime", datetime.combine(
-                session_date, time_value, tzinfo=_ORDER_IST
-            )
-        return "datetime", datetime.combine(session_date, time_value)
+        return "datetime", _combine_time_with_date(cast(dt_time, parsed), session_date)
     return kind, parsed
 
 
-def resolve_trade_timestamp_alias(
+def _anchor_time_to_full_datetime(
+    full_timestamp: tuple[str, date | datetime | dt_time],
+    time_timestamp: tuple[str, date | datetime | dt_time],
+) -> tuple[str, datetime]:
+    full_datetime = cast(datetime, full_timestamp[1])
+    full_ist_date = full_datetime.astimezone(_ORDER_IST).date()
+    return "datetime", _combine_time_with_date(
+        cast(dt_time, time_timestamp[1]), full_ist_date
+    )
+
+
+def resolve_trade_timestamp_alias(  # noqa: C901
     row: Mapping[str, object],
     *,
     session_date: date | None = None,
@@ -1530,33 +1525,65 @@ def resolve_trade_timestamp_alias(
 ) -> tuple[object | None, tuple[str, date | datetime | dt_time] | None]:
     """Resolve fill-time aliases and return the selected raw/normalized pair.
 
-    Time-only values keep their timezone offset for equivalence checks; when
-    ``reported_at`` carries a known date it is selected ahead of time-only
-    ``filltime`` so downstream normalization can validate that date against
-    the linked order's session date.
+    When one alias carries a full datetime and the other is time-only, the full
+    datetime is always preserved.  The full datetime's IST calendar date anchors
+    the time-only alias, which keeps its explicit timezone offset (or is treated
+    as IST when naive) and is compared as an absolute instant including date
+    rollover.  Downstream normalization validates the preserved full datetime's
+    date against the linked order session.
     """
     reported = _present_alias_value(row, "reported_at")
     fill_time = _present_alias_value(row, "filltime")
-    reported_parsed = (
-        _normalize_trade_timestamp_candidate(
-            reported, "reported_at", session_date=session_date
-        )
+    reported_original = (
+        parse_provider_timestamp(reported, "reported_at")
         if reported is not None
         else None
     )
-    fill_parsed = (
-        _normalize_trade_timestamp_candidate(
-            fill_time, "filltime", session_date=session_date
-        )
+    fill_original = (
+        parse_provider_timestamp(fill_time, "filltime")
         if fill_time is not None
         else None
     )
+    reported_parsed = (
+        _normalize_trade_timestamp_candidate(
+            reported_original, session_date=session_date
+        )
+        if reported_original is not None
+        else None
+    )
+    fill_parsed = (
+        _normalize_trade_timestamp_candidate(fill_original, session_date=session_date)
+        if fill_original is not None
+        else None
+    )
+    reported_is_full = (
+        reported_original is not None and reported_original[0] == "datetime"
+    )
+    mixed_full_time = (
+        reported_original is not None
+        and fill_original is not None
+        and {reported_original[0], fill_original[0]} == {"datetime", "time"}
+    )
+    if mixed_full_time and session_date is None:
+        if reported_is_full:
+            if reported_original is not None and fill_original is not None:
+                fill_parsed = _anchor_time_to_full_datetime(
+                    reported_original, fill_original
+                )
+        elif reported_original is not None and fill_original is not None:
+            reported_parsed = _anchor_time_to_full_datetime(
+                fill_original, reported_original
+            )
     if (
         reported_parsed is not None
         and fill_parsed is not None
         and not _trade_timestamp_values_equivalent(reported_parsed, fill_parsed)
     ):
         raise ValueError("trade timestamp aliases conflict")
+    if mixed_full_time:
+        if reported_is_full:
+            return reported, reported_parsed
+        return fill_time, fill_parsed
     if prefer_reported:
         if reported is not None:
             return reported, reported_parsed

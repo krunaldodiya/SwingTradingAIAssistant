@@ -3131,3 +3131,73 @@ def test_paired_paths_reported_at_precedes_exchtime_when_updatetime_missing(
     assert direct_ok["status"] == "DRY_RUN_OK"
     assert adapter_none is None and adapter_ok is not None
     assert adapter_ok["status"] == "DRY_RUN_OK"
+
+
+@pytest.mark.parametrize(
+    ("label", "time_only", "full_datetime", "accepted"),
+    [
+        (
+            "incorrect_session_date",
+            "15:20:00",
+            "2026-12-17T15:20:00+05:30",
+            False,
+        ),
+        (
+            "valid_same_session_datetime",
+            "15:20:00",
+            "2026-12-18T15:20:00+05:30",
+            True,
+        ),
+        (
+            "equivalent_utc_ist_datetime",
+            "15:20:00",
+            "2026-12-18T09:50:00Z",
+            True,
+        ),
+        (
+            "valid_offset_conversion_crossing_midnight",
+            "00:10:00+05:30",
+            "2026-12-17T18:40:00Z",
+            True,
+        ),
+        (
+            "contradictory_offset_conversion_crossing_midnight",
+            "18:40:00+00:00",
+            "2026-12-18T00:10:00+05:30",
+            False,
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    "full_in_filltime",
+    [False, True],
+    ids=["full_in_reported_at", "full_in_filltime"],
+)
+def test_paired_paths_timestamp_alias_directions(
+    tmp_path, label, time_only, full_datetime, accepted, full_in_filltime
+):
+    trade_updates = (
+        {"filltime": full_datetime, "reported_at": time_only}
+        if full_in_filltime
+        else {"filltime": time_only, "reported_at": full_datetime}
+    )
+    ledger, holding, order, trade = _paired_timestamp_fixture(
+        tmp_path, trade_updates=trade_updates
+    )
+    direct_result, direct_error = _direct_path_reconcile(ledger, holding, order, trade)
+    adapter_result, adapter_error = _adapter_path_reconcile(
+        ledger, holding, order, trade
+    )
+    if accepted:
+        assert direct_error is None and direct_result is not None
+        assert direct_result["status"] == "DRY_RUN_OK"
+        assert adapter_error is None and adapter_result is not None
+        assert adapter_result["status"] == "DRY_RUN_OK"
+    else:
+        assert direct_result is None and direct_error is not None
+        assert direct_error.code == "SNAPSHOT_SCHEMA_INVALID"
+        assert adapter_result is None and adapter_error is not None
+        assert getattr(adapter_error, "code", None) in {
+            "SNAPSHOT_SCHEMA_INVALID",
+            "MALFORMED_RESPONSE",
+        }
