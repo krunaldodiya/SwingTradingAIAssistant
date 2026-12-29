@@ -448,6 +448,204 @@ def test_sell_partial_fills_charge_dp_debit_once_per_session_isin(tmp_path):
     assert plan2["order"]["estimated_charges_paise"]["components"]["demat_paise"] == 0
 
 
+def test_sell_order_retry_reuses_recorded_dp_assignment_and_fee_allocation(tmp_path):
+    ledger, _ = _ledger(tmp_path)
+    holding = _base_holding(ledger)
+    symbol = str(holding["symbol"])
+    order = _raw_order(
+        unique_order_id="order-uuid-sell-retry",
+        trade_order_id="2051",
+        symbol=symbol,
+        side="SELL",
+        quantity=5,
+        filled=5,
+        price="121.00",
+    )
+    trades = [
+        _raw_trade(
+            fill_id="fill-sell-retry-1a",
+            order_id="2051",
+            symbol=symbol,
+            side="SELL",
+            quantity=2,
+            price="120.00",
+            fill_time="15:10:00",
+        ),
+        _raw_trade(
+            fill_id="fill-sell-retry-1b",
+            order_id="2051",
+            symbol=symbol,
+            side="SELL",
+            quantity=3,
+            price="121.00",
+            fill_time="15:15:00",
+        ),
+    ]
+    snapshot = auto.snapshot_from_document(
+        _snapshot_document(orders=[order], trades=trades, holdings=[holding])
+    )
+    first = auto.auto_reconcile(
+        ledger,
+        snapshot=snapshot,
+        attribution="strategy",
+        allocation="0",
+        trade_id="fill-sell-retry-1a",
+        request_time=REQUEST,
+        apply=True,
+    )
+    assert first["status"] == "APPLIED"
+    assert first["order"]["dp_debit_applied"] is True
+    first_fills = first["fills"]
+    first_net_cash = [row["net_cash_paise"] for row in first_fills]
+    first_fees = [row["allocated_fees_paise"] for row in first_fills]
+    first_receipts = [row["source_receipt"] for row in first_fills]
+    recorded_fees = sum(
+        event["price_paise"] * event["shares"] - event["net_cash_paise"]
+        for event in ledger["fill_events"]
+    )
+    _, expected_dp_total = _estimate_components(60_300, "SELL", True, 5)
+    _, expected_no_dp_total = _estimate_components(60_300, "SELL", False, 5)
+    assert recorded_fees == expected_dp_total
+    assert expected_dp_total - expected_no_dp_total == 2_360
+    ledger_bytes = json.dumps(ledger, sort_keys=True)
+
+    retry = auto.auto_reconcile(
+        ledger,
+        snapshot=snapshot,
+        attribution="strategy",
+        allocation="0",
+        trade_id="fill-sell-retry-1a",
+        request_time=REQUEST,
+        apply=True,
+    )
+    assert retry["status"] == "NO_CHANGES"
+    assert retry["ledger_would_change"] is False
+    assert retry["ledger_updated"] is False
+    assert retry["order"]["dp_debit_applied"] is True
+    assert retry["order"]["dp_debit_basis"] == "FIRST_SELL_ORDER_FOR_SESSION_ISIN"
+    assert [row["net_cash_paise"] for row in retry["fills"]] == first_net_cash
+    assert [row["allocated_fees_paise"] for row in retry["fills"]] == first_fees
+    assert [row["source_receipt"] for row in retry["fills"]] == first_receipts
+    assert all(
+        result["result"]["status"] == "DUPLICATE_FILL_IGNORED"
+        for result in retry["reconciliation_results"]
+    )
+    assert json.dumps(ledger, sort_keys=True) == ledger_bytes
+    assert readiness.replay_ledger(ledger)["status"] == "REPLAY_MATCH"
+
+
+def test_out_of_order_sell_orders_charge_single_dp_debit_exactly_once(tmp_path):
+    ledger, _ = _ledger(tmp_path)
+    holding = _base_holding(ledger)
+    symbol = str(holding["symbol"])
+    early_order = _raw_order(
+        unique_order_id="order-uuid-sell-early",
+        trade_order_id="2101",
+        symbol=symbol,
+        side="SELL",
+        quantity=3,
+        filled=3,
+        price="120.00",
+        updated_at="18-Dec-2026 15:30:00",
+    )
+    late_order = _raw_order(
+        unique_order_id="order-uuid-sell-late",
+        trade_order_id="2102",
+        symbol=symbol,
+        side="SELL",
+        quantity=2,
+        filled=2,
+        price="122.00",
+        updated_at="18-Dec-2026 15:40:00",
+    )
+    early_trade = _raw_trade(
+        fill_id="fill-sell-early",
+        order_id="2101",
+        symbol=symbol,
+        side="SELL",
+        quantity=3,
+        price="120.00",
+        fill_time="15:10:00",
+    )
+    late_trade = _raw_trade(
+        fill_id="fill-sell-late",
+        order_id="2102",
+        symbol=symbol,
+        side="SELL",
+        quantity=2,
+        price="122.00",
+        fill_time="15:35:00",
+    )
+    snapshot = auto.snapshot_from_document(
+        _snapshot_document(
+            orders=[early_order, late_order],
+            trades=[early_trade, late_trade],
+            holdings=[holding],
+        )
+    )
+    late_plan = auto.auto_reconcile(
+        ledger,
+        snapshot=snapshot,
+        attribution="strategy",
+        allocation="0",
+        trade_id="fill-sell-late",
+        request_time=REQUEST,
+        apply=True,
+    )
+    assert late_plan["status"] == "APPLIED"
+    assert late_plan["order"]["dp_debit_applied"] is True
+    late_components, late_total = _estimate_components(24_400, "SELL", True, 2)
+    assert (
+        late_plan["order"]["estimated_charges_paise"]["components"] == late_components
+    )
+    assert late_components["demat_paise"] == 2_000
+
+    early_plan = auto.auto_reconcile(
+        ledger,
+        snapshot=snapshot,
+        attribution="strategy",
+        allocation="0",
+        trade_id="fill-sell-early",
+        request_time=REQUEST,
+        apply=True,
+    )
+    assert early_plan["status"] == "APPLIED"
+    assert early_plan["order"]["dp_debit_applied"] is False
+    assert (
+        early_plan["order"]["dp_debit_basis"]
+        == "DP_DEBIT_ALREADY_RECORDED_FOR_SESSION_ISIN"
+    )
+    early_components, early_total = _estimate_components(36_000, "SELL", False, 3)
+    assert (
+        early_plan["order"]["estimated_charges_paise"]["components"] == early_components
+    )
+    assert early_components["demat_paise"] == 0
+
+    _, late_no_dp_total = _estimate_components(24_400, "SELL", False, 2)
+    assert late_total - late_no_dp_total == 2_360
+    expected_proceeds = (24_400 - late_total) + (36_000 - early_total)
+    recorded_proceeds = sum(event["net_cash_paise"] for event in ledger["fill_events"])
+    assert recorded_proceeds == expected_proceeds
+    naive_no_dp_proceeds = (24_400 - late_no_dp_total) + (36_000 - early_total)
+    assert recorded_proceeds == naive_no_dp_proceeds - 2_360
+    assert readiness.replay_ledger(ledger)["status"] == "REPLAY_MATCH"
+
+    ledger_bytes = json.dumps(ledger, sort_keys=True)
+    for trade_id in ("fill-sell-late", "fill-sell-early"):
+        retry = auto.auto_reconcile(
+            ledger,
+            snapshot=snapshot,
+            attribution="strategy",
+            allocation="0",
+            trade_id=trade_id,
+            request_time=REQUEST,
+            apply=True,
+        )
+        assert retry["status"] == "NO_CHANGES"
+        assert retry["ledger_updated"] is False
+        assert json.dumps(ledger, sort_keys=True) == ledger_bytes
+
+
 def test_strategy_vs_external_attribution_and_idempotent_apply(tmp_path, capsys):
     ledger, ledger_path = _ledger(tmp_path)
     base_holding = _base_holding(ledger)

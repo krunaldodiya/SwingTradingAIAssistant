@@ -16,6 +16,12 @@ Partial fills for one order are grouped so tariff charges are computed once
 per executed order.  Every planned fee/cash row is explicitly labelled
 ``ESTIMATED_TARIFF_NOT_CONTRACT_NOTE`` with the frozen tariff version; it is an
 estimate, not contract-note settlement truth.
+
+The sell delivery DP/GST debit is assigned once per ``(session, ISIN)`` to the
+first sell order actually reconciled.  Retries detect and reuse that order's
+recorded DP assignment and per-fill fee/net-cash allocation from the ledger's
+recorded net cash and tariff breakdown, while distinct orders reconciled later
+(or out of chronological order) never leave all sell orders uncharged.
 """
 
 from __future__ import annotations
@@ -1072,67 +1078,136 @@ def _allocate_fees(
     return allocated
 
 
-def _ledger_sell_debit_recorded(
+def _ledger_sell_events(
     ledger: Mapping[str, Any], *, session: str, isin: str, symbol: str
-) -> bool:
+) -> list[Mapping[str, Any]]:
     events = ledger.get("fill_events", [])
     if not isinstance(events, list):
-        return False
+        return []
+    matches: list[Mapping[str, Any]] = []
     for event in events:
         if not isinstance(event, Mapping):
             continue
-        if (
-            str(event.get("side") or "").upper() == "SELL"
-            and str(event.get("session") or "") == session
-            and (
-                str(event.get("isin") or "") == isin
-                or str(event.get("symbol") or "") == symbol
-            )
-        ):
-            return True
-    return False
+        if str(event.get("side") or "").upper() != "SELL":
+            continue
+        if str(event.get("session") or "") != session:
+            continue
+        event_isin = str(event.get("isin") or "")
+        if event_isin:
+            if event_isin != isin:
+                continue
+        elif str(event.get("symbol") or "") != symbol:
+            continue
+        matches.append(event)
+    return matches
+
+
+def _sell_events_by_order(
+    events: Sequence[Mapping[str, Any]],
+) -> dict[str, list[Mapping[str, Any]]]:
+    grouped: dict[str, list[Mapping[str, Any]]] = {}
+    for event in events:
+        order_id = str(event.get("order_id") or "")
+        if not order_id:
+            _raise("LEDGER_INVALID", "recorded sell fill is missing order_id")
+        grouped.setdefault(order_id, []).append(event)
+    return grouped
+
+
+def _classify_recorded_sell_order(
+    events: Sequence[Mapping[str, Any]],
+) -> tuple[bool, dict[str, int]]:
+    net_cash_by_trade: dict[str, int] = {}
+    total_gross = 0
+    total_quantity = 0
+    total_net_cash = 0
+    for event in events:
+        trade_id = str(event.get("fill_id") or "")
+        if not trade_id or trade_id in net_cash_by_trade:
+            _raise("LEDGER_INVALID", "recorded sell fill id is invalid")
+        price_paise = _integer(
+            event.get("price_paise"), "recorded sell price", minimum=1
+        )
+        shares = _integer(event.get("shares"), "recorded sell shares", minimum=1)
+        net_cash = _integer(
+            event.get("net_cash_paise"), "recorded sell net cash", minimum=1
+        )
+        gross = price_paise * shares
+        if net_cash > gross:
+            _raise("LEDGER_INVALID", "recorded sell net cash exceeds gross")
+        net_cash_by_trade[trade_id] = net_cash
+        total_gross += gross
+        total_quantity += shares
+        total_net_cash += net_cash
+    recorded_fees = total_gross - total_net_cash
+    _, dp_total = _charges_in_paise(
+        total_gross, side="SELL", debit=True, quantity=total_quantity
+    )
+    _, no_dp_total = _charges_in_paise(
+        total_gross, side="SELL", debit=False, quantity=total_quantity
+    )
+    if recorded_fees == dp_total and dp_total != no_dp_total:
+        return True, net_cash_by_trade
+    if recorded_fees == no_dp_total:
+        return False, net_cash_by_trade
+    _raise(
+        "DP_DEBIT_STATE_AMBIGUOUS",
+        "recorded sell fees do not match estimated tariff breakdown",
+    )
 
 
 def _sell_debit_for_order(
     *,
-    snapshot: readiness.BrokerSnapshot,
     ledger: Mapping[str, Any],
     selected_order: Mapping[str, Any],
     fills: Sequence[Mapping[str, Any]],
     isin: str,
-    isin_map: Mapping[str, str],
     session: str,
-) -> tuple[bool, str]:
+) -> tuple[bool, str, dict[str, int] | None]:
+    """Assign or reuse the single session/ISIN delivery DP debit.
+
+    Already reconciled orders reuse their recorded DP classification and
+    per-fill net cash. Otherwise the first sell order actually reconciled for
+    the session/ISIN takes the single DP charge, even when orders are applied
+    out of chronological order.
+    """
     symbol = _symbol(selected_order.get("symbol"))
     if _side(selected_order.get("side")) != "SELL":
-        return False, "NOT_A_SELL_ORDER"
-    if _ledger_sell_debit_recorded(ledger, session=session, isin=isin, symbol=symbol):
-        return False, "DP_DEBIT_ALREADY_RECORDED_FOR_SESSION_ISIN"
-    selected_key = str(fills[0].get("order_id") or "")
-    earliest_by_order: dict[str, tuple[str, str]] = {}
-    for trade in snapshot.trades.rows:
-        if _side(trade.get("side")) != "SELL":
-            continue
-        if _session_for_trade(trade) != session:
-            continue
-        trade_symbol = _symbol(trade.get("symbol"))
-        try:
-            trade_isin = _resolve_isin(snapshot, trade_symbol, isin_map)
-        except readiness.ReadinessError:
-            continue
-        if trade_isin != isin:
-            continue
-        order_key = str(trade.get("order_id") or "")
-        item = (str(trade.get("reported_at")), str(trade.get("trade_id")))
-        if order_key not in earliest_by_order or item < earliest_by_order[order_key]:
-            earliest_by_order[order_key] = item
-    if (
-        not earliest_by_order
-        or selected_key
-        == min(earliest_by_order.items(), key=lambda item: (item[1], item[0]))[0]
-    ):
-        return True, "FIRST_SELL_ORDER_FOR_SESSION_ISIN"
-    return False, "DP_DEBIT_ASSIGNED_TO_EARLIER_ORDER_SAME_SESSION_ISIN"
+        return False, "NOT_A_SELL_ORDER", None
+    order_ids = {str(fill.get("order_id") or "") for fill in fills}
+    if len(order_ids) != 1 or not next(iter(order_ids)):
+        _raise("ORDER_MISMATCH", "selected sell fills do not share an order id")
+    selected_key = next(iter(order_ids))
+    groups = _sell_events_by_order(
+        _ledger_sell_events(ledger, session=session, isin=isin, symbol=symbol)
+    )
+    classified = {
+        order_id: _classify_recorded_sell_order(group)
+        for order_id, group in groups.items()
+    }
+    dp_orders = {order_id for order_id, (applied, _) in classified.items() if applied}
+    if len(dp_orders) > 1:
+        _raise(
+            "DP_DEBIT_STATE_AMBIGUOUS",
+            "multiple sell orders recorded a session DP debit",
+        )
+    if selected_key in classified:
+        applied, net_cash_by_trade = classified[selected_key]
+        selected_trade_ids = {str(fill.get("trade_id") or "") for fill in fills}
+        if selected_trade_ids != set(net_cash_by_trade):
+            _raise(
+                "DUPLICATE_FILL_CONFLICT",
+                "recorded sell fills do not match selected order snapshot",
+            )
+        basis = (
+            "FIRST_SELL_ORDER_FOR_SESSION_ISIN"
+            if applied
+            else "DP_DEBIT_ALREADY_RECORDED_FOR_SESSION_ISIN"
+        )
+        return applied, basis, net_cash_by_trade
+    if dp_orders:
+        return False, "DP_DEBIT_ALREADY_RECORDED_FOR_SESSION_ISIN", None
+    return True, "FIRST_SELL_ORDER_FOR_SESSION_ISIN", None
 
 
 def _stable_source_receipt(
@@ -1142,6 +1217,7 @@ def _stable_source_receipt(
     isin: str,
     attribution: str,
     allocation: str | None,
+    dp_debit_applied: bool,
 ) -> str:
     payload = {
         "schema": PLAN_SCHEMA,
@@ -1160,6 +1236,10 @@ def _stable_source_receipt(
         "allocation": allocation,
         "tariff_version": TARIFF_VERSION,
         "estimate_label": ESTIMATE_LABEL,
+        "dp_debit_applied": dp_debit_applied,
+        "dp_debit_order_id": fill["order_id"] if dp_debit_applied else None,
+        "allocated_fees_paise": fill["allocated_fees_paise"],
+        "net_cash_paise": fill["net_cash_paise"],
     }
     digest = hashlib.sha256(
         json.dumps(
@@ -1212,13 +1292,11 @@ def auto_reconcile(  # noqa: C901
     if len(sessions) != 1:
         _raise("MULTI_SESSION_ORDER_UNSUPPORTED", "order fills span multiple sessions")
     session = next(iter(sessions))
-    debit, debit_basis = _sell_debit_for_order(
-        snapshot=normalized_snapshot,
+    debit, debit_basis, recorded_net_cash = _sell_debit_for_order(
         ledger=ledger,
         selected_order=order,
         fills=fills,
         isin=isin,
-        isin_map=normalized_map,
         session=session,
     )
     fill_rows: list[dict[str, Any]] = []
@@ -1245,19 +1323,39 @@ def auto_reconcile(  # noqa: C901
     components, total_fees = _charges_in_paise(
         total_gross, side=side, debit=debit, quantity=total_quantity
     )
-    allocated_fees = _allocate_fees(fill_rows, total_fees)
-    order_net_cash = (
-        total_gross + total_fees if side == "BUY" else total_gross - total_fees
-    )
+    if recorded_net_cash is not None:
+        if side != "SELL":
+            _raise("LEDGER_INVALID", "recorded net cash exists for a non-sell order")
+        for row in fill_rows:
+            recorded = recorded_net_cash.get(row["trade_id"])
+            if recorded is None:
+                _raise(
+                    "DUPLICATE_FILL_CONFLICT",
+                    "recorded sell fill net cash is incomplete",
+                )
+            fee = row["gross_value_paise"] - recorded
+            if fee < 0:
+                _raise("LEDGER_INVALID", "recorded sell fees are negative")
+            row["allocated_fees_paise"] = fee
+            row["net_cash_paise"] = recorded
+        order_net_cash = sum(row["net_cash_paise"] for row in fill_rows)
+    else:
+        allocated_fees = _allocate_fees(fill_rows, total_fees)
+        for row, fee in zip(fill_rows, allocated_fees, strict=True):
+            row["allocated_fees_paise"] = fee
+            row["net_cash_paise"] = (
+                row["gross_value_paise"] + fee
+                if side == "BUY"
+                else row["gross_value_paise"] - fee
+            )
+        order_net_cash = (
+            total_gross + total_fees if side == "BUY" else total_gross - total_fees
+        )
+    if sum(row["allocated_fees_paise"] for row in fill_rows) != total_fees:
+        _raise("FEE_ALLOCATION_MISMATCH", "fill fees do not conserve tariff total")
     if order_net_cash <= 0:
         _raise("NET_CASH_INVALID", "estimated net cash is not positive")
-    for row, fee in zip(fill_rows, allocated_fees, strict=True):
-        row["allocated_fees_paise"] = fee
-        row["net_cash_paise"] = (
-            row["gross_value_paise"] + fee
-            if side == "BUY"
-            else row["gross_value_paise"] - fee
-        )
+    for row in fill_rows:
         if row["net_cash_paise"] <= 0:
             _raise("NET_CASH_INVALID", "estimated fill net cash is not positive")
         row["isin"] = isin
@@ -1269,6 +1367,7 @@ def auto_reconcile(  # noqa: C901
             isin=isin,
             attribution=str(attribution),
             allocation=allocation,
+            dp_debit_applied=debit,
         )
     if sum(row["net_cash_paise"] for row in fill_rows) != order_net_cash:
         _raise("FEE_ALLOCATION_MISMATCH", "fill net cash does not conserve order cash")
