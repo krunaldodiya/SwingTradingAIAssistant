@@ -27,7 +27,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
-from decimal import ROUND_CEILING, Decimal
+from decimal import ROUND_CEILING, Decimal, localcontext
 from email.utils import parsedate_to_datetime
 from math import isfinite
 from pathlib import Path
@@ -9077,10 +9077,28 @@ def _decimal_paise(value: Any, label: str, *, allow_negative: bool = False) -> i
         raise ReadinessError("INVALID_BROKER_AMOUNT", label) from exc
     if not amount.is_finite() or (amount < 0 and not allow_negative):
         raise ReadinessError("INVALID_BROKER_AMOUNT", label)
-    paise = amount * 100
+    with localcontext() as context:
+        context.prec = max(60, len(amount.as_tuple().digits) + 10)
+        paise = amount * 100
     if paise != paise.to_integral_value():
         raise ReadinessError("FRACTIONAL_PAISE_IN_BROKER_AMOUNT", label)
     return int(paise)
+
+
+def _decimal_average_paise(value: Any, label: str) -> int | Decimal:
+    """Preserve fractional paise for informational average fill prices."""
+    try:
+        amount = Decimal(str(value))
+    except Exception as exc:
+        raise ReadinessError("INVALID_BROKER_AMOUNT", label) from exc
+    if not amount.is_finite() or amount < 0:
+        raise ReadinessError("INVALID_BROKER_AMOUNT", label)
+    with localcontext() as context:
+        context.prec = max(60, len(amount.as_tuple().digits) + 10)
+        paise = amount * 100
+    if paise == paise.to_integral_value():
+        return int(paise)
+    return paise
 
 
 def _adapter_rms_fields(  # noqa: C901
@@ -9257,6 +9275,11 @@ def snapshot_from_angel_one_client(  # noqa: C901
             return None
         return _decimal_paise(value, label)
 
+    def optional_average_paise(value: Any, label: str) -> int | Decimal | None:
+        if value is None:
+            return None
+        return _decimal_average_paise(value, label)
+
     def optional_text(value: Any) -> str | None:
         if value is None:
             return None
@@ -9315,7 +9338,7 @@ def snapshot_from_angel_one_client(  # noqa: C901
             "trigger_price_paise": optional_paise(
                 getattr(row, "trigger_price", None), "order trigger price"
             ),
-            "average_fill_price_paise": optional_paise(
+            "average_fill_price_paise": optional_average_paise(
                 getattr(row, "average_fill_price", None), "order average fill price"
             ),
             "reported_at": optional_text(getattr(row, "reported_at", None)),

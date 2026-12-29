@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+from dataclasses import replace
 from datetime import datetime
 from decimal import ROUND_CEILING, Decimal
 from pathlib import Path
@@ -2363,3 +2364,488 @@ def test_raw_amended_limit_partial_fills_before_and_after_price_change_fail_clos
         )
     assert _error_code(exc_info) == "ORDER_REVISION_UNVERIFIED"
     assert json.dumps(ledger, sort_keys=True) == before
+
+
+def _run_probe(
+    tmp_path,
+    *,
+    order_mutator=None,
+    trade_mutator=None,
+):
+    case_dir = tmp_path / f"probe-{len(list(tmp_path.glob('probe-*')))}"
+    case_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    ledger, _ = _ledger(case_dir)
+    holding = _base_holding(ledger)
+    symbol = str(holding["symbol"])
+    order = _raw_order(
+        unique_order_id="order-uuid-probe",
+        trade_order_id="9701",
+        symbol=symbol,
+        side="SELL",
+        quantity=1,
+        filled=1,
+        price="100.00",
+    )
+    trade = _raw_trade(
+        fill_id="fill-probe-1",
+        order_id="9701",
+        symbol=symbol,
+        side="SELL",
+        quantity=1,
+        price="100.00",
+    )
+    base_snapshot = auto.snapshot_from_document(
+        _snapshot_document(
+            orders=[dict(order)], trades=[dict(trade)], holdings=[holding]
+        )
+    )
+    if order_mutator is not None:
+        order_mutator(order, symbol)
+    if trade_mutator is not None:
+        trade_mutator(trade, symbol)
+    snapshot = replace(
+        base_snapshot,
+        orders=readiness.SectionRead(status="OK", rows=(order,)),
+        trades=readiness.SectionRead(status="OK", rows=(trade,)),
+    )
+    before = json.dumps(ledger, sort_keys=True)
+    result = None
+    error: readiness.ReadinessError | None = None
+    try:
+        result = auto.auto_reconcile(
+            ledger,
+            snapshot=snapshot,
+            attribution="strategy",
+            allocation="0",
+            trade_id="fill-probe-1",
+            request_time=REQUEST,
+            apply=False,
+        )
+    except readiness.ReadinessError as exc:
+        error = exc
+    assert json.dumps(ledger, sort_keys=True) == before
+    return ledger, holding, symbol, order, trade, result, error
+
+
+def _direct_probe_document(holding, order, trade):
+    return _snapshot_document(orders=[order], trades=[trade], holdings=[holding])
+
+
+def test_parent_alias_masking_conflict_roundtrip_and_auto_reconcile(tmp_path):
+    ledger, holding, _symbol, order, trade, result, error = _run_probe(
+        tmp_path,
+        order_mutator=lambda o, _s: o.update(parentorderid="parent-syn-1"),
+    )
+    assert result is None
+    assert error is not None
+    assert error.code == "ORDER_REVISION_UNVERIFIED"
+    snapshot = auto.snapshot_from_document(
+        _direct_probe_document(holding, order, trade)
+    )
+    assert snapshot.orders.rows[0]["parent_order_id"] == "parent-syn-1"
+    output = auto.snapshot_to_document(snapshot)
+    json.dumps(output)
+    reparsed = auto.snapshot_from_document(output)
+    assert reparsed.orders.rows == snapshot.orders.rows
+    before = json.dumps(ledger, sort_keys=True)
+    with pytest.raises(readiness.ReadinessError) as replays:
+        auto.auto_reconcile(
+            ledger,
+            snapshot=reparsed,
+            attribution="external",
+            trade_id="fill-probe-1",
+            request_time=REQUEST,
+            apply=False,
+        )
+    assert _error_code(replays) == "ORDER_REVISION_UNVERIFIED"
+    assert json.dumps(ledger, sort_keys=True) == before
+
+    for nullish in (None, ""):
+        _ledger_result, _holding, _symbol, _order, _trade, result, error = _run_probe(
+            tmp_path,
+            order_mutator=lambda o, _s, nullish=nullish: o.update(
+                parentorderid="parent-syn-1", parent_order_id=nullish
+            ),
+        )
+        assert result is None
+        assert error is not None and error.code == "ORDER_REVISION_UNVERIFIED"
+
+    _ledger_result, _holding, _symbol, _order, _trade, result, error = _run_probe(
+        tmp_path,
+        order_mutator=lambda o, _s: o.update(
+            parent_order_id="parent-syn-1", parentorderid="parent-syn-1"
+        ),
+    )
+    assert result is None
+    assert error is not None and error.code == "ORDER_REVISION_UNVERIFIED"
+
+    for first, second in (("parent-a", "parent-b"), ("parent-b", "parent-a")):
+        (
+            _ledger_result,
+            holding_case,
+            _symbol,
+            order_case,
+            trade_case,
+            result,
+            error,
+        ) = _run_probe(
+            tmp_path,
+            order_mutator=lambda o, _s, first=first, second=second: o.update(
+                parent_order_id=first, parentorderid=second
+            ),
+        )
+        assert result is None
+        assert error is not None and error.code == "SNAPSHOT_SCHEMA_INVALID"
+        with pytest.raises(readiness.ReadinessError) as direct:
+            auto.snapshot_from_document(
+                _direct_probe_document(holding_case, order_case, trade_case)
+            )
+        assert _error_code(direct) == "SNAPSHOT_SCHEMA_INVALID"
+
+
+def test_order_timestamp_alias_masking_equivalence_and_distinct_exchtime(tmp_path):
+    _l, _h, _s, order, trade, result, error = _run_probe(
+        tmp_path,
+        order_mutator=lambda o, _s: o.update(updatetime="18-Dec-2026 15:00:00"),
+        trade_mutator=lambda t, _s: t.update(filltime="15:10:00"),
+    )
+    assert result is None
+    assert error is not None and error.code == "ORDER_REVISION_UNVERIFIED"
+
+    _l, _h, _s, order, trade, result, error = _run_probe(
+        tmp_path,
+        order_mutator=lambda o, _s: o.update(
+            updatetime="18-Dec-2026 15:00:00",
+            reported_at="2026-12-18T16:00:00+05:30",
+        ),
+        trade_mutator=lambda t, _s: t.update(filltime="15:10:00"),
+    )
+    assert result is None
+    assert error is not None and error.code == "SNAPSHOT_SCHEMA_INVALID"
+
+    _l, _h, _s, order, trade, result, error = _run_probe(
+        tmp_path,
+        order_mutator=lambda o, _s: o.update(
+            updatetime="18-Dec-2026 16:00:00",
+            reported_at="2026-12-18T15:00:00+05:30",
+        ),
+        trade_mutator=lambda t, _s: t.update(filltime="15:10:00"),
+    )
+    assert result is None
+    assert error is not None and error.code == "SNAPSHOT_SCHEMA_INVALID"
+
+    _l, _h, _s, order, trade, result, error = _run_probe(
+        tmp_path,
+        order_mutator=lambda o, _s: o.update(
+            updatetime="18-Dec-2026 15:00:00", reported_at=None
+        ),
+        trade_mutator=lambda t, _s: t.update(filltime="15:10:00"),
+    )
+    assert result is None
+    assert error is not None and error.code == "ORDER_REVISION_UNVERIFIED"
+
+    ledger, holding, _s, order, trade, result, error = _run_probe(
+        tmp_path,
+        order_mutator=lambda o, _s: o.update(
+            updatetime="18-Dec-2026 15:00:00",
+            reported_at="2026-12-18T09:30:00Z",
+        ),
+        trade_mutator=lambda t, _s: t.update(filltime="15:10:00"),
+    )
+    assert result is None
+    assert error is not None and error.code == "ORDER_REVISION_UNVERIFIED"
+    snapshot = auto.snapshot_from_document(
+        _direct_probe_document(holding, order, trade)
+    )
+    assert snapshot.orders.rows[0]["reported_at"] == "2026-12-18T09:30:00+00:00"
+    roundtrip = auto.snapshot_from_document(
+        json.loads(json.dumps(auto.snapshot_to_document(snapshot)))
+    )
+    assert roundtrip.orders.rows == snapshot.orders.rows
+    before = json.dumps(ledger, sort_keys=True)
+    with pytest.raises(readiness.ReadinessError) as replayed:
+        auto.auto_reconcile(
+            ledger,
+            snapshot=roundtrip,
+            attribution="strategy",
+            allocation="0",
+            trade_id="fill-probe-1",
+            request_time=REQUEST,
+            apply=False,
+        )
+    assert _error_code(replayed) == "ORDER_REVISION_UNVERIFIED"
+    assert json.dumps(ledger, sort_keys=True) == before
+
+    _l, holding, _s, order, trade, result, error = _run_probe(
+        tmp_path,
+        order_mutator=lambda o, _s: o.update(
+            updatetime="18-Dec-2026 15:30:00",
+            exchtime="18-Dec-2026 14:00:00",
+        ),
+        trade_mutator=lambda t, _s: t.update(filltime="15:10:00"),
+    )
+    assert error is None and result is not None
+    assert result["status"] == "DRY_RUN_OK"
+    snapshot = auto.snapshot_from_document(
+        _direct_probe_document(holding, order, trade)
+    )
+    assert snapshot.orders.rows[0]["reported_at"] == "2026-12-18T15:30:00+05:30"
+
+
+def test_trade_timestamp_alias_masking_equivalence_and_date_context(tmp_path):
+    _l, _h, _s, _order, _trade, result, error = _run_probe(
+        tmp_path,
+        trade_mutator=lambda t, _s: t.update(filltime="15:40:00"),
+    )
+    assert result is None
+    assert error is not None and error.code == "ORDER_REVISION_UNVERIFIED"
+
+    _l, _h, _s, order, trade, result, error = _run_probe(
+        tmp_path,
+        trade_mutator=lambda t, _s: t.update(
+            filltime="15:40:00", reported_at="2026-12-18T15:00:00+05:30"
+        ),
+    )
+    assert result is None
+    assert error is not None and error.code == "SNAPSHOT_SCHEMA_INVALID"
+
+    _l, _h, _s, order, trade, result, error = _run_probe(
+        tmp_path,
+        trade_mutator=lambda t, _s: t.update(
+            filltime="15:00:00", reported_at="2026-12-18T15:40:00+05:30"
+        ),
+    )
+    assert result is None
+    assert error is not None and error.code == "SNAPSHOT_SCHEMA_INVALID"
+
+    _l, _h, _s, _order, _trade, result, error = _run_probe(
+        tmp_path,
+        trade_mutator=lambda t, _s: t.update(filltime="15:40:00", reported_at=None),
+    )
+    assert result is None
+    assert error is not None and error.code == "ORDER_REVISION_UNVERIFIED"
+
+    _l, _h, _s, order, trade, result, error = _run_probe(
+        tmp_path,
+        trade_mutator=lambda t, _s: t.update(
+            filltime="15:40:00", reported_at="2026-12-18T10:10:00Z"
+        ),
+    )
+    assert result is None
+    assert error is not None and error.code == "ORDER_REVISION_UNVERIFIED"
+
+    _l, _h, _s, _order, _trade, result, error = _run_probe(
+        tmp_path,
+        trade_mutator=lambda t, _s: t.update(
+            filltime="15:40:00", reported_at="2026-12-17T15:40:00+05:30"
+        ),
+    )
+    assert result is None
+    assert error is not None and error.code == "SNAPSHOT_SCHEMA_INVALID"
+
+    _l, holding, _s, order, trade, result, error = _run_probe(
+        tmp_path,
+        trade_mutator=lambda t, _s: t.update(
+            filltime="15:20:00", reported_at="2026-12-18T09:50:00Z"
+        ),
+    )
+    assert error is None and result is not None
+    assert result["status"] == "DRY_RUN_OK"
+    snapshot = auto.snapshot_from_document(
+        _direct_probe_document(holding, order, trade)
+    )
+    assert snapshot.trades.rows[0]["reported_at"] == "2026-12-18T09:50:00+00:00"
+
+
+@pytest.mark.parametrize(
+    "trade_mutator",
+    [
+        lambda t, _s: t.update(quantity="2"),
+        lambda t, _s: t.update(quantity="1", fillsize="2"),
+        lambda t, _s: t.update(side="SELL", transactiontype="BUY"),
+        lambda t, _s: t.update(side="BUY", transactiontype="SELL"),
+        lambda t, _s: t.update(product_type="INTRADAY"),
+        lambda t, _s: t.update(product_type="DELIVERY", producttype="INTRADAY"),
+        lambda t, _s: t.update(symbol="OTHER"),
+        lambda t, s: t.update(symbol=s, tradingsymbol="OTHER-EQ"),
+        lambda t, _s: t.update(
+            symboltoken="tok-a",
+            symbol_token="tok-b",  # noqa: S106 - synthetic token
+        ),
+        lambda t, _s: t.update(
+            symboltoken="tok-b",
+            symbol_token="tok-a",  # noqa: S106 - synthetic token
+        ),
+        lambda t, _s: t.update(trade_id="other", fillid="fill-probe-1"),
+        lambda t, _s: t.update(trade_id="fill-probe-1", fillid="other"),
+        lambda t, _s: t.update(order_id="other", orderid="9701"),
+        lambda t, _s: t.update(order_id="9701", orderid="other"),
+        lambda t, _s: t.update(price_paise="9999"),
+        lambda t, _s: t.update(price_paise="10000", fillprice="99.00"),
+        lambda t, _s: t.update(tradevalue="99.99"),
+        lambda t, _s: t.update(trade_value_paise="9999"),
+        lambda t, _s: t.update(tradevalue="100.00", trade_value_paise="9999"),
+        lambda t, _s: t.update(trade_value_paise="10000", tradevalue="99.99"),
+        lambda t, _s: t.update(reported_at="2026-12-18T15:00:00+05:30"),
+        lambda t, _s: t.update(
+            reported_at="2026-12-18T15:20:00+05:30", filltime="15:21:00"
+        ),
+        lambda t, _s: t.update(tradevalue="100.005"),
+        lambda t, _s: t.update(fillprice="100.005"),
+        lambda t, _s: t.update(quantity="1.5"),
+    ],
+)
+def test_trade_alias_conflicts_rejected_through_snapshot_and_auto(
+    tmp_path, trade_mutator
+):
+    _l, holding, _s, order, trade, result, error = _run_probe(
+        tmp_path, trade_mutator=trade_mutator
+    )
+    assert result is None
+    assert error is not None and error.code == "SNAPSHOT_SCHEMA_INVALID"
+    with pytest.raises(readiness.ReadinessError) as direct:
+        auto.snapshot_from_document(_direct_probe_document(holding, order, trade))
+    assert _error_code(direct) == "SNAPSHOT_SCHEMA_INVALID"
+
+
+def test_trade_order_linkage_mismatch_rejected(tmp_path):
+    _l, holding, _s, order, trade, result, error = _run_probe(
+        tmp_path,
+        trade_mutator=lambda t, _s: t.update(orderid="9999"),
+    )
+    assert result is None
+    assert error is not None and error.code == "SNAPSHOT_SCHEMA_INVALID"
+    with pytest.raises(readiness.ReadinessError) as direct:
+        auto.snapshot_from_document(_direct_probe_document(holding, order, trade))
+    assert _error_code(direct) == "SNAPSHOT_SCHEMA_INVALID"
+    with pytest.raises(readiness.ReadinessError) as direct_group:
+        auto._validate_order_group(
+            _direct_order(), [_direct_fill(order_id="different-order")]
+        )
+    assert _error_code(direct_group) == "ORDER_MISMATCH"
+
+
+def test_equivalent_trade_aliases_missing_value_and_roundtrip(tmp_path):
+    def mutate_trade(trade, symbol):
+        trade.update(
+            quantity="1.0",
+            side=" sell ",
+            product_type="DELIVERY",
+            symbol=symbol,
+            symbol_token="tok-syn-1",  # noqa: S106 - synthetic token
+            symboltoken="tok-syn-1",
+            trade_id="fill-probe-1",
+            order_id="9701",
+            price_paise="10000",
+            price="100.0",
+            trade_value_paise="10000",
+            tradevalue="100.00",
+            reported_at="2026-12-18T09:50:00Z",
+        )
+
+    _l, holding, _s, order, trade, result, error = _run_probe(
+        tmp_path, trade_mutator=mutate_trade
+    )
+    assert error is None and result is not None
+    assert result["status"] == "DRY_RUN_OK"
+    snapshot = auto.snapshot_from_document(
+        _direct_probe_document(holding, order, trade)
+    )
+    row = snapshot.trades.rows[0]
+    assert row["trade_id"] == "fill-probe-1"
+    assert row["order_id"] == "9701"
+    assert row["quantity"] == 1
+    assert row["price_paise"] == 10_000
+    assert row["trade_value_paise"] == 10_000
+    assert row["reported_at"] == "2026-12-18T09:50:00+00:00"
+    output = auto.snapshot_to_document(snapshot)
+    json.dumps(output)
+    assert auto.snapshot_from_document(output).trades.rows == snapshot.trades.rows
+
+    _l, holding, _s, order, trade, result, error = _run_probe(
+        tmp_path,
+        trade_mutator=lambda t, _s: t.pop("tradevalue"),
+    )
+    assert error is None and result is not None
+    assert result["status"] == "DRY_RUN_OK"
+    snapshot = auto.snapshot_from_document(
+        _direct_probe_document(holding, order, trade)
+    )
+    assert snapshot.trades.rows[0]["trade_value_paise"] is None
+
+
+def test_trade_gross_value_exact_decimal_math_in_auto_snapshot():
+    holding = _base_holding(_ledger_minimal())
+    symbol = str(holding["symbol"])
+    order = _raw_order(
+        unique_order_id="order-uuid-gross",
+        trade_order_id="9702",
+        symbol=symbol,
+        side="SELL",
+        quantity=3,
+        filled=3,
+        price="33.33",
+    )
+    trade = _raw_trade(
+        fill_id="fill-gross-1",
+        order_id="9702",
+        symbol=symbol,
+        side="SELL",
+        quantity=3,
+        price="33.33",
+    )
+    trade["tradevalue"] = "99.99"
+    accepted = auto.snapshot_from_document(
+        _snapshot_document(orders=[order], trades=[trade], holdings=[holding])
+    )
+    assert accepted.trades.rows[0]["trade_value_paise"] == 9_999
+    for bad_value in ("100.00", "99.999"):
+        bad = dict(trade, tradevalue=bad_value)
+        with pytest.raises(readiness.ReadinessError) as error:
+            auto.snapshot_from_document(
+                _snapshot_document(orders=[order], trades=[bad], holdings=[holding])
+            )
+        assert _error_code(error) == "SNAPSHOT_SCHEMA_INVALID"
+
+
+def test_fractional_weighted_averageprice_preserved_and_roundtrip_in_auto(tmp_path):
+    _l, holding, _s, order, trade, result, error = _run_probe(
+        tmp_path,
+        order_mutator=lambda o, _s: o.update(
+            averageprice="100.125",
+            average_fill_price="100.125",
+            average_fill_price_paise="10012.5",
+        ),
+    )
+    assert error is None and result is not None
+    assert result["status"] == "DRY_RUN_OK"
+    snapshot = auto.snapshot_from_document(
+        _direct_probe_document(holding, order, trade)
+    )
+    assert snapshot.orders.rows[0]["average_fill_price_paise"] == Decimal("10012.5")
+    output = auto.snapshot_to_document(snapshot)
+    json.dumps(output)
+    reparsed = auto.snapshot_from_document(output)
+    assert reparsed.orders.rows == snapshot.orders.rows
+
+    for updates in (
+        {"averageprice": "100.125", "average_fill_price_paise": "10012.4"},
+        {"averageprice": "100.125", "average_fill_price": "100126"},
+    ):
+        _l, _holding, _s, _order, _trade, result, error = _run_probe(
+            tmp_path,
+            order_mutator=lambda o, _s, updates=updates: o.update(updates),
+        )
+        assert result is None
+        assert error is not None and error.code == "SNAPSHOT_SCHEMA_INVALID"
+
+    auto._validate_order_group(
+        _direct_order(averageprice="100.125"),
+        [_direct_fill()],
+    )
+    with pytest.raises(readiness.ReadinessError) as bad_price:
+        auto._validate_order_group(
+            _direct_order(price_paise="10000.5"),
+            [_direct_fill()],
+        )
+    assert _error_code(bad_price) == "SNAPSHOT_SCHEMA_INVALID"

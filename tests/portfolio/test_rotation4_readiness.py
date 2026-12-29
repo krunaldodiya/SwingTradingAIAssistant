@@ -4527,7 +4527,7 @@ def test_snapshot_adapter_preserves_trade_timestamps_and_identity_evidence(
                         order_id="ord-uuid-1",
                         exchange_order_id="ex-1",
                         trade_order_id="raw-1",
-                        parent_order_id=None,
+                        parent_order_id="parent-syn-1",
                         symbol="TCS-EQ",
                         exchange="NSE",
                         symbol_token="12345",  # noqa: S106
@@ -4542,7 +4542,7 @@ def test_snapshot_adapter_preserves_trade_timestamps_and_identity_evidence(
                         pending_quantity=Decimal("0"),
                         price=Decimal("100.00"),
                         trigger_price=None,
-                        average_fill_price=Decimal("100.00"),
+                        average_fill_price=Decimal("100.125"),
                         validity="DAY",
                         reported_at="2026-12-18T15:20:00+05:30",
                     ),
@@ -4617,7 +4617,8 @@ def test_snapshot_adapter_preserves_trade_timestamps_and_identity_evidence(
     assert snapshot.orders.rows[0]["order_id"] == "ord-uuid-1"
     assert snapshot.orders.rows[0]["trade_order_id"] == "raw-1"
     assert snapshot.orders.rows[0]["exchange_order_id"] == "ex-1"
-    assert snapshot.orders.rows[0]["average_fill_price_paise"] == 10_000
+    assert snapshot.orders.rows[0]["parent_order_id"] == "parent-syn-1"
+    assert snapshot.orders.rows[0]["average_fill_price_paise"] == Decimal("10012.5")
     assert snapshot.orders.rows[0]["status_message"] == "Order modified"
     assert snapshot.trades.rows[0]["reported_at"] == "2026-12-18T15:20:01+05:30"
     assert snapshot.trades.rows[0]["trade_value_paise"] == 20_000
