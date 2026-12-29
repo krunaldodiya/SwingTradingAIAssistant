@@ -622,6 +622,90 @@ describe('Phase 7C-2 research jobs pages', () => {
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 
+  test('backtest_run builder sends canonical profiles list and custom starting cash', async () => {
+    const backtestMeta: JobOperationMeta = {
+      key: 'backtest_run',
+      label: 'Backtest run',
+      provider_impact: false,
+      confirmation_required: false,
+      description: 'Bounded retained sandboxed fixture backtest replay.',
+      profiles: [],
+      timeframes: [],
+      backtest_profiles: ['BASELINE_R4', 'NOVOL25_RETAIN', 'GATE_RANK_NOVOL_PLUS_RETAIN'],
+      max_backtest_profiles: 4,
+      cash_presets: [1000000, 2500000],
+      cash_bounds: { min: 50000, max: 100000000 },
+      date_bounds: {
+        min_date: '2000-01-01',
+        max_date: '2035-12-31',
+        max_span_days: 5479,
+      },
+      cost_bps_min: 0,
+      cost_bps_max: 500,
+      execution_mode: 'SANDBOXED_FIXTURE',
+    };
+    const params = {
+      profiles: ['BASELINE_R4', 'NOVOL25_RETAIN'],
+      from_date: '2026-01-01',
+      to_date: '2026-12-31',
+      starting_cash_inr: 1500000,
+      cost_bps: 25,
+    };
+    const fetchMock = vi.fn<FetchMock>().mockReturnValueOnce(
+      fetchResponse(
+        200,
+        previewResponse({
+          operation: 'backtest_run',
+          operation_label: 'Backtest run',
+          parameters: params,
+          provider_impact: false,
+          requires_confirmation: false,
+          confirmation_token: null,
+          confirmation_expires_at: null,
+          impact_preview: {
+            summary: 'Sandboxed fixture replay; no live engine.',
+            provider_impact: false,
+            provider_effect: 'none_sandboxed_fixture_replay',
+            execution_mode: 'SANDBOXED_FIXTURE',
+            live_provider_calls: 0,
+            confirmation_required: false,
+          },
+        }),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    state.props = {
+      ...base,
+      jobs: [],
+      truncated: false,
+      operations: [...operations, backtestMeta],
+    };
+    render(<Jobs />);
+    fireEvent.change(screen.getByLabelText('Operation'), {
+      target: { value: 'backtest_run' },
+    });
+    expect(screen.getByLabelText('BASELINE_R4')).toBeChecked();
+    expect(screen.queryByLabelText('swing-growth-v5')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('NOVOL25_RETAIN'));
+    fireEvent.change(screen.getByLabelText('Starting cash (₹)'), {
+      target: { value: '1500000' },
+    });
+    fireEvent.change(screen.getByLabelText('From date'), {
+      target: { value: '2026-01-01' },
+    });
+    fireEvent.change(screen.getByLabelText('To date'), {
+      target: { value: '2026-12-31' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview impact' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Impact preview' }),
+    ).toBeInTheDocument();
+    expect(requestBody(fetchMock, 0)).toEqual({
+      operation: 'backtest_run',
+      parameters: params,
+    });
+  });
+
   test('stale preview response is discarded after request fields change', async () => {
     let resolvePreview: ((value: FetchResult) => void) | undefined;
     const fetchMock = vi.fn<FetchMock>().mockImplementation(

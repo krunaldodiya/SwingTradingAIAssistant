@@ -81,6 +81,11 @@ urlpatterns = [
     ),
     path("paper/", evaluation_views.paper_view, name="paper"),
     path("api/backtests", evaluation_views.api_backtests, name="api-backtests"),
+    path(
+        "api/backtests/<uuid:job_id>",
+        evaluation_views.api_backtest_detail,
+        name="api-backtest-detail",
+    ),
     path("api/paper", evaluation_views.api_paper, name="api-paper"),
     path(
         "exports/backtest/<uuid:job_id>/",

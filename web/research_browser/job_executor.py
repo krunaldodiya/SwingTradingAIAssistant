@@ -12,7 +12,11 @@ from typing import Any
 
 from django.conf import settings
 
-from .evaluation_source import load_backtest_report
+from .evaluation_source import (
+    BACKTEST_PERFORMANCE_SCHEMA,
+    load_backtest_performance_suite,
+    validate_backtest_performance_report,
+)
 from .market_data_source import load_coverage_report
 from .models import ResearchJob
 
@@ -53,6 +57,33 @@ class JobCancelled(Exception):
 
 class JobLeaseLost(Exception):
     pass
+
+
+class LocalEngineNotWired(Exception):
+    """Raised when a LOCAL_ENGINE backtest is requested before Slice 3 wiring."""
+
+
+def _backtest_reports(parameters: dict[str, Any]) -> list[dict[str, Any]]:
+    requested = parameters.get("profiles")
+    if not isinstance(requested, list) or not requested:
+        raise ValueError("backtest profiles unavailable")
+    retained = load_backtest_performance_suite()
+    suite = retained.get("suite")
+    if retained.get("status") != "AVAILABLE" or not isinstance(suite, dict):
+        raise ValueError("retained backtest performance fixture unavailable")
+    by_profile = {
+        report["profile"]: report
+        for report in suite["reports"]
+        if isinstance(report, dict)
+    }
+    selected: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for profile in requested:
+        if type(profile) is not str or profile in seen or profile not in by_profile:
+            raise ValueError("requested backtest profile unavailable")
+        seen.add(profile)
+        selected.append(validate_backtest_performance_report(by_profile[profile]))
+    return selected
 
 
 def _step_sleep() -> None:
@@ -112,14 +143,12 @@ def execute_operation(
     if steps is None:
         raise ValueError("unsupported job operation")
     if job.operation == ResearchJob.Operation.BACKTEST_RUN.value:
+        if job.execution_mode != ResearchJob.ExecutionMode.SANDBOXED_FIXTURE.value:
+            raise LocalEngineNotWired()
         for percent, message in steps:
             _progress(progress_callback, percent, message)
-        retained = load_backtest_report()
-        if retained["status"] != "AVAILABLE" or not isinstance(
-            retained.get("report"), dict
-        ):
-            raise ValueError("retained backtest fixture unavailable")
         parameters = job.parameters if isinstance(job.parameters, dict) else {}
+        reports = _backtest_reports(parameters)
         return {
             "execution_mode": EXECUTION_MODE,
             "live_engine_execution": False,
@@ -127,11 +156,12 @@ def execute_operation(
             "provider_requests": 0,
             "operation": job.operation,
             "fixture_label": "SANDBOXED_FIXTURE_REPLAY",
+            "report_schema": BACKTEST_PERFORMANCE_SCHEMA,
             "requested_parameters": {
                 key: sanitize_parameter_value(value)
                 for key, value in parameters.items()
             },
-            "report": retained["report"],
+            "reports": reports,
             "summary": (
                 "Retained sandboxed fixture backtest replay; no live engine, "
                 "provider, broker, order or GTT action was executed."
@@ -160,4 +190,11 @@ def execute_operation(
 def sanitize_parameter_value(value: object) -> object:
     if isinstance(value, (str, int, bool)) or value is None:
         return value
+    if isinstance(value, (list, tuple)):
+        return [sanitize_parameter_value(item) for item in value[:32]]
+    if isinstance(value, dict):
+        return {
+            str(key)[:64]: sanitize_parameter_value(item)
+            for key, item in list(value.items())[:32]
+        }
     return str(value)
