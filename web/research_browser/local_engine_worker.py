@@ -212,9 +212,9 @@ def _engine_trade_rows(  # noqa: C901
     context: Any, replay: Any
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Derive bounded-format trade/open details from the replay ledger."""
-    import portfolio_research as research  # noqa: PLC0415
-    import rotation_allocations as allocation  # noqa: PLC0415
-    import round_trips  # noqa: PLC0415
+    import portfolio_research as research  # noqa: PLC0415  # type: ignore[import-not-found]
+    import rotation_allocations as allocation  # noqa: PLC0415  # type: ignore[import-not-found]
+    import round_trips  # noqa: PLC0415  # type: ignore[import-not-found]
 
     day_set = set(replay.days)
     actions = context.filtered_mapping(context.actions, day_set)
@@ -421,8 +421,8 @@ def _build_web_report(
     run_revision: str,
     job_id: str,
 ) -> dict[str, Any]:
-    import portfolio_research as research  # noqa: PLC0415
-    import rotation_allocations as allocation  # noqa: PLC0415
+    import portfolio_research as research  # noqa: PLC0415  # type: ignore[import-not-found]
+    import rotation_allocations as allocation  # noqa: PLC0415  # type: ignore[import-not-found]
 
     compact = allocation.compact_account_metrics(context, replay, cost_bps=cost_bps)
     contract = compact["performance_contract"]
@@ -520,9 +520,9 @@ def run(payload: dict[str, Any], *, query_ms: float) -> dict[str, Any]:
     for path in (root, root / "src", root / "research" / "rotation_challenger"):
         if str(path) not in sys.path:
             sys.path.insert(0, str(path))
-    import polars_backtest_kernel as kernel  # noqa: PLC0415
-    import reference_parity_runner as runner  # noqa: PLC0415
-    import rotation_allocations as allocation  # noqa: PLC0415
+    import polars_backtest_kernel as kernel  # noqa: PLC0415  # type: ignore[import-not-found]
+    import reference_parity_runner as runner  # noqa: PLC0415  # type: ignore[import-not-found]
+    import rotation_allocations as allocation  # noqa: PLC0415  # type: ignore[import-not-found]
 
     data_root = (
         Path(raw_data_root)

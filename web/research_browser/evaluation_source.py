@@ -1708,10 +1708,12 @@ def _check_performance_integrity(  # noqa: C901
             metrics.get("losing_trades"),
             metrics.get("breakeven_trades"),
         ]
+        closed_trades = metrics.get("closed_trades")
         if (
-            metrics.get("closed_trades") is not None
+            closed_trades is not None
             and all(value is not None for value in counts)
-            and sum(int(value) for value in counts) != int(metrics["closed_trades"])
+            and sum(int(value) for value in counts if value is not None)
+            != int(closed_trades)
         ):
             raise ValueError("trade outcome counts do not sum to closed_trades")
 
