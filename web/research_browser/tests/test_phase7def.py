@@ -641,6 +641,29 @@ def test_validate_accepts_canonical_engine_period_returns_and_benchmark_blocks()
         with pytest.raises(ValueError):
             validate_backtest_performance_report(bad_payload)
 
+    null_daily = copy.deepcopy(base)
+    null_daily["status"] = "PARTIAL"
+    null_daily["series"] = None
+    null_daily["metrics"]["starting_capital_inr"] = None
+    null_daily["metrics"]["partial_period"] = None
+    null_daily["metrics"]["evaluation_sessions"] = None
+    null_daily["unavailable"] = {
+        **null_daily["unavailable"],
+        "starting_capital_inr": ["NO_DAILY_SERIES"],
+        "partial_period": ["NO_DAILY_SERIES"],
+        "evaluation_sessions": ["NO_DAILY_SERIES"],
+        "series": ["NO_DAILY_SERIES"],
+    }
+    validated_null_daily = validate_backtest_performance_report(null_daily)
+    assert validated_null_daily["status"] == "PARTIAL"
+    assert validated_null_daily["series"] is None
+    assert validated_null_daily["metrics"]["starting_capital_inr"] is None
+
+    null_series_no_reason = copy.deepcopy(null_daily)
+    del null_series_no_reason["unavailable"]["series"]
+    with pytest.raises(ValueError):
+        validate_backtest_performance_report(null_series_no_reason)
+
 
 def test_backtest_operation_validation_and_job_completion(
     fake_queue: FakeQueue,

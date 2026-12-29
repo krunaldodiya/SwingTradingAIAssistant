@@ -645,13 +645,13 @@ export type BacktestDrawdownEpisode = {
 };
 
 export type BacktestMetrics = {
-  starting_capital_inr: number;
+  starting_capital_inr: number | null;
   ending_capital_inr: number | null;
   net_profit_inr: number | null;
   total_return_pct: number | null;
   cagr_pct: number | null;
-  partial_period: boolean;
-  evaluation_sessions: number;
+  partial_period: boolean | null;
+  evaluation_sessions: number | null;
   calendar_days_inclusive: number | null;
   max_drawdown_pct: number | null;
   max_drawdown_inr: number | null;
@@ -845,7 +845,7 @@ export type BacktestPerformanceReport = {
   provenance: JsonRecord;
   metrics: BacktestMetrics;
   unavailable: Record<string, string[]>;
-  series: BacktestPerformanceSeries;
+  series: BacktestPerformanceSeries | null;
   monthly_drawdowns: MonthlyDrawdownRow[];
   benchmark_relative: BacktestBenchmarkRelative;
   benchmark_unavailable_reason: string | null;

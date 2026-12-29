@@ -615,13 +615,13 @@ def _validate_performance_metrics(
 ) -> dict[str, Any]:
     raw = require_mapping(value, _BACKTEST_PERFORMANCE_METRIC_KEYS)
     metrics: dict[str, Any] = {
-        "starting_capital_inr": require_number(raw["starting_capital_inr"], minimum=1),
+        "starting_capital_inr": optional_number(raw["starting_capital_inr"], minimum=1),
         "ending_capital_inr": optional_number(raw["ending_capital_inr"], minimum=0),
         "net_profit_inr": optional_number(raw["net_profit_inr"]),
         "total_return_pct": optional_number(raw["total_return_pct"]),
         "cagr_pct": optional_number(raw["cagr_pct"]),
-        "partial_period": require_bool(raw["partial_period"]),
-        "evaluation_sessions": require_int(
+        "partial_period": _optional_bool(raw["partial_period"]),
+        "evaluation_sessions": optional_int(
             raw["evaluation_sessions"], minimum=0, maximum=100_000
         ),
         "calendar_days_inclusive": optional_int(
@@ -953,7 +953,13 @@ def validate_backtest_performance_report(  # noqa: C901
         raise ValueError("unsupported backtest profile")
     unavailable = _validate_unavailable(raw["unavailable"])
     metrics = _validate_performance_metrics(raw["metrics"], unavailable)
-    series = _validate_performance_series(raw["series"])
+    raw_series = raw["series"]
+    if raw_series is None:
+        if "series" not in unavailable and "daily_series" not in unavailable:
+            raise ValueError("missing unavailable reason for series")
+        series: dict[str, Any] | None = None
+    else:
+        series = _validate_performance_series(raw_series)
     monthly_drawdowns = _validate_monthly_drawdowns(raw["monthly_drawdowns"])
     benchmark_relative = _validate_benchmark_relative(raw["benchmark_relative"])
     benchmark_reason = optional_string(raw["benchmark_unavailable_reason"], maximum=96)

@@ -627,13 +627,13 @@ export default function BacktestDetail() {
       .toLowerCase()
       .includes(needle);
   });
-  const equityPoints: BacktestEquityPoint[] = selectedReport.series.session_dates.map(
-    (date, index) => ({
-      date,
-      equity_inr: selectedReport.series.nav_inr[index],
-      drawdown_percent: selectedReport.series.drawdown_pct[index],
-    }),
-  );
+  const equityPoints: BacktestEquityPoint[] = selectedReport.series
+    ? selectedReport.series.session_dates.map((date, index) => ({
+        date,
+        equity_inr: selectedReport.series?.nav_inr[index] ?? 0,
+        drawdown_percent: selectedReport.series?.drawdown_pct[index] ?? 0,
+      }))
+    : [];
   const monthlyReturns = selectedReport.period_returns.monthly_returns;
   const annualReturns = selectedReport.period_returns.annual_returns;
   const effectiveWindow = Array.isArray(selectedReport.provenance.effective_window)
