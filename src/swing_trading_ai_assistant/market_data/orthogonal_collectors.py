@@ -813,7 +813,8 @@ def _collect_source(
     session: date,
     *,
     fetch: HttpFetch,
-    observed_at: datetime,
+    observed_at: datetime | None,
+    observed_clock: Callable[[], datetime] | None = None,
     timeout_seconds: float,
     max_bytes: int,
     default_vintage: VintageType,
@@ -827,6 +828,13 @@ def _collect_source(
         timeout_seconds=timeout_seconds,
         max_bytes=max_bytes,
     )
+    effective_observed = (
+        _clock_observation(observed_clock)
+        if observed_clock is not None
+        else _require_aware_ist(observed_at, "observed_at")
+        if observed_at is not None
+        else datetime.now(IST)
+    )
     if fetched.status is not CollectionStatus.COLLECTED or fetched.body is None:
         status = (
             fetched.status
@@ -838,7 +846,7 @@ def _collect_source(
             source=source,
             session=session,
             status=status,
-            observed_at_ist=observed_at,
+            observed_at_ist=effective_observed,
             source_url=url,
             vintage_type=default_vintage,
             row_count=0,
@@ -851,7 +859,7 @@ def _collect_source(
         return SourceCollectionResult(receipt=receipt, response_body=fetched.body)
     body = fetched.body
     try:
-        parsed = parser(body, session, observed_at)
+        parsed = parser(body, session, effective_observed)
     except CollectorMissingData as exc:
         status = CollectionStatus.UNAVAILABLE
         error_code = exc.code
@@ -879,7 +887,7 @@ def _collect_source(
             source=source,
             session=session,
             status=CollectionStatus.COLLECTED,
-            observed_at_ist=observed_at,
+            observed_at_ist=effective_observed,
             source_url=url,
             vintage_type=parsed.vintage_type,
             row_count=len(parsed.records),
@@ -899,7 +907,7 @@ def _collect_source(
         source=source,
         session=session,
         status=status,
-        observed_at_ist=observed_at,
+        observed_at_ist=effective_observed,
         source_url=url,
         vintage_type=default_vintage,
         row_count=0,
@@ -1495,6 +1503,7 @@ def _parse_fii_dii_flows(
     records: list[OrthogonalRecord] = []
     seen_categories: set[str] = set()
     vintages: set[VintageType] = set()
+    envelope_vintage = _flow_vintage_indicator(payload.metadata)
     for row in payload.rows:
         row_session = _parse_date_value(
             _required_field(row, ("date", "session", "trade_date"))
@@ -1507,9 +1516,14 @@ def _parse_fii_dii_flows(
         if category in seen_categories:
             raise CollectorPayloadError("DUPLICATE_FLOW_CATEGORY")
         seen_categories.add(category)
-        vintage = _flow_vintage_indicator(row)
-        if vintage is None:
-            vintage = _flow_vintage_indicator(payload.metadata)
+        row_vintage = _flow_vintage_indicator(row)
+        if (
+            envelope_vintage is not None
+            and row_vintage is not None
+            and row_vintage is not envelope_vintage
+        ):
+            raise CollectorPayloadError("CONFLICTING_VINTAGE")
+        vintage = row_vintage if row_vintage is not None else envelope_vintage
         if vintage is None:
             raise CollectorPayloadError("VINTAGE_INDICATOR_MISSING")
         vintages.add(vintage)
@@ -1740,80 +1754,6 @@ def collect_fii_dii_flows(
     )
 
 
-def _collect_one(
-    source: CollectionSource,
-    session: date,
-    *,
-    fetch: HttpFetch,
-    observed_at: datetime,
-    timeout_seconds: float,
-    max_bytes: int,
-) -> SourceCollectionResult:
-    if source is CollectionSource.NSE_SEC_BHAVDATA_FULL:
-        return collect_nse_sec_bhavdata_delivery(
-            session,
-            fetch=fetch,
-            observed_at=observed_at,
-            timeout_seconds=timeout_seconds,
-            max_bytes=max_bytes,
-        )
-    if source is CollectionSource.NSE_MTO_DELIVERY:
-        return collect_nse_mto_delivery(
-            session,
-            fetch=fetch,
-            observed_at=observed_at,
-            timeout_seconds=timeout_seconds,
-            max_bytes=max_bytes,
-        )
-    if source is CollectionSource.NSE_ANNOUNCEMENTS:
-        return collect_nse_announcements(
-            session,
-            fetch=fetch,
-            observed_at=observed_at,
-            timeout_seconds=timeout_seconds,
-            max_bytes=max_bytes,
-        )
-    if source is CollectionSource.NSE_BOARD_MEETINGS:
-        return collect_nse_board_meetings(
-            session,
-            fetch=fetch,
-            observed_at=observed_at,
-            timeout_seconds=timeout_seconds,
-            max_bytes=max_bytes,
-        )
-    if source is CollectionSource.NSE_INDIA_VIX:
-        return collect_india_vix(
-            session,
-            fetch=fetch,
-            observed_at=observed_at,
-            timeout_seconds=timeout_seconds,
-            max_bytes=max_bytes,
-        )
-    if source is CollectionSource.USD_INR_REFERENCE:
-        return collect_usd_inr_reference(
-            session,
-            fetch=fetch,
-            observed_at=observed_at,
-            timeout_seconds=timeout_seconds,
-            max_bytes=max_bytes,
-        )
-    if source is CollectionSource.BRENT_CRUDE:
-        return collect_brent_crude(
-            session,
-            fetch=fetch,
-            observed_at=observed_at,
-            timeout_seconds=timeout_seconds,
-            max_bytes=max_bytes,
-        )
-    return collect_fii_dii_flows(
-        session,
-        fetch=fetch,
-        observed_at=observed_at,
-        timeout_seconds=timeout_seconds,
-        max_bytes=max_bytes,
-    )
-
-
 def _relative_manifest_path(root: Path, manifest_path: Path) -> str:
     try:
         return manifest_path.relative_to(root).as_posix()
@@ -1864,6 +1804,145 @@ def _unexpected_failure_result(
     return SourceCollectionResult(receipt=receipt)
 
 
+_SOURCE_SPECS: Final[
+    dict[
+        CollectionSource,
+        tuple[VintageType, Callable[[bytes, date, datetime], _ParsedPayload], str],
+    ]
+] = {
+    CollectionSource.NSE_SEC_BHAVDATA_FULL: (
+        VintageType.FINAL,
+        _parse_sec_delivery,
+        "MALFORMED_CSV",
+    ),
+    CollectionSource.NSE_MTO_DELIVERY: (
+        VintageType.FINAL,
+        _parse_mto_delivery,
+        "MALFORMED_CSV",
+    ),
+    CollectionSource.NSE_ANNOUNCEMENTS: (
+        VintageType.SNAPSHOT,
+        _parse_announcements,
+        "MALFORMED_JSON",
+    ),
+    CollectionSource.NSE_BOARD_MEETINGS: (
+        VintageType.SNAPSHOT,
+        _parse_board_meetings,
+        "MALFORMED_JSON",
+    ),
+    CollectionSource.NSE_INDIA_VIX: (
+        VintageType.FINAL,
+        _parse_india_vix,
+        "MALFORMED_CSV",
+    ),
+    CollectionSource.USD_INR_REFERENCE: (
+        VintageType.FINAL,
+        _parse_usd_inr,
+        "MALFORMED_CSV",
+    ),
+    CollectionSource.BRENT_CRUDE: (
+        VintageType.FINAL,
+        _parse_brent_crude,
+        "MALFORMED_CSV",
+    ),
+    CollectionSource.NSE_FII_DII_FLOWS: (
+        VintageType.SNAPSHOT,
+        _parse_fii_dii_flows,
+        "MALFORMED_JSON",
+    ),
+}
+
+
+def _collect_one_after_fetch(
+    source: CollectionSource,
+    session: date,
+    *,
+    fetch: HttpFetch,
+    clock: Callable[[], datetime],
+    timeout_seconds: float,
+    max_bytes: int,
+) -> SourceCollectionResult:
+    default_vintage, parser, fallback_malformed_code = _SOURCE_SPECS[source]
+    return _collect_source(
+        source,
+        session,
+        fetch=fetch,
+        observed_at=None,
+        observed_clock=clock,
+        timeout_seconds=timeout_seconds,
+        max_bytes=max_bytes,
+        default_vintage=default_vintage,
+        parser=parser,
+        fallback_malformed_code=fallback_malformed_code,
+    )
+
+
+def _write_or_reuse_artifact(
+    root_path: Path,
+    payload: bytes,
+    *,
+    source: str,
+    url: str,
+    session: date,
+    vintage_type: VintageType,
+    observed_at_ist: datetime,
+) -> OrthogonalArtifact:
+    try:
+        return write_orthogonal_artifact(
+            root_path,
+            payload,
+            source=source,
+            url=url,
+            session=session,
+            vintage_type=vintage_type,
+            status=ArtifactStatus.OK,
+            fetched_at_ist=observed_at_ist,
+        )
+    except OrthogonalEvidenceError:
+        # On a later same-session rerun with identical payload/metadata, reuse
+        # the retained immutable artifact without altering its original fetch time.
+        return write_orthogonal_artifact(
+            root_path,
+            payload,
+            source=source,
+            url=url,
+            session=session,
+            vintage_type=vintage_type,
+            status=ArtifactStatus.OK,
+            fetched_at_ist=None,
+        )
+
+
+def _write_coverage_artifact(
+    root_path: Path,
+    coverage_payload: bytes,
+    *,
+    session: date,
+    observed_at_ist: datetime,
+) -> OrthogonalArtifact:
+    try:
+        return _write_or_reuse_artifact(
+            root_path,
+            coverage_payload,
+            source=COVERAGE_SOURCE,
+            url=COVERAGE_URL,
+            session=session,
+            vintage_type=VintageType.SNAPSHOT,
+            observed_at_ist=observed_at_ist,
+        )
+    except OrthogonalEvidenceError:
+        digest = hashlib.sha256(coverage_payload).hexdigest()[:12]
+        return _write_or_reuse_artifact(
+            root_path,
+            coverage_payload,
+            source=f"{COVERAGE_SOURCE}-{digest}",
+            url=COVERAGE_URL,
+            session=session,
+            vintage_type=VintageType.SNAPSHOT,
+            observed_at_ist=observed_at_ist,
+        )
+
+
 def _clock_observation(clock: Callable[[], datetime]) -> datetime:
     return _require_aware_ist(clock(), "clock")
 
@@ -1906,18 +1985,19 @@ def collect_daily_orthogonal_bundle(  # noqa: C901 - sequential bundle assembly
     started = _clock_observation(clock_fn)
     collected: list[SourceCollectionResult] = []
     for index, source in enumerate(selected):
-        observed = _clock_observation(clock_fn)
         try:
-            result = _collect_one(
+            result = _collect_one_after_fetch(
                 source,
                 session_date,
                 fetch=fetch_fn,
-                observed_at=observed,
+                clock=clock_fn,
                 timeout_seconds=timeout_seconds,
                 max_bytes=max_bytes,
             )
         except Exception:  # noqa: BLE001 - isolate one source from siblings
-            result = _unexpected_failure_result(source, session_date, observed)
+            result = _unexpected_failure_result(
+                source, session_date, _clock_observation(clock_fn)
+            )
         collected.append(result)
         if index < len(selected) - 1 and spacing_seconds > 0:
             sleeper(float(spacing_seconds))
@@ -1934,15 +2014,14 @@ def collect_daily_orthogonal_bundle(  # noqa: C901 - sequential bundle assembly
             and response_body is not None
         ):
             try:
-                artifact = write_orthogonal_artifact(
+                artifact = _write_or_reuse_artifact(
                     root_path,
                     response_body,
                     source=receipt.source.value,
                     url=receipt.source_url,
                     session=session_date,
                     vintage_type=receipt.vintage_type,
-                    status=ArtifactStatus.OK,
-                    fetched_at_ist=receipt.observed_at_ist,
+                    observed_at_ist=receipt.observed_at_ist,
                 )
             except (OrthogonalEvidenceError, OSError):
                 error_receipt = _make_receipt(
@@ -1988,10 +2067,13 @@ def collect_daily_orthogonal_bundle(  # noqa: C901 - sequential bundle assembly
         status.value: sum(1 for result in results if result.receipt.status is status)
         for status in CollectionStatus
     }
+    coverage_observed = max(
+        (started, *(result.receipt.observed_at_ist for result in results))
+    )
     coverage_document: dict[str, Any] = {
         "schema": COVERAGE_SCHEMA,
         "session": session_date.isoformat(),
-        "observed_at_ist": started.isoformat(),
+        "observed_at_ist": coverage_observed.isoformat(),
         "all_collected": all(
             result.receipt.status is CollectionStatus.COLLECTED for result in results
         ),
@@ -2032,22 +2114,18 @@ def collect_daily_orthogonal_bundle(  # noqa: C901 - sequential bundle assembly
             )
             + "\n"
         ).encode("utf-8")
-        coverage_artifact = write_orthogonal_artifact(
+        coverage_artifact = _write_coverage_artifact(
             root_path,
             coverage_payload,
-            source=COVERAGE_SOURCE,
-            url=COVERAGE_URL,
             session=session_date,
-            vintage_type=VintageType.SNAPSHOT,
-            status=ArtifactStatus.OK,
-            fetched_at_ist=started,
+            observed_at_ist=coverage_observed,
         )
         coverage_manifest_path = _relative_manifest_path(
             root_path, coverage_artifact.manifest_path
         )
     return DailyOrthogonalBundle(
         session=session_date,
-        observed_at_ist=started,
+        observed_at_ist=coverage_observed,
         dry_run=dry_run,
         results=tuple(results),
         coverage_document=coverage_document,

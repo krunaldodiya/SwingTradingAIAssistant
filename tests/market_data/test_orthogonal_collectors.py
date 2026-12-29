@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import stat
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -840,3 +840,122 @@ def test_collectors_module_is_bound_in_runtime_identity_manifest() -> None:
     digest = hashlib.sha256(module_path.read_bytes()).hexdigest()
     assert MARKET_DATA_RUNTIME_SOURCE_SHA256_V1["orthogonal_collectors.py"] == digest
     assert "orthogonal_evidence.py" in MARKET_DATA_RUNTIME_SOURCE_SHA256_V1
+
+
+def test_same_session_rerun_with_later_clock_reuses_identical_artifacts(
+    tmp_path: Path,
+) -> None:
+    store = tmp_path / "store"
+    responses = _happy_responses()
+    sources = [CollectionSource.NSE_INDIA_VIX, CollectionSource.USD_INR_REFERENCE]
+    first = collectors.collect_daily_orthogonal_bundle(
+        store,
+        session=_SESSION,
+        fetch=_FakeFetch(responses),
+        clock=lambda: _OBSERVED,
+        sleep=lambda _seconds: None,
+        sources=sources,
+    )
+    later = _OBSERVED + timedelta(minutes=1)
+    second = collectors.collect_daily_orthogonal_bundle(
+        store,
+        session=_SESSION,
+        fetch=_FakeFetch(responses),
+        clock=lambda: later,
+        sleep=lambda _seconds: None,
+        sources=sources,
+    )
+    assert first.coverage_document["all_collected"] is True
+    assert second.coverage_document["all_collected"] is True
+    assert first.coverage_manifest_path != second.coverage_manifest_path
+    first_by_source = _results_by_source(first)
+    second_by_source = _results_by_source(second)
+    for source in sources:
+        assert second_by_source[source].receipt.status is CollectionStatus.COLLECTED
+        assert (
+            second_by_source[source].receipt.artifact_manifest_path
+            == first_by_source[source].receipt.artifact_manifest_path
+        )
+        # Original manifest fetch timestamp must stay untouched.
+        assert second_by_source[source].artifact is not None
+        assert (
+            second_by_source[source].artifact.manifest["fetched_at_ist"]
+            == _OBSERVED.isoformat()
+        )
+
+
+def test_fii_dii_rejects_conflicting_envelope_and_row_vintages(tmp_path: Path) -> None:
+    conflicting = {
+        _BASE_URLS[CollectionSource.NSE_FII_DII_FLOWS]: (
+            200,
+            "application/json",
+            json.dumps(
+                {
+                    "vintage": "PROVISIONAL",
+                    "data": [
+                        {
+                            "date": _SESSION.isoformat(),
+                            "category": "FII",
+                            "buyValue": "100.0",
+                            "sellValue": "90.0",
+                            "netValue": "10.0",
+                            "vintage": "FINAL",
+                        }
+                    ],
+                }
+            ).encode("utf-8"),
+        )
+    }
+    bundle = collectors.collect_daily_orthogonal_bundle(
+        tmp_path / "conflict",
+        session=_SESSION,
+        fetch=_FakeFetch(conflicting),
+        clock=lambda: _OBSERVED,
+        sleep=lambda _seconds: None,
+        sources=[CollectionSource.NSE_FII_DII_FLOWS],
+        dry_run=True,
+    )
+    result = bundle.results[0]
+    assert result.receipt.status is CollectionStatus.MALFORMED
+    assert result.receipt.error_code == "CONFLICTING_VINTAGE"
+
+
+def test_observation_time_is_sampled_after_fetch_returns(tmp_path: Path) -> None:
+    start = _OBSERVED
+    during_fetch = _OBSERVED + timedelta(seconds=1)
+    after_fetch = _OBSERVED + timedelta(seconds=2)
+    clock_values = iter([start, after_fetch])
+
+    def _advancing_clock() -> datetime:
+        return next(clock_values)
+
+    payload = {
+        "data": [
+            {
+                "symbol": "EXAMPLE",
+                "subject": "Board meeting outcome",
+                "broadcastDateTime": during_fetch.isoformat(),
+            }
+        ]
+    }
+    responses = {
+        _BASE_URLS[CollectionSource.NSE_ANNOUNCEMENTS]: (
+            200,
+            "application/json",
+            json.dumps(payload).encode("utf-8"),
+        )
+    }
+
+    bundle = collectors.collect_daily_orthogonal_bundle(
+        tmp_path / "after-fetch",
+        session=_SESSION,
+        fetch=_FakeFetch(responses),
+        clock=_advancing_clock,
+        sleep=lambda _seconds: None,
+        sources=[CollectionSource.NSE_ANNOUNCEMENTS],
+        dry_run=True,
+    )
+    result = bundle.results[0]
+    assert result.receipt.status is CollectionStatus.COLLECTED
+    assert result.receipt.observed_at_ist == after_fetch
+    assert result.receipt.row_count == 1
