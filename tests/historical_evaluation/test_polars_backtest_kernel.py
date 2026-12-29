@@ -15,6 +15,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "research" / "rotation_challenger"))
 
+import forward_paper_shadow as fps  # noqa: E402
 import polars_backtest_kernel as kernel  # noqa: E402
 
 _EXPECTED_PROFILES = [
@@ -294,19 +295,17 @@ def _reference_top_rankings(
         if profile == "BASELINE_R4":
             output[session] = list(base[:top_n])
             continue
+        top20 = list(base[:20])
+        rest = list(base[20:])
         feature_map: dict[str, dict[str, float]] = {}
-        for symbol in base:
+        for symbol in top20:
             feature = _reference_features(bars_by_symbol, sessions, day_index, symbol)
             if feature is not None:
                 feature_map[symbol] = feature
         risk_pct = _mid_percentiles(
             {symbol: feature["risk_neg_vol"] for symbol, feature in feature_map.items()}
         )
-        top20 = list(base[:20])
-        rest = list(base[20:])
-        top_feature_map = {
-            symbol: feature_map[symbol] for symbol in top20 if symbol in feature_map
-        }
+        top_feature_map = feature_map
         q_pct = _mid_percentiles(
             {
                 symbol: (
@@ -334,8 +333,8 @@ def _reference_top_rankings(
             scores: dict[str, float] = {}
             for position, symbol in enumerate(top20):
                 base_pct = 1.0 - position / (count - 1)
-                q_filled = q_pct.get(symbol, base_pct)
-                clenow_filled = clenow_pct.get(symbol, base_pct)
+                q_filled = q_pct.get(symbol, 0.5)
+                clenow_filled = clenow_pct.get(symbol, 0.5)
                 scores[symbol] = (
                     weights[0] * base_pct
                     + weights[1] * q_filled
@@ -882,3 +881,60 @@ def test_cache_build_rejects_source_mutation_during_scan(
     with pytest.raises(kernel.CacheIntegrityError, match="changed during cache build"):
         kernel.build_ohlcv_parquet_cache(source_dir, cache_root=cache_root)
     assert not list(cache_root.rglob("*.parquet"))
+
+
+def test_top20_risk_percentiles_ignore_ranks_21_plus_and_use_neutral_fallback() -> None:
+    pl = pytest.importorskip("polars")
+    sessions = _synthetic_sessions(120)
+    top20 = [f"T{i:02d}" for i in range(20)]
+    tail = [f"X{i:02d}" for i in range(5)]
+    # Mix one missing-history stock at rank 0 with scored peers and extreme tail rows.
+    symbols_a = top20 + tail
+    bars_a = _synthetic_ohlcv(pl, symbols_a[1:], sessions)
+    rankings_a = {session: list(symbols_a) for session in sessions}
+    frame_a = kernel.compute_base_ranking_frame(
+        bars_a, rankings_a, session_calendar=sessions
+    )
+    # Give ranks 21+ wildly different volatility; top-20 order must stay identical.
+    bars_b = pl.concat(
+        [
+            bars_a.filter(~pl.col("symbol").is_in(tail)),
+            bars_a.filter(pl.col("symbol").is_in(tail)).with_columns(
+                (pl.col("high") * 1.5).alias("high"),
+                (pl.col("low") * 0.5).alias("low"),
+            ),
+        ]
+    )
+    frame_b = kernel.compute_base_ranking_frame(
+        bars_b, rankings_a, session_calendar=sessions
+    )
+    last_day = len(sessions) - 1
+    out_a = (
+        kernel.top_n_rankings(frame_a, profile="GATE_RANK_NOVOL_PLUS_RETAIN", top_n=20)
+        .filter(pl.col("day_idx") == last_day)
+        .sort("rank_pos")["symbol"]
+        .to_list()
+    )
+    out_b = (
+        kernel.top_n_rankings(frame_b, profile="GATE_RANK_NOVOL_PLUS_RETAIN", top_n=20)
+        .filter(pl.col("day_idx") == last_day)
+        .sort("rank_pos")["symbol"]
+        .to_list()
+    )
+    assert out_a == out_b
+    # Missing-history T00 at rank 0 gets neutral 0.5 (not base_pct=1.0), matching
+    # forward_paper_shadow.rerank_top20() exactly.
+    last_feats = {
+        row["symbol"]: {
+            "weekly": float(row["weekly"]),
+            "candle": float(row["candle"]),
+            "extension": float(row["extension"]),
+            "risk": float(row["risk_neg_vol"]),
+            "clenow90": float(row["clenow90"]),
+        }
+        for row in frame_a.filter(
+            (pl.col("day_idx") == last_day) & pl.col("valid")
+        ).iter_rows(named=True)
+    }
+    expected, _, _ = fps.rerank_top20(symbols_a, last_feats, w_novol=0.25, w_clenow=0.0)
+    assert out_a == expected[:20]

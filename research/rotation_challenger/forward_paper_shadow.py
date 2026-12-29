@@ -516,7 +516,9 @@ def read_ledger(path: Path) -> list[dict[str, Any]]:
 
 
 def _is_pre_promotion_entry(row: Mapping[str, Any]) -> bool:
-    return not any(key in row for key in _PROMOTION_METADATA_KEYS)
+    if row.get("promotion", "none") != "none":
+        return False
+    return not any(key in row for key in (_PROMOTION_METADATA_KEYS - {"promotion"}))
 
 
 def _core_entry_payload(entry: Mapping[str, Any]) -> dict[str, Any]:

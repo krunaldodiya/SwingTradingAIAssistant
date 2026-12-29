@@ -1507,7 +1507,8 @@ def _profile_top20(
     weights: tuple[float, float, float],
 ) -> pl.DataFrame:
     w_base, w_novol, w_clenow = weights
-    valid_rows = work.filter(pl.col("valid").fill_null(False))
+    top20 = work.filter(pl.col("rank_pos") < 20).sort(["day_idx", "rank_pos"])
+    valid_rows = top20.filter(pl.col("valid").fill_null(False))
     valid_rows = valid_rows.with_columns(
         pl.col("risk_neg_vol").rank("average").over("day_idx").alias("risk_rank"),
         pl.len().over("day_idx").alias("risk_n"),
@@ -1517,7 +1518,6 @@ def _profile_top20(
         .otherwise((pl.col("risk_rank") - 1.0) / (pl.col("risk_n") - 1.0))
         .alias("risk_pct")
     )
-    top20 = work.filter(pl.col("rank_pos") < 20).sort(["day_idx", "rank_pos"])
     top_with_risk = top20.join(
         valid_rows.select(["day_idx", "symbol", "risk_pct"]),
         on=["day_idx", "symbol"],
@@ -1587,8 +1587,8 @@ def _profile_top20(
         .alias("base_pct")
     )
     top_metrics = top_metrics.with_columns(
-        pl.col("q_pct").fill_null(pl.col("base_pct")).alias("q_filled"),
-        pl.col("clenow_pct").fill_null(pl.col("base_pct")).alias("clenow_filled"),
+        pl.col("q_pct").fill_null(0.5).alias("q_filled"),
+        pl.col("clenow_pct").fill_null(0.5).alias("clenow_filled"),
     )
     top_metrics = top_metrics.with_columns(
         pl.when(pl.col("m") > 1)

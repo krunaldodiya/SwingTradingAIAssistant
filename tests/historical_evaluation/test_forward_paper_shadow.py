@@ -351,8 +351,9 @@ def test_append_ledger_preserves_idempotent_replay_for_pre_promotion_entry(
         bars_by_symbol={},
         breadth_pct=50.0,
     )
-    # Build an authentic pre-promotion v1 entry without #644 metadata or profile roles.
+    # Build an authentic pre-promotion v1 entry (promotion: "none", no #644 metadata).
     legacy = fps._core_entry_payload(current)  # noqa: SLF001 - verify migration replay
+    legacy["promotion"] = "none"
     legacy["entry_sha256"] = fps._canonical_sha256(legacy)  # noqa: SLF001
     ledger = tmp_path / "legacy.jsonl"
     ledger.write_text(json.dumps(legacy, sort_keys=True) + "\n", encoding="utf-8")
@@ -361,6 +362,18 @@ def test_append_ledger_preserves_idempotent_replay_for_pre_promotion_entry(
     # Re-recording unchanged inputs must be a clean idempotent no-op.
     assert fps.append_ledger_entry(ledger, current) is False
     assert ledger.read_text(encoding="utf-8") == before
+
+    # Pre-promotion entry with an unexpected promotion tag must fail closed.
+    wrong_promo = dict(legacy)
+    wrong_promo.pop("entry_sha256")
+    wrong_promo["promotion"] = "unexpected_tag"
+    wrong_promo["entry_sha256"] = fps._canonical_sha256(wrong_promo)  # noqa: SLF001
+    wrong_ledger = tmp_path / "wrong-promo.jsonl"
+    wrong_ledger.write_text(
+        json.dumps(wrong_promo, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="conflicting forward-paper entry"):
+        fps.append_ledger_entry(wrong_ledger, current)
 
     # Any actual core field drift must still fail closed.
     drifted = fps.evaluate_session(
