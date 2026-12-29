@@ -774,3 +774,86 @@ def test_exact_python_reference_feature_and_top20_parity() -> None:
                 .to_list()
             )
             assert day_rows == expected[session], (profile, session)
+
+
+def test_flat_close_window_excludes_undefined_clenow_from_valid_rows() -> None:
+    pl = pytest.importorskip("polars")
+    sessions = _synthetic_sessions(120)
+    rows: list[dict[str, object]] = []
+    for index, session in enumerate(sessions):
+        # Constant close with non-zero high-low range yields zero Clenow variance.
+        rows.append(
+            {
+                "symbol": "FLAT",
+                "session": session,
+                "open": 100.0,
+                "high": 102.0,
+                "low": 98.0,
+                "close": 100.0,
+                "volume": 1000.0,
+            }
+        )
+        px = 100.0 + index * 0.5
+        rows.append(
+            {
+                "symbol": "TREND",
+                "session": session,
+                "open": px,
+                "high": px * 1.01,
+                "low": px * 0.99,
+                "close": px,
+                "volume": 1000.0,
+            }
+        )
+    bars = pl.DataFrame(rows)
+    rankings = _base_rankings(["FLAT", "TREND"], sessions)
+    frame = kernel.compute_base_ranking_frame(bars, rankings, session_calendar=sessions)
+    flat_valid = frame.filter((pl.col("symbol") == "FLAT") & pl.col("valid"))
+    trend_valid = frame.filter((pl.col("symbol") == "TREND") & pl.col("valid"))
+    assert flat_valid.height == 0
+    assert trend_valid.height == 20
+
+
+def test_cache_load_recomputes_key_from_manifest_identity_fields(
+    tmp_path: Path,
+) -> None:
+    pl = pytest.importorskip("polars")
+    sessions = _synthetic_sessions(5)
+    bars = _synthetic_ohlcv(pl, ["AAA"], sessions)
+    built = kernel.build_ohlcv_parquet_cache(
+        bars,
+        cache_root=tmp_path / "cache",
+    )
+    manifest = json.loads(built.manifest_path.read_text(encoding="utf-8"))
+    manifest["input_digest"] = "2" * 64
+    built.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(kernel.CacheKeyMismatchError):
+        kernel.load_ohlcv_parquet_cache(
+            tmp_path / "cache",
+            cache_key=built.cache_key,
+        )
+
+
+def test_cache_build_recovers_from_interrupted_orphan_payload(tmp_path: Path) -> None:
+    pl = pytest.importorskip("polars")
+    sessions = _synthetic_sessions(5)
+    bars = _synthetic_ohlcv(pl, ["AAA"], sessions)
+    built = kernel.build_ohlcv_parquet_cache(
+        bars,
+        cache_root=tmp_path / "cache",
+    )
+    # Simulate crash between payload link and manifest link.
+    built.manifest_path.unlink()
+    rebuilt = kernel.build_ohlcv_parquet_cache(
+        bars,
+        cache_root=tmp_path / "cache",
+        compression="uncompressed",
+    )
+    assert rebuilt.reused_existing is False
+    loaded = kernel.load_ohlcv_parquet_cache(
+        tmp_path / "cache",
+        cache_key=rebuilt.cache_key,
+        input_digest=built.input_digest,
+    )
+    assert loaded.manifest["compression"] == "uncompressed"
+    assert loaded.frame.height == bars.height

@@ -9,6 +9,8 @@ no network calls.
 
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import hashlib
 import importlib
 import json
@@ -554,6 +556,21 @@ def _validate_manifest_fields(  # noqa: C901 - closed manifest contract
         raise CacheKeyMismatchError(
             "cache manifest input digest does not match requested digest"
         )
+    try:
+        recomputed_key = ohlcv_cache_digest(
+            input_digest=manifest["input_digest"],
+            from_session=manifest["from_session"],
+            to_session=manifest["to_session"],
+            symbols=manifest["symbols"],
+            schema_version=manifest["schema_version"],
+            kernel_version=manifest["kernel_version"],
+        )
+    except OhlcvKernelError as exc:
+        raise CacheIntegrityError("cache manifest identity fields invalid") from exc
+    if recomputed_key != cache_key:
+        raise CacheKeyMismatchError(
+            "cache manifest identity fields do not match cache key"
+        )
     for field in ("row_count", "symbol_count", "session_count", "parquet_bytes"):
         if type(manifest[field]) is not int or manifest[field] < 0:
             raise CacheIntegrityError(f"cache manifest {field} invalid")
@@ -756,7 +773,7 @@ def build_ohlcv_parquet_cache(  # noqa: C901 - atomic cache publish boundary
         symbols=normalized_symbols,
     )
     cache_path, manifest_path = _cache_paths(root_path, cache_key)
-    if cache_path.exists() or manifest_path.exists():
+    if cache_path.exists() and manifest_path.exists():
         loaded = _load_cache_validated(
             pl,
             root_path,
@@ -824,22 +841,45 @@ def build_ohlcv_parquet_cache(  # noqa: C901 - atomic cache publish boundary
         os.chmod(temp_manifest, 0o600)
         _fsync_file(temp_manifest)
 
-        published_cache = False
-        published_manifest = False
-        try:
+        lock_dir = cache_path.parent / ".locks"
+        lock_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        lock_path = lock_dir / f"{cache_key}.lock"
+        with lock_path.open("a+b") as lock_handle:
+            fcntl.flock(lock_handle.fileno(), fcntl.LOCK_EX)
+            if cache_path.exists() and manifest_path.exists():
+                loaded = _load_cache_validated(
+                    pl,
+                    root_path,
+                    cache_key,
+                    input_digest=input_digest,
+                    from_date=from_date,
+                    to_date=to_date,
+                    symbols=normalized_symbols,
+                    require_requested_fields=True,
+                )
+                return OhlcvParquetCache(
+                    cache_key=cache_key,
+                    cache_path=loaded.cache_path,
+                    manifest_path=loaded.manifest_path,
+                    manifest=loaded.manifest,
+                    input_digest=input_digest,
+                    reused_existing=True,
+                )
+            if cache_path.exists() and not manifest_path.exists():
+                # Recover cleanly from an interrupted prior publish before linking
+                # the coordinated payload + manifest pair.
+                if cache_path.is_symlink():
+                    raise CacheIntegrityError("cache payload path is a symlink")
+                cache_path.unlink()
+            if manifest_path.exists() and not cache_path.exists():
+                raise CacheIntegrityError("cache payload missing for existing manifest")
             os.link(temp_parquet, cache_path)
-        except FileExistsError:
-            pass
-        else:
-            published_cache = True
-        try:
-            os.link(temp_manifest, manifest_path)
-        except FileExistsError:
-            pass
-        else:
-            published_manifest = True
-
-        if published_cache and published_manifest:
+            try:
+                os.link(temp_manifest, manifest_path)
+            except BaseException:
+                with contextlib.suppress(FileNotFoundError):
+                    cache_path.unlink()
+                raise
             return OhlcvParquetCache(
                 cache_key=cache_key,
                 cache_path=cache_path,
@@ -848,24 +888,6 @@ def build_ohlcv_parquet_cache(  # noqa: C901 - atomic cache publish boundary
                 input_digest=input_digest,
                 reused_existing=False,
             )
-        loaded = _load_cache_validated(
-            pl,
-            root_path,
-            cache_key,
-            input_digest=input_digest,
-            from_date=from_date,
-            to_date=to_date,
-            symbols=normalized_symbols,
-            require_requested_fields=True,
-        )
-        return OhlcvParquetCache(
-            cache_key=cache_key,
-            cache_path=loaded.cache_path,
-            manifest_path=loaded.manifest_path,
-            manifest=loaded.manifest,
-            input_digest=input_digest,
-            reused_existing=True,
-        )
     finally:
         for temporary in (temp_parquet, temp_manifest):
             if temporary is not None:
@@ -1142,6 +1164,14 @@ def _add_clenow_columns(pl: Any, bars: pl.DataFrame) -> pl.DataFrame:
             .rolling_sum(90, min_samples=90)
             .over("symbol")
             .alias("sum_seq_sq_90"),
+            pl.col("close")
+            .rolling_min(90, min_samples=90)
+            .over("symbol")
+            .alias("close_min_90"),
+            pl.col("close")
+            .rolling_max(90, min_samples=90)
+            .over("symbol")
+            .alias("close_max_90"),
         ]
     )
     n = pl.lit(90.0)
@@ -1164,6 +1194,7 @@ def _add_clenow_columns(pl: Any, bars: pl.DataFrame) -> pl.DataFrame:
     bars = bars.with_columns(
         pl.when(
             (pl.col("log_count_90") == 90)
+            & (pl.col("close_max_90") > pl.col("close_min_90"))
             & (pl.col("clenow_sxx") > 0.0)
             & (pl.col("clenow_syy") > 0.0)
             & pl.col("clenow_sxy").is_finite()
@@ -1404,6 +1435,8 @@ def compute_base_ranking_frame(
         & (pl.col("day_idx_lag39") == (pl.col("day_idx").cast(pl.Int32) - 39))
         & (pl.col("clv_count5") >= 1)
         & (pl.col("med_range20") > 0.0)
+        & pl.col("clenow90").is_not_null()
+        & pl.col("clenow90").is_finite()
         & (~pl.col("uncertain_span"))
     ).fill_null(False)
     joined = joined.with_columns(valid_expr.alias("valid"))
