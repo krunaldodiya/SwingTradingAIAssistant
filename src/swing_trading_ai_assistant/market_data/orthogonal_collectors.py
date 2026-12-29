@@ -235,6 +235,14 @@ def _require_aware_ist(value: object, field: str) -> datetime:
     return value.astimezone(IST)
 
 
+class _ClockOrderError(ValueError):
+    """Clock observations are non-causal or reversed during collection."""
+
+
+def _clock_observation(clock: Callable[[], datetime]) -> datetime:
+    return _require_aware_ist(clock(), "clock")
+
+
 def _require_text_value(value: object, field: str, *, max_len: int) -> str:
     if not isinstance(value, str):
         raise OrthogonalEvidenceError(f"{field} must be text")
@@ -449,11 +457,67 @@ class SourceCollectionReceipt:
     content_type: str | None = None
     flags: tuple[str, ...] = ()
     artifact_manifest_path: str | None = None
+    request_started_at_ist: datetime | None = None
+    response_completed_at_ist: datetime | None = None
+    first_usable_at_ist: datetime | None = None
+    decision_cutoff_ist: datetime | None = None
+    eligible_for_decision_cutoff: bool | None = None
 
     def __post_init__(self) -> None:  # noqa: C901 - closed receipt validation
         if type(self.session) is not date:
             raise ValueError("invalid receipt session")
         observed = _require_aware_ist(self.observed_at_ist, "observed_at_ist")
+        request_started = (
+            observed
+            if self.request_started_at_ist is None
+            else _require_aware_ist(
+                self.request_started_at_ist, "request_started_at_ist"
+            )
+        )
+        response_completed = (
+            observed
+            if self.response_completed_at_ist is None
+            else _require_aware_ist(
+                self.response_completed_at_ist, "response_completed_at_ist"
+            )
+        )
+        if response_completed != observed:
+            raise ValueError("observed_at_ist must match response_completed_at_ist")
+        if request_started > response_completed:
+            raise ValueError("request_started_at_ist must not follow response")
+        if self.first_usable_at_ist is None:
+            first_usable = (
+                response_completed
+                if self.status is CollectionStatus.COLLECTED
+                else None
+            )
+        else:
+            if self.status is not CollectionStatus.COLLECTED:
+                raise ValueError(
+                    "non-collected receipt cannot have first_usable_at_ist"
+                )
+            first_usable = _require_aware_ist(
+                self.first_usable_at_ist, "first_usable_at_ist"
+            )
+            if first_usable != response_completed:
+                raise ValueError("first_usable_at_ist must match response completion")
+        decision_cutoff = (
+            None
+            if self.decision_cutoff_ist is None
+            else _require_aware_ist(self.decision_cutoff_ist, "decision_cutoff_ist")
+        )
+        if decision_cutoff is None:
+            if self.eligible_for_decision_cutoff is not None:
+                raise ValueError("decision eligibility requires decision_cutoff_ist")
+            eligible_for_cutoff = None
+        else:
+            expected_eligible = response_completed <= decision_cutoff
+            if (
+                type(self.eligible_for_decision_cutoff) is not bool
+                or self.eligible_for_decision_cutoff is not expected_eligible
+            ):
+                raise ValueError("invalid decision cutoff eligibility")
+            eligible_for_cutoff = expected_eligible
         source_url = _require_text_value(self.source_url, "source_url", max_len=2000)
         if type(self.row_count) is not int or self.row_count < 0:
             raise ValueError("invalid row_count")
@@ -495,6 +559,11 @@ class SourceCollectionReceipt:
         ):
             raise ValueError("invalid artifact path")
         object.__setattr__(self, "observed_at_ist", observed)
+        object.__setattr__(self, "request_started_at_ist", request_started)
+        object.__setattr__(self, "response_completed_at_ist", response_completed)
+        object.__setattr__(self, "first_usable_at_ist", first_usable)
+        object.__setattr__(self, "decision_cutoff_ist", decision_cutoff)
+        object.__setattr__(self, "eligible_for_decision_cutoff", eligible_for_cutoff)
         object.__setattr__(self, "source_url", source_url)
         object.__setattr__(self, "flags", tuple(flags))
 
@@ -505,6 +574,15 @@ class SourceCollectionResult:
     records: tuple[OrthogonalRecord, ...] = ()
     response_body: bytes | None = None
     artifact: OrthogonalArtifact | None = None
+
+
+def is_usable_for_decision(receipt: SourceCollectionReceipt) -> bool:
+    """Return True only for collected evidence available by the cutoff."""
+    return (
+        receipt.status is CollectionStatus.COLLECTED
+        and receipt.first_usable_at_ist is not None
+        and receipt.eligible_for_decision_cutoff is True
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -774,7 +852,9 @@ def _make_receipt(
     source: CollectionSource,
     session: date,
     status: CollectionStatus,
-    observed_at_ist: datetime,
+    request_started_at_ist: datetime,
+    response_completed_at_ist: datetime,
+    decision_cutoff_ist: datetime | None,
     source_url: str,
     vintage_type: VintageType,
     row_count: int,
@@ -790,11 +870,33 @@ def _make_receipt(
         if status is CollectionStatus.COLLECTED or error_code is None
         else f"{status.value}:{error_code}"
     )
+    normalized_started = _require_aware_ist(
+        request_started_at_ist, "request_started_at_ist"
+    )
+    normalized_completed = _require_aware_ist(
+        response_completed_at_ist, "response_completed_at_ist"
+    )
+    normalized_cutoff = (
+        None
+        if decision_cutoff_ist is None
+        else _require_aware_ist(decision_cutoff_ist, "decision_cutoff_ist")
+    )
+    first_usable = (
+        normalized_completed if status is CollectionStatus.COLLECTED else None
+    )
+    eligible_for_cutoff = (
+        None if normalized_cutoff is None else normalized_completed <= normalized_cutoff
+    )
     return SourceCollectionReceipt(
         source=source,
         session=session,
         status=status,
-        observed_at_ist=observed_at_ist,
+        observed_at_ist=normalized_completed,
+        request_started_at_ist=normalized_started,
+        response_completed_at_ist=normalized_completed,
+        first_usable_at_ist=first_usable,
+        decision_cutoff_ist=normalized_cutoff,
+        eligible_for_decision_cutoff=eligible_for_cutoff,
         source_url=source_url,
         vintage_type=vintage_type,
         row_count=row_count,
@@ -808,13 +910,55 @@ def _make_receipt(
     )
 
 
+def _resolve_collection_clock(
+    *,
+    observed_at: datetime | None,
+    clock: Callable[[], datetime] | None,
+) -> Callable[[], datetime]:
+    if observed_at is not None:
+        if clock is not None:
+            raise ValueError("observed_at cannot be combined with clock")
+        raise ValueError(
+            "observed_at cannot override post-fetch timing; use clock instead"
+        )
+    if clock is None:
+        return lambda: datetime.now(IST)
+    return clock
+
+
+def _normalize_decision_cutoff(value: datetime | None) -> datetime | None:
+    return None if value is None else _require_aware_ist(value, "decision_cutoff_ist")
+
+
+def _fetch_with_causal_clock(
+    url: str,
+    *,
+    fetch: HttpFetch,
+    clock: Callable[[], datetime],
+    timeout_seconds: float,
+    max_bytes: int,
+) -> tuple[_FetchedPayload, datetime, datetime]:
+    request_started_at = _clock_observation(clock)
+    fetched = _fetch_source(
+        url,
+        fetch=fetch,
+        timeout_seconds=timeout_seconds,
+        max_bytes=max_bytes,
+    )
+    response_completed_at = _clock_observation(clock)
+    if response_completed_at < request_started_at:
+        raise _ClockOrderError("clock moved backwards during fetch")
+    return fetched, request_started_at, response_completed_at
+
+
 def _collect_source(
     source: CollectionSource,
     session: date,
     *,
     fetch: HttpFetch,
     observed_at: datetime | None,
-    observed_clock: Callable[[], datetime] | None = None,
+    clock: Callable[[], datetime] | None,
+    decision_cutoff_ist: datetime | None,
     timeout_seconds: float,
     max_bytes: int,
     default_vintage: VintageType,
@@ -822,19 +966,16 @@ def _collect_source(
     fallback_malformed_code: str,
 ) -> SourceCollectionResult:
     url = _source_url(source, session)
-    fetched = _fetch_source(
+    cutoff = _normalize_decision_cutoff(decision_cutoff_ist)
+    resolved_clock = _resolve_collection_clock(observed_at=observed_at, clock=clock)
+    fetched, request_started_at, response_completed_at = _fetch_with_causal_clock(
         url,
         fetch=fetch,
+        clock=resolved_clock,
         timeout_seconds=timeout_seconds,
         max_bytes=max_bytes,
     )
-    effective_observed = (
-        _clock_observation(observed_clock)
-        if observed_clock is not None
-        else _require_aware_ist(observed_at, "observed_at")
-        if observed_at is not None
-        else datetime.now(IST)
-    )
+    effective_observed = response_completed_at
     if fetched.status is not CollectionStatus.COLLECTED or fetched.body is None:
         status = (
             fetched.status
@@ -846,7 +987,9 @@ def _collect_source(
             source=source,
             session=session,
             status=status,
-            observed_at_ist=effective_observed,
+            request_started_at_ist=request_started_at,
+            response_completed_at_ist=response_completed_at,
+            decision_cutoff_ist=cutoff,
             source_url=url,
             vintage_type=default_vintage,
             row_count=0,
@@ -887,7 +1030,9 @@ def _collect_source(
             source=source,
             session=session,
             status=CollectionStatus.COLLECTED,
-            observed_at_ist=effective_observed,
+            request_started_at_ist=request_started_at,
+            response_completed_at_ist=response_completed_at,
+            decision_cutoff_ist=cutoff,
             source_url=url,
             vintage_type=parsed.vintage_type,
             row_count=len(parsed.records),
@@ -907,7 +1052,9 @@ def _collect_source(
         source=source,
         session=session,
         status=status,
-        observed_at_ist=effective_observed,
+        request_started_at_ist=request_started_at,
+        response_completed_at_ist=response_completed_at,
+        decision_cutoff_ist=cutoff,
         source_url=url,
         vintage_type=default_vintage,
         row_count=0,
@@ -1156,14 +1303,6 @@ def _json_decimal(
         str(value),
         allow_negative=allow_negative,
     )
-
-
-def _validate_session_observed(
-    session: date | str, observed_at: datetime | None
-) -> tuple[date, datetime]:
-    session_date = _coerce_session_value(session)
-    observed = datetime.now(IST) if observed_at is None else observed_at
-    return session_date, _require_aware_ist(observed, "observed_at")
 
 
 def _validate_limits(timeout_seconds: float, max_bytes: int) -> None:
@@ -1589,16 +1728,19 @@ def collect_nse_sec_bhavdata_delivery(
     *,
     fetch: HttpFetch,
     observed_at: datetime | None = None,
+    clock: Callable[[], datetime] | None = None,
+    decision_cutoff_ist: datetime | None = None,
     timeout_seconds: float = DEFAULT_HTTP_TIMEOUT_SECONDS,
     max_bytes: int = DEFAULT_MAX_RESPONSE_BYTES,
 ) -> SourceCollectionResult:
     _validate_limits(timeout_seconds, max_bytes)
-    session_date, observed = _validate_session_observed(session, observed_at)
     return _collect_source(
         CollectionSource.NSE_SEC_BHAVDATA_FULL,
-        session_date,
+        _coerce_session_value(session),
         fetch=fetch,
-        observed_at=observed,
+        observed_at=observed_at,
+        clock=clock,
+        decision_cutoff_ist=decision_cutoff_ist,
         timeout_seconds=timeout_seconds,
         max_bytes=max_bytes,
         default_vintage=VintageType.FINAL,
@@ -1612,16 +1754,19 @@ def collect_nse_mto_delivery(
     *,
     fetch: HttpFetch,
     observed_at: datetime | None = None,
+    clock: Callable[[], datetime] | None = None,
+    decision_cutoff_ist: datetime | None = None,
     timeout_seconds: float = DEFAULT_HTTP_TIMEOUT_SECONDS,
     max_bytes: int = DEFAULT_MAX_RESPONSE_BYTES,
 ) -> SourceCollectionResult:
     _validate_limits(timeout_seconds, max_bytes)
-    session_date, observed = _validate_session_observed(session, observed_at)
     return _collect_source(
         CollectionSource.NSE_MTO_DELIVERY,
-        session_date,
+        _coerce_session_value(session),
         fetch=fetch,
-        observed_at=observed,
+        observed_at=observed_at,
+        clock=clock,
+        decision_cutoff_ist=decision_cutoff_ist,
         timeout_seconds=timeout_seconds,
         max_bytes=max_bytes,
         default_vintage=VintageType.FINAL,
@@ -1635,16 +1780,19 @@ def collect_nse_announcements(
     *,
     fetch: HttpFetch,
     observed_at: datetime | None = None,
+    clock: Callable[[], datetime] | None = None,
+    decision_cutoff_ist: datetime | None = None,
     timeout_seconds: float = DEFAULT_HTTP_TIMEOUT_SECONDS,
     max_bytes: int = DEFAULT_MAX_RESPONSE_BYTES,
 ) -> SourceCollectionResult:
     _validate_limits(timeout_seconds, max_bytes)
-    session_date, observed = _validate_session_observed(session, observed_at)
     return _collect_source(
         CollectionSource.NSE_ANNOUNCEMENTS,
-        session_date,
+        _coerce_session_value(session),
         fetch=fetch,
-        observed_at=observed,
+        observed_at=observed_at,
+        clock=clock,
+        decision_cutoff_ist=decision_cutoff_ist,
         timeout_seconds=timeout_seconds,
         max_bytes=max_bytes,
         default_vintage=VintageType.SNAPSHOT,
@@ -1658,16 +1806,19 @@ def collect_nse_board_meetings(
     *,
     fetch: HttpFetch,
     observed_at: datetime | None = None,
+    clock: Callable[[], datetime] | None = None,
+    decision_cutoff_ist: datetime | None = None,
     timeout_seconds: float = DEFAULT_HTTP_TIMEOUT_SECONDS,
     max_bytes: int = DEFAULT_MAX_RESPONSE_BYTES,
 ) -> SourceCollectionResult:
     _validate_limits(timeout_seconds, max_bytes)
-    session_date, observed = _validate_session_observed(session, observed_at)
     return _collect_source(
         CollectionSource.NSE_BOARD_MEETINGS,
-        session_date,
+        _coerce_session_value(session),
         fetch=fetch,
-        observed_at=observed,
+        observed_at=observed_at,
+        clock=clock,
+        decision_cutoff_ist=decision_cutoff_ist,
         timeout_seconds=timeout_seconds,
         max_bytes=max_bytes,
         default_vintage=VintageType.SNAPSHOT,
@@ -1681,16 +1832,19 @@ def collect_india_vix(
     *,
     fetch: HttpFetch,
     observed_at: datetime | None = None,
+    clock: Callable[[], datetime] | None = None,
+    decision_cutoff_ist: datetime | None = None,
     timeout_seconds: float = DEFAULT_HTTP_TIMEOUT_SECONDS,
     max_bytes: int = DEFAULT_MAX_RESPONSE_BYTES,
 ) -> SourceCollectionResult:
     _validate_limits(timeout_seconds, max_bytes)
-    session_date, observed = _validate_session_observed(session, observed_at)
     return _collect_source(
         CollectionSource.NSE_INDIA_VIX,
-        session_date,
+        _coerce_session_value(session),
         fetch=fetch,
-        observed_at=observed,
+        observed_at=observed_at,
+        clock=clock,
+        decision_cutoff_ist=decision_cutoff_ist,
         timeout_seconds=timeout_seconds,
         max_bytes=max_bytes,
         default_vintage=VintageType.FINAL,
@@ -1704,16 +1858,19 @@ def collect_usd_inr_reference(
     *,
     fetch: HttpFetch,
     observed_at: datetime | None = None,
+    clock: Callable[[], datetime] | None = None,
+    decision_cutoff_ist: datetime | None = None,
     timeout_seconds: float = DEFAULT_HTTP_TIMEOUT_SECONDS,
     max_bytes: int = DEFAULT_MAX_RESPONSE_BYTES,
 ) -> SourceCollectionResult:
     _validate_limits(timeout_seconds, max_bytes)
-    session_date, observed = _validate_session_observed(session, observed_at)
     return _collect_source(
         CollectionSource.USD_INR_REFERENCE,
-        session_date,
+        _coerce_session_value(session),
         fetch=fetch,
-        observed_at=observed,
+        observed_at=observed_at,
+        clock=clock,
+        decision_cutoff_ist=decision_cutoff_ist,
         timeout_seconds=timeout_seconds,
         max_bytes=max_bytes,
         default_vintage=VintageType.FINAL,
@@ -1727,16 +1884,19 @@ def collect_brent_crude(
     *,
     fetch: HttpFetch,
     observed_at: datetime | None = None,
+    clock: Callable[[], datetime] | None = None,
+    decision_cutoff_ist: datetime | None = None,
     timeout_seconds: float = DEFAULT_HTTP_TIMEOUT_SECONDS,
     max_bytes: int = DEFAULT_MAX_RESPONSE_BYTES,
 ) -> SourceCollectionResult:
     _validate_limits(timeout_seconds, max_bytes)
-    session_date, observed = _validate_session_observed(session, observed_at)
     return _collect_source(
         CollectionSource.BRENT_CRUDE,
-        session_date,
+        _coerce_session_value(session),
         fetch=fetch,
-        observed_at=observed,
+        observed_at=observed_at,
+        clock=clock,
+        decision_cutoff_ist=decision_cutoff_ist,
         timeout_seconds=timeout_seconds,
         max_bytes=max_bytes,
         default_vintage=VintageType.FINAL,
@@ -1750,16 +1910,19 @@ def collect_fii_dii_flows(
     *,
     fetch: HttpFetch,
     observed_at: datetime | None = None,
+    clock: Callable[[], datetime] | None = None,
+    decision_cutoff_ist: datetime | None = None,
     timeout_seconds: float = DEFAULT_HTTP_TIMEOUT_SECONDS,
     max_bytes: int = DEFAULT_MAX_RESPONSE_BYTES,
 ) -> SourceCollectionResult:
     _validate_limits(timeout_seconds, max_bytes)
-    session_date, observed = _validate_session_observed(session, observed_at)
     return _collect_source(
         CollectionSource.NSE_FII_DII_FLOWS,
-        session_date,
+        _coerce_session_value(session),
         fetch=fetch,
-        observed_at=observed,
+        observed_at=observed_at,
+        clock=clock,
+        decision_cutoff_ist=decision_cutoff_ist,
         timeout_seconds=timeout_seconds,
         max_bytes=max_bytes,
         default_vintage=VintageType.SNAPSHOT,
@@ -1780,7 +1943,28 @@ def _receipt_document(receipt: SourceCollectionReceipt) -> dict[str, object]:
         "source": receipt.source.value,
         "session": receipt.session.isoformat(),
         "status": receipt.status.value,
+        "request_started_at_ist": (
+            receipt.request_started_at_ist.isoformat()
+            if receipt.request_started_at_ist is not None
+            else None
+        ),
+        "response_completed_at_ist": (
+            receipt.response_completed_at_ist.isoformat()
+            if receipt.response_completed_at_ist is not None
+            else None
+        ),
         "observed_at_ist": receipt.observed_at_ist.isoformat(),
+        "first_usable_at_ist": (
+            receipt.first_usable_at_ist.isoformat()
+            if receipt.first_usable_at_ist is not None
+            else None
+        ),
+        "decision_cutoff_ist": (
+            receipt.decision_cutoff_ist.isoformat()
+            if receipt.decision_cutoff_ist is not None
+            else None
+        ),
+        "eligible_for_decision_cutoff": receipt.eligible_for_decision_cutoff,
         "source_url": receipt.source_url,
         "vintage_type": receipt.vintage_type.value,
         "row_count": receipt.row_count,
@@ -1798,14 +1982,19 @@ def _receipt_document(receipt: SourceCollectionReceipt) -> dict[str, object]:
 def _unexpected_failure_result(
     source: CollectionSource,
     session: date,
-    observed_at: datetime,
+    *,
+    clock: Callable[[], datetime],
+    decision_cutoff_ist: datetime | None,
 ) -> SourceCollectionResult:
+    observed_at = _clock_observation(clock)
     url = _source_url(source, session)
     receipt = _make_receipt(
         source=source,
         session=session,
         status=CollectionStatus.MALFORMED,
-        observed_at_ist=observed_at,
+        request_started_at_ist=observed_at,
+        response_completed_at_ist=observed_at,
+        decision_cutoff_ist=decision_cutoff_ist,
         source_url=url,
         vintage_type=_default_vintage(source),
         row_count=0,
@@ -1873,6 +2062,7 @@ def _collect_one_after_fetch(
     *,
     fetch: HttpFetch,
     clock: Callable[[], datetime],
+    decision_cutoff_ist: datetime | None,
     timeout_seconds: float,
     max_bytes: int,
 ) -> SourceCollectionResult:
@@ -1882,7 +2072,8 @@ def _collect_one_after_fetch(
         session,
         fetch=fetch,
         observed_at=None,
-        observed_clock=clock,
+        clock=clock,
+        decision_cutoff_ist=decision_cutoff_ist,
         timeout_seconds=timeout_seconds,
         max_bytes=max_bytes,
         default_vintage=default_vintage,
@@ -1983,10 +2174,6 @@ def _write_coverage_artifact(
     )
 
 
-def _clock_observation(clock: Callable[[], datetime]) -> datetime:
-    return _require_aware_ist(clock(), "clock")
-
-
 def collect_daily_orthogonal_bundle(  # noqa: C901 - sequential bundle assembly
     storage_root: Path | str,
     *,
@@ -1996,6 +2183,7 @@ def collect_daily_orthogonal_bundle(  # noqa: C901 - sequential bundle assembly
     sleep: Callable[[float], None] | None = None,
     sources: Sequence[CollectionSource | str] | None = None,
     spacing_seconds: float = DEFAULT_POLITE_SPACING_SECONDS,
+    decision_cutoff_ist: datetime | None = None,
     timeout_seconds: float = DEFAULT_HTTP_TIMEOUT_SECONDS,
     max_bytes: int = DEFAULT_MAX_RESPONSE_BYTES,
     dry_run: bool = False,
@@ -2008,6 +2196,7 @@ def collect_daily_orthogonal_bundle(  # noqa: C901 - sequential bundle assembly
     ):
         raise ValueError("spacing_seconds must be non-negative")
     session_date = _coerce_session_value(session)
+    cutoff = _normalize_decision_cutoff(decision_cutoff_ist)
     fetch_fn: HttpFetch = UrllibHttpFetch() if fetch is None else fetch
     clock_fn: Callable[[], datetime] = (
         (lambda: datetime.now(IST)) if clock is None else clock
@@ -2022,7 +2211,6 @@ def collect_daily_orthogonal_bundle(  # noqa: C901 - sequential bundle assembly
             if source in selected:
                 raise ValueError("duplicate collection source")
             selected.append(source)
-    started = _clock_observation(clock_fn)
     collected: list[SourceCollectionResult] = []
     for index, source in enumerate(selected):
         try:
@@ -2031,12 +2219,18 @@ def collect_daily_orthogonal_bundle(  # noqa: C901 - sequential bundle assembly
                 session_date,
                 fetch=fetch_fn,
                 clock=clock_fn,
+                decision_cutoff_ist=cutoff,
                 timeout_seconds=timeout_seconds,
                 max_bytes=max_bytes,
             )
+        except _ClockOrderError:
+            raise
         except Exception:  # noqa: BLE001 - isolate one source from siblings
             result = _unexpected_failure_result(
-                source, session_date, _clock_observation(clock_fn)
+                source,
+                session_date,
+                clock=clock_fn,
+                decision_cutoff_ist=cutoff,
             )
         collected.append(result)
         if index < len(selected) - 1 and spacing_seconds > 0:
@@ -2068,7 +2262,11 @@ def collect_daily_orthogonal_bundle(  # noqa: C901 - sequential bundle assembly
                     source=receipt.source,
                     session=session_date,
                     status=CollectionStatus.MALFORMED,
-                    observed_at_ist=receipt.observed_at_ist,
+                    request_started_at_ist=(
+                        receipt.request_started_at_ist or receipt.observed_at_ist
+                    ),
+                    response_completed_at_ist=receipt.observed_at_ist,
+                    decision_cutoff_ist=receipt.decision_cutoff_ist,
                     source_url=receipt.source_url,
                     vintage_type=receipt.vintage_type,
                     row_count=0,
@@ -2107,9 +2305,10 @@ def collect_daily_orthogonal_bundle(  # noqa: C901 - sequential bundle assembly
         status.value: sum(1 for result in results if result.receipt.status is status)
         for status in CollectionStatus
     }
-    coverage_observed = max(
-        (started, *(result.receipt.observed_at_ist for result in results))
-    )
+    if results:
+        coverage_observed = max(result.receipt.observed_at_ist for result in results)
+    else:
+        coverage_observed = _clock_observation(clock_fn)
     coverage_document: dict[str, Any] = {
         "schema": COVERAGE_SCHEMA,
         "session": session_date.isoformat(),
