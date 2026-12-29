@@ -115,18 +115,18 @@ _BACKTEST_PERFORMANCE_METRIC_KEYS = (
     "drawdown_peak_date",
     "drawdown_trough_date",
     "drawdown_recovery_date",
-    "recovery_sessions",
+    "drawdown_peak_to_recovery_sessions",
     "win_rate_pct",
     "profit_factor",
-    "expectancy",
+    "expectancy_per_trade_inr",
     "closed_trades",
     "winning_trades",
     "losing_trades",
     "breakeven_trades",
     "open_positions",
-    "calmar",
-    "sharpe",
-    "sortino",
+    "calmar_ratio",
+    "sharpe_ratio",
+    "sortino_ratio",
     "turnover_inr",
     "fees_inr",
     "positive_years",
@@ -471,14 +471,16 @@ def _validate_performance_metrics(
         "drawdown_recovery_date": _validate_optional_iso_date(
             raw["drawdown_recovery_date"]
         ),
-        "recovery_sessions": (
+        "drawdown_peak_to_recovery_sessions": (
             None
-            if raw["recovery_sessions"] is None
-            else require_int(raw["recovery_sessions"], minimum=0, maximum=100_000)
+            if raw["drawdown_peak_to_recovery_sessions"] is None
+            else require_int(
+                raw["drawdown_peak_to_recovery_sessions"], minimum=0, maximum=100_000
+            )
         ),
         "win_rate_pct": optional_number(raw["win_rate_pct"], minimum=0, maximum=100),
         "profit_factor": optional_number(raw["profit_factor"], minimum=0),
-        "expectancy": optional_number(raw["expectancy"]),
+        "expectancy_per_trade_inr": optional_number(raw["expectancy_per_trade_inr"]),
         "closed_trades": (
             None
             if raw["closed_trades"] is None
@@ -504,9 +506,9 @@ def _validate_performance_metrics(
             if raw["open_positions"] is None
             else require_int(raw["open_positions"], minimum=0, maximum=1_000_000)
         ),
-        "calmar": optional_number(raw["calmar"]),
-        "sharpe": optional_number(raw["sharpe"]),
-        "sortino": optional_number(raw["sortino"]),
+        "calmar_ratio": optional_number(raw["calmar_ratio"]),
+        "sharpe_ratio": optional_number(raw["sharpe_ratio"]),
+        "sortino_ratio": optional_number(raw["sortino_ratio"]),
         "turnover_inr": optional_number(raw["turnover_inr"], minimum=0),
         "fees_inr": optional_number(raw["fees_inr"], minimum=0),
         "positive_years": (

@@ -14,7 +14,9 @@ from django.conf import settings
 
 from .evaluation_source import (
     BACKTEST_PERFORMANCE_SCHEMA,
+    BACKTEST_SCHEMA,
     load_backtest_performance_suite,
+    load_backtest_report,
     validate_backtest_performance_report,
 )
 from .market_data_source import load_coverage_report
@@ -148,6 +150,29 @@ def execute_operation(
         for percent, message in steps:
             _progress(progress_callback, percent, message)
         parameters = job.parameters if isinstance(job.parameters, dict) else {}
+        if "profiles" not in parameters and type(parameters.get("profile")) is str:
+            legacy = load_backtest_report()
+            report = legacy.get("report")
+            if legacy.get("status") != "AVAILABLE" or not isinstance(report, dict):
+                raise ValueError("retained legacy backtest fixture unavailable")
+            return {
+                "execution_mode": EXECUTION_MODE,
+                "live_engine_execution": False,
+                "live_provider_effect": False,
+                "provider_requests": 0,
+                "operation": job.operation,
+                "fixture_label": "SANDBOXED_FIXTURE_REPLAY",
+                "report_schema": BACKTEST_SCHEMA,
+                "requested_parameters": {
+                    key: sanitize_parameter_value(value)
+                    for key, value in parameters.items()
+                },
+                "report": report,
+                "summary": (
+                    "Retained sandboxed legacy fixture backtest replay; no live "
+                    "engine, provider, broker, order or GTT action was executed."
+                ),
+            }
         reports = _backtest_reports(parameters)
         return {
             "execution_mode": EXECUTION_MODE,

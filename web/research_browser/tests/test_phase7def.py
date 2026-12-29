@@ -339,13 +339,13 @@ def test_canonical_backtest_performance_suite_fixture_shape() -> None:
             "cagr_pct",
             "total_return_pct",
             "max_drawdown_pct",
-            "recovery_sessions",
+            "drawdown_peak_to_recovery_sessions",
             "win_rate_pct",
             "profit_factor",
-            "expectancy",
-            "calmar",
-            "sharpe",
-            "sortino",
+            "expectancy_per_trade_inr",
+            "calmar_ratio",
+            "sharpe_ratio",
+            "sortino_ratio",
             "turnover_inr",
             "fees_inr",
             "positive_years",
@@ -365,7 +365,7 @@ def test_canonical_backtest_performance_suite_fixture_shape() -> None:
         if item["profile"] == "NOVOL15_CLENOW10_BREADTH42_CAP30"
     )
     assert missing_zero_trade["metrics"]["profit_factor"] is None
-    assert missing_zero_trade["metrics"]["expectancy"] is None
+    assert missing_zero_trade["metrics"]["expectancy_per_trade_inr"] is None
     assert missing_zero_trade["unavailable"]["profit_factor"] == ["NO_CLOSED_TRADES"]
     assert validate_backtest_performance_report(reports[0]) == reports[0]
     assert validate_backtest_performance_suite(suite) == suite
@@ -1084,3 +1084,38 @@ def test_legacy_stored_backtest_report_remains_readable_and_exportable() -> None
     broken = client.get(f"/api/backtests/{job.id}")
     assert broken.status_code == 503
     assert broken.json()["reason"] == "MALFORMED_BACKTEST_REPORT"
+
+
+def test_legacy_queued_single_profile_backtest_job_executes(
+    fake_queue: FakeQueue,
+) -> None:
+    client, user = _client("legacy-queued-641")
+    queued = ResearchJob.objects.create(
+        owner=user,
+        operation="backtest_run",
+        status=ResearchJob.Status.QUEUED,
+        parameters={
+            "profile": "NIFTY_500",
+            "from_date": "2026-11-01",
+            "to_date": "2026-12-24",
+            "starting_cash_inr": 1_000_000,
+            "cost_bps": 25,
+        },
+        idempotency_key="1" * 64,
+    )
+    fake_queue.items = [str(queued.id)]
+    call_command(
+        "run_job_worker",
+        "--once",
+        "--poll-timeout",
+        "0",
+        "--worker-id",
+        "worker-legacy",
+    )
+    queued.refresh_from_db()
+    assert queued.status == ResearchJob.Status.COMPLETED
+    assert queued.result_summary["report_schema"] == "backtest-report@v1"
+    assert queued.result_summary["report"]["schema"] == "backtest-report@v1"
+    api = client.get(f"/api/backtests/{queued.id}")
+    assert api.status_code == 200
+    assert api.json()["schema"] == "backtest-report@v1"

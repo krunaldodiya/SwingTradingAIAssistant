@@ -306,18 +306,18 @@ function metricRows(report: BacktestPerformanceReport): MetricRow[] {
     { key: 'drawdown_peak_date', label: 'Drawdown peak date', value: metrics.drawdown_peak_date, kind: 'date', reason: metricReason('drawdown_peak_date') },
     { key: 'drawdown_trough_date', label: 'Drawdown trough date', value: metrics.drawdown_trough_date, kind: 'date', reason: metricReason('drawdown_trough_date') },
     { key: 'drawdown_recovery_date', label: 'Drawdown recovery date', value: metrics.drawdown_recovery_date, kind: 'date', reason: metricReason('drawdown_recovery_date', 'DRAWDOWN_UNRECOVERED') },
-    { key: 'recovery_sessions', label: 'Recovery sessions', value: metrics.recovery_sessions, kind: 'count', reason: metricReason('recovery_sessions', 'DRAWDOWN_UNRECOVERED') },
+    { key: 'drawdown_peak_to_recovery_sessions', label: 'Recovery sessions', value: metrics.drawdown_peak_to_recovery_sessions, kind: 'count', reason: metricReason('drawdown_peak_to_recovery_sessions', 'DRAWDOWN_UNRECOVERED') },
     { key: 'win_rate_pct', label: 'Win rate', value: metrics.win_rate_pct, kind: 'percent', reason: metricReason('win_rate_pct') },
     { key: 'profit_factor', label: 'Profit factor', value: metrics.profit_factor, kind: 'ratio', reason: metricReason('profit_factor') },
-    { key: 'expectancy', label: 'Expectancy per trade', value: metrics.expectancy, kind: 'inr', reason: metricReason('expectancy') },
+    { key: 'expectancy_per_trade_inr', label: 'Expectancy per trade', value: metrics.expectancy_per_trade_inr, kind: 'inr', reason: metricReason('expectancy_per_trade_inr') },
     { key: 'closed_trades', label: 'Closed trades', value: metrics.closed_trades, kind: 'count', reason: metricReason('closed_trades') },
     { key: 'winning_trades', label: 'Winning trades', value: metrics.winning_trades, kind: 'count', reason: metricReason('winning_trades') },
     { key: 'losing_trades', label: 'Losing trades', value: metrics.losing_trades, kind: 'count', reason: metricReason('losing_trades') },
     { key: 'breakeven_trades', label: 'Breakeven trades', value: metrics.breakeven_trades, kind: 'count', reason: metricReason('breakeven_trades') },
     { key: 'open_positions', label: 'Open positions', value: metrics.open_positions, kind: 'count', reason: metricReason('open_positions') },
-    { key: 'calmar', label: 'Calmar', value: metrics.calmar, kind: 'ratio', reason: metricReason('calmar') },
-    { key: 'sharpe', label: 'Sharpe', value: metrics.sharpe, kind: 'ratio', reason: metricReason('sharpe') },
-    { key: 'sortino', label: 'Sortino', value: metrics.sortino, kind: 'ratio', reason: metricReason('sortino') },
+    { key: 'calmar_ratio', label: 'Calmar', value: metrics.calmar_ratio, kind: 'ratio', reason: metricReason('calmar_ratio') },
+    { key: 'sharpe_ratio', label: 'Sharpe', value: metrics.sharpe_ratio, kind: 'ratio', reason: metricReason('sharpe_ratio') },
+    { key: 'sortino_ratio', label: 'Sortino', value: metrics.sortino_ratio, kind: 'ratio', reason: metricReason('sortino_ratio') },
     { key: 'turnover_inr', label: 'Turnover', value: metrics.turnover_inr, kind: 'inr', reason: metricReason('turnover_inr') },
     { key: 'fees_inr', label: 'Fees', value: metrics.fees_inr, kind: 'inr', reason: metricReason('fees_inr') },
     { key: 'positive_years', label: 'Positive years', value: metrics.positive_years, kind: 'count', reason: metricReason('positive_years') },
@@ -803,7 +803,7 @@ export default function BacktestDetail() {
                         <MetricValue kind="signed-percent" value={report.metrics.max_drawdown_pct} />
                       </td>
                       <td className="num">
-                        <MetricValue kind="count" value={report.metrics.recovery_sessions} />
+                        <MetricValue kind="count" value={report.metrics.drawdown_peak_to_recovery_sessions} />
                       </td>
                       <td className="num">
                         <MetricValue kind="percent" value={report.metrics.win_rate_pct} />
@@ -812,13 +812,13 @@ export default function BacktestDetail() {
                         <MetricValue kind="ratio" value={report.metrics.profit_factor} />
                       </td>
                       <td className="num">
-                        <MetricValue kind="ratio" value={report.metrics.sharpe} />
+                        <MetricValue kind="ratio" value={report.metrics.sharpe_ratio} />
                       </td>
                       <td className="num">
-                        <MetricValue kind="ratio" value={report.metrics.sortino} />
+                        <MetricValue kind="ratio" value={report.metrics.sortino_ratio} />
                       </td>
                       <td className="num">
-                        <MetricValue kind="ratio" value={report.metrics.calmar} />
+                        <MetricValue kind="ratio" value={report.metrics.calmar_ratio} />
                       </td>
                     </tr>
                   ))}
