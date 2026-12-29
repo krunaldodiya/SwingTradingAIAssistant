@@ -235,6 +235,10 @@ def _require_aware_ist(value: object, field: str) -> datetime:
     return value.astimezone(IST)
 
 
+class _ClockOrderError(ValueError):
+    """Clock observations are non-causal or reversed during collection."""
+
+
 def _clock_observation(clock: Callable[[], datetime]) -> datetime:
     return _require_aware_ist(clock(), "clock")
 
@@ -572,6 +576,15 @@ class SourceCollectionResult:
     artifact: OrthogonalArtifact | None = None
 
 
+def is_usable_for_decision(receipt: SourceCollectionReceipt) -> bool:
+    """Return True only for collected evidence available by the cutoff."""
+    return (
+        receipt.status is CollectionStatus.COLLECTED
+        and receipt.first_usable_at_ist is not None
+        and receipt.eligible_for_decision_cutoff is True
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class DailyOrthogonalBundle:
     session: date
@@ -897,26 +910,20 @@ def _make_receipt(
     )
 
 
-def _fixed_clock(value: datetime) -> Callable[[], datetime]:
-    def _now() -> datetime:
-        return value
-
-    return _now
-
-
 def _resolve_collection_clock(
     *,
     observed_at: datetime | None,
     clock: Callable[[], datetime] | None,
-) -> tuple[Callable[[], datetime], datetime | None]:
-    fixed_observed = (
-        None if observed_at is None else _require_aware_ist(observed_at, "observed_at")
-    )
-    if clock is not None:
-        return clock, fixed_observed
-    if fixed_observed is not None:
-        return _fixed_clock(fixed_observed), fixed_observed
-    return lambda: datetime.now(IST), None
+) -> Callable[[], datetime]:
+    if observed_at is not None:
+        if clock is not None:
+            raise ValueError("observed_at cannot be combined with clock")
+        raise ValueError(
+            "observed_at cannot override post-fetch timing; use clock instead"
+        )
+    if clock is None:
+        return lambda: datetime.now(IST)
+    return clock
 
 
 def _normalize_decision_cutoff(value: datetime | None) -> datetime | None:
@@ -928,7 +935,6 @@ def _fetch_with_causal_clock(
     *,
     fetch: HttpFetch,
     clock: Callable[[], datetime],
-    fixed_observed_at: datetime | None,
     timeout_seconds: float,
     max_bytes: int,
 ) -> tuple[_FetchedPayload, datetime, datetime]:
@@ -939,11 +945,9 @@ def _fetch_with_causal_clock(
         timeout_seconds=timeout_seconds,
         max_bytes=max_bytes,
     )
-    response_completed_at = (
-        fixed_observed_at
-        if fixed_observed_at is not None
-        else _clock_observation(clock)
-    )
+    response_completed_at = _clock_observation(clock)
+    if response_completed_at < request_started_at:
+        raise _ClockOrderError("clock moved backwards during fetch")
     return fetched, request_started_at, response_completed_at
 
 
@@ -963,14 +967,11 @@ def _collect_source(
 ) -> SourceCollectionResult:
     url = _source_url(source, session)
     cutoff = _normalize_decision_cutoff(decision_cutoff_ist)
-    resolved_clock, fixed_observed = _resolve_collection_clock(
-        observed_at=observed_at, clock=clock
-    )
+    resolved_clock = _resolve_collection_clock(observed_at=observed_at, clock=clock)
     fetched, request_started_at, response_completed_at = _fetch_with_causal_clock(
         url,
         fetch=fetch,
         clock=resolved_clock,
-        fixed_observed_at=fixed_observed,
         timeout_seconds=timeout_seconds,
         max_bytes=max_bytes,
     )
@@ -2222,6 +2223,8 @@ def collect_daily_orthogonal_bundle(  # noqa: C901 - sequential bundle assembly
                 timeout_seconds=timeout_seconds,
                 max_bytes=max_bytes,
             )
+        except _ClockOrderError:
+            raise
         except Exception:  # noqa: BLE001 - isolate one source from siblings
             result = _unexpected_failure_result(
                 source,

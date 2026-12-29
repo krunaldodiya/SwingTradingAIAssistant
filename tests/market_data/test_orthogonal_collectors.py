@@ -1208,6 +1208,7 @@ def test_bundle_and_standalone_share_timing_invariants_for_all_sources(
             assert receipt.first_usable_at_ist == after
             assert receipt.decision_cutoff_ist == cutoff
             assert receipt.eligible_for_decision_cutoff is (after <= cutoff)
+            assert collectors.is_usable_for_decision(receipt) is (after <= cutoff)
         assert standalone.receipt == bundle_receipt
 
     first_document = bundle.coverage_document["sources"][0]
@@ -1300,3 +1301,181 @@ def test_missing_broadcast_at_stays_null_with_distinct_collector_timing(
     assert record.first_observed_at_ist == finish
     assert record.first_observed_at_ist != receipt.request_started_at_ist
     assert "MISSING_BROADCAST_TIMESTAMP" in receipt.flags
+
+
+def _malformed_responses() -> dict[str, tuple[int, str, bytes]]:
+    return {
+        _BASE_URLS[CollectionSource.NSE_SEC_BHAVDATA_FULL]: (
+            200,
+            "text/csv",
+            b"bad",
+        ),
+        _BASE_URLS[CollectionSource.NSE_MTO_DELIVERY]: (
+            200,
+            "text/plain",
+            b"not an MTO file",
+        ),
+        _BASE_URLS[CollectionSource.NSE_ANNOUNCEMENTS]: (
+            200,
+            "application/json",
+            b"{not-json",
+        ),
+        _BASE_URLS[CollectionSource.NSE_BOARD_MEETINGS]: (
+            200,
+            "application/json",
+            b"[",
+        ),
+        _BASE_URLS[CollectionSource.NSE_INDIA_VIX]: (
+            200,
+            "text/csv",
+            b"wrong,header\n1,2\n",
+        ),
+        _BASE_URLS[CollectionSource.USD_INR_REFERENCE]: (
+            200,
+            "text/csv",
+            b"wrong,header\n1,2\n",
+        ),
+        _BASE_URLS[CollectionSource.BRENT_CRUDE]: (
+            200,
+            "text/csv",
+            b"wrong,header\n1,2\n",
+        ),
+        _BASE_URLS[CollectionSource.NSE_FII_DII_FLOWS]: (
+            200,
+            "application/json",
+            b'{"data":"not-a-list"}',
+        ),
+    }
+
+
+def _unavailable_responses() -> dict[str, tuple[int, str, bytes]]:
+    return {
+        _BASE_URLS[source]: (404, "text/plain", b"not found")
+        for source in collectors.SOURCE_ORDER
+    }
+
+
+@pytest.mark.parametrize("source", list(collectors.SOURCE_ORDER))
+def test_explicit_observed_at_cannot_backdate_fetched_evidence(
+    source: CollectionSource,
+) -> None:
+    cutoff = _OBSERVED + timedelta(seconds=5)
+    fetch = _FakeFetch(_happy_responses())
+    with pytest.raises(ValueError, match="observed_at"):
+        _STANDALONE_COLLECTORS[source](
+            _SESSION,
+            fetch=fetch,
+            observed_at=cutoff - timedelta(seconds=1),
+            decision_cutoff_ist=cutoff,
+        )
+    assert fetch.calls == []
+
+
+@pytest.mark.parametrize("source", list(collectors.SOURCE_ORDER))
+def test_observed_at_with_clock_is_rejected_cleanly(
+    source: CollectionSource,
+) -> None:
+    cutoff = _OBSERVED + timedelta(seconds=5)
+    fetch = _FakeFetch(_happy_responses())
+    with pytest.raises(ValueError, match="observed_at cannot be combined with clock"):
+        _STANDALONE_COLLECTORS[source](
+            _SESSION,
+            fetch=fetch,
+            observed_at=cutoff - timedelta(seconds=1),
+            clock=_iter_clock([_OBSERVED, cutoff]),
+            decision_cutoff_ist=cutoff,
+        )
+    assert fetch.calls == []
+
+
+@pytest.mark.parametrize("source", list(collectors.SOURCE_ORDER))
+def test_exact_cutoff_boundary_across_all_standalone_collectors(
+    source: CollectionSource,
+) -> None:
+    start = _OBSERVED
+    cutoff = _OBSERVED + timedelta(seconds=5)
+    on_time = _STANDALONE_COLLECTORS[source](
+        _SESSION,
+        fetch=_FakeFetch(_happy_responses()),
+        clock=_iter_clock([start, cutoff]),
+        decision_cutoff_ist=cutoff,
+    )
+    receipt = on_time.receipt
+    assert receipt.status is CollectionStatus.COLLECTED
+    assert receipt.request_started_at_ist == start
+    assert receipt.response_completed_at_ist == cutoff
+    assert receipt.first_usable_at_ist == cutoff
+    assert receipt.eligible_for_decision_cutoff is True
+    assert collectors.is_usable_for_decision(receipt) is True
+
+    just_late = _STANDALONE_COLLECTORS[source](
+        _SESSION,
+        fetch=_FakeFetch(_happy_responses()),
+        clock=_iter_clock([start, cutoff + timedelta(microseconds=1)]),
+        decision_cutoff_ist=cutoff,
+    )
+    late_receipt = just_late.receipt
+    assert late_receipt.status is CollectionStatus.COLLECTED
+    assert late_receipt.response_completed_at_ist == cutoff + timedelta(microseconds=1)
+    assert late_receipt.first_usable_at_ist == cutoff + timedelta(microseconds=1)
+    assert late_receipt.eligible_for_decision_cutoff is False
+    assert collectors.is_usable_for_decision(late_receipt) is False
+
+
+@pytest.mark.parametrize("source", list(collectors.SOURCE_ORDER))
+def test_reversed_clock_fails_closed_across_all_standalone_collectors(
+    source: CollectionSource,
+) -> None:
+    with pytest.raises(ValueError, match="clock moved backwards"):
+        _STANDALONE_COLLECTORS[source](
+            _SESSION,
+            fetch=_FakeFetch(_happy_responses()),
+            clock=_iter_clock(
+                [_OBSERVED + timedelta(seconds=2), _OBSERVED + timedelta(seconds=1)]
+            ),
+        )
+
+
+def test_bundle_reversed_clock_fails_closed(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="clock moved backwards"):
+        collectors.collect_daily_orthogonal_bundle(
+            tmp_path / "reversed-clock",
+            session=_SESSION,
+            fetch=_FakeFetch(_happy_responses()),
+            clock=_iter_clock(
+                [_OBSERVED + timedelta(seconds=2), _OBSERVED + timedelta(seconds=1)]
+            ),
+            sleep=lambda _seconds: None,
+            sources=[CollectionSource.NSE_INDIA_VIX],
+            dry_run=True,
+        )
+
+
+@pytest.mark.parametrize("source", list(collectors.SOURCE_ORDER))
+def test_non_collected_receipts_are_not_usable_for_decisions_even_when_on_time(
+    source: CollectionSource,
+) -> None:
+    start = _OBSERVED
+    finish = _OBSERVED + timedelta(seconds=1)
+    cutoff = _OBSERVED + timedelta(seconds=5)
+    unavail_receipt = _STANDALONE_COLLECTORS[source](
+        _SESSION,
+        fetch=_FakeFetch(_unavailable_responses()),
+        clock=_iter_clock([start, finish]),
+        decision_cutoff_ist=cutoff,
+    ).receipt
+    assert unavail_receipt.status is CollectionStatus.UNAVAILABLE
+    assert unavail_receipt.first_usable_at_ist is None
+    assert unavail_receipt.eligible_for_decision_cutoff is True
+    assert collectors.is_usable_for_decision(unavail_receipt) is False
+
+    malformed_receipt = _STANDALONE_COLLECTORS[source](
+        _SESSION,
+        fetch=_FakeFetch(_malformed_responses()),
+        clock=_iter_clock([start, finish]),
+        decision_cutoff_ist=cutoff,
+    ).receipt
+    assert malformed_receipt.status is CollectionStatus.MALFORMED
+    assert malformed_receipt.first_usable_at_ist is None
+    assert malformed_receipt.eligible_for_decision_cutoff is True
+    assert collectors.is_usable_for_decision(malformed_receipt) is False
