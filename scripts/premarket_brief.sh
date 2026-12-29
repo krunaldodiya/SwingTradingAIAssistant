@@ -14,6 +14,8 @@
 #   SWING_PREMARKET_LEASE_PYTHON (interpreter for the default lease probe)
 set -u
 export SWING_SCAN_UNIVERSE=${SWING_SCAN_UNIVERSE:-nifty500}
+export SWING_DEFAULT_RESEARCH_PROFILE=${SWING_DEFAULT_RESEARCH_PROFILE:-GATE_RANK_NOVOL_PLUS_RETAIN}
+export SWING_COMPARISON_PROFILE=${SWING_COMPARISON_PROFILE:-BASELINE_R4}
 
 REPO=${SWING_REPO:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 STORE=${SWING_STORAGE_ROOT:-$HOME/SwingTradingAIAssistantData}
@@ -159,6 +161,28 @@ fi
 
 SWING_REQUIRE_STRATEGY=1 "$MARKET_DATA" "${ARGS[@]}" >> "$LOG" 2>&1
 code=$?
+
+# Issue #644: show the owner-approved primary research profile alongside the
+# frozen BASELINE_R4 comparison without touching live/broker/GTT/order state.
+cat > "$STORE/daily-scan/premarket/research-default-$STAMP.json" <<'JSON'
+{
+  "schema": "research-default-profile@v1",
+  "default_research_profile": "GATE_RANK_NOVOL_PLUS_RETAIN",
+  "default_research_profile_alias": "NOVOL25_RETAIN",
+  "comparison_profile": "BASELINE_R4",
+  "profile_order": ["GATE_RANK_NOVOL_PLUS_RETAIN", "BASELINE_R4"],
+  "research_only": true,
+  "promotion": "owner_approved_research_default_2026_12_29",
+  "historical_max_dd_25bps_pct": 26.07,
+  "historical_max_dd_25bps_excess_pp": 1.07,
+  "historical_max_dd_ceiling_pct": 25.0,
+  "no_auto_execution": true,
+  "breadth_policy": "DISPLAY_ONLY_NO_EXPOSURE_CAP",
+  "breadth_parity": "EXACT_DISCREPANCY_DOCUMENTED"
+}
+JSON
+printf '%s\n' '{"schema":"research-default-profile@v1","default_research_profile":"GATE_RANK_NOVOL_PLUS_RETAIN","default_research_profile_alias":"NOVOL25_RETAIN","comparison_profile":"BASELINE_R4","profile_order":["GATE_RANK_NOVOL_PLUS_RETAIN","BASELINE_R4"],"research_only":true,"promotion":"owner_approved_research_default_2026_12_29","historical_max_dd_25bps_pct":26.07,"historical_max_dd_25bps_excess_pp":1.07,"historical_max_dd_ceiling_pct":25.0,"no_auto_execution":true,"breadth_policy":"DISPLAY_ONLY_NO_EXPOSURE_CAP","breadth_parity":"EXACT_DISCREPANCY_DOCUMENTED"}' >> "$LOG"
+
 case "$code" in
   0) ;;
   # A closed day is a successful decision, not a unit failure. The artifact

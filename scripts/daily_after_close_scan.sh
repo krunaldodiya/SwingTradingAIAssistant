@@ -58,6 +58,8 @@ fi
 DRY_RUN=${SWING_DRY_RUN:-0}
 SCAN_PROVIDER=${SWING_SCAN_PROVIDER:-nse-bhavcopy}
 export SWING_SCAN_UNIVERSE=${SWING_SCAN_UNIVERSE:-nifty500}
+export SWING_DEFAULT_RESEARCH_PROFILE=${SWING_DEFAULT_RESEARCH_PROFILE:-GATE_RANK_NOVOL_PLUS_RETAIN}
+export SWING_COMPARISON_PROFILE=${SWING_COMPARISON_PROFILE:-BASELINE_R4}
 RESEARCH_TARGET_IST=${SWING_RESEARCH_TARGET_IST:-17:30}
 # Repair a checkout-local environment that was copied or moved. Set to 0 only
 # for tests that must not touch the invoking environment.
@@ -765,6 +767,39 @@ echo "$(date -Is) staged_paper_exit=$?" >> "$LOG/scan-$STAMP.err"
   --provider "$SCAN_PROVIDER" --decision-digest "$strategy_digest" "${heat_args[@]}" \
   > "$LOG/report-$STAMP.md" 2> "$LOG/report-$STAMP.err"
 echo "$(date -Is) pass_report_exit=$?" >> "$LOG/scan-$STAMP.err"
+
+# Issue #644: show the owner-approved primary research profile alongside the
+# frozen BASELINE_R4 comparison without touching live/broker/GTT/order state.
+(
+  umask 077
+  cat > "$LOG/research-default-$STAMP.json" <<'JSON'
+{
+  "schema": "research-default-profile@v1",
+  "default_research_profile": "GATE_RANK_NOVOL_PLUS_RETAIN",
+  "default_research_profile_alias": "NOVOL25_RETAIN",
+  "comparison_profile": "BASELINE_R4",
+  "profile_order": ["GATE_RANK_NOVOL_PLUS_RETAIN", "BASELINE_R4"],
+  "research_only": true,
+  "promotion": "owner_approved_research_default_2026_12_29",
+  "historical_max_dd_25bps_pct": 26.07,
+  "historical_max_dd_25bps_excess_pp": 1.07,
+  "historical_max_dd_ceiling_pct": 25.0,
+  "no_auto_execution": true,
+  "breadth_policy": "DISPLAY_ONLY_NO_EXPOSURE_CAP",
+  "breadth_parity": "EXACT_DISCREPANCY_DOCUMENTED"
+}
+JSON
+  if [ -f "$LOG/report-$STAMP.md" ]; then
+    cat >> "$LOG/report-$STAMP.md" <<'MARKDOWN'
+
+## Default research profile (`#644`)
+
+- Primary research default: `GATE_RANK_NOVOL_PLUS_RETAIN` (`NOVOL25_RETAIN`); frozen comparison benchmark: `BASELINE_R4` (shown side-by-side in the forward-paper shadow tracker).
+- Research-only metadata: `research_only: true`, `promotion: owner_approved_research_default_2026_12_29`, `historical_max_dd_25bps_pct: 26.07` (`26.07%`, `+1.07 pp` above the strict `25%` ceiling), `no_auto_execution: true`. This research default does not relax any risk ceiling or change live/broker/GTT/order defaults.
+- Breadth is display-only for uncapped `NOVOL25_RETAIN` (no exposure cap); CLI `pct_positive_60d` and backtest `context.features[1][4]` are not identical metrics (documented in `docs/prd/2026-12-27-forward-paper-shadow-tracker.md`).
+MARKDOWN
+  fi
+)
 
 # Every real pass must reach the owner's private ledger. This stage is what keeps
 # an unattended run from producing evidence with no research record. It skips a

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -277,3 +278,34 @@ def test_legacy_daily_paper_dry_run_is_rejected(tmp_path: Path) -> None:
     assert result.returncode == 78
     assert "legacy_daily_paper_removed" in result.stderr
     assert not (tmp_path / "data" / "args.txt").exists()
+
+
+def test_research_default_disclosure_is_written_read_only(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    _market_data(repo, 0)
+
+    result = _run(repo, tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    path = (
+        tmp_path
+        / "data"
+        / "daily-scan"
+        / "premarket"
+        / "research-default-2026-12-01.json"
+    )
+    assert path.exists()
+    assert path.stat().st_mode & 0o777 == 0o600
+    payload = json.loads(path.read_text())
+    assert payload["default_research_profile"] == "GATE_RANK_NOVOL_PLUS_RETAIN"
+    assert payload["default_research_profile_alias"] == "NOVOL25_RETAIN"
+    assert payload["comparison_profile"] == "BASELINE_R4"
+    assert payload["research_only"] is True
+    assert payload["promotion"] == "owner_approved_research_default_2026_12_29"
+    assert payload["historical_max_dd_25bps_pct"] == 26.07
+    assert payload["historical_max_dd_25bps_excess_pp"] == 1.07
+    assert payload["no_auto_execution"] is True
+    log = (tmp_path / "data" / "daily-scan" / "premarket" / "premarket.log").read_text()
+    assert '"default_research_profile":"GATE_RANK_NOVOL_PLUS_RETAIN"' in log
+    assert '"promotion":"owner_approved_research_default_2026_12_29"' in log
+    assert '"comparison_profile":"BASELINE_R4"' in log

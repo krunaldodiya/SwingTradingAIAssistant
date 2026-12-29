@@ -70,9 +70,37 @@ def test_evaluate_session_applies_industry_cap_breadth_cap_and_weekly3d_cadence(
         breadth_pct=36.0,
     )
     assert e0["top20_scored"] == 20
+    assert e0["primary_profile"] == "GATE_RANK_NOVOL_PLUS_RETAIN"
+    assert e0["primary_profile_alias"] == "NOVOL25_RETAIN"
+    assert e0["comparison_profile"] == "BASELINE_R4"
+    assert e0["profile_order"][:2] == [
+        "GATE_RANK_NOVOL_PLUS_RETAIN",
+        "BASELINE_R4",
+    ]
+    assert list(e0["profiles"])[:2] == [
+        "GATE_RANK_NOVOL_PLUS_RETAIN",
+        "BASELINE_R4",
+    ]
+    assert e0["profiles"]["GATE_RANK_NOVOL_PLUS_RETAIN"]["role"] == (
+        "PRIMARY_DEFAULT_RESEARCH"
+    )
+    assert e0["profiles"]["BASELINE_R4"]["role"] == "COMPARISON_BASELINE"
+    assert e0["research_only"] is True
+    assert e0["promotion"] == "owner_approved_research_default_2026_12_29"
+    assert e0["historical_max_dd_25bps_pct"] == 26.07
+    assert e0["historical_max_dd_25bps_excess_pp"] == 1.07
+    assert e0["no_auto_execution"] is True
+    assert e0["breadth_policy"] == "DISPLAY_ONLY_NO_EXPOSURE_CAP"
+    assert e0["breadth_parity"]["status"] == "EXACT_DISCREPANCY_DOCUMENTED"
+    assert e0["research_default"]["promotion"] == (
+        "owner_approved_research_default_2026_12_29"
+    )
+    assert e0["profiles"]["GATE_RANK_NOVOL_PLUS_RETAIN"]["capped"] is False
+    assert e0["profiles"]["GATE_RANK_NOVOL_PLUS_RETAIN"]["target_exposure"] == (
+        pytest.approx(1.0)
+    )
     assert e0["profiles"]["BASELINE_R4"]["capped"] is False
     assert e0["profiles"]["BASELINE_R4"]["target_exposure"] == pytest.approx(1.0)
-    assert e0["profiles"]["GATE_RANK_NOVOL_PLUS_RETAIN"]["capped"] is False
     assert e0["profiles"]["NOVOL15_CLENOW10_BREADTH42_CAP30"]["capped"] is True
     assert e0["profiles"]["NOVOL15_CLENOW10_BREADTH42_CAP30"][
         "target_exposure"
@@ -180,6 +208,45 @@ def test_rerank_top20_preserves_raw_bounded_novol_scales() -> None:
     assert nv3["Z"] == 0.5
     assert nv3["Y"] == 0.0
 
+    # Explicit parity check against an independent raw-bounded calculation and
+    # proof that the all-percentile variant would produce different gate scores.
+    all_pct = {
+        "X": {
+            "weekly": 1.0,
+            "candle": 0.500,
+            "extension": 0.500,
+            "risk": -0.02,
+            "clenow90": 0.0,
+        },
+        "Y": {
+            "weekly": 0.0,
+            "candle": 0.501,
+            "extension": 0.501,
+            "risk": -0.02,
+            "clenow90": 0.0,
+        },
+    }
+    wp = fps.mid_percentiles({k: v["weekly"] for k, v in all_pct.items()})
+    cp = fps.mid_percentiles({k: v["candle"] for k, v in all_pct.items()})
+    ep = fps.mid_percentiles({k: v["extension"] for k, v in all_pct.items()})
+    rp = fps.mid_percentiles({k: v["risk"] for k, v in all_pct.items()})
+    all_percentile_gate = fps.mid_percentiles(
+        {k: (wp[k] + cp[k] + ep[k] + rp[k]) / 4.0 for k in all_pct}
+    )
+    _, raw_gate, _ = fps.rerank_top20(["Y", "X"], all_pct, w_novol=0.25, w_clenow=0.0)
+    assert raw_gate == {"X": 1.0, "Y": 0.0}
+    assert all_percentile_gate == {"Y": 1.0, "X": 0.0}
+    assert raw_gate != all_percentile_gate
+
+    # Missing history uses the frozen neutral 0.5 fallback, not the base rank.
+    _, missing_gate, _ = fps.rerank_top20(
+        ["MISSING", "X"], {"X": all_pct["X"]}, w_novol=0.25, w_clenow=0.0
+    )
+    assert "MISSING" not in missing_gate
+    assert fps.rerank_top20(
+        ["MISSING", "X"], {"X": all_pct["X"]}, w_novol=0.25, w_clenow=0.0
+    )[0] == ["MISSING", "X"]
+
 
 def test_append_ledger_verifies_digests_and_rejects_backfills(tmp_path: Path) -> None:
     d1 = date(2026, 12, 23)
@@ -236,5 +303,35 @@ def test_append_ledger_verifies_digests_and_rejects_backfills(tmp_path: Path) ->
 
     summary = fps.summarize_ledger(fps.read_ledger(ledger))
     assert summary["sessions_recorded"] == 2
-    assert summary["promotion"] == "none"
+    assert summary["promotion"] == "owner_approved_research_default_2026_12_29"
+    assert summary["research_only"] is True
+    assert summary["no_auto_execution"] is True
+    assert summary["historical_max_dd_25bps_pct"] == 26.07
+    assert summary["historical_max_dd_25bps_excess_pp"] == 1.07
+    assert summary["primary_profile"] == "GATE_RANK_NOVOL_PLUS_RETAIN"
+    assert summary["comparison_profile"] == "BASELINE_R4"
+    assert list(summary["profiles"])[:2] == [
+        "GATE_RANK_NOVOL_PLUS_RETAIN",
+        "BASELINE_R4",
+    ]
     assert set(summary["profiles"]) == set(fps.PROFILE_ORDER)
+    assert summary["research_default"]["breadth_parity"]["status"] == (
+        "EXACT_DISCREPANCY_DOCUMENTED"
+    )
+
+
+def test_metadata_output_discloses_research_default_and_breadth_discrepancy(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert fps.main(["metadata"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["primary_profile"] == "GATE_RANK_NOVOL_PLUS_RETAIN"
+    assert payload["primary_profile_alias"] == "NOVOL25_RETAIN"
+    assert payload["comparison_profile"] == "BASELINE_R4"
+    assert payload["research_only"] is True
+    assert payload["promotion"] == "owner_approved_research_default_2026_12_29"
+    assert payload["historical_max_dd_25bps_pct"] == 26.07
+    assert payload["historical_max_dd_25bps_excess_pp"] == 1.07
+    assert payload["no_auto_execution"] is True
+    assert payload["default_profile_exposure_cap"] == "NONE_DISPLAY_ONLY"
+    assert payload["breadth_parity"]["status"] == "EXACT_DISCREPANCY_DOCUMENTED"
