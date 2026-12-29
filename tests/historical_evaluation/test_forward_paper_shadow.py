@@ -1320,3 +1320,80 @@ def test_loader_v5_supports_string_session_column(tmp_path: Path) -> None:
     _, _, bars, _, _ = fps._load_daily_scan_inputs(scan_dir, adjusted, session)
     assert set(bars) == {"AAA"}
     assert [row[0] for row in bars["AAA"]] == [session]
+
+
+def test_verify_entry_digest_rejects_tampered_or_missing_input_identity() -> None:
+    session = date(2026, 12, 24)
+    entry = fps.evaluate_session(
+        decision_session=session,
+        session_index=0,
+        base_ranking=["A", "B"],
+        industries={"A": "I1", "B": "I2"},
+        bars_by_symbol={},
+        breadth_pct=50.0,
+        input_identity={
+            "schema": fps.SCHEMA_INPUT_IDENTITY,
+            "decision_session": session.isoformat(),
+            "revision_id": "a" * 64,
+        },
+    )
+    assert "input_identity_sha256" in entry
+    assert fps.verify_entry_digest(entry)
+
+    tampered = json.loads(json.dumps(entry))
+    tampered["input_identity"]["revision_id"] = "b" * 64
+    with pytest.raises(ValueError, match="corrupt forward-paper input identity"):
+        fps.verify_entry_digest(tampered)
+
+    missing_sha = json.loads(json.dumps(entry))
+    missing_sha.pop("input_identity_sha256")
+    with pytest.raises(ValueError, match="incomplete forward-paper input identity"):
+        fps.verify_entry_digest(missing_sha)
+
+    missing_identity = json.loads(json.dumps(entry))
+    missing_identity.pop("input_identity")
+    with pytest.raises(ValueError, match="incomplete forward-paper input identity"):
+        fps.verify_entry_digest(missing_identity)
+
+    invalid_sha = json.loads(json.dumps(entry))
+    invalid_sha["input_identity_sha256"] = "not-a-digest"
+    with pytest.raises(ValueError, match="invalid forward-paper input identity digest"):
+        fps.verify_entry_digest(invalid_sha)
+
+
+def test_append_ledger_rejects_conflicting_input_identity_same_entry_digest(
+    tmp_path: Path,
+) -> None:
+    session = date(2026, 12, 24)
+    common = {
+        "decision_session": session,
+        "session_index": 0,
+        "base_ranking": ["A", "B"],
+        "industries": {"A": "I1", "B": "I2"},
+        "bars_by_symbol": {},
+        "breadth_pct": 50.0,
+    }
+    first = fps.evaluate_session(
+        **common,
+        input_identity={
+            "schema": fps.SCHEMA_INPUT_IDENTITY,
+            "decision_session": session.isoformat(),
+            "revision_id": "a" * 64,
+        },
+    )
+    second = fps.evaluate_session(
+        **common,
+        input_identity={
+            "schema": fps.SCHEMA_INPUT_IDENTITY,
+            "decision_session": session.isoformat(),
+            "revision_id": "b" * 64,
+        },
+    )
+    assert first["entry_sha256"] == second["entry_sha256"]
+    assert first["input_identity_sha256"] != second["input_identity_sha256"]
+    ledger = tmp_path / "input-identity-conflict.jsonl"
+    assert fps.append_ledger_entry(ledger, first) is True
+    with pytest.raises(ValueError, match="conflicting forward-paper input identity"):
+        fps.append_ledger_entry(ledger, second)
+    assert len(ledger.read_text(encoding="utf-8").splitlines()) == 1
+    assert fps.append_ledger_entry(ledger, first) is False

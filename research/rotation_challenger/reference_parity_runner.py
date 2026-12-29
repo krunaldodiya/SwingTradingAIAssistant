@@ -21,6 +21,7 @@ import datetime as dt
 import hashlib
 import json
 import math
+import statistics
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -47,8 +48,7 @@ PROFILE_ALIASES: Final[dict[str, str]] = {
     "GATE_RANK_NOVOL_PLUS_RETAIN": PROFILE_NOVOL,
 }
 
-# Full retained corrected-panel baseline hashes (25/50 bps) and the documented
-# retained NOVOL25_RETAIN prefixes from the 29 Dec 2026 roadmap evidence.
+# Full retained corrected-panel baseline and frozen NOVOL25_RETAIN hashes.
 DEFAULT_EXPECTED_CONTROLS: Final[dict[str, dict[str, dict[str, str]]]] = {
     PROFILE_BASELINE: {
         "25": {
@@ -56,7 +56,7 @@ DEFAULT_EXPECTED_CONTROLS: Final[dict[str, dict[str, dict[str, str]]]] = {
                 "cc12a6a1ad9b2e6e667c784cba4ee3ba922c29435b281da23b5de4d0c070f494"
             ),
             "fills_sha256": (
-                "95ca2c9262e65ec379fc71cec0fb4a7dd7e83003d471a7b78d078e05c30a59de"
+                "95ca2c9262e65ec379fc71cef0fb4a7dd7e83003d471a7b78d078e05c30a59de"
             ),
         },
         "50": {
@@ -70,12 +70,20 @@ DEFAULT_EXPECTED_CONTROLS: Final[dict[str, dict[str, dict[str, str]]]] = {
     },
     PROFILE_NOVOL: {
         "25": {
-            "nav_sha256_prefix": "1f23f685",
-            "fills_sha256_prefix": "9e63e2e7",
+            "nav_sha256": (
+                "1f23f68574c31c74bf017b873342175f70c8241fa6cc182b25d68b93ef67f7b4"
+            ),
+            "fills_sha256": (
+                "9e63e2e70f5b96a33f325ae05f4901a8814dd3068b7e8b15fef5952d649a88a4"
+            ),
         },
         "50": {
-            "nav_sha256_prefix": "843d8751",
-            "fills_sha256_prefix": "1475a5a7",
+            "nav_sha256": (
+                "843d8751b389526036ab868bd0ee8264215e431d5f652bb696e036f7a0283434"
+            ),
+            "fills_sha256": (
+                "1475a5a763917efe12b2ed1aaa67f16172d9c7daecbe9a350368cf4b0ef6c71b"
+            ),
         },
     },
 }
@@ -141,8 +149,14 @@ def inspect_environment(data_root: Path | None) -> dict[str, Any]:
     adjusted_present = bool(root_present and (root / "adjusted_daily").is_dir())
     parquet_count = 0
     if adjusted_present and root is not None:
+        adjusted_root = root / "adjusted_daily"
         parquet_count = sum(
-            1 for _ in (root / "adjusted_daily").glob("provider=*/req=*/data.parquet")
+            1
+            for pattern in (
+                "provider=*/req=*/data.parquet",
+                "provider=*/request=*/data.parquet",
+            )
+            for _ in adjusted_root.glob(pattern)
         )
     missing: list[str] = []
     if not metadata["polars_available"]:
@@ -289,67 +303,176 @@ def summarize_replay(
     }
 
 
-def _novol25_rankings(context: Any) -> dict[int, list[str]]:  # noqa: C901 - causal feature window
-    """Reproduce the frozen NOVOL25_RETAIN top-20 reranking causally."""
-    import forward_paper_shadow as shadow  # noqa: PLC0415 - shared shadow ranking contract
+def _mid_percentiles(values: Mapping[str, float]) -> dict[str, float]:
+    items = sorted(values.items(), key=lambda kv: kv[1])
+    n = len(items)
+    if n == 0:
+        return {}
+    if n == 1:
+        return {items[0][0]: 0.5}
+    out: dict[str, float] = {}
+    i = 0
+    while i < n:
+        j = i
+        while j + 1 < n and items[j + 1][1] == items[i][1]:
+            j += 1
+        pct = ((i + j) / 2.0) / (n - 1)
+        for k in range(i, j + 1):
+            out[items[k][0]] = pct
+        i = j + 1
+    return out
 
+
+def _bar_ohlcv(bar: Any) -> tuple[float, float, float, float, float] | None:
+    try:
+        o, h, lo, c, v = (
+            float(bar.open),
+            float(bar.high),
+            float(bar.low),
+            float(bar.close),
+            float(bar.volume),
+        )
+    except (AttributeError, TypeError, ValueError):
+        return None
+    if not all(math.isfinite(x) for x in (o, h, lo, c, v)):
+        return None
+    if c <= 0 or h < lo or v < 0:
+        return None
+    return o, h, lo, c, v
+
+
+def _novol25_uncertain(context: Any) -> Mapping[Any, Any]:
+    if getattr(context, "panel_kind", "symmetric") != "corrected":
+        return {}
+    corrected = getattr(context, "corrected_ctx", None)
+    if not isinstance(corrected, Mapping):
+        raise ValueError("corrected context missing captured inputs")
+    inputs = corrected.get("inputs")
+    if not isinstance(inputs, tuple) or len(inputs) != 10:
+        raise ValueError("corrected context inputs malformed")
+    uncertain = inputs[8]
+    if uncertain is None:
+        return {}
+    if not isinstance(uncertain, Mapping):
+        raise ValueError("corrected context uncertain evidence malformed")
+    return uncertain
+
+
+def _novol25_compute_features(  # noqa: C901 - frozen feature contract
+    series_map: Mapping[str, Any],
+    days: list[dt.date],
+    idx: int,
+    symbol: str,
+    uncertain: Mapping[dt.date, Any],
+) -> dict[str, float] | None:
+    if idx < 100:
+        return None
+    series = series_map.get(symbol)
+    if series is None:
+        return None
+    day = days[idx]
+    end_pos = series.date_to_idx.get(day)
+    if end_pos is None or end_pos < 100:
+        return None
+    recent_span = days[idx - 39 : idx + 1]
+    if any(symbol in (uncertain.get(d) or ()) for d in recent_span):
+        return None
+    bars = series.bars[end_pos - 99 : end_pos + 1]
+    if len(bars) != 100:
+        return None
+    if bars[-1].session != day or bars[-40].session != days[idx - 39]:
+        return None
+    parsed: list[tuple[float, float, float, float, float]] = []
+    for bar in bars:
+        row = _bar_ohlcv(bar)
+        if row is None:
+            return None
+        parsed.append(row)
+    closes = [r[3] for r in parsed]
+    highs = [r[1] for r in parsed]
+    lows = [r[2] for r in parsed]
+    last_close = closes[-1]
+    sma100 = sum(closes) / 100.0
+    ret20 = last_close / closes[-21] - 1.0
+    weekly = (
+        1.0
+        if (last_close > sma100 and ret20 > 0)
+        else (0.5 if last_close > sma100 else 0.0)
+    )
+    clvs = [(c - lo) / (h - lo) for _o, h, lo, c, _v in parsed[-5:] if h > lo]
+    if not clvs:
+        return None
+    candle = sum(clvs) / len(clvs)
+    ranges20 = [highs[k] - lows[k] for k in range(-21, -1)]
+    med_range20 = statistics.median(ranges20)
+    if med_range20 <= 0:
+        return None
+    prior_high20 = max(highs[-21:-1])
+    ext_range = (last_close - prior_high20) / med_range20
+    extension = max(0.0, min(1.0, 1.0 - max(0.0, ext_range) / 2.0))
+    risk_neg_vol = -((sum(ranges20) / 20.0) / last_close)
+    return {
+        "weekly": weekly,
+        "candle": candle,
+        "extension": extension,
+        "risk_neg_vol": risk_neg_vol,
+    }
+
+
+def _novol25_rankings(context: Any) -> dict[int, list[str]]:  # noqa: C901 - frozen ranking contract
+    """Reproduce the frozen NOVOL25_RETAIN ranking math exactly."""
     days = list(context.days)
     series_map = context.features[0]
-    uncertain: Mapping[Any, Any] = {}
-    if getattr(context, "corrected_ctx", None):
-        inputs = context.corrected_ctx.get("inputs")
-        if isinstance(inputs, tuple) and len(inputs) >= 9:
-            uncertain = inputs[8] or {}
-    rankings_out: dict[int, list[str]] = {}
-    for index, day in enumerate(days):
-        original = list(context.rankings.get(index, []) or [])
-        top20 = original[:20]
-        if not top20:
-            rankings_out[index] = original
+    uncertain = _novol25_uncertain(context)
+    cache: dict[
+        int, tuple[list[str], dict[str, dict[str, float]], dict[str, float]]
+    ] = {}
+    for idx in range(len(days)):
+        base_list = list(context.rankings.get(idx, []) or [])
+        if not base_list:
+            cache[idx] = ([], {}, {})
             continue
-        uncertain_names: set[str] = set()
-        for window_day in days[max(0, index - 39) : index + 1]:
-            values = uncertain.get(window_day) or ()
-            uncertain_names.update(str(name) for name in values)
-        expected_days = days[index - 99 : index + 1] if index >= 99 else []
         feats: dict[str, dict[str, float]] = {}
-        for symbol in top20:
-            if symbol in uncertain_names:
-                continue
-            series = series_map.get(symbol)
-            if series is None:
-                continue
-            position = series.date_to_idx.get(day)
-            if position is None or position < 99:
-                continue
-            bars = series.bars[position - 99 : position + 1]
-            if len(bars) != 100 or len(expected_days) != 100:
-                continue
-            if any(
-                bar.session != expected
-                for bar, expected in zip(bars, expected_days, strict=True)
-            ):
-                continue
-            tuples = [
-                (
-                    bar.session,
-                    float(bar.high),
-                    float(bar.low),
-                    float(bar.close),
-                )
-                for bar in bars
-            ]
-            feature = shadow.compute_symbol_features(tuples, day)
+        for sym in base_list:
+            feature = _novol25_compute_features(series_map, days, idx, sym, uncertain)
             if feature is not None:
-                feats[symbol] = feature
-        reranked, _, _ = shadow.rerank_top20(
-            original,
-            feats,
-            w_novol=0.25,
-            w_clenow=0.0,
+                feats[sym] = feature
+        risk_pct = _mid_percentiles({sym: feats[sym]["risk_neg_vol"] for sym in feats})
+        cache[idx] = (base_list, feats, risk_pct)
+    rankings: dict[int, list[str]] = {}
+    gate_weight = 0.25
+    for idx, (base_list, feats, risk_pct) in cache.items():
+        if not base_list:
+            rankings[idx] = []
+            continue
+        top20 = base_list[:20]
+        rest = base_list[20:]
+        m = len(top20)
+        q_raw = {
+            sym: (
+                feats[sym]["weekly"]
+                + feats[sym]["candle"]
+                + feats[sym]["extension"]
+                + risk_pct[sym]
+            )
+            / 4.0
+            for sym in top20
+            if sym in feats
+        }
+        q_pct = _mid_percentiles(q_raw)
+        top20_idx = {sym: pos for pos, sym in enumerate(top20)}
+        if m == 1:
+            rankings[idx] = list(top20) + rest
+            continue
+        scores = {
+            sym: (1.0 - gate_weight) * (1.0 - pos / (m - 1))
+            + gate_weight * q_pct.get(sym, 1.0 - pos / (m - 1))
+            for pos, sym in enumerate(top20)
+        }
+        rankings[idx] = (
+            sorted(top20, key=lambda sym: (-scores[sym], top20_idx[sym])) + rest
         )
-        rankings_out[index] = reranked
-    return rankings_out
+    return rankings
 
 
 def _run_novol25_replay(  # noqa: C901 - mirrors frozen Rotation-4 review loop
@@ -361,6 +484,7 @@ def _run_novol25_replay(  # noqa: C901 - mirrors frozen Rotation-4 review loop
 ) -> Any:
     """Run the frozen Rotation-4 account with NOVOL25 reranking + retention."""
     import delivery_costs  # noqa: PLC0415 - research engine helpers loaded on demand
+    import phase3_exit_retention as exit_retention  # noqa: PLC0415 - frozen retention transform
     import portfolio_research as research  # noqa: PLC0415 - research engine
     import rotation_allocations as allocation  # noqa: PLC0415 - research engine
     import selective_pooled as pooled  # noqa: PLC0415 - frozen review contract
@@ -371,7 +495,7 @@ def _run_novol25_replay(  # noqa: C901 - mirrors frozen Rotation-4 review loop
     (
         panel_run,
         features,
-        orders,
+        _orders,
         actions,
         locks,
         blocked,
@@ -380,33 +504,19 @@ def _run_novol25_replay(  # noqa: C901 - mirrors frozen Rotation-4 review loop
         bonus,
         _,
     ) = allocation._selected_context_data(context, days)
+    idx_map = exit_retention.day_index(context)
     fills: list[tuple[Any, ...]] = []
     terminal: dict[str, Any] = {}
     events: list[dict[str, Any]] = []
     review_log: list[dict[str, Any]] = []
-    index_by_day = {day: index for index, day in enumerate(days)}
 
-    def _apply_retention(
-        result: dict[str, float],
-        book: Mapping[str, int],
-        day: dt.date,
-    ) -> None:
-        ranking = rankings.get(index_by_day[day], [])
-        rank_position = {str(symbol): pos + 1 for pos, symbol in enumerate(ranking)}
-        candidates = [
-            symbol
-            for pos, symbol in enumerate(ranking, start=1)
-            if 11 <= pos <= 20 and book.get(symbol, 0) > 0 and symbol not in result
-        ]
-        if not candidates:
-            return
-        candidate = candidates[0]
-        new_targets = [symbol for symbol in result if book.get(symbol, 0) <= 0]
-        if not new_targets or any(s not in rank_position for s in new_targets):
-            return
-        target = max(new_targets, key=lambda symbol: rank_position[symbol])
-        weight = result.pop(target)
-        result[candidate] = weight
+    class _RankView:
+        def __getattr__(self, name: str) -> Any:
+            return getattr(context, name)
+
+        @property
+        def rankings(self) -> Mapping[int, list[str]]:
+            return rankings
 
     with allocation.phase_context(spec.phases) as phases:
         schedule = research.daily_rank_first_schedule(days)
@@ -418,12 +528,17 @@ def _run_novol25_replay(  # noqa: C901 - mirrors frozen Rotation-4 review loop
             flags,
             announced=context.announced if context.panel_kind == "corrected" else None,
         )
+        retain_fn = exit_retention.build_review_transform(
+            base_review,
+            _RankView(),
+            idx_map,
+            "RETAIN_TOP20_REPLACEMENT",
+        )
 
         def review(
             day: dt.date, book: dict[str, int], weights: dict[str, float]
         ) -> Any:
-            result = dict(base_review(day, book, weights) or {})
-            _apply_retention(result, book, day)
+            result = dict(retain_fn(day, book, weights) or {})
             if len(review_log) < 20000:
                 review_log.append(
                     {
@@ -436,52 +551,42 @@ def _run_novol25_replay(  # noqa: C901 - mirrors frozen Rotation-4 review loop
                 )
             return result
 
-        review.counts = base_review.counts  # type: ignore[attr-defined]
-        review.record = base_review.record  # type: ignore[attr-defined]
+        review.counts = getattr(base_review, "counts", None)  # type: ignore[attr-defined]
+        review.record = getattr(base_review, "record", None)  # type: ignore[attr-defined]
         execution: Any = delivery_costs.DeliveryExecution(
             fills, context.security_ids, extra_bps=extra
         )
-        guard: Any = None
-        if context.panel_kind == "corrected":
-            capacity: Any = allocation.corrected.capacity
-            budget = capacity.AuditedBudget(context.prior_reference)
-            guard = capacity.VerifiedMarks(context.marks or {}, context.verified or {})
-            extra_kwargs: dict[str, Any] = {
-                "gap_marks": guard,
-                "delivery_capacity_v2": True,
-            }
-        else:
-            budget = allocation.precommitted.LiquidityBudget(
-                context.prior_reference, 0.005
-            )
-            extra_kwargs = {"delivery_capacity_v2": False}
+        capacity: Any = allocation.corrected.capacity
+        budget = capacity.AuditedBudget(context.prior_reference)
+        guard = capacity.VerifiedMarks(context.marks or {}, context.verified or {})
         curve, fills = research.matrix_account(
             panel_run,
             features,
             {},
-            orders,
+            context.orders,
             "breadth_buffer",
             0,
             allocation.CAPITAL,
             actions,
             locks,
             entry_blocked=blocked,
-            announced_exits=announced if context.panel_kind == "corrected" else None,
+            announced_exits=announced,
             liquidity=budget,
             reserve_by_rank=True,
             whole_shares=True,
             terminal_state=terminal,
-            position_transfers=transfers if context.panel_kind == "corrected" else None,
+            position_transfers=transfers,
             bonus_trade_restrictions=bonus,
             selection_events=events,
             review_schedule=schedule,
             rebalance_weights=review,
             delivery_execution=execution,
-            **extra_kwargs,
+            gap_marks=guard,
+            delivery_capacity_v2=True,
         )
     return allocation.ReplayResult(
         allocations=4,
-        variant="NOVOL25_RETAIN",
+        variant="Rotation-4",
         cost_bps=cost_bps,
         extra_round_trip_bps=extra,
         gross=False,

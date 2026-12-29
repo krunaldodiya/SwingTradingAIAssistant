@@ -70,7 +70,26 @@ def test_profile_and_cost_normalization_and_expected_controls_override(
 
     defaults = runner.load_expected_controls(None)
     assert defaults[runner.PROFILE_BASELINE]["25"]["nav_sha256"].startswith("cc12a6a1")
-    assert defaults[runner.PROFILE_NOVOL]["25"]["nav_sha256_prefix"] == "1f23f685"
+    assert (
+        defaults[runner.PROFILE_BASELINE]["25"]["fills_sha256"]
+        == "95ca2c9262e65ec379fc71cef0fb4a7dd7e83003d471a7b78d078e05c30a59de"
+    )
+    assert (
+        defaults[runner.PROFILE_NOVOL]["25"]["nav_sha256"]
+        == "1f23f68574c31c74bf017b873342175f70c8241fa6cc182b25d68b93ef67f7b4"
+    )
+    assert (
+        defaults[runner.PROFILE_NOVOL]["25"]["fills_sha256"]
+        == "9e63e2e70f5b96a33f325ae05f4901a8814dd3068b7e8b15fef5952d649a88a4"
+    )
+    assert (
+        defaults[runner.PROFILE_NOVOL]["50"]["nav_sha256"]
+        == "843d8751b389526036ab868bd0ee8264215e431d5f652bb696e036f7a0283434"
+    )
+    assert (
+        defaults[runner.PROFILE_NOVOL]["50"]["fills_sha256"]
+        == "1475a5a763917efe12b2ed1aaa67f16172d9c7daecbe9a350368cf4b0ef6c71b"
+    )
 
     override = tmp_path / "expected.json"
     override.write_text(
@@ -88,7 +107,10 @@ def test_profile_and_cost_normalization_and_expected_controls_override(
     )
     loaded = runner.load_expected_controls(override)
     assert loaded[runner.PROFILE_NOVOL]["25"]["nav_sha256"] == "a" * 64
-    assert loaded[runner.PROFILE_NOVOL]["25"]["fills_sha256_prefix"] == "9e63e2e7"
+    assert (
+        loaded[runner.PROFILE_NOVOL]["25"]["fills_sha256"]
+        == "9e63e2e70f5b96a33f325ae05f4901a8814dd3068b7e8b15fef5952d649a88a4"
+    )
     assert loaded[runner.PROFILE_NOVOL]["25"]["decisions_sha256_prefix"] == "1234abcd"
 
     bad = tmp_path / "bad-expected.json"
@@ -227,9 +249,11 @@ def test_novol25_rankings_causal_and_leave_rest_unchanged() -> None:
             )
             bar = SimpleNamespace(
                 session=session,
+                open=close,
                 high=close * 1.01,
                 low=close * 0.99,
                 close=close,
+                volume=1000.0,
             )
             bars.append(bar)
             date_to_idx[session] = len(bars) - 1
@@ -267,3 +291,103 @@ def test_runner_has_no_hardcoded_private_paths() -> None:
     assert str(Path.home()) not in source
     assert "/" + "home" + "/" not in source
     assert "SwingTrading" + "AIAssistant" + "Data" not in source
+
+
+def test_novol25_scoring_starts_at_observation_100_and_uses_full_risk_universe(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 100-session bars are enough for end_pos=99 but scoring starts at index 100
+    # (101st observation) per the frozen historical NOVOL25 contract.
+    sessions = [date(2025, 1, 1) + timedelta(days=index) for index in range(101)]
+    bars = []
+    date_to_idx: dict[date, int] = {}
+    for index, session in enumerate(sessions):
+        close = 100.0 + index * 0.25
+        bars.append(
+            SimpleNamespace(
+                session=session,
+                open=close,
+                high=close * 1.01,
+                low=close * 0.99,
+                close=close,
+                volume=1000.0,
+            )
+        )
+        date_to_idx[session] = index
+    series_map = {"SYM": SimpleNamespace(bars=tuple(bars), date_to_idx=date_to_idx)}
+    assert runner._novol25_compute_features(series_map, sessions, 99, "SYM", {}) is None
+    feature = runner._novol25_compute_features(series_map, sessions, 100, "SYM", {})
+    assert feature is not None
+    assert set(feature) == {"weekly", "candle", "extension", "risk_neg_vol"}
+
+    base_list = [f"T{index:02d}" for index in range(20)] + ["X0", "X1"]
+    controlled = {
+        symbol: {"weekly": 0.0, "candle": 0.0, "extension": 0.0, "risk_neg_vol": -0.03}
+        for symbol in base_list
+    }
+    controlled["T00"] = {
+        "weekly": 1.0,
+        "candle": 1.0,
+        "extension": 0.0,
+        "risk_neg_vol": -0.02,
+    }
+    controlled["T01"] = {
+        "weekly": 0.5,
+        "candle": 0.5,
+        "extension": 1.0,
+        "risk_neg_vol": -0.04,
+    }
+    controlled["T04"] = {
+        "weekly": 0.0,
+        "candle": 0.5,
+        "extension": 0.0,
+        "risk_neg_vol": -0.04,
+    }
+    controlled["X0"] = {
+        "weekly": 0.0,
+        "candle": 0.0,
+        "extension": 0.0,
+        "risk_neg_vol": 0.0,
+    }
+    controlled["X1"] = {
+        "weekly": 0.0,
+        "candle": 0.0,
+        "extension": 0.0,
+        "risk_neg_vol": -0.05,
+    }
+
+    def _fake_features(
+        _series_map: Any,
+        _days: Any,
+        _idx: int,
+        symbol: str,
+        _uncertain: Any,
+    ) -> dict[str, float] | None:
+        return dict(controlled[symbol])
+
+    monkeypatch.setattr(runner, "_novol25_compute_features", _fake_features)
+    context = SimpleNamespace(
+        days=[date(2025, 1, 1)],
+        features=({},),
+        rankings={0: list(base_list)},
+        corrected_ctx=None,
+    )
+    result = runner._novol25_rankings(context)[0]
+    # Tail symbols X0/X1 affect the full-base-list risk percentile, promoting
+    # T04 above T02/T03; a top20-only denominator would leave original order.
+    assert result == [
+        "T00",
+        "T01",
+        "T04",
+        *[f"T{index:02d}" for index in range(2, 20) if index != 4],
+        "X0",
+        "X1",
+    ]
+    top20_only = [
+        "T00",
+        "T01",
+        *[f"T{index:02d}" for index in range(2, 20)],
+        "X0",
+        "X1",
+    ]
+    assert result != top20_only

@@ -598,13 +598,15 @@ def evaluate_session(
     if retention_cap_policy != DEFAULT_RETENTION_CAP_POLICY:
         entry["retention_cap_policy"] = retention_cap_policy
     if input_identity is not None:
-        entry["input_identity"] = dict(input_identity)
+        identity_payload = dict(input_identity)
+        entry["input_identity"] = identity_payload
+        entry["input_identity_sha256"] = _canonical_sha256(identity_payload)
     entry["entry_sha256"] = _canonical_sha256(_entry_digest_payload(entry))
     return entry
 
 
 _ENTRY_DIGEST_EXCLUDED_KEYS: Final[frozenset[str]] = frozenset(
-    {"entry_sha256", "input_identity"}
+    {"entry_sha256", "input_identity", "input_identity_sha256"}
 )
 
 
@@ -635,6 +637,30 @@ def verify_entry_digest(entry: Mapping[str, Any]) -> str:
             f"corrupt forward-paper entry digest for "
             f"{entry.get('decision_session')}: {recorded} != {expected}"
         )
+    has_identity = "input_identity" in entry
+    has_identity_sha = "input_identity_sha256" in entry
+    if has_identity or has_identity_sha:
+        session = entry.get("decision_session")
+        if not (has_identity and has_identity_sha):
+            raise ValueError(f"incomplete forward-paper input identity for {session}")
+        identity = entry["input_identity"]
+        identity_sha = entry["input_identity_sha256"]
+        if not isinstance(identity, Mapping):
+            raise ValueError(f"invalid forward-paper input identity for {session}")
+        if (
+            not isinstance(identity_sha, str)
+            or len(identity_sha) != 64
+            or any(ch not in "0123456789abcdef" for ch in identity_sha)
+        ):
+            raise ValueError(
+                f"invalid forward-paper input identity digest for {session}"
+            )
+        expected_identity_sha = _canonical_sha256(identity)
+        if identity_sha != expected_identity_sha:
+            raise ValueError(
+                f"corrupt forward-paper input identity for {session}: "
+                f"{identity_sha} != {expected_identity_sha}"
+            )
     return expected
 
 
@@ -663,8 +689,7 @@ def _core_entry_payload(entry: Mapping[str, Any]) -> dict[str, Any]:
     core = {
         key: value
         for key, value in entry.items()
-        if key != "entry_sha256"
-        and key != "input_identity"
+        if key not in _ENTRY_DIGEST_EXCLUDED_KEYS
         and key not in _PROMOTION_METADATA_KEYS
     }
     raw_profiles = entry.get("profiles")
@@ -697,8 +722,19 @@ def _append_ledger_entry_locked(path: Path, entry: Mapping[str, Any]) -> bool:
     digest = verify_entry_digest(entry)
     existing = read_ledger(path)
     session = str(entry["decision_session"])
+    incoming_identity_sha = entry.get("input_identity_sha256")
     for row in existing:
         if row.get("decision_session") == session:
+            existing_identity_sha = row.get("input_identity_sha256")
+            if (
+                isinstance(existing_identity_sha, str)
+                and isinstance(incoming_identity_sha, str)
+                and existing_identity_sha != incoming_identity_sha
+            ):
+                raise ValueError(
+                    f"conflicting forward-paper input identity for {session}: "
+                    f"{existing_identity_sha} != {incoming_identity_sha}"
+                )
             if row.get("entry_sha256") != digest:
                 if _is_pre_promotion_entry(row) and (
                     _core_entry_payload(row) == _core_entry_payload(entry)
