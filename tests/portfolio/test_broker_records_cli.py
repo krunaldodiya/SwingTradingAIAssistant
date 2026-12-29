@@ -11,6 +11,7 @@ from swing_trading_ai_assistant.portfolio import cli as cli_module
 from swing_trading_ai_assistant.portfolio.accounts import add_account
 from swing_trading_ai_assistant.portfolio.cli import main
 from swing_trading_ai_assistant.portfolio.errors import PortfolioError
+from swing_trading_ai_assistant.portfolio.payloads import order_record
 from swing_trading_ai_assistant.portfolio.records import (
     GttRecord,
     GttSnapshot,
@@ -398,3 +399,8 @@ def test_snapshot_writes_no_files(
     after = sorted(path.relative_to(tmp_path) for path in tmp_path.rglob("*"))
     assert before == after
     assert hashlib.sha256(registry.read_bytes()).hexdigest() == before_hash
+
+
+def test_order_record_preserves_fractional_weighted_average_fill_price() -> None:
+    row = replace(_ORDERS.rows[0], average_fill_price=Decimal("100.125"))
+    assert order_record(row)["average_fill_price"] == 100.125

@@ -23,7 +23,8 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import time as dt_time
 from decimal import Decimal, DecimalException, InvalidOperation, localcontext
 from typing import Any, TypeVar, cast
 
@@ -48,6 +49,8 @@ Transport = Callable[
 ]
 
 BASE_URL = "https://apiconnect.angelone.in"
+_ORDER_IST = timezone(timedelta(hours=5, minutes=30), "IST")
+_TIMESTAMP_REFERENCE_DATE = date(2000, 1, 1)
 LOGIN_PATH = "/rest/auth/angelbroking/user/v1/loginByPassword"
 HOLDINGS_PATH = "/rest/secure/angelbroking/portfolio/v1/getAllHolding"
 POSITIONS_PATH = "/rest/secure/angelbroking/order/v1/getPosition"
@@ -1053,6 +1056,892 @@ def _record_side(value: object) -> str:
     return side
 
 
+_FULL_FILL_ORDER_STATUSES = frozenset({"COMPLETE", "TRADED", "FILLED"})
+_OPEN_ORDER_STATUSES = frozenset({"OPEN", "PENDING", "TRIGGER PENDING"})
+_ORDER_STATUS_ALIASES = ("orderstatus", "status")
+_ORDER_TYPE_ALIASES = ("ordertype", "order_type")
+_ORDER_QUANTITY_ALIASES = ("quantity",)
+_ORDER_FILLED_ALIASES = ("filledshares", "filled_quantity")
+_ORDER_PENDING_ALIASES = ("unfilledshares", "pending_quantity")
+_ORDER_PRICE_ALIASES = ("price_paise", "price", "limit_price", "limit_price_paise")
+_ORDER_PRICE_PAISE_ALIASES = frozenset({"price_paise", "limit_price_paise"})
+_ORDER_TRIGGER_ALIASES = ("trigger_price_paise", "triggerprice", "trigger_price")
+_ORDER_TRIGGER_PAISE_ALIASES = frozenset({"trigger_price_paise"})
+_ORDER_AVERAGE_ALIASES = (
+    "average_fill_price_paise",
+    "averageprice",
+    "average_fill_price",
+)
+_ORDER_AVERAGE_PAISE_ALIASES = frozenset({"average_fill_price_paise"})
+_ORDER_PARENT_ALIASES = ("parent_order_id", "parentorderid")
+_ORDER_ID_ALIASES = ("order_id",)
+_ORDER_EXCHANGE_ID_ALIASES = ("exchange_order_id", "exchangeorderid")
+_ORDER_TRADE_ORDER_ID_ALIASES = ("trade_order_id", "orderid")
+_ORDER_SYMBOL_ALIASES = ("tradingsymbol", "symbol")
+_ORDER_TOKEN_ALIASES = ("symboltoken", "symbol_token")
+_ORDER_SIDE_ALIASES = ("side", "transactiontype")
+_ORDER_PRODUCT_ALIASES = ("product_type", "producttype")
+_TRADE_ID_ALIASES = ("fillid", "trade_id")
+_TRADE_ORDER_ID_ALIASES = ("orderid", "order_id")
+_TRADE_SYMBOL_ALIASES = ("tradingsymbol", "symbol")
+_TRADE_TOKEN_ALIASES = ("symboltoken", "symbol_token")
+_TRADE_SIDE_ALIASES = ("transactiontype", "side")
+_TRADE_PRODUCT_ALIASES = ("producttype", "product_type")
+_TRADE_QUANTITY_ALIASES = ("quantity", "fillsize")
+_TRADE_PRICE_ALIASES = ("price_paise", "fillprice", "price")
+_TRADE_PRICE_PAISE_ALIASES = frozenset({"price_paise"})
+_TRADE_VALUE_ALIASES = ("trade_value_paise", "tradevalue", "trade_value")
+_TRADE_VALUE_PAISE_ALIASES = frozenset({"trade_value_paise"})
+
+
+def _whole_share_count(value: Decimal, field: str) -> Decimal:
+    if not value.is_finite() or value != value.to_integral_value() or value < 0:
+        raise ValueError(f"{field} must be a non-negative whole-share count")
+    return value
+
+
+def _alias_present(value: object) -> bool:
+    return value is not None and not (isinstance(value, str) and not value.strip())
+
+
+def _alias_decimal(value: object, field: str) -> Decimal:
+    if isinstance(value, bool) or value is None:
+        raise ValueError(f"{field} is invalid")
+    try:
+        number = Decimal(str(value).strip())
+    except (InvalidOperation, ValueError) as exc:
+        raise ValueError(f"{field} is invalid") from exc
+    if not number.is_finite():
+        raise ValueError(f"{field} is invalid")
+    magnitude = number.copy_abs()
+    if not magnitude.is_zero() and (
+        magnitude > MAX_ABS_DECIMAL or magnitude < MIN_ABS_DECIMAL
+    ):
+        raise ValueError(f"{field} is out of range")
+    return number
+
+
+def _is_integral_decimal(number: Decimal) -> bool:
+    exponent = number.as_tuple().exponent
+    if not isinstance(exponent, int):
+        return False
+    if exponent >= 0:
+        return True
+    digits = number.as_tuple().digits
+    return all(digit == 0 for digit in digits[exponent:])
+
+
+def _scale_decimal_exact(number: Decimal, power: int) -> Decimal:
+    sign, digits, exponent = number.as_tuple()
+    if not isinstance(exponent, int):
+        raise ValueError("non-finite decimal")
+    return Decimal((sign, digits, exponent + power))
+
+
+def _normalize_code_alias(value: object, field: str, max_len: int) -> str:
+    if not isinstance(value, str):
+        raise ValueError(f"{field} is invalid")
+    text = value.strip()
+    if not text or len(text) > max_len or not text.isascii():
+        raise ValueError(f"{field} is invalid")
+    if any(ord(char) < 32 or ord(char) == 127 for char in text):
+        raise ValueError(f"{field} is invalid")
+    return text.upper()
+
+
+def _resolve_order_code_alias(
+    row: Mapping[str, object],
+    keys: tuple[str, ...],
+    *,
+    field: str,
+    default: str,
+    max_len: int,
+) -> str:
+    selected: str | None = None
+    found = False
+    for key in keys:
+        if key not in row:
+            continue
+        value = row[key]
+        if not _alias_present(value):
+            continue
+        normalized = _normalize_code_alias(value, field, max_len)
+        if found and normalized != selected:
+            raise ValueError(f"{field} aliases conflict")
+        selected = normalized
+        found = True
+    if not found:
+        return default
+    return cast(str, selected)
+
+
+def _resolve_whole_alias(
+    row: Mapping[str, object],
+    keys: tuple[str, ...],
+    *,
+    field: str,
+) -> Decimal | None:
+    selected: Decimal | None = None
+    found = False
+    for key in keys:
+        if key not in row:
+            continue
+        value = row[key]
+        if not _alias_present(value):
+            continue
+        number = _alias_decimal(value, field)
+        if number < 0 or not _is_integral_decimal(number):
+            raise ValueError(f"{field} must be a non-negative whole-share count")
+        normalized = Decimal(int(number))
+        if found and normalized != selected:
+            raise ValueError(f"{field} aliases conflict")
+        selected = normalized
+        found = True
+    return selected if found else None
+
+
+def _normalize_paise_alias(
+    value: object,
+    *,
+    field: str,
+    in_paise: bool,
+    zero_as_none: bool,
+) -> int | None:
+    number = _alias_decimal(value, field)
+    if number < 0:
+        raise ValueError(f"{field} is invalid")
+    if in_paise:
+        if not _is_integral_decimal(number):
+            raise ValueError(f"{field} must be whole paise")
+        amount = int(number)
+    else:
+        paise = _scale_decimal_exact(number, 2)
+        if not _is_integral_decimal(paise):
+            raise ValueError(f"{field} has fractional paise")
+        amount = int(paise)
+    if zero_as_none and amount == 0:
+        return None
+    return amount
+
+
+def _normalize_average_price_alias(
+    value: object,
+    *,
+    field: str,
+    in_paise: bool,
+    zero_as_none: bool,
+) -> Decimal | None:
+    """Normalize informational average price to exact Decimal paise.
+
+    Weighted averages across fills can contain fractional paise; unlike order
+    and execution prices, preserve that precision instead of rounding.
+    """
+    number = _alias_decimal(value, field)
+    if number < 0:
+        raise ValueError(f"{field} is invalid")
+    paise = number if in_paise else _scale_decimal_exact(number, 2)
+    if zero_as_none and paise.is_zero():
+        return None
+    return paise
+
+
+def _resolve_average_price_alias(
+    row: Mapping[str, object],
+    keys: tuple[str, ...],
+    paise_keys: frozenset[str],
+    *,
+    field: str,
+) -> Decimal | None:
+    selected: Decimal | None = None
+    found = False
+    for key in keys:
+        if key not in row:
+            continue
+        value = row[key]
+        if not _alias_present(value):
+            continue
+        normalized = _normalize_average_price_alias(
+            value,
+            field=field,
+            in_paise=key in paise_keys,
+            zero_as_none=True,
+        )
+        if found and normalized != selected:
+            raise ValueError(f"{field} aliases conflict")
+        selected = normalized
+        found = True
+    return selected if found else None
+
+
+def _present_alias_value(row: Mapping[str, object], key: str) -> object | None:
+    if key not in row:
+        return None
+    value = row[key]
+    return value if _alias_present(value) else None
+
+
+def _resolve_identifier_alias(
+    row: Mapping[str, object],
+    keys: tuple[str, ...],
+    *,
+    field: str,
+    required: bool,
+) -> str | None:
+    selected: str | None = None
+    found = False
+    for key in keys:
+        if key not in row:
+            continue
+        value = row[key]
+        if not _alias_present(value):
+            continue
+        if isinstance(value, (bool, float)) or not isinstance(value, (str, int)):
+            raise ValueError(f"{field} is invalid")
+        text = str(value).strip()
+        if not text or len(text) > 128:
+            raise ValueError(f"{field} is invalid")
+        if any(ord(char) < 32 or ord(char) == 127 for char in text):
+            raise ValueError(f"{field} is invalid")
+        if found and text != selected:
+            raise ValueError(f"{field} aliases conflict")
+        selected = text
+        found = True
+    if required and not found:
+        raise ValueError(f"{field} is required")
+    return selected if found else None
+
+
+def _resolve_code_text_alias(
+    row: Mapping[str, object],
+    keys: tuple[str, ...],
+    *,
+    field: str,
+    max_len: int,
+) -> str | None:
+    selected: str | None = None
+    found = False
+    for key in keys:
+        if key not in row:
+            continue
+        value = row[key]
+        if not _alias_present(value):
+            continue
+        if not isinstance(value, str):
+            raise ValueError(f"{field} is invalid")
+        text = value.strip().upper()
+        if not text or len(text) > max_len or not text.isascii():
+            raise ValueError(f"{field} is invalid")
+        if any(ord(char) < 32 or ord(char) == 127 for char in text):
+            raise ValueError(f"{field} is invalid")
+        if found and text != selected:
+            raise ValueError(f"{field} aliases conflict")
+        selected = text
+        found = True
+    return selected if found else None
+
+
+def _resolve_symbol_alias(
+    row: Mapping[str, object],
+    keys: tuple[str, ...],
+    *,
+    field: str = "symbol",
+) -> str:
+    selected_text: str | None = None
+    selected_semantic: str | None = None
+    for key in keys:
+        if key not in row:
+            continue
+        value = row[key]
+        if not _alias_present(value):
+            continue
+        if not isinstance(value, str):
+            raise ValueError(f"{field} is invalid")
+        text = value.strip().upper()
+        if not text or len(text) > 64 or not text.isascii():
+            raise ValueError(f"{field} is invalid")
+        if any(ord(char) < 32 or ord(char) == 127 for char in text):
+            raise ValueError(f"{field} is invalid")
+        semantic = text.removesuffix("-EQ")
+        if selected_semantic is not None and semantic != selected_semantic:
+            raise ValueError(f"{field} aliases conflict")
+        if selected_semantic is None:
+            selected_text = text
+            selected_semantic = semantic
+    if selected_text is None:
+        raise ValueError(f"{field} is required")
+    return selected_text
+
+
+def parse_provider_timestamp(  # noqa: C901
+    value: object, field: str
+) -> tuple[str, date | datetime | dt_time]:
+    """Parse a documented provider timestamp shape without timezone guessing."""
+    if type(value) is not str or not value or value != value.strip():
+        raise ValueError(f"{field} is invalid")
+    if len(value) == 10:
+        try:
+            return "date", date.fromisoformat(value)
+        except ValueError:
+            pass
+    if value.endswith("Z") or "T" in value:
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            parsed = None
+        if parsed is not None:
+            if parsed.utcoffset() is None:
+                raise ValueError(f"{field} must include timezone")
+            return "datetime", parsed
+    for fmt in ("%d-%b-%Y %H:%M:%S", "%d-%b-%Y %H:%M:%S.%f"):
+        try:
+            return (
+                "datetime",
+                datetime.strptime(value, fmt).replace(tzinfo=_ORDER_IST),
+            )
+        except ValueError:
+            pass
+    if any(char == " " for char in value):
+        raise ValueError(f"{field} is invalid")
+    try:
+        return "time", dt_time.fromisoformat(value)
+    except ValueError as exc:
+        raise ValueError(f"{field} is invalid") from exc
+
+
+def _time_on_reference_date(value: dt_time) -> datetime:
+    if value.tzinfo is None:
+        return datetime.combine(_TIMESTAMP_REFERENCE_DATE, value, tzinfo=_ORDER_IST)
+    return datetime.combine(_TIMESTAMP_REFERENCE_DATE, value)
+
+
+def _timestamp_values_equivalent(
+    first: tuple[str, date | datetime | dt_time],
+    second: tuple[str, date | datetime | dt_time],
+) -> bool:
+    """Strict equivalence for order update aliases (no missing-context guessing)."""
+    kind_first, value_first = first
+    kind_second, value_second = second
+    if kind_first == "datetime" and kind_second == "datetime":
+        return cast(datetime, value_first) == cast(datetime, value_second)
+    if kind_first == "date" and kind_second == "date":
+        return cast(date, value_first) == cast(date, value_second)
+    if kind_first == "time" and kind_second == "time":
+        return _time_on_reference_date(
+            cast(dt_time, value_first)
+        ) == _time_on_reference_date(cast(dt_time, value_second))
+    return False
+
+
+def _trade_timestamp_values_equivalent(
+    first: tuple[str, date | datetime | dt_time],
+    second: tuple[str, date | datetime | dt_time],
+) -> bool:
+    """Compare normalized fill timestamps as absolute instants.
+
+    Full datetimes compare absolute instants with timezone and date rollover
+    preserved.  Time-only values compare absolute instants on a reference date,
+    treating naive provider filltime as IST.  Mixed kinds are normalized against
+    the full datetime's IST date before this comparison and otherwise fail
+    closed.
+    """
+    kind_first, value_first = first
+    kind_second, value_second = second
+    if kind_first == "datetime" and kind_second == "datetime":
+        return cast(datetime, value_first) == cast(datetime, value_second)
+    if kind_first == "date" and kind_second == "date":
+        return cast(date, value_first) == cast(date, value_second)
+    if kind_first == "time" and kind_second == "time":
+        return _time_on_reference_date(
+            cast(dt_time, value_first)
+        ) == _time_on_reference_date(cast(dt_time, value_second))
+    return False
+
+
+def resolve_order_timestamp_alias(
+    row: Mapping[str, object], *, prefer_reported: bool = False
+) -> object | None:
+    """Resolve order update timestamp aliases with provider-time semantics.
+
+    ``reported_at`` is the normalized alias of raw ``updatetime`` and must
+    agree when both are populated.  ``exchtime`` is a distinct documented
+    broker exchange timestamp, used only as the raw fallback when neither
+    normalized ``reported_at`` nor ``updatetime`` is present; its difference
+    from updatetime is preserved rather than treated as a conflict.
+    """
+    reported = _present_alias_value(row, "reported_at")
+    updated = _present_alias_value(row, "updatetime")
+    exchange_time = _present_alias_value(row, "exchtime")
+    if reported is not None and updated is not None:
+        reported_parsed = parse_provider_timestamp(reported, "reported_at")
+        updated_parsed = parse_provider_timestamp(updated, "updatetime")
+        if not _timestamp_values_equivalent(reported_parsed, updated_parsed):
+            raise ValueError("reported_at aliases conflict")
+    if prefer_reported:
+        if reported is not None:
+            return reported
+        if updated is not None:
+            return updated
+        return exchange_time
+    if updated is not None:
+        return updated
+    if reported is not None:
+        return reported
+    return exchange_time
+
+
+def _combine_time_with_date(value: dt_time, target_date: date) -> datetime:
+    if value.tzinfo is None:
+        return datetime.combine(target_date, value, tzinfo=_ORDER_IST)
+    return datetime.combine(target_date, value)
+
+
+def _normalize_trade_timestamp_candidate(
+    timestamp: tuple[str, date | datetime | dt_time],
+    *,
+    session_date: date | None,
+) -> tuple[str, date | datetime | dt_time]:
+    kind, parsed = timestamp
+    if kind == "time" and session_date is not None:
+        return "datetime", _combine_time_with_date(cast(dt_time, parsed), session_date)
+    return kind, parsed
+
+
+def _anchor_time_to_full_datetime(
+    full_timestamp: tuple[str, date | datetime | dt_time],
+    time_timestamp: tuple[str, date | datetime | dt_time],
+) -> tuple[str, datetime]:
+    full_datetime = cast(datetime, full_timestamp[1])
+    full_ist_date = full_datetime.astimezone(_ORDER_IST).date()
+    return "datetime", _combine_time_with_date(
+        cast(dt_time, time_timestamp[1]), full_ist_date
+    )
+
+
+def resolve_trade_timestamp_alias(  # noqa: C901
+    row: Mapping[str, object],
+    *,
+    session_date: date | None = None,
+    prefer_reported: bool = True,
+) -> tuple[object | None, tuple[str, date | datetime | dt_time] | None]:
+    """Resolve fill-time aliases and return the selected raw/normalized pair.
+
+    When one alias carries a full datetime and the other is time-only, the full
+    datetime is always preserved.  The full datetime's IST calendar date anchors
+    the time-only alias, which keeps its explicit timezone offset (or is treated
+    as IST when naive) and is compared as an absolute instant including date
+    rollover.  Downstream normalization validates the preserved full datetime's
+    date against the linked order session.
+    """
+    reported = _present_alias_value(row, "reported_at")
+    fill_time = _present_alias_value(row, "filltime")
+    reported_original = (
+        parse_provider_timestamp(reported, "reported_at")
+        if reported is not None
+        else None
+    )
+    fill_original = (
+        parse_provider_timestamp(fill_time, "filltime")
+        if fill_time is not None
+        else None
+    )
+    reported_parsed = (
+        _normalize_trade_timestamp_candidate(
+            reported_original, session_date=session_date
+        )
+        if reported_original is not None
+        else None
+    )
+    fill_parsed = (
+        _normalize_trade_timestamp_candidate(fill_original, session_date=session_date)
+        if fill_original is not None
+        else None
+    )
+    reported_is_full = (
+        reported_original is not None and reported_original[0] == "datetime"
+    )
+    mixed_full_time = (
+        reported_original is not None
+        and fill_original is not None
+        and {reported_original[0], fill_original[0]} == {"datetime", "time"}
+    )
+    if mixed_full_time and session_date is None:
+        if reported_is_full:
+            if reported_original is not None and fill_original is not None:
+                fill_parsed = _anchor_time_to_full_datetime(
+                    reported_original, fill_original
+                )
+        elif reported_original is not None and fill_original is not None:
+            reported_parsed = _anchor_time_to_full_datetime(
+                fill_original, reported_original
+            )
+    if (
+        reported_parsed is not None
+        and fill_parsed is not None
+        and not _trade_timestamp_values_equivalent(reported_parsed, fill_parsed)
+    ):
+        raise ValueError("trade timestamp aliases conflict")
+    if mixed_full_time:
+        if reported_is_full:
+            return reported, reported_parsed
+        return fill_time, fill_parsed
+    if prefer_reported:
+        if reported is not None:
+            return reported, reported_parsed
+        if fill_time is not None:
+            return fill_time, fill_parsed
+    else:
+        if fill_time is not None:
+            return fill_time, fill_parsed
+        if reported is not None:
+            return reported, reported_parsed
+    return None, None
+
+
+def _resolve_price_alias(
+    row: Mapping[str, object],
+    keys: tuple[str, ...],
+    paise_keys: frozenset[str],
+    *,
+    field: str,
+    zero_as_none: bool,
+    default: int | None,
+) -> int | None:
+    selected: int | None = None
+    found = False
+    for key in keys:
+        if key not in row:
+            continue
+        value = row[key]
+        if not _alias_present(value):
+            continue
+        normalized = _normalize_paise_alias(
+            value,
+            field=field,
+            in_paise=key in paise_keys,
+            zero_as_none=zero_as_none,
+        )
+        if found and normalized != selected:
+            raise ValueError(f"{field} aliases conflict")
+        selected = normalized
+        found = True
+    return selected if found else default
+
+
+@dataclass(frozen=True)
+class ResolvedOrderAliases:
+    """Canonical order fields after strict alias conflict detection."""
+
+    order_id: str
+    trade_order_id: str | None
+    exchange_order_id: str | None
+    parent_order_id: str | None
+    symbol: str
+    symbol_token: str | None
+    side: str | None
+    product_type: str | None
+    status: str
+    order_type: str
+    quantity: Decimal
+    filled_quantity: Decimal | None
+    pending_quantity: Decimal | None
+    price_paise: int | None
+    trigger_price_paise: int | None
+    average_fill_price_paise: Decimal | None
+
+
+def resolve_order_aliases(
+    row: Mapping[str, object],
+    *,
+    default_price_paise: int | None = 0,
+) -> ResolvedOrderAliases:
+    """Resolve supported order-field aliases and reject populated conflicts.
+
+    Aliases are normalized before quantity derivation or price validation:
+    strings are trimmed/case-normalized, whole-share counts are compared as
+    exact Decimals, and limit/trigger/execution prices are compared as exact
+    whole-paise integers. Fields ending in ``_paise`` are exact paise;
+    ``price``/``limit_price`` and the other unsuffixed price fields are INR
+    Decimal/text amounts multiplied by 100 with no float rounding. The
+    informational ``averageprice`` field is the documented exception: a
+    weighted average across valid fills can contain fractional paise, so its
+    exact Decimal precision is preserved without relaxing any limit or
+    execution-price validation. Blank/null values fall back to the populated
+    alias or the caller's default.
+    """
+    normalized_order_id = _resolve_identifier_alias(
+        row, _ORDER_ID_ALIASES, field="order_id", required=False
+    )
+    raw_unique = _resolve_identifier_alias(
+        row, ("uniqueorderid",), field="uniqueorderid", required=False
+    )
+    raw_orderid = _resolve_identifier_alias(
+        row, ("orderid",), field="orderid", required=False
+    )
+    raw_primary = raw_unique if raw_unique is not None else raw_orderid
+    if (
+        normalized_order_id is not None
+        and raw_primary is not None
+        and normalized_order_id != raw_primary
+    ):
+        raise ValueError("order_id aliases conflict")
+    order_id = normalized_order_id if normalized_order_id is not None else raw_primary
+    if order_id is None:
+        raise ValueError("orderid is required")
+    status = _resolve_order_code_alias(
+        row,
+        _ORDER_STATUS_ALIASES,
+        field="order status",
+        default="UNKNOWN",
+        max_len=64,
+    )
+    order_type = _resolve_order_code_alias(
+        row,
+        _ORDER_TYPE_ALIASES,
+        field="order_type",
+        default="UNKNOWN",
+        max_len=32,
+    )
+    quantity = _resolve_whole_alias(row, _ORDER_QUANTITY_ALIASES, field="quantity")
+    if quantity is None:
+        raise ValueError("quantity is required")
+    return ResolvedOrderAliases(
+        order_id=order_id,
+        trade_order_id=_resolve_identifier_alias(
+            row,
+            _ORDER_TRADE_ORDER_ID_ALIASES,
+            field="trade_order_id",
+            required=False,
+        ),
+        exchange_order_id=_resolve_identifier_alias(
+            row,
+            _ORDER_EXCHANGE_ID_ALIASES,
+            field="exchange_order_id",
+            required=False,
+        ),
+        parent_order_id=_resolve_identifier_alias(
+            row,
+            _ORDER_PARENT_ALIASES,
+            field="parent_order_id",
+            required=False,
+        ),
+        symbol=_resolve_symbol_alias(row, _ORDER_SYMBOL_ALIASES, field="symbol"),
+        symbol_token=_resolve_identifier_alias(
+            row,
+            _ORDER_TOKEN_ALIASES,
+            field="symbol_token",
+            required=False,
+        ),
+        side=_resolve_code_text_alias(
+            row, _ORDER_SIDE_ALIASES, field="side", max_len=16
+        ),
+        product_type=_resolve_code_text_alias(
+            row, _ORDER_PRODUCT_ALIASES, field="producttype", max_len=32
+        ),
+        status=status,
+        order_type=order_type,
+        quantity=quantity,
+        filled_quantity=_resolve_whole_alias(
+            row, _ORDER_FILLED_ALIASES, field="filledshares"
+        ),
+        pending_quantity=_resolve_whole_alias(
+            row, _ORDER_PENDING_ALIASES, field="unfilledshares"
+        ),
+        price_paise=_resolve_price_alias(
+            row,
+            _ORDER_PRICE_ALIASES,
+            _ORDER_PRICE_PAISE_ALIASES,
+            field="price",
+            zero_as_none=False,
+            default=default_price_paise,
+        ),
+        trigger_price_paise=_resolve_price_alias(
+            row,
+            _ORDER_TRIGGER_ALIASES,
+            _ORDER_TRIGGER_PAISE_ALIASES,
+            field="triggerprice",
+            zero_as_none=True,
+            default=None,
+        ),
+        average_fill_price_paise=_resolve_average_price_alias(
+            row,
+            _ORDER_AVERAGE_ALIASES,
+            _ORDER_AVERAGE_PAISE_ALIASES,
+            field="averageprice",
+        ),
+    )
+
+
+def resolve_trade_price_paise(
+    row: Mapping[str, object], *, default: int | None = None
+) -> int | None:
+    """Resolve fill-price aliases to exact paise and reject conflicts."""
+    return _resolve_price_alias(
+        row,
+        _TRADE_PRICE_ALIASES,
+        _TRADE_PRICE_PAISE_ALIASES,
+        field="fillprice",
+        zero_as_none=False,
+        default=default,
+    )
+
+
+@dataclass(frozen=True)
+class ResolvedTradeAliases:
+    """Canonical trade/fill fields after strict alias and gross validation."""
+
+    trade_id: str
+    order_id: str
+    symbol: str
+    symbol_token: str | None
+    side: str
+    product_type: str
+    quantity: Decimal
+    price_paise: int
+    trade_value_paise: int | None
+
+
+def resolve_trade_aliases(row: Mapping[str, object]) -> ResolvedTradeAliases:
+    """Resolve equivalent raw/normalized trade aliases and verify gross value.
+
+    Trade/fill quantity, side, product, symbol identity, execution price and
+    reported gross value are all checked before reconciliation.  Missing gross
+    value stays missing for the computed-value fallback; a populated gross
+    must equal quantity * execution price exactly in paise.
+    """
+    trade_id = _resolve_identifier_alias(
+        row, _TRADE_ID_ALIASES, field="fillid", required=True
+    )
+    order_id = _resolve_identifier_alias(
+        row, _TRADE_ORDER_ID_ALIASES, field="orderid", required=True
+    )
+    if trade_id is None or order_id is None:
+        raise ValueError("trade identifier is required")
+    side = _resolve_code_text_alias(row, _TRADE_SIDE_ALIASES, field="side", max_len=16)
+    if side is None:
+        raise ValueError("side is required")
+    product_type = _resolve_code_text_alias(
+        row, _TRADE_PRODUCT_ALIASES, field="producttype", max_len=32
+    )
+    if product_type is None:
+        raise ValueError("producttype is required")
+    quantity = _resolve_whole_alias(row, _TRADE_QUANTITY_ALIASES, field="fillsize")
+    if quantity is None or quantity <= 0:
+        raise ValueError("fillsize is invalid")
+    price_paise = resolve_trade_price_paise(row, default=None)
+    if price_paise is None or price_paise <= 0:
+        raise ValueError("fillprice is invalid")
+    trade_value_paise = _resolve_price_alias(
+        row,
+        _TRADE_VALUE_ALIASES,
+        _TRADE_VALUE_PAISE_ALIASES,
+        field="tradevalue",
+        zero_as_none=False,
+        default=None,
+    )
+    if trade_value_paise is not None:
+        expected = int(quantity) * price_paise
+        if trade_value_paise != expected:
+            raise ValueError("tradevalue does not match quantity * fillprice")
+    return ResolvedTradeAliases(
+        trade_id=trade_id,
+        order_id=order_id,
+        symbol=_resolve_symbol_alias(row, _TRADE_SYMBOL_ALIASES, field="symbol"),
+        symbol_token=_resolve_identifier_alias(
+            row,
+            _TRADE_TOKEN_ALIASES,
+            field="symboltoken",
+            required=False,
+        ),
+        side=side,
+        product_type=product_type,
+        quantity=quantity,
+        price_paise=price_paise,
+        trade_value_paise=trade_value_paise,
+    )
+
+
+def _derive_filled_quantity(
+    status: str, quantity: Decimal, pending: Decimal
+) -> tuple[Decimal, Decimal]:
+    if status in _FULL_FILL_ORDER_STATUSES:
+        if pending != 0:
+            raise ValueError("complete order cannot have unfilledshares")
+        return quantity, pending
+    if status in _OPEN_ORDER_STATUSES:
+        if pending > quantity:
+            raise ValueError("unfilledshares exceeds quantity")
+        return quantity - pending, pending
+    raise ValueError("filledshares is required for this order status")
+
+
+def _check_order_quantity_invariants(
+    status: str, quantity: Decimal, filled: Decimal, pending: Decimal
+) -> None:
+    if filled + pending > quantity:
+        raise ValueError("order quantities exceed quantity")
+    if status in _FULL_FILL_ORDER_STATUSES:
+        if filled != quantity or pending != 0:
+            raise ValueError(
+                "complete order requires filledshares == quantity and unfilledshares == 0"
+            )
+    elif status in _OPEN_ORDER_STATUSES and filled + pending != quantity:
+        raise ValueError(
+            "open order requires filledshares + unfilledshares == quantity"
+        )
+
+
+def resolve_order_quantities(
+    *,
+    status: str,
+    quantity: Decimal,
+    filled_quantity: Decimal | None,
+    pending_quantity: Decimal | None,
+) -> tuple[Decimal, Decimal]:
+    """Validate whole-share order counts with status-aware invariants.
+
+    Total quantity must be strictly positive. Missing counts are derived only
+    for full-fill/open statuses where the invariant makes them unambiguous.
+    Cancellations/rejections/expiries/unknown statuses never infer a fill from
+    zero pending quantity and require an explicit pending count when filled is
+    provided.
+    """
+    normalized_status = status.strip().upper()
+    total = _whole_share_count(quantity, "quantity")
+    if total <= 0:
+        raise ValueError("quantity must be positive")
+    filled = (
+        None
+        if filled_quantity is None
+        else _whole_share_count(filled_quantity, "filledshares")
+    )
+    pending = (
+        None
+        if pending_quantity is None
+        else _whole_share_count(pending_quantity, "unfilledshares")
+    )
+    if filled is None and pending is None:
+        raise ValueError("filledshares or unfilledshares is required")
+    if filled is None:
+        if pending is None:  # pragma: no cover - defensive
+            raise ValueError("filledshares or unfilledshares is required")
+        filled, pending = _derive_filled_quantity(normalized_status, total, pending)
+    elif pending is None:
+        if filled > total:
+            raise ValueError("filledshares exceeds quantity")
+        if normalized_status in _FULL_FILL_ORDER_STATUSES:
+            pending = Decimal(0)
+        elif normalized_status in _OPEN_ORDER_STATUSES:
+            pending = total - filled
+        else:
+            raise ValueError("unfilledshares is required for this order status")
+    _check_order_quantity_invariants(normalized_status, total, filled, pending)
+    return filled, pending
+
+
+def _paise_decimal(paise: int | Decimal) -> Decimal:
+    return _scale_decimal_exact(Decimal(paise), -2)
+
+
 def _position_row(raw: object) -> tuple[PositionRecord, tuple[str, ...]]:
     row = _record_mapping(raw, "position")
     symbol = _record_symbol(row.get("tradingsymbol"))
@@ -1121,75 +2010,78 @@ def _position_row(raw: object) -> tuple[PositionRecord, tuple[str, ...]]:
 
 def _order_row(raw: object) -> tuple[OrderRecord, tuple[str, ...]]:
     row = _record_mapping(raw, "order")
-    raw_order_id = row.get("uniqueorderid")
-    if raw_order_id is None or (
-        isinstance(raw_order_id, str) and not raw_order_id.strip()
-    ):
-        raw_order_id = row.get("orderid")
-    order_id = _record_identifier(raw_order_id, "orderid")
+    try:
+        aliases = resolve_order_aliases(row, default_price_paise=None)
+    except ValueError:
+        raise PortfolioError("MALFORMED_RESPONSE", "order fields are invalid") from None
+    order_id = _record_identifier(aliases.order_id, "orderid")
     exchange_order_id = _optional_identifier(
-        row.get("exchangeorderid"), "exchangeorderid"
+        aliases.exchange_order_id, "exchangeorderid"
     )
-    parent_order_id = _optional_identifier(row.get("parentorderid"), "parentorderid")
-    symbol = _record_symbol(row.get("tradingsymbol"))
+    parent_order_id = _optional_identifier(aliases.parent_order_id, "parentorderid")
+    symbol = _record_symbol(aliases.symbol)
     exchange = _record_exchange(row.get("exchange"))
-    symbol_token = _optional_identifier(row.get("symboltoken"), "symboltoken")
-    side = _record_side(row.get("transactiontype"))
-    order_type = _upper_text(row.get("ordertype"), "ordertype", max_len=24)
-    product_type = _upper_text(row.get("producttype"), "producttype", max_len=24)
+    symbol_token = _optional_identifier(aliases.symbol_token, "symboltoken")
+    side = _record_side(aliases.side)
+    order_type = aliases.order_type
+    product_type = _upper_text(aliases.product_type, "producttype", max_len=24)
     variety = _optional_upper_text(row.get("variety"), "variety", max_len=24)
-    status = _upper_text(
-        row.get("orderstatus") or row.get("status"), "orderstatus", max_len=64
+    status = aliases.status
+    message_values: list[str] = []
+    for key in ("text", "status_message"):
+        if key not in row:
+            continue
+        raw_message = row[key]
+        if raw_message is None or (
+            isinstance(raw_message, str) and not raw_message.strip()
+        ):
+            continue
+        if not isinstance(raw_message, str):
+            raise PortfolioError("MALFORMED_RESPONSE", "text is invalid")
+        message_values.append(raw_message.strip())
+    if len(set(message_values)) > 1:
+        raise PortfolioError("MALFORMED_RESPONSE", "status message aliases conflict")
+    status_message = _optional_message_text(
+        message_values[0] if message_values else None, "text"
     )
-    status_message = _optional_message_text(row.get("text"), "text")
-    quantity = _non_negative(row.get("quantity"), "quantity")
-    raw_filled = row.get("filledshares")
-    raw_pending = row.get("unfilledshares")
-    filled_value = (
-        None
-        if raw_filled is None
-        or (isinstance(raw_filled, str) and not raw_filled.strip())
-        else _non_negative(raw_filled, "filledshares")
-    )
-    pending_value = (
-        None
-        if raw_pending is None
-        or (isinstance(raw_pending, str) and not raw_pending.strip())
-        else _non_negative(raw_pending, "unfilledshares")
-    )
-    if filled_value is None and pending_value is None:
-        raise PortfolioError(
-            "MALFORMED_RESPONSE", "filledshares or unfilledshares is invalid"
+    quantity = aliases.quantity
+    try:
+        filled_quantity, pending_quantity = resolve_order_quantities(
+            status=status,
+            quantity=quantity,
+            filled_quantity=aliases.filled_quantity,
+            pending_quantity=aliases.pending_quantity,
         )
-    if filled_value is None:
-        if pending_value is None:
-            raise PortfolioError(
-                "MALFORMED_RESPONSE", "filledshares or unfilledshares is invalid"
-            )
-        pending_quantity = pending_value
-        filled_quantity = quantity - pending_quantity
-        if filled_quantity < 0:
-            raise PortfolioError("MALFORMED_RESPONSE", "filledshares is invalid")
-    elif pending_value is None:
-        filled_quantity = filled_value
-        pending_quantity = quantity - filled_quantity
-        if pending_quantity < 0:
-            raise PortfolioError("MALFORMED_RESPONSE", "unfilledshares is invalid")
-    else:
-        filled_quantity = filled_value
-        pending_quantity = pending_value
-    price = _non_negative(row.get("price"), "price")
-    trigger_price = _optional_positive(row.get("triggerprice"), "triggerprice")
-    average_fill_price = _optional_positive(row.get("averageprice"), "averageprice")
+    except ValueError:
+        raise PortfolioError(
+            "MALFORMED_RESPONSE", "order quantities are invalid"
+        ) from None
+    if aliases.price_paise is None:
+        raise PortfolioError("MALFORMED_RESPONSE", "price is invalid")
+    price = _paise_decimal(aliases.price_paise)
+    trigger_price = (
+        None
+        if aliases.trigger_price_paise is None
+        else _paise_decimal(aliases.trigger_price_paise)
+    )
+    average_fill_price = (
+        None
+        if aliases.average_fill_price_paise is None
+        else _paise_decimal(aliases.average_fill_price_paise)
+    )
     validity = _optional_upper_text(row.get("duration"), "duration", max_len=16)
-    reported_at = _optional_record_text(
-        row.get("updatetime"), "updatetime", max_len=64
-    ) or _optional_record_text(row.get("exchtime"), "exchtime", max_len=64)
+    try:
+        reported_raw = resolve_order_timestamp_alias(row, prefer_reported=False)
+    except ValueError:
+        raise PortfolioError(
+            "MALFORMED_RESPONSE", "order reported_at is invalid"
+        ) from None
+    reported_at = _optional_record_text(reported_raw, "updatetime", max_len=64)
     return (
         OrderRecord(
             order_id=order_id,
             exchange_order_id=exchange_order_id,
-            trade_order_id=_optional_identifier(row.get("orderid"), "orderid"),
+            trade_order_id=_optional_identifier(aliases.trade_order_id, "orderid"),
             parent_order_id=parent_order_id,
             symbol=symbol,
             exchange=exchange,
@@ -1205,9 +2097,7 @@ def _order_row(raw: object) -> tuple[OrderRecord, tuple[str, ...]]:
             pending_quantity=pending_quantity,
             price=_q2(price),
             trigger_price=None if trigger_price is None else _q2(trigger_price),
-            average_fill_price=(
-                None if average_fill_price is None else _q2(average_fill_price)
-            ),
+            average_fill_price=average_fill_price,
             validity=validity,
             reported_at=reported_at,
         ),
@@ -1217,23 +2107,30 @@ def _order_row(raw: object) -> tuple[OrderRecord, tuple[str, ...]]:
 
 def _trade_row(raw: object) -> tuple[TradeRecord, tuple[str, ...]]:
     row = _record_mapping(raw, "trade")
-    trade_id = _record_identifier(row.get("fillid"), "fillid")
-    order_id = _record_identifier(row.get("orderid"), "orderid")
-    symbol = _record_symbol(row.get("tradingsymbol"))
+    try:
+        aliases = resolve_trade_aliases(row)
+        reported_raw, _timestamp = resolve_trade_timestamp_alias(
+            row, session_date=None, prefer_reported=True
+        )
+    except ValueError:
+        raise PortfolioError("MALFORMED_RESPONSE", "trade fields are invalid") from None
+    trade_id = _record_identifier(aliases.trade_id, "fillid")
+    order_id = _record_identifier(aliases.order_id, "orderid")
+    symbol = _record_symbol(aliases.symbol)
     exchange = _record_exchange(row.get("exchange"))
-    symbol_token = _optional_identifier(row.get("symboltoken"), "symboltoken")
-    side = _record_side(row.get("transactiontype"))
-    product_type = _upper_text(row.get("producttype"), "producttype", max_len=24)
-    quantity = _positive(row.get("fillsize"), "fillsize")
-    price = _positive(row.get("fillprice"), "fillprice")
-    raw_value = row.get("tradevalue")
+    symbol_token = _optional_identifier(aliases.symbol_token, "symboltoken")
+    side = _record_side(aliases.side)
+    product_type = _upper_text(aliases.product_type, "producttype", max_len=24)
+    quantity = aliases.quantity
+    price = _paise_decimal(aliases.price_paise)
     limitations: tuple[str, ...] = ()
-    if raw_value is None or (isinstance(raw_value, str) and not raw_value.strip()):
-        trade_value = quantity * price
+    if aliases.trade_value_paise is None:
+        computed_paise = int(quantity) * aliases.price_paise
+        trade_value = _paise_decimal(computed_paise)
         limitations = ("TRADE_VALUE_COMPUTED",)
     else:
-        trade_value = _non_negative(raw_value, "tradevalue")
-    reported_at = _optional_record_text(row.get("filltime"), "filltime", max_len=32)
+        trade_value = _paise_decimal(aliases.trade_value_paise)
+    reported_at = _optional_record_text(reported_raw, "filltime", max_len=32)
     return (
         TradeRecord(
             trade_id=trade_id,
@@ -1425,11 +2322,20 @@ __all__ = [
     "OrdersSnapshot",
     "PositionRecord",
     "PositionsSnapshot",
+    "ResolvedOrderAliases",
+    "ResolvedTradeAliases",
     "Section",
     "TradeRecord",
     "TradesSnapshot",
     "generate_totp",
     "load_credentials",
+    "parse_provider_timestamp",
     "parse_rms_funds_evidence",
+    "resolve_order_aliases",
+    "resolve_order_quantities",
+    "resolve_order_timestamp_alias",
+    "resolve_trade_aliases",
+    "resolve_trade_price_paise",
+    "resolve_trade_timestamp_alias",
     "review_payload",
 ]

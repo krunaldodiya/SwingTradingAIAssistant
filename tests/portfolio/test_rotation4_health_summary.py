@@ -204,3 +204,47 @@ def test_cli_review_emits_stderr_alert_for_blocked_then_silent_when_clean(
     clean_captured = capsys.readouterr()
     assert json.loads(clean_captured.out)["status"] == "OWNER_ATTESTED_REVIEW"
     assert clean_captured.err == ""
+
+
+def test_review_health_alert_closed_enumeration_redacts_identifier_like_codes() -> None:
+    report = {
+        "assessment_status": "STATUS_CANARY_XYZ_123456",
+        "ranking_session": "2026-12-24",
+        "blockers": [
+            "ACCT_XYZ123456",
+            "ORDER_998877",
+            "TRADE_WITHOUT_ORDER",
+            "ACCT_XYZ123456",
+            "SECTION_FAILED_ORDERS",
+        ],
+    }
+    line = readiness.review_health_alert(report, latest_completed_session="2026-12-26")
+    assert line is not None
+    assert "status=UNKNOWN" in line
+    assert "stale_vs_completed=true" in line
+    assert (
+        "top_blockers=UNCLASSIFIED:3,SECTION_FAILED_ORDERS:1,TRADE_WITHOUT_ORDER:1"
+    ) in line
+    assert "total_blockers=5" in line
+    for canary in ("STATUS_CANARY_XYZ_123456", "ACCT_XYZ123456", "ORDER_998877"):
+        assert canary not in line
+
+
+def test_review_health_alert_accepts_known_generated_and_recheck_codes() -> None:
+    report = {
+        "assessment_status": "BLOCKED",
+        "ranking_session": "2026-12-26",
+        "blockers": [
+            "FUNDS_COMPONENT_AMOUNT_MISMATCH_COLLATERAL",
+            "RECHECK_FAILED_BROKER_AUTH_FAILED",
+            "RECHECK_FAILED_ACCT_XYZ123456",
+        ],
+    }
+    line = readiness.review_health_alert(report, latest_completed_session="2026-12-26")
+    assert line is not None
+    assert (
+        "top_blockers=FUNDS_COMPONENT_AMOUNT_MISMATCH_COLLATERAL:1,"
+        "RECHECK_FAILED_BROKER_AUTH_FAILED:1,UNCLASSIFIED:1"
+    ) in line
+    assert "total_blockers=3" in line
+    assert "RECHECK_FAILED_ACCT_XYZ123456" not in line

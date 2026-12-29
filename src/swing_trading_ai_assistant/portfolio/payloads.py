@@ -51,6 +51,18 @@ def _optional_money(value: Decimal | None) -> float | None:
     return None if value is None else _money(value)
 
 
+def _optional_average_money(value: Decimal | None) -> float | None:
+    if value is None:
+        return None
+    try:
+        number = float(value)
+    except (OverflowError, ValueError) as exc:
+        raise PortfolioError("MALFORMED_RESPONSE", "money value is invalid") from exc
+    if not math.isfinite(number) or (value != 0 and number == 0.0):
+        raise PortfolioError("MALFORMED_RESPONSE", "money value is invalid")
+    return number
+
+
 def _optional_quantity(value: Decimal | None) -> float | None:
     return None if value is None else _quantity(value)
 
@@ -114,7 +126,7 @@ def order_record(row: OrderRecord) -> dict[str, object]:
         "pending_quantity": _quantity(row.pending_quantity),
         "price": _money(row.price),
         "trigger_price": _optional_money(row.trigger_price),
-        "average_fill_price": _optional_money(row.average_fill_price),
+        "average_fill_price": _optional_average_money(row.average_fill_price),
         "validity": row.validity,
         "reported_at": row.reported_at,
     }

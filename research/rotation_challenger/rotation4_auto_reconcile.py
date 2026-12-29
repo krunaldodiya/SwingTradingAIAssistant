@@ -27,6 +27,16 @@ first sell order actually reconciled.  Retries detect and reuse that order's
 recorded DP assignment and per-fill fee/net-cash allocation from the ledger's
 recorded net cash and tariff breakdown, while distinct orders reconciled later
 (or out of chronological order) never leave all sell orders uncharged.
+
+Order aliases are resolved through the shared Angel One alias helpers before
+quantity derivation or price validation, so equivalent spellings agree and
+conflicting populated aliases fail closed.  Angel One's supported read-only
+order book exposes only the current order row and has no trustworthy price
+revision history (Plan 85).  Limit fills are therefore checked against the
+current limit only; explicit amendment evidence (modify status/text, linked
+parent order, fill timestamps later than the order update, or fills straddling
+the current limit) fails closed with ``ORDER_REVISION_UNVERIFIED`` instead of
+assuming an earlier revision.
 """
 
 from __future__ import annotations
@@ -35,6 +45,7 @@ import argparse
 import copy
 import hashlib
 import json
+import re
 from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import ROUND_CEILING, Decimal, InvalidOperation
@@ -45,6 +56,15 @@ from zoneinfo import ZoneInfo
 import delivery_costs
 import rotation4_readiness as readiness
 
+from swing_trading_ai_assistant.portfolio.angel_one import (
+    ResolvedTradeAliases,
+    resolve_order_aliases,
+    resolve_order_quantities,
+    resolve_order_timestamp_alias,
+    resolve_trade_aliases,
+    resolve_trade_timestamp_alias,
+)
+
 IST = ZoneInfo("Asia/Kolkata")
 SNAPSHOT_SCHEMA = "rotation4-auto-reconcile-snapshot@v1"
 PLAN_SCHEMA = "rotation4-auto-reconcile-plan@v1"
@@ -52,7 +72,7 @@ ESTIMATE_LABEL = "ESTIMATED_TARIFF_NOT_CONTRACT_NOTE"
 TARIFF_VERSION = delivery_costs.TARIFF
 SUPPORTED_EXCHANGES = frozenset({"NSE"})
 SUPPORTED_PRODUCT_TYPES = frozenset({"DELIVERY", "CNC"})
-FULL_FILL_ORDER_STATUSES = frozenset({"COMPLETE", "FILLED"})
+FULL_FILL_ORDER_STATUSES = frozenset({"COMPLETE", "TRADED", "FILLED"})
 CHARGE_COMPONENT_ORDER = (
     "brokerage",
     "exchange",
@@ -313,93 +333,86 @@ def _as_isin(value: object, field: str = "isin") -> str:
     return text
 
 
+def _optional_order_message(row: Mapping[str, object]) -> str | None:
+    selected: str | None = None
+    found = False
+    for key in ("status_message", "text"):
+        if key not in row:
+            continue
+        value = row[key]
+        if value is None or (isinstance(value, str) and not value.strip()):
+            continue
+        text = str(value)
+        if found and text != selected:
+            _raise("SNAPSHOT_SCHEMA_INVALID", "status message aliases conflict")
+        selected = text
+        found = True
+    return selected
+
+
+def _snapshot_average_paise(value: Any) -> int | Decimal | None:
+    if value is None:
+        return None
+    if isinstance(value, Decimal):
+        if value == value.to_integral_value():
+            return int(value)
+        return value
+    return int(value)
+
+
 def _normalize_order_row(row: object) -> dict[str, Any]:
     if not isinstance(row, Mapping):
         _raise("SNAPSHOT_SCHEMA_INVALID", "order row must be an object")
-    raw_order_id = row.get("order_id")
-    if raw_order_id is None:
-        raw_order_id = row.get("uniqueorderid")
-    if raw_order_id is None:
-        raw_order_id = row.get("orderid")
-    order_id = _identifier(raw_order_id, "order_id")
-    trade_order_id = _optional_identifier(
-        row.get("trade_order_id", row.get("orderid")), "trade_order_id"
-    )
-    if trade_order_id is None and row.get("orderid") is not None:
-        trade_order_id = _identifier(row.get("orderid"), "order_id")
-    status = _strict_text(
-        row.get("status", row.get("orderstatus")), "order status", max_len=64
-    ).upper()
-    if "price_paise" in row:
-        price_paise = _integer(row["price_paise"], "price_paise")
-    else:
-        parsed_price = _paise_from_raw(row.get("price", 0), "price")
-        if parsed_price is None:
-            _raise("SNAPSHOT_SCHEMA_INVALID", "price is invalid")
-        price_paise = parsed_price
-    trigger = (
-        _optional_integer(row["trigger_price_paise"], "trigger_price_paise")
-        if "trigger_price_paise" in row
-        else _paise_from_raw(
-            row.get("triggerprice", row.get("trigger_price", 0)),
-            "trigger_price",
-            zero_as_none=True,
+    try:
+        aliases = resolve_order_aliases(row, default_price_paise=0)
+        order_timestamp = resolve_order_timestamp_alias(row, prefer_reported=True)
+    except ValueError:
+        _raise("SNAPSHOT_SCHEMA_INVALID", "order fields are invalid")
+    order_id = _identifier(aliases.order_id, "order_id")
+    trade_order_id = _optional_identifier(aliases.trade_order_id, "trade_order_id")
+    status = aliases.status
+    order_type = aliases.order_type
+    quantity = int(aliases.quantity)
+    try:
+        resolved_filled, resolved_pending = resolve_order_quantities(
+            status=status,
+            quantity=aliases.quantity,
+            filled_quantity=aliases.filled_quantity,
+            pending_quantity=aliases.pending_quantity,
         )
-    )
-    average = (
-        _optional_integer(row["average_fill_price_paise"], "average_fill_price_paise")
-        if "average_fill_price_paise" in row
-        else _paise_from_raw(
-            row.get("averageprice", row.get("average_fill_price", 0)),
-            "average_fill_price",
-            zero_as_none=True,
-        )
-    )
-    reported_raw = row.get("reported_at", row.get("updatetime", row.get("exchtime")))
-    reported_at = _iso_timestamp(reported_raw, "order reported_at")
+    except ValueError:
+        _raise("SNAPSHOT_SCHEMA_INVALID", "order quantities are invalid")
+    if aliases.price_paise is None:
+        _raise("SNAPSHOT_SCHEMA_INVALID", "price is invalid")
+    price_paise = aliases.price_paise
+    trigger = aliases.trigger_price_paise
+    average = _snapshot_average_paise(aliases.average_fill_price_paise)
+    reported_at = _iso_timestamp(order_timestamp, "order reported_at")
     return {
         "order_id": order_id,
         "exchange_order_id": _optional_identifier(
-            row.get("exchange_order_id", row.get("exchangeorderid")),
-            "exchange_order_id",
+            aliases.exchange_order_id, "exchange_order_id"
         ),
         "parent_order_id": _optional_identifier(
-            row.get("parent_order_id", row.get("parentorderid")),
-            "parent_order_id",
+            aliases.parent_order_id, "parent_order_id"
         ),
         "trade_order_id": trade_order_id,
-        "symbol": _symbol(row.get("symbol", row.get("tradingsymbol"))),
+        "symbol": _symbol(aliases.symbol),
         "exchange": _exchange(row.get("exchange")),
-        "symbol_token": _optional_identifier(
-            row.get("symbol_token", row.get("symboltoken")), "symbol_token"
-        ),
-        "side": _side(row.get("side", row.get("transactiontype"))),
-        "order_type": _strict_text(
-            row.get("order_type", row.get("ordertype", "UNKNOWN")),
-            "order_type",
-            max_len=32,
-        ).upper(),
-        "product_type": _product_type(row.get("product_type", row.get("producttype"))),
+        "symbol_token": _optional_identifier(aliases.symbol_token, "symbol_token"),
+        "side": _side(aliases.side),
+        "order_type": order_type,
+        "product_type": _product_type(aliases.product_type),
         "variety": (
             None
             if row.get("variety") is None
             else _strict_text(row.get("variety"), "variety", max_len=32).upper()
         ),
         "status": status,
-        "status_message": (
-            None
-            if row.get("status_message", row.get("text")) in (None, "")
-            else str(row.get("status_message", row.get("text")))
-        ),
-        "quantity": _integer(row.get("quantity"), "order quantity"),
-        "filled_quantity": _integer(
-            row.get("filled_quantity", row.get("filledshares")),
-            "order filled_quantity",
-        ),
-        "pending_quantity": _integer(
-            row.get("pending_quantity", row.get("unfilledshares", 0)),
-            "order pending_quantity",
-        ),
+        "status_message": _optional_order_message(row),
+        "quantity": quantity,
+        "filled_quantity": int(resolved_filled),
+        "pending_quantity": int(resolved_pending),
         "price_paise": price_paise,
         "trigger_price_paise": trigger,
         "average_fill_price_paise": average,
@@ -447,66 +460,73 @@ def _normalize_trade_row(  # noqa: C901
 ) -> dict[str, Any]:
     if not isinstance(row, Mapping):
         _raise("SNAPSHOT_SCHEMA_INVALID", "trade row must be an object")
-    order_id = _identifier(row.get("order_id", row.get("orderid")), "order_id")
-    reported_raw = row.get("reported_at", row.get("filltime"))
-    kind, parsed_timestamp = _parse_timestamp(reported_raw, "trade reported_at")
-    if kind == "time":
-        time_value = cast(time, parsed_timestamp)
-        matching_orders = [
-            order for order in orders if order_id in _order_match_keys(order)
-        ]
-        session_date: date | None = None
-        if len(matching_orders) == 1:
+    try:
+        aliases = resolve_trade_aliases(row)
+    except ValueError:
+        _raise("SNAPSHOT_SCHEMA_INVALID", "trade fields are invalid")
+    matching_orders = [
+        order for order in orders if aliases.order_id in _order_match_keys(order)
+    ]
+    if not matching_orders:
+        _raise("SNAPSHOT_SCHEMA_INVALID", "trade order linkage is missing")
+    session_date: date | None = None
+    if len(matching_orders) == 1:
+        order_reported = matching_orders[0].get("reported_at")
+        if order_reported is not None:
             order_kind, order_parsed = _parse_timestamp(
-                matching_orders[0].get("reported_at"), "order reported_at"
+                order_reported, "order reported_at"
             )
             if order_kind == "date":
                 session_date = cast(date, order_parsed)
             elif order_kind == "datetime":
                 session_date = cast(datetime, order_parsed).astimezone(IST).date()
-        if session_date is None:
-            session_date = observed_at.astimezone(IST).date()
-        normalized_timestamp = datetime.combine(session_date, time_value, tzinfo=IST)
-        if normalized_timestamp > observed_at + timedelta(seconds=1):
+    if session_date is None:
+        session_date = observed_at.astimezone(IST).date()
+    try:
+        _raw_timestamp, timestamp = resolve_trade_timestamp_alias(
+            row, session_date=session_date, prefer_reported=True
+        )
+    except ValueError:
+        _raise("SNAPSHOT_SCHEMA_INVALID", "trade timestamp aliases conflict")
+    if timestamp is None:
+        _raise("SNAPSHOT_SCHEMA_INVALID", "trade reported_at is required")
+    timestamp_kind, timestamp_value = timestamp
+    if timestamp_kind == "time":
+        combined = datetime.combine(
+            session_date, cast(time, timestamp_value), tzinfo=IST
+        )
+        if combined > observed_at + timedelta(seconds=1):
             _raise("SNAPSHOT_TIME_FUTURE", "trade reported_at is in the future")
-        reported_at = normalized_timestamp.isoformat()
-    elif kind == "date":
-        reported_at = cast(date, parsed_timestamp).isoformat()
+        reported_at = combined.isoformat()
+    elif timestamp_kind == "date":
+        timestamp_date = cast(date, timestamp_value)
+        if timestamp_date != session_date:
+            _raise(
+                "SNAPSHOT_SCHEMA_INVALID",
+                "trade timestamp date conflicts with order session",
+            )
+        reported_at = timestamp_date.isoformat()
     else:
-        parsed_datetime = cast(datetime, parsed_timestamp)
+        parsed_datetime = cast(datetime, timestamp_value)
+        if parsed_datetime.astimezone(IST).date() != session_date:
+            _raise(
+                "SNAPSHOT_SCHEMA_INVALID",
+                "trade timestamp date conflicts with order session",
+            )
         if parsed_datetime > observed_at + timedelta(seconds=1):
             _raise("SNAPSHOT_TIME_FUTURE", "trade reported_at is in the future")
         reported_at = parsed_datetime.isoformat()
-    if "price_paise" in row:
-        price_paise = _integer(row["price_paise"], "price_paise", minimum=1)
-    else:
-        parsed_fill_price = _paise_from_raw(
-            row.get("fillprice"), "fillprice", positive=True
-        )
-        if parsed_fill_price is None:
-            _raise("SNAPSHOT_SCHEMA_INVALID", "fillprice is invalid")
-        price_paise = parsed_fill_price
-    if "trade_value_paise" in row:
-        trade_value = _optional_integer(row["trade_value_paise"], "trade_value_paise")
-    else:
-        trade_value = _paise_from_raw(
-            row.get("tradevalue"), "tradevalue", zero_as_none=True
-        )
     return {
-        "trade_id": _identifier(row.get("trade_id", row.get("fillid")), "trade_id"),
-        "order_id": order_id,
-        "symbol": _symbol(row.get("symbol", row.get("tradingsymbol"))),
+        "trade_id": _identifier(aliases.trade_id, "trade_id"),
+        "order_id": _identifier(aliases.order_id, "order_id"),
+        "symbol": _symbol(aliases.symbol),
         "exchange": _exchange(row.get("exchange")),
-        "symbol_token": _optional_identifier(
-            row.get("symbol_token", row.get("symboltoken")), "symbol_token"
-        ),
-        "side": _side(row.get("side", row.get("transactiontype"))),
-        "product_type": _product_type(row.get("product_type", row.get("producttype"))),
-        "quantity": _integer(
-            row.get("quantity", row.get("fillsize")), "fill quantity", minimum=1
-        ),
-        "price_paise": price_paise,
-        "trade_value_paise": trade_value,
+        "symbol_token": _optional_identifier(aliases.symbol_token, "symbol_token"),
+        "side": _side(aliases.side),
+        "product_type": _product_type(aliases.product_type),
+        "quantity": int(aliases.quantity),
+        "price_paise": aliases.price_paise,
+        "trade_value_paise": aliases.trade_value_paise,
         "reported_at": reported_at,
     }
 
@@ -830,7 +850,13 @@ def snapshot_to_document(snapshot: readiness.BrokerSnapshot) -> dict[str, Any]:
     def _section(section: readiness.SectionRead) -> dict[str, Any]:
         return {
             "status": section.status,
-            "rows": [dict(row) for row in section.rows],
+            "rows": [
+                {
+                    key: (format(value, "f") if isinstance(value, Decimal) else value)
+                    for key, value in row.items()
+                }
+                for row in section.rows
+            ],
             "limitation": section.limitation,
             "limitations": list(section.limitations),
             "pagination_complete": section.pagination_complete,
@@ -1020,6 +1046,99 @@ def _resolve_selection(
     return order, fills
 
 
+_AMENDMENT_STATUSES = frozenset(
+    {
+        "AMENDED",
+        "AMENDMENT",
+        "MODIFIED",
+        "MODIFY_PENDING",
+        "MODIFY_REQ_RECEIVED",
+    }
+)
+_AMENDMENT_TEXT_TOKENS = frozenset(
+    {
+        "AMEND",
+        "AMENDED",
+        "AMENDMENT",
+        "MODIFIED",
+        "MODIFICATION",
+        "MODIFY",
+        "REVISED",
+        "REVISION",
+    }
+)
+
+
+def _fill_comparable_time(
+    fill: Mapping[str, Any], order_time: datetime | None
+) -> datetime | None:
+    value = fill.get("reported_at")
+    if value is None or (isinstance(value, str) and not value.strip()):
+        value = fill.get("filltime")
+    if type(value) is not str or not value.strip():
+        return None
+    try:
+        kind, parsed = _parse_timestamp(value, "fill reported_at")
+    except readiness.ReadinessError:
+        return None
+    if kind == "datetime":
+        return cast(datetime, parsed)
+    if kind == "time" and order_time is not None:
+        return datetime.combine(
+            order_time.astimezone(IST).date(),
+            cast(time, parsed),
+            tzinfo=IST,
+        )
+    return None
+
+
+def _order_revision_evidence(  # noqa: C901
+    order: Mapping[str, Any],
+    status: str,
+    fills: Sequence[Mapping[str, Any]],
+) -> bool:
+    """Return True when the input shows an order amendment/update ambiguity.
+
+    The supported Angel One read-only order book exposes only the latest row
+    (Plan 85): there is no trustworthy price-revision history. Explicit
+    amendment statuses, amendment text, linked parent orders or fill times
+    later than the recorded order update make the applicable revision
+    unestablished, so reconciliation fails closed instead of guessing.
+    """
+    if status in _AMENDMENT_STATUSES:
+        return True
+    message = order.get("status_message")
+    if message is None or (isinstance(message, str) and not message.strip()):
+        message = order.get("text")
+    if message is not None:
+        tokens = set(re.findall(r"[A-Z0-9]+", str(message).upper()))
+        if tokens & _AMENDMENT_TEXT_TOKENS:
+            return True
+    for key in ("parent_order_id", "parentorderid"):
+        parent = order.get(key)
+        if parent is not None and str(parent).strip():
+            return True
+    reported_raw = order.get("reported_at")
+    if not (type(reported_raw) is str and reported_raw.strip()):
+        for key in ("updatetime", "exchtime"):
+            candidate = order.get(key)
+            if type(candidate) is str and candidate.strip():
+                reported_raw = candidate
+                break
+    if type(reported_raw) is str and reported_raw.strip():
+        try:
+            kind, order_parsed = _parse_timestamp(reported_raw, "order reported_at")
+        except readiness.ReadinessError:
+            kind, order_parsed = "invalid", None
+        if kind == "datetime":
+            order_time = cast(datetime, order_parsed)
+            for fill in fills:
+                fill_time = _fill_comparable_time(fill, order_time)
+                if fill_time is not None and fill_time > order_time:
+                    return True
+    return False
+
+
 def _validate_order_group(  # noqa: C901
     order: Mapping[str, Any],
     fills: Sequence[Mapping[str, Any]],
@@ -1033,45 +1152,85 @@ def _validate_order_group(  # noqa: C901
     product_type = _product_type(order.get("product_type"))
     if product_type not in SUPPORTED_PRODUCT_TYPES:
         _raise("UNSUPPORTED_PRODUCT", "only NSE delivery products are supported")
-    status = str(order.get("status") or "").upper()
+    try:
+        aliases = resolve_order_aliases(order, default_price_paise=0)
+        resolve_order_timestamp_alias(order, prefer_reported=True)
+        resolved_fills: list[ResolvedTradeAliases] = []
+        for fill in fills:
+            resolved_fills.append(resolve_trade_aliases(fill))
+            resolve_trade_timestamp_alias(fill, session_date=None, prefer_reported=True)
+    except ValueError:
+        _raise("SNAPSHOT_SCHEMA_INVALID", "order or fill fields are invalid")
+    status = aliases.status
+    if status == "UNKNOWN":
+        _raise("ORDER_STATUS_UNKNOWN", "order status is unknown")
+    if _order_revision_evidence(order, status, fills):
+        _raise(
+            "ORDER_REVISION_UNVERIFIED",
+            "order amendment/revision cannot be established",
+        )
     if status not in FULL_FILL_ORDER_STATUSES:
         _raise("ORDER_INCOMPLETE", "order is not complete/filled")
-    quantity = _integer(order.get("quantity"), "order quantity", minimum=1)
-    filled_quantity = _integer(order.get("filled_quantity"), "order filled_quantity")
-    pending_quantity = _integer(
-        order.get("pending_quantity", 0), "order pending_quantity"
-    )
+    order_type = aliases.order_type
+    if order_type not in {"LIMIT", "MARKET"}:
+        _raise("UNSUPPORTED_ORDER_TYPE", "only LIMIT and MARKET orders are supported")
+    try:
+        resolved_filled, resolved_pending = resolve_order_quantities(
+            status=status,
+            quantity=aliases.quantity,
+            filled_quantity=aliases.filled_quantity,
+            pending_quantity=aliases.pending_quantity,
+        )
+    except ValueError:
+        _raise("ORDER_INCOMPLETE", "order quantities are invalid")
+    quantity = int(aliases.quantity)
+    filled_quantity = int(resolved_filled)
+    pending_quantity = int(resolved_pending)
     if filled_quantity != quantity or pending_quantity != 0:
         _raise("ORDER_INCOMPLETE", "order is not fully filled")
-    if (
-        sum(
-            _integer(fill.get("quantity"), "fill quantity", minimum=1) for fill in fills
-        )
-        != filled_quantity
-    ):
+    if sum(int(fill.quantity) for fill in resolved_fills) != filled_quantity:
         _raise("ORDER_FILL_MISMATCH", "fills do not sum to order filled quantity")
-    symbol = _symbol(order.get("symbol"))
-    token = _optional_identifier(order.get("symbol_token"), "symbol_token")
+    symbol = _symbol(aliases.symbol)
+    token = _optional_identifier(aliases.symbol_token, "symbol_token")
     if token is None:
         _raise("ORDER_MISMATCH", "order symbol_token is missing")
-    for fill in fills:
+    order_keys = set(_order_match_keys(order))
+    order_keys.add(aliases.order_id)
+    if aliases.trade_order_id is not None:
+        order_keys.add(aliases.trade_order_id)
+    for fill, resolved_fill in zip(fills, resolved_fills, strict=True):
+        if resolved_fill.order_id not in order_keys:
+            _raise("ORDER_MISMATCH", "fill order linkage mismatch")
         if _exchange(fill.get("exchange")) != exchange:
             _raise("UNSUPPORTED_EXCHANGE", "fill exchange mismatch")
-        if _side(fill.get("side")) != side:
+        if _side(resolved_fill.side) != side:
             _raise("ORDER_MISMATCH", "fill side mismatch")
-        if _product_type(fill.get("product_type")) != product_type:
+        if _product_type(resolved_fill.product_type) != product_type:
             _raise("ORDER_MISMATCH", "fill product_type mismatch")
-        if _symbol(fill.get("symbol")) != symbol:
+        if _symbol(resolved_fill.symbol) != symbol:
             _raise("ORDER_MISMATCH", "fill symbol mismatch")
-        if _optional_identifier(fill.get("symbol_token"), "symbol_token") != token:
+        if _optional_identifier(resolved_fill.symbol_token, "symbol_token") != token:
             _raise("ORDER_MISMATCH", "fill symbol_token mismatch")
-    if side == "BUY":
-        limit = _integer(order.get("price_paise", 0), "order price_paise")
-        if limit <= 0:
-            _raise("ORDER_PRICE_MISSING", "buy order limit price is required")
-        for fill in fills:
-            if _integer(fill.get("price_paise"), "fill price_paise", minimum=1) > limit:
+    if order_type == "LIMIT":
+        limit = aliases.price_paise
+        if limit is None or limit <= 0:
+            _raise("ORDER_PRICE_MISSING", "limit order price is required")
+        fill_prices = [fill.price_paise for fill in resolved_fills]
+        violating = [
+            fill_price
+            for fill_price in fill_prices
+            if (side == "BUY" and fill_price > limit)
+            or (side == "SELL" and fill_price < limit)
+        ]
+        if violating:
+            if len(violating) != len(fill_prices):
+                _raise(
+                    "ORDER_REVISION_UNVERIFIED",
+                    "fills straddle the current limit across an unverified revision",
+                )
+            if side == "BUY":
                 _raise("ORDER_MISMATCH", "buy fill price exceeds order limit")
+            _raise("ORDER_MISMATCH", "sell fill price is below order limit")
 
 
 def _resolve_isin(
