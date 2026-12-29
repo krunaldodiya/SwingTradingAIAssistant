@@ -25,13 +25,15 @@ automatic execution, and historical 25 bps max drawdown ``26.07%`` remains
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
 import math
 import statistics
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Final
 
@@ -39,6 +41,36 @@ import pyarrow.parquet as pq
 
 SCHEMA_ENTRY = "forward-paper-shadow-entry@v1"
 SCHEMA_SUMMARY = "forward-paper-shadow-summary@v1"
+SCHEMA_INPUT_IDENTITY = "forward-paper-shadow-input-identity@v1"
+
+RETENTION_CAP_POLICY_PRE = "RETAIN_TOP20_PRE_INDUSTRY_CAP@v1"
+RETENTION_CAP_POLICY_POST = "RETAIN_TOP20_POST_INDUSTRY_CAP@v1"
+DEFAULT_RETENTION_CAP_POLICY = RETENTION_CAP_POLICY_PRE
+RETENTION_CAP_POLICY_VERSIONS: Final[dict[str, str]] = {
+    RETENTION_CAP_POLICY_PRE: (
+        "historical default: apply the 2-per-industry cap before "
+        "RETAIN_TOP20 replacement; a retained incumbent may exceed the cap"
+    ),
+    RETENTION_CAP_POLICY_POST: (
+        "new arm: enforce the hard 2-per-industry cap after "
+        "RETAIN_TOP20 replacement while preserving selection size where possible"
+    ),
+}
+_IST = timezone(timedelta(hours=5, minutes=30))
+_PARQUET_COLUMNS = ("symbol", "session", "high", "low", "close")
+_PARQUET_REQUIRED_METADATA = (
+    "schema_version",
+    "provider",
+    "request_identity_sha256",
+    "adjustment_basis",
+    "corporate_action_sha256",
+    "retrieved_at",
+    "from_session",
+    "to_session",
+    "row_count",
+    "isin",
+    "symbol",
+)
 
 PRIMARY_PROFILE: Final = "GATE_RANK_NOVOL_PLUS_RETAIN"
 PRIMARY_PROFILE_ALIAS: Final = "NOVOL25_RETAIN"
@@ -138,6 +170,14 @@ def research_default_metadata() -> dict[str, Any]:
         "profile_order": list(PROFILE_ORDER),
         "default_profile_exposure_cap": "NONE_DISPLAY_ONLY",
         "breadth_parity": dict(BREADTH_PARITY_METADATA),
+    }
+
+
+def retention_cap_policy_metadata() -> dict[str, Any]:
+    """Return explicit versioned retention/industry-cap policy definitions."""
+    return {
+        "default_policy": DEFAULT_RETENTION_CAP_POLICY,
+        "policies": dict(RETENTION_CAP_POLICY_VERSIONS),
     }
 
 
@@ -318,17 +358,60 @@ def select_top10_with_industry_cap(
     return picked
 
 
+def _enforce_industry_cap_preserving_size(
+    selected: Sequence[str],
+    ranking: Sequence[str],
+    industries: Mapping[str, str],
+    *,
+    max_per_industry: int = 2,
+) -> list[str]:
+    """Filter to the hard industry cap, then backfill up to original size."""
+    pos = {s: i for i, s in enumerate(ranking)}
+    target_size = len(selected)
+    ordered = sorted(dict.fromkeys(selected), key=lambda s: pos.get(s, 9999))
+    picked: list[str] = []
+    counts: dict[str, int] = {}
+
+    def _add(symbol: str) -> None:
+        ind = industries.get(symbol) or "UNKNOWN"
+        if counts.get(ind, 0) >= max_per_industry:
+            return
+        picked.append(symbol)
+        counts[ind] = counts.get(ind, 0) + 1
+
+    for symbol in ordered:
+        _add(symbol)
+    if len(picked) < target_size:
+        picked_set = set(picked)
+        for symbol in ranking:
+            if len(picked) >= target_size:
+                break
+            if symbol not in picked_set:
+                _add(symbol)
+                picked_set = set(picked)
+    return sorted(picked, key=lambda s: pos.get(s, 9999))
+
+
 def apply_retain_top20(
     selected: Sequence[str],
     held_symbols: Sequence[str],
     ranking: Sequence[str],
+    *,
+    industries: Mapping[str, str] | None = None,
+    cap_policy: str = DEFAULT_RETENTION_CAP_POLICY,
 ) -> list[str]:
-    """Match frozen ``_apply_retention`` in ``phase3_exit_retention.py``.
+    """Match frozen ``_apply_retention`` with an explicit cap policy version.
 
-    Replaces the single lowest-ranked new target with the highest-ranked held
-    incumbent currently ranked in positions 11–20 (even when the new target
-    ranks higher than the incumbent).
+    ``RETAIN_TOP20_PRE_INDUSTRY_CAP@v1`` (default) preserves the historical
+    behavior: the 2-per-industry cap is applied before retention, so a retained
+    incumbent can produce three names in one industry.  The
+    ``RETAIN_TOP20_POST_INDUSTRY_CAP@v1`` arm enforces the hard cap after
+    retention while keeping the original selection size when possible.
     """
+    if cap_policy not in RETENTION_CAP_POLICY_VERSIONS:
+        raise ValueError(f"unsupported retention cap policy: {cap_policy}")
+    if cap_policy == RETENTION_CAP_POLICY_POST and industries is None:
+        raise ValueError("post-retention cap policy requires industries")
     if not selected or not held_symbols:
         return list(selected)
     held_set = set(held_symbols)
@@ -345,6 +428,10 @@ def apply_retain_top20(
     drop = max(new_targets, key=lambda s: pos[s])
     out.remove(drop)
     out.append(incumbent)
+    if cap_policy == RETENTION_CAP_POLICY_POST:
+        if industries is None:
+            raise ValueError("post-retention cap policy requires industries")
+        out = _enforce_industry_cap_preserving_size(out, ranking, industries)
     return sorted(out, key=lambda s: pos.get(s, 9999))
 
 
@@ -386,8 +473,12 @@ def evaluate_session(
     bars_by_symbol: Mapping[str, Sequence[tuple[date, float, float, float]]],
     breadth_pct: float | None,
     prior_state_by_profile: Mapping[str, Mapping[str, Any]] | None = None,
+    retention_cap_policy: str = DEFAULT_RETENTION_CAP_POLICY,
+    input_identity: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Evaluate all 4 tracked profiles causally for one decision close."""
+    if retention_cap_policy not in RETENTION_CAP_POLICY_VERSIONS:
+        raise ValueError(f"unsupported retention cap policy: {retention_cap_policy}")
     prior = prior_state_by_profile or {}
     top20 = list(base_ranking[:20])
     feats: dict[str, dict[str, float]] = {}
@@ -422,7 +513,13 @@ def evaluate_session(
             )
             selected = select_top10_with_industry_cap(ordered, industries)
             if spec.retain_top20:
-                selected = apply_retain_top20(selected, prev_symbols, ordered)
+                selected = apply_retain_top20(
+                    selected,
+                    prev_symbols,
+                    ordered,
+                    industries=industries,
+                    cap_policy=retention_cap_policy,
+                )
             eq_w = (1.0 / len(selected)) if selected else 0.0
             raw_weights = dict.fromkeys(selected, eq_w)
             scaled, capped = apply_breadth_cap(
@@ -480,6 +577,10 @@ def evaluate_session(
         "research_default": research_default_metadata(),
         "profiles": profiles_out,
     }
+    if retention_cap_policy != DEFAULT_RETENTION_CAP_POLICY:
+        entry["retention_cap_policy"] = retention_cap_policy
+    if input_identity is not None:
+        entry["input_identity"] = dict(input_identity)
     entry["entry_sha256"] = _canonical_sha256(entry)
     return entry
 
@@ -541,14 +642,20 @@ def _core_entry_payload(entry: Mapping[str, Any]) -> dict[str, Any]:
     return core
 
 
-def append_ledger_entry(path: Path, entry: Mapping[str, Any]) -> bool:
-    """Append ``entry`` idempotently; returns True if written, False if duplicate.
+@contextmanager
+def _ledger_exclusive_lock(path: Path) -> Iterator[None]:
+    """Hold an exclusive advisory lock on a sibling lock file for one ledger write."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = path.with_name(f"{path.name}.lock")
+    with lock_path.open("a+b") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
-    Verifies both stored and incoming canonical SHA-256 digests, preserves
-    idempotent replay for unchanged pre-promotion v1 entries whose core payload
-    matches, rejects conflicting re-records of an existing session, and rejects
-    out-of-order backfills strictly earlier than the ledger's latest session.
-    """
+
+def _append_ledger_entry_locked(path: Path, entry: Mapping[str, Any]) -> bool:
     digest = verify_entry_digest(entry)
     existing = read_ledger(path)
     session = str(entry["decision_session"])
@@ -575,6 +682,21 @@ def append_ledger_entry(path: Path, entry: Mapping[str, Any]) -> bool:
     with path.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(entry, sort_keys=True) + "\n")
     return True
+
+
+def append_ledger_entry(path: Path, entry: Mapping[str, Any]) -> bool:
+    """Append ``entry`` idempotently; returns True if written, False if duplicate.
+
+    Verifies both stored and incoming canonical SHA-256 digests, preserves
+    idempotent replay for unchanged pre-promotion v1 entries whose core payload
+    matches, rejects conflicting re-records of an existing session, and rejects
+    out-of-order backfills strictly earlier than the ledger's latest session.
+    The complete read/check/append transaction holds an exclusive sibling-file
+    lock so concurrent writers cannot corrupt or duplicate appended records.
+    """
+    verify_entry_digest(entry)
+    with _ledger_exclusive_lock(path):
+        return _append_ledger_entry_locked(path, entry)
 
 
 def summarize_ledger(
@@ -633,6 +755,317 @@ def summarize_ledger(
     }
 
 
+def _sha256_bytes(payload: bytes) -> str:
+    return hashlib.sha256(payload).hexdigest()
+
+
+def _canonical_digest(payload: Any) -> str:
+    encoded = json.dumps(
+        payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+        ensure_ascii=True,
+    ).encode("utf-8")
+    return _sha256_bytes(encoded)
+
+
+def _parse_aware_metadata_datetime(value: str, field: str) -> datetime:
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        raise ValueError(f"invalid adjusted daily metadata {field}") from None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError(f"invalid adjusted daily metadata {field}")
+    return parsed
+
+
+def _parquet_footer_metadata(path: Path) -> tuple[dict[str, str], int]:
+    try:
+        parquet_file = pq.ParquetFile(path)
+    except Exception:
+        raise ValueError(f"adjusted daily parquet unreadable: {path.name}") from None
+    raw_metadata = parquet_file.metadata.metadata or {}
+    wanted = {key.encode("ascii"): key for key in _PARQUET_REQUIRED_METADATA}
+    metadata: dict[str, str] = {}
+    for key, value in raw_metadata.items():
+        key_text = wanted.get(key) if isinstance(key, bytes) else None
+        if key_text is None:
+            continue
+        metadata[key_text] = (
+            value.decode("utf-8", errors="ignore")
+            if isinstance(value, bytes)
+            else str(value)
+        )
+    missing = [key for key in _PARQUET_REQUIRED_METADATA if key not in metadata]
+    if missing:
+        raise ValueError(
+            "adjusted daily metadata missing fields: " + ", ".join(missing)
+        )
+    return metadata, parquet_file.metadata.num_rows
+
+
+def _load_ranked_pool_input(
+    rf_path: Path, decision_session: date
+) -> tuple[list[str], dict[str, str], dict[str, Any]]:
+    iso = decision_session.isoformat()
+    raw_bytes = rf_path.read_bytes()
+    try:
+        document = json.loads(raw_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise ValueError("invalid ranked pool JSON") from None
+    if not isinstance(document, Mapping):
+        raise ValueError("ranked pool JSON must be an object")
+    for session_key in ("session", "decision_session"):
+        embedded = document.get(session_key)
+        if embedded is not None and str(embedded) != iso:
+            raise ValueError(f"ranked pool {session_key} mismatch: {embedded} != {iso}")
+    raw_pool = document.get("ranked_pool")
+    if not isinstance(raw_pool, list) or not raw_pool:
+        raise ValueError("ranked pool missing or empty")
+    rows: list[dict[str, Any]] = []
+    symbols: list[str] = []
+    seen: set[str] = set()
+    for raw_row in raw_pool:
+        if not isinstance(raw_row, Mapping):
+            raise ValueError("ranked pool row must be an object")
+        raw_symbol = raw_row.get("symbol")
+        if not isinstance(raw_symbol, str) or not raw_symbol.strip():
+            raise ValueError("ranked pool row missing symbol")
+        symbol = raw_symbol.strip()
+        if symbol in seen:
+            raise ValueError(f"duplicate ranked pool symbol: {symbol}")
+        seen.add(symbol)
+        symbols.append(symbol)
+        rows.append(dict(raw_row))
+    industries = {
+        str(row["symbol"]).strip(): str(row.get("industry") or "UNKNOWN")
+        for row in rows
+    }
+    identity = {
+        "file": rf_path.name,
+        "session": iso,
+        "raw_sha256": _sha256_bytes(raw_bytes),
+        "ranked_pool_sha256": _canonical_digest(rows),
+        "revision_id": _sha256_bytes(raw_bytes),
+    }
+    return symbols, industries, identity
+
+
+def _load_breadth_input(  # noqa: C901 - explicit session/identity validation
+    br_path: Path, decision_session: date
+) -> tuple[float | None, dict[str, Any] | None]:
+    if not br_path.exists():
+        return None, None
+    iso = decision_session.isoformat()
+    raw_bytes = br_path.read_bytes()
+    try:
+        document = json.loads(raw_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise ValueError("invalid breadth JSON") from None
+    if not isinstance(document, Mapping):
+        raise ValueError("breadth JSON must be an object")
+    schema = document.get("schema")
+    if schema is not None and schema != "market-breadth-trend@v1":
+        raise ValueError(f"unsupported breadth schema: {schema}")
+    window = document.get("window")
+    window_last = window.get("last") if isinstance(window, Mapping) else None
+    latest_raw = document.get("breadth_v2_latest")
+    latest = latest_raw if isinstance(latest_raw, Mapping) else {}
+    latest_session = latest.get("session")
+    observed_sessions = [
+        str(value) for value in (window_last, latest_session) if value is not None
+    ]
+    raw_val = latest.get("pct_positive_60d")
+    if raw_val is None:
+        raw_val = latest.get("pct_positive_20d")
+    has_breadth_value = raw_val is not None or bool(document.get("sessions"))
+    if not observed_sessions:
+        if not has_breadth_value:
+            # An empty breadth report with no observations is an explicit
+            # unavailable datapoint, not stale breadth evidence.
+            return None, None
+        raise ValueError("breadth file not bound to decision session")
+    if any(session != iso for session in observed_sessions):
+        raise ValueError(
+            "stale breadth file: "
+            + ", ".join(sorted(set(observed_sessions)))
+            + f" != {iso}"
+        )
+    breadth_pct: float | None = None
+    if isinstance(raw_val, str) and raw_val.strip().endswith("%"):
+        breadth_pct = float(raw_val.strip()[:-1])
+    elif isinstance(raw_val, (int, float)) and not isinstance(raw_val, bool):
+        breadth_pct = float(raw_val)
+    if breadth_pct is not None and (
+        not math.isfinite(breadth_pct) or not 0.0 <= breadth_pct <= 100.0
+    ):
+        raise ValueError("invalid breadth percentage")
+    identity = {
+        "file": br_path.name,
+        "session": iso,
+        "schema": schema,
+        "raw_sha256": _sha256_bytes(raw_bytes),
+        "breadth_v2_sha256": _canonical_digest(latest),
+        "revision_id": _sha256_bytes(raw_bytes),
+    }
+    return breadth_pct, identity
+
+
+def _load_adjusted_daily_bars(  # noqa: C901 - bounded metadata and scan checks
+    adjusted_daily_root: Path,
+    target_symbols: set[str],
+    decision_session: date,
+) -> tuple[
+    dict[str, list[tuple[date, float, float, float]]],
+    dict[str, Any],
+]:
+    if not adjusted_daily_root.exists():
+        return {}, {
+            "status": "NO_FILES",
+            "file_count": 0,
+            "bar_count": 0,
+            "files_sha256": _canonical_digest([]),
+            "bars_sha256": _canonical_digest([]),
+            "revision_id": _canonical_digest([]),
+            "files": [],
+        }
+    files = sorted(
+        adjusted_daily_root.glob("provider=*/req=*/data.parquet"),
+        key=lambda path: path.relative_to(adjusted_daily_root).as_posix(),
+    )
+    selected_files: list[dict[str, Any]] = []
+    bars_by_sym: dict[str, dict[date, tuple[float, float, float]]] = {}
+    for path in files:
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"invalid adjusted daily parquet path: {path.name}")
+        relative_path = path.relative_to(adjusted_daily_root).as_posix()
+        metadata, footer_rows = _parquet_footer_metadata(path)
+        if metadata["schema_version"] != "1":
+            raise ValueError(f"unsupported adjusted daily schema: {relative_path}")
+        provider_directory = path.parent.parent.name
+        if provider_directory != f"provider={metadata['provider']}":
+            raise ValueError(f"adjusted daily provider mismatch: {relative_path}")
+        request_directory = path.parent.name
+        if not request_directory.startswith("req=") or metadata[
+            "request_identity_sha256"
+        ] != request_directory.removeprefix("req="):
+            raise ValueError(
+                f"adjusted daily request identity mismatch: {relative_path}"
+            )
+        try:
+            row_count = int(metadata["row_count"])
+            from_session = date.fromisoformat(metadata["from_session"])
+            to_session = date.fromisoformat(metadata["to_session"])
+        except (TypeError, ValueError):
+            raise ValueError(
+                f"invalid adjusted daily metadata: {relative_path}"
+            ) from None
+        if row_count <= 0 or row_count != footer_rows:
+            raise ValueError(f"adjusted daily row count mismatch: {relative_path}")
+        if not metadata["symbol"].strip() or not metadata["isin"].strip():
+            raise ValueError(f"invalid adjusted daily identity: {relative_path}")
+        if not metadata["adjustment_basis"].strip():
+            raise ValueError(f"invalid adjusted daily basis: {relative_path}")
+        retrieved_at = _parse_aware_metadata_datetime(
+            metadata["retrieved_at"], "retrieved_at"
+        )
+        if retrieved_at.astimezone(_IST).date() > decision_session:
+            raise ValueError(
+                f"future revision {relative_path}: retrieved_at "
+                f"{retrieved_at.isoformat()} is after {decision_session.isoformat()}"
+            )
+        if to_session > decision_session:
+            raise ValueError(
+                f"future revision {relative_path}: to_session "
+                f"{to_session.isoformat()} exceeds {decision_session.isoformat()}"
+            )
+        if from_session > decision_session:
+            continue
+        symbol = metadata["symbol"].strip()
+        if symbol not in target_symbols:
+            continue
+        try:
+            table = pq.read_table(
+                path,
+                columns=list(_PARQUET_COLUMNS),
+                filters=[
+                    ("symbol", "in", sorted(target_symbols)),
+                    ("session", "<=", decision_session),
+                ],
+            )
+        except Exception:
+            raise ValueError(
+                f"adjusted daily parquet unreadable: {relative_path}"
+            ) from None
+        selected_files.append(
+            {
+                "path": relative_path,
+                "provider": metadata["provider"],
+                "request_identity_sha256": metadata["request_identity_sha256"],
+                "retrieved_at": retrieved_at.astimezone(_IST).isoformat(),
+                "from_session": from_session.isoformat(),
+                "to_session": to_session.isoformat(),
+                "symbol": symbol,
+                "isin": metadata["isin"].strip(),
+            }
+        )
+        if table.num_rows == 0:
+            continue
+        for sym, sess, hi, lo, cl in zip(
+            table.column("symbol").to_pylist(),
+            table.column("session").to_pylist(),
+            table.column("high").to_pylist(),
+            table.column("low").to_pylist(),
+            table.column("close").to_pylist(),
+            strict=True,
+        ):
+            if sym not in target_symbols or sess > decision_session:
+                continue
+            if hi is None or lo is None or cl is None:
+                continue
+            low_f, high_f, close_f = float(lo), float(hi), float(cl)
+            if (
+                not all(math.isfinite(v) for v in (low_f, high_f, close_f))
+                or close_f <= 0
+            ):
+                continue
+            value = (high_f, low_f, close_f)
+            existing = bars_by_sym.setdefault(str(sym), {}).get(sess)
+            if existing is not None and existing != value:
+                raise ValueError(
+                    f"conflicting duplicate adjusted bar for {sym} on "
+                    f"{sess.isoformat()}"
+                )
+            bars_by_sym[str(sym)][sess] = value
+    bars_out = {
+        sym: [(s, *dmap[s]) for s in sorted(dmap)] for sym, dmap in bars_by_sym.items()
+    }
+    files_manifest = sorted(selected_files, key=lambda row: row["path"])
+    bars_manifest = [
+        [
+            sym,
+            [[row[0].isoformat(), row[1], row[2], row[3]] for row in rows],
+        ]
+        for sym, rows in sorted(bars_out.items())
+    ]
+    files_sha = _canonical_digest(files_manifest)
+    bars_sha = _canonical_digest(bars_manifest)
+    revision_id = _canonical_digest(
+        {"files_sha256": files_sha, "bars_sha256": bars_sha}
+    )
+    adjusted_identity = {
+        "status": "PRESENT" if files_manifest else "NO_FILES",
+        "file_count": len(files_manifest),
+        "bar_count": sum(len(rows) for rows in bars_out.values()),
+        "files_sha256": files_sha,
+        "bars_sha256": bars_sha,
+        "revision_id": revision_id,
+        "files": files_manifest,
+    }
+    return bars_out, adjusted_identity
+
+
 def _load_daily_scan_inputs(
     daily_scan_dir: Path,
     adjusted_daily_root: Path,
@@ -642,59 +1075,29 @@ def _load_daily_scan_inputs(
     dict[str, str],
     dict[str, list[tuple[date, float, float, float]]],
     float | None,
+    dict[str, Any],
 ]:
     iso = decision_session.isoformat()
     rf_path = daily_scan_dir / f"rank-first-evening-{iso}.json"
     if not rf_path.exists():
         raise FileNotFoundError(f"missing ranked pool: {rf_path}")
-    rf = json.loads(rf_path.read_text(encoding="utf-8"))
-    pool = list(rf.get("ranked_pool") or [])
-    base_ranking = [str(r["symbol"]) for r in pool]
-    industries = {str(r["symbol"]): str(r.get("industry") or "UNKNOWN") for r in pool}
+    base_ranking, industries, ranked_identity = _load_ranked_pool_input(
+        rf_path, decision_session
+    )
     target_syms = set(base_ranking[:20])
-
-    breadth_pct: float | None = None
     br_path = daily_scan_dir / f"breadth-{iso}.json"
-    if br_path.exists():
-        br = json.loads(br_path.read_text(encoding="utf-8"))
-        latest = br.get("breadth_v2_latest") or {}
-        raw_val = latest.get("pct_positive_60d")
-        if raw_val is None:
-            raw_val = latest.get("pct_positive_20d")
-        if isinstance(raw_val, str) and raw_val.endswith("%"):
-            breadth_pct = float(raw_val[:-1])
-        elif isinstance(raw_val, (int, float)):
-            breadth_pct = float(raw_val)
-
-    bars_by_sym: dict[str, dict[date, tuple[float, float, float]]] = {}
-    for p in sorted(adjusted_daily_root.rglob("data.parquet")):
-        tbl = pq.read_table(p, columns=["symbol", "session", "high", "low", "close"])
-        if tbl.num_rows == 0:
-            continue
-        for sym, sess, hi, lo, cl in zip(
-            tbl.column("symbol").to_pylist(),
-            tbl.column("session").to_pylist(),
-            tbl.column("high").to_pylist(),
-            tbl.column("low").to_pylist(),
-            tbl.column("close").to_pylist(),
-            strict=True,
-        ):
-            if (
-                sym in target_syms
-                and sess <= decision_session
-                and cl is not None
-                and float(cl) > 0
-            ):
-                bars_by_sym.setdefault(sym, {})[sess] = (
-                    float(hi),
-                    float(lo),
-                    float(cl),
-                )
-
-    bars_out = {
-        sym: [(s, *dmap[s]) for s in sorted(dmap)] for sym, dmap in bars_by_sym.items()
+    breadth_pct, breadth_identity = _load_breadth_input(br_path, decision_session)
+    bars_out, adjusted_identity = _load_adjusted_daily_bars(
+        adjusted_daily_root, target_syms, decision_session
+    )
+    input_identity = {
+        "schema": SCHEMA_INPUT_IDENTITY,
+        "decision_session": iso,
+        "ranked_pool": ranked_identity,
+        "breadth": breadth_identity,
+        "adjusted_daily": adjusted_identity,
     }
-    return base_ranking, industries, bars_out, breadth_pct
+    return base_ranking, industries, bars_out, breadth_pct, input_identity
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -708,6 +1111,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     rec.add_argument("--session", required=True, help="ISO decision session YYYY-MM-DD")
     rec.add_argument("--daily-scan-dir", type=Path, required=True)
     rec.add_argument("--adjusted-daily-root", type=Path, required=True)
+    rec.add_argument(
+        "--retention-cap-policy",
+        choices=tuple(RETENTION_CAP_POLICY_VERSIONS),
+        default=DEFAULT_RETENTION_CAP_POLICY,
+    )
 
     sub.add_parser("summary", help="Print JSON summary of recorded ledger sessions")
     sub.add_parser(
@@ -717,7 +1125,15 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     if args.command == "metadata":
-        print(json.dumps(research_default_metadata(), indent=2))
+        print(
+            json.dumps(
+                {
+                    **research_default_metadata(),
+                    **retention_cap_policy_metadata(),
+                },
+                indent=2,
+            )
+        )
         return 0
     if args.ledger is None:
         parser.error("--ledger is required for record and summary")
@@ -726,38 +1142,43 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     session_date = date.fromisoformat(args.session)
-    existing = read_ledger(args.ledger)
-    existing_sessions = {str(row.get("decision_session", "")) for row in existing}
-    if existing and args.session not in existing_sessions:
-        latest = max(existing_sessions)
-        if args.session < latest:
-            raise ValueError(
-                f"out-of-order forward-paper backfill rejected: "
-                f"{args.session} < latest recorded {latest}"
-            )
-    prior_entries = sorted(
-        (
-            row
-            for row in existing
-            if str(row.get("decision_session", "")) < args.session
-        ),
-        key=lambda row: str(row.get("decision_session", "")),
+    base_ranking, industries, bars_by_sym, breadth_pct, input_identity = (
+        _load_daily_scan_inputs(
+            args.daily_scan_dir, args.adjusted_daily_root, session_date
+        )
     )
-    prior_state = prior_entries[-1]["profiles"] if prior_entries else None
-    session_index = len(prior_entries)
-    base_ranking, industries, bars_by_sym, breadth_pct = _load_daily_scan_inputs(
-        args.daily_scan_dir, args.adjusted_daily_root, session_date
-    )
-    entry = evaluate_session(
-        decision_session=session_date,
-        session_index=session_index,
-        base_ranking=base_ranking,
-        industries=industries,
-        bars_by_symbol=bars_by_sym,
-        breadth_pct=breadth_pct,
-        prior_state_by_profile=prior_state,
-    )
-    written = append_ledger_entry(args.ledger, entry)
+    with _ledger_exclusive_lock(args.ledger):
+        existing = read_ledger(args.ledger)
+        existing_sessions = {str(row.get("decision_session", "")) for row in existing}
+        if existing and args.session not in existing_sessions:
+            latest = max(existing_sessions)
+            if args.session < latest:
+                raise ValueError(
+                    f"out-of-order forward-paper backfill rejected: "
+                    f"{args.session} < latest recorded {latest}"
+                )
+        prior_entries = sorted(
+            (
+                row
+                for row in existing
+                if str(row.get("decision_session", "")) < args.session
+            ),
+            key=lambda row: str(row.get("decision_session", "")),
+        )
+        prior_state = prior_entries[-1]["profiles"] if prior_entries else None
+        session_index = len(prior_entries)
+        entry = evaluate_session(
+            decision_session=session_date,
+            session_index=session_index,
+            base_ranking=base_ranking,
+            industries=industries,
+            bars_by_symbol=bars_by_sym,
+            breadth_pct=breadth_pct,
+            prior_state_by_profile=prior_state,
+            retention_cap_policy=args.retention_cap_policy,
+            input_identity=input_identity,
+        )
+        written = _append_ledger_entry_locked(args.ledger, entry)
     print(
         json.dumps(
             {

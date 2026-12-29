@@ -35,6 +35,13 @@ def test_polars_available_and_metadata_contract() -> None:
     assert type(available) is bool
     metadata = kernel.polars_engine_metadata()
     assert metadata["kernel_version"] == kernel.KERNEL_VERSION
+    assert metadata["kernel_version"] == "polars-backtest-kernel@v2"
+    assert metadata["ranking_contract_version"] == kernel.RANKING_CONTRACT_VERSION
+    assert metadata["scoring_start_observations"] == kernel.SCORING_START_OBSERVATIONS
+    assert metadata["scoring_start_day_index"] == kernel.SCORING_START_DAY_INDEX
+    assert kernel.SCORING_START_OBSERVATIONS == 100
+    assert kernel.SCORING_START_DAY_INDEX == 99
+    assert kernel.RANKING_CONTRACT_VERSION == "polars-backtest-ranking@v2"
     assert metadata["cache_schema_version"] == kernel.CACHE_SCHEMA_VERSION
     assert metadata["polars_available"] is available
     assert metadata["optional_dependency"]["name"] == "polars"
@@ -208,13 +215,17 @@ def _reference_features(
     day_index: int,
     symbol: str,
 ) -> dict[str, float] | None:
-    if day_index < 100:
+    # Independent reference derives the cutoff from the required 100-session
+    # window ending on the decision close (zero-based index 99), not from a
+    # copied kernel constant.
+    required_observations = 100
+    if day_index + 1 < required_observations:
         return None
     series = bars_by_symbol.get(symbol)
     if series is None:
         return None
-    window = series[day_index - 99 : day_index + 1]
-    if len(window) != 100 or window[-1][0] != days[day_index]:
+    window = series[day_index - required_observations + 1 : day_index + 1]
+    if len(window) != required_observations or window[-1][0] != days[day_index]:
         return None
     if window[-40][0] != days[day_index - 39]:
         return None
@@ -749,7 +760,7 @@ def test_exact_python_reference_feature_and_top20_parity() -> None:
             difference = abs(float(row[column]) - float(reference[column]))
             max_diff = max(max_diff, difference)
     assert valid_mismatch == 0
-    assert compared == 24 * (130 - 100)
+    assert compared == 24 * (130 - 99)
     for row in frame.filter(pl.col("valid")).iter_rows(named=True):
         reference = reference_by_key[(int(row["day_idx"]), str(row["symbol"]))]
         assert reference is not None
@@ -810,7 +821,7 @@ def test_flat_close_window_excludes_undefined_clenow_from_valid_rows() -> None:
     flat_valid = frame.filter((pl.col("symbol") == "FLAT") & pl.col("valid"))
     trend_valid = frame.filter((pl.col("symbol") == "TREND") & pl.col("valid"))
     assert flat_valid.height == 0
-    assert trend_valid.height == 20
+    assert trend_valid.height == 21
 
 
 def test_cache_load_recomputes_key_from_manifest_identity_fields(
@@ -938,3 +949,230 @@ def test_top20_risk_percentiles_ignore_ranks_21_plus_and_use_neutral_fallback() 
     }
     expected, _, _ = fps.rerank_top20(symbols_a, last_feats, w_novol=0.25, w_clenow=0.0)
     assert out_a == expected[:20]
+
+
+def test_authoritative_calendar_required_with_prehistory_and_empty_ranking_days() -> (
+    None
+):
+    pl = pytest.importorskip("polars")
+    symbols = [f"SYM{index:02d}" for index in range(24)]
+    sessions = _synthetic_sessions(126)
+    bars = _synthetic_ohlcv(pl, symbols, sessions)
+    final_only = {sessions[-1]: list(symbols)}
+
+    with pytest.raises(
+        kernel.MissingSessionCalendarError,
+        match="authoritative session_calendar",
+    ):
+        kernel.compute_base_ranking_frame(bars, final_only)
+
+    # Full calendar includes 125 empty-ranking prehistory sessions and recovers
+    # all 24 valid rows on the only ranking date instead of dropping them to 0.
+    frame = kernel.compute_base_ranking_frame(
+        bars, final_only, session_calendar=sessions
+    )
+    assert frame.filter(pl.col("valid")).height == 24
+    assert frame["day_idx"].unique().to_list() == [125]
+    assert frame["session"].unique().to_list() == [sessions[-1]]
+
+
+def test_calendar_missing_ohlcv_or_ranking_session_fails_closed() -> None:
+    pl = pytest.importorskip("polars")
+    symbols = ["SYM01", "SYM02"]
+    sessions = _synthetic_sessions(110)
+    bars = _synthetic_ohlcv(pl, symbols, sessions)
+    rankings = {sessions[-1]: list(symbols)}
+
+    with pytest.raises(
+        kernel.IncompleteSessionCalendarError,
+        match="OHLCV session missing from authoritative session_calendar",
+    ):
+        kernel.compute_base_ranking_frame(
+            bars,
+            {sessions[-2]: list(symbols)},
+            session_calendar=sessions[:-1],
+        )
+
+    # A ranking session absent from the supplied calendar must fail closed too.
+    ranking_outside_calendar = {(sessions[-1] + timedelta(days=1)): list(symbols)}
+    with pytest.raises(
+        kernel.IncompleteSessionCalendarError,
+        match="ranking session missing from authoritative session_calendar",
+    ):
+        kernel.compute_base_ranking_frame(
+            bars, ranking_outside_calendar, session_calendar=sessions
+        )
+
+    with pytest.raises(kernel.OhlcvCalendarError, match="contains duplicates"):
+        kernel.compute_base_ranking_frame(
+            bars,
+            rankings,
+            session_calendar=[*sessions, sessions[0]],
+        )
+
+
+def test_missing_features_are_distinct_from_missing_calendar() -> None:
+    pl = pytest.importorskip("polars")
+    sessions = _synthetic_sessions(120)
+    bars = _synthetic_ohlcv(pl, ["SYM01", "SYM02"], sessions)
+    bars_missing = bars.filter(pl.col("symbol") != "SYM01")
+    rankings = {sessions[-1]: ["SYM01", "SYM02"]}
+    frame = kernel.compute_base_ranking_frame(
+        bars_missing, rankings, session_calendar=sessions
+    )
+    by_symbol = {
+        str(row["symbol"]): row
+        for row in frame.filter(pl.col("day_idx") == len(sessions) - 1).iter_rows(
+            named=True
+        )
+    }
+    assert by_symbol["SYM01"]["valid"] is False
+    assert by_symbol["SYM01"]["weekly"] is None
+    assert by_symbol["SYM02"]["valid"] is True
+    assert by_symbol["SYM02"]["weekly"] is not None
+
+
+def test_99_100_101_observations_start_scoring_at_100th_observation() -> None:
+    pl = pytest.importorskip("polars")
+    assert kernel.SCORING_START_OBSERVATIONS == 100
+    assert kernel.SCORING_START_DAY_INDEX == 99
+    for count, expected_valid in ((99, 0), (100, 1), (101, 2)):
+        sessions = _synthetic_sessions(count)
+        bars = _synthetic_ohlcv(pl, ["SYM01"], sessions)
+        rankings = {session: ["SYM01"] for session in sessions}
+        frame = kernel.compute_base_ranking_frame(
+            bars, rankings, session_calendar=sessions
+        )
+        assert frame.filter(pl.col("valid")).height == expected_valid
+        last_day_valid = frame.filter(pl.col("day_idx") == count - 1)["valid"].item()
+        shadow_bars = [
+            (
+                row["session"],
+                float(row["high"]),
+                float(row["low"]),
+                float(row["close"]),
+            )
+            for row in bars.sort("session").iter_rows(named=True)
+        ]
+        shadow_feature = fps.compute_symbol_features(shadow_bars, sessions[-1])
+        assert last_day_valid is (shadow_feature is not None)
+        assert last_day_valid is (count >= 100)
+
+
+def test_39_40_day_lookback_boundary_matches_python_reference() -> None:
+    pl = pytest.importorskip("polars")
+    sessions = _synthetic_sessions(101)
+    bars = _synthetic_ohlcv(pl, ["SYM01"], sessions)
+    rankings = {sessions[-1]: ["SYM01"]}
+    # Drop the bar 40 sessions before T: 100 bars remain and the aligned
+    # 40-session boundary ending at T is still intact.
+    drop_t_minus_40 = bars.filter(pl.col("session") != sessions[60])
+    frame_ok = kernel.compute_base_ranking_frame(
+        drop_t_minus_40, rankings, session_calendar=sessions
+    )
+    assert frame_ok.filter(pl.col("valid")).height == 1
+    # Drop the bar 39 sessions before T: the 40-session boundary is broken.
+    drop_t_minus_39 = bars.filter(pl.col("session") != sessions[61])
+    frame_bad = kernel.compute_base_ranking_frame(
+        drop_t_minus_39, rankings, session_calendar=sessions
+    )
+    assert frame_bad.filter(pl.col("valid")).height == 0
+
+
+def test_late_corrections_leave_prior_rows_unchanged() -> None:
+    pl = pytest.importorskip("polars")
+    symbols = [f"SYM{index:02d}" for index in range(4)]
+    sessions = _synthetic_sessions(130)
+    bars = _synthetic_ohlcv(pl, symbols, sessions)
+    rankings = _base_rankings(symbols, sessions)
+    before = kernel.compute_base_ranking_frame(
+        bars, rankings, session_calendar=sessions
+    )
+    correction_session = sessions[120]
+    corrected = pl.concat(
+        [
+            bars.filter(
+                ~(
+                    (pl.col("symbol") == "SYM01")
+                    & (pl.col("session") == correction_session)
+                )
+            ),
+            bars.filter(
+                (pl.col("symbol") == "SYM01")
+                & (pl.col("session") == correction_session)
+            ).with_columns(
+                (pl.col("close") * 1.10).alias("close"),
+                (pl.col("high") * 1.10).alias("high"),
+                (pl.col("low") * 1.10).alias("low"),
+                (pl.col("open") * 1.10).alias("open"),
+            ),
+        ],
+        how="vertical",
+    )
+    after = kernel.compute_base_ranking_frame(
+        corrected, rankings, session_calendar=sessions
+    )
+    prefix_before = before.filter(pl.col("session") < correction_session)
+    prefix_after = after.filter(pl.col("session") < correction_session)
+    assert prefix_after.equals(prefix_before)
+    changed_rows = after.filter(
+        (pl.col("symbol") == "SYM01")
+        & (pl.col("session") == correction_session)
+        & pl.col("valid")
+    )
+    assert changed_rows.height == 1
+
+
+def test_near_tie_ordering_is_deterministic_by_original_rank() -> None:
+    pl = pytest.importorskip("polars")
+    sessions = _synthetic_sessions(120)
+    base = _synthetic_ohlcv(pl, ["SYM01"], sessions)
+    bars = pl.concat(
+        [
+            base,
+            base.with_columns(pl.lit("SYM02").alias("symbol")),
+        ],
+        how="vertical",
+    )
+    forward = {session: ["SYM01", "SYM02"] for session in sessions}
+    reverse = {session: ["SYM02", "SYM01"] for session in sessions}
+    last_day = len(sessions) - 1
+    for ranking, expected in (
+        (forward, ["SYM01", "SYM02"]),
+        (reverse, ["SYM02", "SYM01"]),
+    ):
+        frame = kernel.compute_base_ranking_frame(
+            bars, ranking, session_calendar=sessions
+        )
+        output = kernel.top_n_rankings(
+            frame, profile="GATE_RANK_NOVOL_PLUS_RETAIN", top_n=20
+        ).filter(pl.col("day_idx") == last_day)
+        assert output["symbol"].to_list() == expected
+        # Tied gate features receive equal 0.5 midrank percentile; only the
+        # base-rank term differentiates the near-tie ordering.
+        assert output["score"].to_list() == pytest.approx([0.875, 0.125])
+
+
+def test_slice_invariance_final_date_alone_matches_wider_range() -> None:
+    pl = pytest.importorskip("polars")
+    symbols = [f"SYM{index:02d}" for index in range(24)]
+    sessions = _synthetic_sessions(126)
+    bars = _synthetic_ohlcv(pl, symbols, sessions)
+    full_rankings = _base_rankings(symbols, sessions)
+    final_only = {sessions[-1]: full_rankings[sessions[-1]]}
+    full_frame = kernel.compute_base_ranking_frame(
+        bars, full_rankings, session_calendar=sessions
+    )
+    final_frame = kernel.compute_base_ranking_frame(
+        bars, final_only, session_calendar=sessions
+    )
+    last_day = len(sessions) - 1
+    assert final_frame.equals(full_frame.filter(pl.col("day_idx") == last_day))
+    full_top = kernel.top_n_rankings(
+        full_frame, profile="GATE_RANK_NOVOL_PLUS_RETAIN", top_n=20
+    ).filter(pl.col("day_idx") == last_day)
+    final_top = kernel.top_n_rankings(
+        final_frame, profile="GATE_RANK_NOVOL_PLUS_RETAIN", top_n=20
+    ).filter(pl.col("day_idx") == last_day)
+    assert final_top.equals(full_top)
+    assert full_top["symbol"].to_list() == final_top["symbol"].to_list()

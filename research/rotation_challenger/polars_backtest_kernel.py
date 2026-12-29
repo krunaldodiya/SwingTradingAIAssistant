@@ -26,7 +26,12 @@ from typing import TYPE_CHECKING, Any, Final, cast
 if TYPE_CHECKING:
     import polars as pl
 
-KERNEL_VERSION: Final = "polars-backtest-kernel@v1"
+KERNEL_VERSION: Final = "polars-backtest-kernel@v2"
+RANKING_CONTRACT_VERSION: Final = "polars-backtest-ranking@v2"
+LEGACY_RANKING_CONTRACT_VERSION: Final = "polars-backtest-ranking@v1"
+SCORING_START_OBSERVATIONS: Final = 100
+SCORING_START_DAY_INDEX: Final = SCORING_START_OBSERVATIONS - 1
+LEGACY_V1_SCORING_START_DAY_INDEX: Final = 100
 CACHE_SCHEMA: Final = "ohlcv-parquet-cache@v1"
 CACHE_SCHEMA_VERSION: Final = 1
 OHLCV_COLUMNS: Final[tuple[str, ...]] = (
@@ -78,6 +83,18 @@ class OhlcvKernelError(ValueError):
 
 class OhlcvSchemaError(OhlcvKernelError):
     """Input OHLCV/ranking/feature frame violates the kernel schema."""
+
+
+class OhlcvCalendarError(OhlcvKernelError):
+    """Authoritative session calendar is missing or does not cover inputs."""
+
+
+class MissingSessionCalendarError(OhlcvCalendarError):
+    """No explicit authoritative session calendar was supplied."""
+
+
+class IncompleteSessionCalendarError(OhlcvCalendarError):
+    """Session calendar does not cover every ranking/OHLCV session."""
 
 
 class OhlcvCacheError(RuntimeError):
@@ -162,6 +179,10 @@ def polars_engine_metadata() -> dict[str, Any]:
         },
         "cache_schema_version": CACHE_SCHEMA_VERSION,
         "supported_profiles": list(SUPPORTED_PROFILES),
+        "ranking_contract_version": RANKING_CONTRACT_VERSION,
+        "scoring_start_observations": SCORING_START_OBSERVATIONS,
+        "scoring_start_day_index": SCORING_START_DAY_INDEX,
+        "legacy_v1_scoring_start_day_index": LEGACY_V1_SCORING_START_DAY_INDEX,
     }
 
 
@@ -1099,25 +1120,33 @@ def _session_index_frame(
     session_calendar: Sequence[date | str] | None,
 ) -> pl.DataFrame:
     if session_calendar is None:
-        sessions = rankings.select("session").unique().sort("session")
-    else:
-        if isinstance(session_calendar, str):
-            raise OhlcvSchemaError("session_calendar must be a sequence of dates")
-        parsed: list[date] = []
-        for raw in session_calendar:
-            coerced = _coerce_date_optional(raw, "session_calendar")
-            if coerced is None:
-                raise OhlcvSchemaError("session_calendar contains null")
-            parsed.append(coerced)
-        if not parsed:
-            raise OhlcvSchemaError("session_calendar must not be empty")
-        unique_dates = sorted(set(parsed))
-        if len(unique_dates) != len(parsed):
-            raise OhlcvSchemaError("session_calendar contains duplicates")
-        sessions = pl.DataFrame({"session": unique_dates}, schema={"session": pl.Date})
+        raise MissingSessionCalendarError(
+            "authoritative session_calendar with prehistory is required; "
+            "calendar is never derived from ranking dates"
+        )
+    if isinstance(session_calendar, str):
+        raise OhlcvCalendarError("session_calendar must be a sequence of dates")
+    parsed: list[date] = []
+    for raw in session_calendar:
+        coerced = _coerce_date_optional(raw, "session_calendar")
+        if coerced is None:
+            raise OhlcvCalendarError("session_calendar contains null")
+        parsed.append(coerced)
+    if not parsed:
+        raise OhlcvCalendarError("session_calendar must not be empty")
+    unique_dates = sorted(set(parsed))
+    if len(unique_dates) != len(parsed):
+        raise OhlcvCalendarError("session_calendar contains duplicates")
+    sessions = pl.DataFrame({"session": unique_dates}, schema={"session": pl.Date})
+    calendar_set = set(unique_dates)
+    missing_ranking = sorted(set(rankings["session"].to_list()) - calendar_set)
+    if missing_ranking:
+        preview = ", ".join(day.isoformat() for day in missing_ranking[:5])
+        raise IncompleteSessionCalendarError(
+            "ranking session missing from authoritative session_calendar: " + preview
+        )
     return (
-        sessions.unique()
-        .sort("session")
+        sessions.sort("session")
         .with_row_index("day_idx")
         .with_columns(pl.col("day_idx").cast(pl.Int32))
         .select(["day_idx", "session"])
@@ -1245,6 +1274,15 @@ def compute_base_ranking_frame(
     rankings = _normalise_base_rankings(pl, base_rankings)
     uncertain_frame = _normalise_uncertain(pl, uncertain)
     sessions = _session_index_frame(pl, rankings, session_calendar)
+    calendar_sessions = set(sessions["session"].to_list())
+    missing_bar_sessions = sorted(
+        set(canonical_bars["session"].to_list()) - calendar_sessions
+    )
+    if missing_bar_sessions:
+        preview = ", ".join(day.isoformat() for day in missing_bar_sessions[:5])
+        raise IncompleteSessionCalendarError(
+            "OHLCV session missing from authoritative session_calendar: " + preview
+        )
     n_days = sessions.height
     bars_with_day = (
         canonical_bars.join(sessions, on="session", how="left")
@@ -1435,8 +1473,8 @@ def compute_base_ranking_frame(
         joined = joined.with_columns(pl.lit(False).alias("uncertain_span"))
 
     valid_expr = (
-        (pl.col("day_idx") >= 100)
-        & (pl.col("seq_idx") >= 100)
+        (pl.col("day_idx") >= SCORING_START_DAY_INDEX)
+        & (pl.col("seq_idx") >= SCORING_START_DAY_INDEX)
         & (pl.col("valid_bar_count_100") == 100)
         & (pl.col("day_idx_lag39") == (pl.col("day_idx").cast(pl.Int32) - 39))
         & (pl.col("clv_count5") >= 1)
@@ -1714,14 +1752,22 @@ __all__ = [
     "CacheKeyMismatchError",
     "CacheNotFoundError",
     "FEATURE_COLUMNS",
+    "IncompleteSessionCalendarError",
     "KERNEL_VERSION",
+    "LEGACY_RANKING_CONTRACT_VERSION",
+    "LEGACY_V1_SCORING_START_DAY_INDEX",
     "LoadedOhlcvParquetCache",
+    "MissingSessionCalendarError",
     "OHLCV_COLUMNS",
     "OhlcvCacheError",
+    "OhlcvCalendarError",
     "OhlcvKernelError",
     "OhlcvParquetCache",
     "OhlcvSchemaError",
     "PolarsUnavailableError",
+    "RANKING_CONTRACT_VERSION",
+    "SCORING_START_DAY_INDEX",
+    "SCORING_START_OBSERVATIONS",
     "SUPPORTED_PROFILES",
     "build_ohlcv_parquet_cache",
     "compute_base_ranking_frame",
