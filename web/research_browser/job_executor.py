@@ -489,7 +489,9 @@ def run_local_engine_job(  # noqa: C901
     """Execute one LOCAL_ENGINE backtest job in an isolated worker process."""
     if not bool(getattr(settings, "SWING_WEB_LOCAL_BACKTEST_ENABLED", False)):
         raise LocalEngineDisabled()
-    from .jobs import validate_operation_parameters  # noqa: PLC0415 - avoid import cycle
+    from .jobs import (  # noqa: PLC0415 - avoid import cycle
+        validate_operation_parameters,
+    )
 
     if job.execution_mode != ResearchJob.ExecutionMode.LOCAL_ENGINE.value:
         raise _local_error("LOCAL_ENGINE_DISABLED")
