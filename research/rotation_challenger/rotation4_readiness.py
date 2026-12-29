@@ -19,6 +19,7 @@ import json
 import os
 import re
 import stat
+import sys
 import tempfile
 import zlib
 from collections import Counter, defaultdict
@@ -11496,6 +11497,14 @@ def _owner_nullable_guard_ok(rms: Mapping[str, Any]) -> bool:
 
 
 def _owner_positions_clear(snapshot: BrokerSnapshot) -> bool:
+    """Require no open positions before owner-attested cash mode can apply.
+
+    Open F&O and intraday positions intentionally fail ``owner_attested`` mode
+    with ``OWNER_ATTESTATION_GUARD_FAILED``. Their derivative/margin exposure is
+    not bounded by the cash-equity RMS fields, so there is no silent margin
+    bypass; a separate verified funds statement or position clearance is
+    required first.
+    """
     for row in snapshot.positions.rows:
         if not isinstance(row, Mapping):
             return False
@@ -12348,9 +12357,10 @@ def run_private_review(  # noqa: C901
     builder = market_builder or build_real_market_evidence
     owner_reads = 0
     owner_seen_digest: str | None = None
+    latest_completed_session: str | None = None
 
     def read_pair() -> tuple[BrokerSnapshot, MarketEvidence]:
-        nonlocal owner_reads, owner_seen_digest
+        nonlocal owner_reads, owner_seen_digest, latest_completed_session
         observed_at = now if now is not None else datetime.now(UTC)
         if owner_path is not None:
             owner_before = _owner_attestation_reload(
@@ -12439,6 +12449,7 @@ def run_private_review(  # noqa: C901
                 ledger_symbols=ledger_symbols,
                 source_bundle_sha256=bundle_sha,
             )
+        latest_completed_session = evidence.latest_completed_session
         return snapshot, evidence
 
     snapshot, evidence = read_pair()
@@ -12506,6 +12517,7 @@ def run_private_review(  # noqa: C901
             "report": report,
             "ledger_loaded": False,
             "record_status": "NO_LEDGER" if record else None,
+            "latest_completed_session": latest_completed_session,
             "warnings": sorted(
                 set(evidence.evidence_warnings) | set(snapshot_check["warnings"])
             ),
@@ -12532,6 +12544,7 @@ def run_private_review(  # noqa: C901
         "report": report,
         "ledger_loaded": True,
         "record_status": record_status,
+        "latest_completed_session": latest_completed_session,
         "warnings": sorted(
             set(report.get("warnings", [])) | set(evidence.evidence_warnings)
         ),
@@ -16079,6 +16092,61 @@ def _private_review_summary(report: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+_HEALTH_ALERT_CODE = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
+_HEALTH_ALERT_SESSION = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _health_alert_session(value: Any) -> str | None:
+    if not isinstance(value, str) or not _HEALTH_ALERT_SESSION.fullmatch(value):
+        return None
+    try:
+        parsed = date.fromisoformat(value)
+    except ValueError:
+        return None
+    return parsed.isoformat()
+
+
+def review_health_alert(
+    report: Mapping[str, Any], *, latest_completed_session: str | None = None
+) -> str | None:
+    """Return a privacy-safe alert line for BLOCKED or stale reviews.
+
+    Only status codes, ISO session dates, blocker codes and counts are emitted;
+    no cash, holdings, order IDs, symbols or private paths are ever included.
+    """
+    raw_status = report.get("assessment_status") or report.get("status")
+    status = (
+        raw_status
+        if isinstance(raw_status, str) and _HEALTH_ALERT_CODE.fullmatch(raw_status)
+        else "UNKNOWN"
+    )
+    ranking = _health_alert_session(report.get("ranking_session"))
+    latest = _health_alert_session(latest_completed_session)
+    stale = bool(ranking is not None and latest is not None and ranking < latest)
+    if status != "BLOCKED" and not stale:
+        return None
+    raw_blockers = report.get("blockers")
+    blocker_codes: list[str] = []
+    if isinstance(raw_blockers, (list, tuple)):
+        for item in raw_blockers:
+            if isinstance(item, str) and _HEALTH_ALERT_CODE.fullmatch(item):
+                blocker_codes.append(item)
+            else:
+                blocker_codes.append("UNCLASSIFIED")
+    counts = Counter(blocker_codes)
+    top = sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:3]
+    top_text = ",".join(f"{code}:{count}" for code, count in top) or "NONE"
+    return (
+        "ROTATION4_REVIEW_ALERT"
+        f" status={status}"
+        f" ranking_session={ranking or 'NONE'}"
+        f" latest_completed_session={latest or 'NONE'}"
+        f" stale_vs_completed={'true' if stale else 'false'}"
+        f" top_blockers={top_text}"
+        f" total_blockers={len(blocker_codes)}"
+    )
+
+
 def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
     parser = argparse.ArgumentParser(
         description="Read-only 4-session Selective Sizing portfolio review and manual basket preparation"
@@ -16560,6 +16628,15 @@ def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901
                 "json_sha256": hashlib.sha256(json_text.encode("utf-8")).hexdigest(),
                 "text_sha256": hashlib.sha256(text_text.encode("utf-8")).hexdigest(),
             }
+            latest_raw = result.get("latest_completed_session")
+            alert = review_health_alert(
+                report,
+                latest_completed_session=(
+                    latest_raw if isinstance(latest_raw, str) else None
+                ),
+            )
+            if alert is not None:
+                print(alert, file=sys.stderr)
             print(json.dumps(summary, indent=2, sort_keys=True))
             return 0
         requested = _iso_parse(args.requested_at, "requested_at")

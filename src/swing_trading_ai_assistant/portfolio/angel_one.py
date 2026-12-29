@@ -73,6 +73,16 @@ MAX_ABS_DECIMAL = Decimal("1e18")
 MIN_ABS_DECIMAL = Decimal("1e-18")
 GTT_PAGE_SIZE = 50
 MAX_GTT_PAGES = 20
+READ_ONLY_MAX_RETRIES = 2
+READ_ONLY_RETRY_BACKOFF_SECONDS = (0.25, 0.5)
+_RETRYABLE_HTTP_STATUSES = frozenset({408, 425, 429})
+_RATE_LIMIT_HINTS = (
+    "rate limit",
+    "rate-limit",
+    "ratelimit",
+    "too many requests",
+    "throttl",
+)
 RECONCILIATION_TOLERANCE = Decimal("5.00")
 RMS_FIELD_NAMES = (
     "net",
@@ -106,7 +116,9 @@ _RMS_FIELD_ATTRS = {
     "utilisedturnover": "utilised_turnover",
     "utilisedpayout": "payout",
 }
-_SYMBOL = re.compile(r"^[A-Z0-9][A-Z0-9&.-]{0,19}$")
+# NFO/F&O trading symbols (for example BANKNIFTY24JAN45000CE) can be longer
+# than 20 characters; keep the ASCII/charset restriction and a strict bound.
+_SYMBOL = re.compile(r"^[A-Z0-9][A-Z0-9&.-]{0,63}$")
 _EXCHANGE = re.compile(r"^[A-Z]{2,8}$")
 _IDENTIFIER = re.compile(r"^[!-~]{1,128}$")
 _ISIN = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}[0-9]$")
@@ -392,12 +404,14 @@ class AngelOneClient:
         *,
         transport: Transport | None = None,
         clock: Callable[[], float] | None = None,
+        sleep: Callable[[float], None] | None = None,
         public_ip: str | None = None,
         environ: Mapping[str, str] | None = None,
     ) -> None:
         self._credentials = credentials
         self._transport = transport or _default_transport
         self._clock = clock or time.time
+        self._sleep = sleep
         self._environ = environ if environ is not None else os.environ
         self._public_ip = public_ip or _public_ip(self._environ)
         self._local_ip = _local_ip()
@@ -585,9 +599,68 @@ class AngelOneClient:
             timespec="seconds"
         )
 
-    def _get_list(self, path: str, label: str) -> list[object]:
-        status, payload = self._transport(
-            "GET", f"{BASE_URL}{path}", self._authorized_headers(), None
+    @staticmethod
+    def _retryable_response(status: int, payload: Mapping[str, object]) -> bool:
+        if status in {401, 403}:
+            return False
+        if status in _RETRYABLE_HTTP_STATUSES or 500 <= status <= 599:
+            return True
+        if status != 200 or payload.get("status") is True:
+            return False
+        message = str(payload.get("message") or "").lower()
+        errorcode = str(payload.get("errorcode") or "").lower()
+        return any(hint in message for hint in _RATE_LIMIT_HINTS) or any(
+            hint in errorcode for hint in _RATE_LIMIT_HINTS
+        )
+
+    def _retry_wait(self, attempt: int) -> None:
+        delay = READ_ONLY_RETRY_BACKOFF_SECONDS[attempt]
+        if self._sleep is None:
+            time.sleep(delay)
+        else:
+            self._sleep(delay)
+
+    def _read_transport(
+        self,
+        method: str,
+        url: str,
+        headers: Mapping[str, str],
+        body: bytes | None,
+        *,
+        retry_transient: bool,
+    ) -> tuple[int, dict[str, object]]:
+        attempts = READ_ONLY_MAX_RETRIES + 1 if retry_transient else 1
+        for attempt in range(attempts):
+            try:
+                status, payload = self._transport(method, url, headers, body)
+            except PortfolioError as exc:
+                if (
+                    retry_transient
+                    and exc.code == "PROVIDER_UNAVAILABLE"
+                    and attempt < attempts - 1
+                ):
+                    self._retry_wait(attempt)
+                    continue
+                raise
+            if (
+                retry_transient
+                and attempt < attempts - 1
+                and self._retryable_response(status, payload)
+            ):
+                self._retry_wait(attempt)
+                continue
+            return status, payload
+        raise PortfolioError("PROVIDER_UNAVAILABLE", "Angel One read request failed")
+
+    def _get_list(
+        self, path: str, label: str, *, retry_transient: bool = False
+    ) -> list[object]:
+        status, payload = self._read_transport(
+            "GET",
+            f"{BASE_URL}{path}",
+            self._authorized_headers(),
+            None,
+            retry_transient=retry_transient,
         )
         return self._records_data(status, payload, label)
 
@@ -638,7 +711,7 @@ class AngelOneClient:
 
     def orders(self) -> OrdersSnapshot:
         records, limitations = _parse_records(
-            self._get_list(ORDERS_PATH, "orders"),
+            self._get_list(ORDERS_PATH, "orders", retry_transient=True),
             _order_row,
             "orders",
         )
@@ -692,11 +765,12 @@ class AngelOneClient:
             return snapshot
         original = missing[0]
         try:
-            status, payload = self._transport(
+            status, payload = self._read_transport(
                 "POST",
                 f"{BASE_URL}{GTT_DETAIL_PATH}",
                 self._authorized_headers(),
                 json.dumps({"id": original.rule_id}).encode("utf-8"),
+                retry_transient=True,
             )
             if status != 200 or payload.get("status") is not True:
                 return snapshot
@@ -1069,8 +1143,41 @@ def _order_row(raw: object) -> tuple[OrderRecord, tuple[str, ...]]:
     )
     status_message = _optional_message_text(row.get("text"), "text")
     quantity = _non_negative(row.get("quantity"), "quantity")
-    filled_quantity = _non_negative(row.get("filledshares"), "filledshares")
-    pending_quantity = _non_negative(row.get("unfilledshares"), "unfilledshares")
+    raw_filled = row.get("filledshares")
+    raw_pending = row.get("unfilledshares")
+    filled_value = (
+        None
+        if raw_filled is None
+        or (isinstance(raw_filled, str) and not raw_filled.strip())
+        else _non_negative(raw_filled, "filledshares")
+    )
+    pending_value = (
+        None
+        if raw_pending is None
+        or (isinstance(raw_pending, str) and not raw_pending.strip())
+        else _non_negative(raw_pending, "unfilledshares")
+    )
+    if filled_value is None and pending_value is None:
+        raise PortfolioError(
+            "MALFORMED_RESPONSE", "filledshares or unfilledshares is invalid"
+        )
+    if filled_value is None:
+        if pending_value is None:
+            raise PortfolioError(
+                "MALFORMED_RESPONSE", "filledshares or unfilledshares is invalid"
+            )
+        pending_quantity = pending_value
+        filled_quantity = quantity - pending_quantity
+        if filled_quantity < 0:
+            raise PortfolioError("MALFORMED_RESPONSE", "filledshares is invalid")
+    elif pending_value is None:
+        filled_quantity = filled_value
+        pending_quantity = quantity - filled_quantity
+        if pending_quantity < 0:
+            raise PortfolioError("MALFORMED_RESPONSE", "unfilledshares is invalid")
+    else:
+        filled_quantity = filled_value
+        pending_quantity = pending_value
     price = _non_negative(row.get("price"), "price")
     trigger_price = _optional_positive(row.get("triggerprice"), "triggerprice")
     average_fill_price = _optional_positive(row.get("averageprice"), "averageprice")
