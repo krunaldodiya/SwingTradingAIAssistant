@@ -959,3 +959,110 @@ def test_observation_time_is_sampled_after_fetch_returns(tmp_path: Path) -> None
     assert result.receipt.status is CollectionStatus.COLLECTED
     assert result.receipt.observed_at_ist == after_fetch
     assert result.receipt.row_count == 1
+
+
+def test_changed_same_session_snapshot_is_preserved_under_distinct_slot(
+    tmp_path: Path,
+) -> None:
+    store = tmp_path / "store"
+    url = _BASE_URLS[CollectionSource.NSE_ANNOUNCEMENTS]
+    first_payload = {
+        "data": [
+            {
+                "symbol": "FIRST",
+                "subject": "Initial notice",
+                "broadcastDateTime": _OBSERVED.isoformat(),
+            }
+        ]
+    }
+    second_payload = {
+        "data": [
+            *first_payload["data"],
+            {
+                "symbol": "SECOND",
+                "subject": "Later update",
+                "broadcastDateTime": (_OBSERVED + timedelta(seconds=30)).isoformat(),
+            },
+        ]
+    }
+    first = collectors.collect_daily_orthogonal_bundle(
+        store,
+        session=_SESSION,
+        fetch=_FakeFetch(
+            {url: (200, "application/json", json.dumps(first_payload).encode("utf-8"))}
+        ),
+        clock=lambda: _OBSERVED,
+        sleep=lambda _seconds: None,
+        sources=[CollectionSource.NSE_ANNOUNCEMENTS],
+    )
+    later = _OBSERVED + timedelta(minutes=1)
+    second = collectors.collect_daily_orthogonal_bundle(
+        store,
+        session=_SESSION,
+        fetch=_FakeFetch(
+            {url: (200, "application/json", json.dumps(second_payload).encode("utf-8"))}
+        ),
+        clock=lambda: later,
+        sleep=lambda _seconds: None,
+        sources=[CollectionSource.NSE_ANNOUNCEMENTS],
+    )
+    r1 = first.results[0]
+    r2 = second.results[0]
+    assert r1.receipt.status is CollectionStatus.COLLECTED
+    assert r2.receipt.status is CollectionStatus.COLLECTED
+    assert r2.receipt.row_count == 2
+    assert r1.receipt.artifact_manifest_path != r2.receipt.artifact_manifest_path
+    assert r1.artifact is not None and r2.artifact is not None
+    assert r1.artifact.manifest_path.exists()
+    assert r2.artifact.manifest_path.exists()
+    # Replaying the second changed snapshot deduplicates cleanly.
+    third = collectors.collect_daily_orthogonal_bundle(
+        store,
+        session=_SESSION,
+        fetch=_FakeFetch(
+            {url: (200, "application/json", json.dumps(second_payload).encode("utf-8"))}
+        ),
+        clock=lambda: later + timedelta(minutes=1),
+        sleep=lambda _seconds: None,
+        sources=[CollectionSource.NSE_ANNOUNCEMENTS],
+    )
+    assert (
+        third.results[0].receipt.artifact_manifest_path
+        == r2.receipt.artifact_manifest_path
+    )
+
+
+def test_date_only_broadcast_value_is_treated_as_missing_timestamp(
+    tmp_path: Path,
+) -> None:
+    payload = {
+        "data": [
+            {
+                "symbol": "EXAMPLE",
+                "subject": "Date only disclosure",
+                "broadcastDate": _SESSION.isoformat(),
+            }
+        ]
+    }
+    bundle = collectors.collect_daily_orthogonal_bundle(
+        tmp_path / "date-only",
+        session=_SESSION,
+        fetch=_FakeFetch(
+            {
+                _BASE_URLS[CollectionSource.NSE_ANNOUNCEMENTS]: (
+                    200,
+                    "application/json",
+                    json.dumps(payload).encode("utf-8"),
+                )
+            }
+        ),
+        clock=lambda: _OBSERVED,
+        sleep=lambda _seconds: None,
+        sources=[CollectionSource.NSE_ANNOUNCEMENTS],
+        dry_run=True,
+    )
+    result = bundle.results[0]
+    assert result.receipt.status is CollectionStatus.COLLECTED
+    assert len(result.records) == 1
+    assert isinstance(result.records[0], CorporateAnnouncementUnavailable)
+    assert "MISSING_BROADCAST_TIMESTAMP" in result.receipt.flags

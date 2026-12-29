@@ -1060,6 +1060,16 @@ def _optional_text_field(
     return _clean_text(value, "field", max_len=max_len)
 
 
+def _is_date_only_text(text: str) -> bool:
+    if ":" in text:
+        return False
+    try:
+        _parse_date_value(text)
+    except CollectorPayloadError:
+        raise CollectorPayloadError("MALFORMED_TIMESTAMP") from None
+    return True
+
+
 def _parse_optional_datetime(value: object) -> datetime | None:
     if value is None:
         return None
@@ -1067,6 +1077,10 @@ def _parse_optional_datetime(value: object) -> datetime | None:
         raise CollectorPayloadError("MALFORMED_TIMESTAMP")
     text = value.strip()
     if not text or text == "-":
+        return None
+    # A date-only value has no exact broadcast time; preserve it as missing
+    # rather than letting datetime.fromisoformat fabricate midnight IST.
+    if _is_date_only_text(text):
         return None
     iso_text = text[:-1] + "+00:00" if text.endswith("Z") else text
     try:
@@ -1877,7 +1891,7 @@ def _collect_one_after_fetch(
     )
 
 
-def _write_or_reuse_artifact(
+def _write_slot_or_reuse(
     root_path: Path,
     payload: bytes,
     *,
@@ -1913,6 +1927,44 @@ def _write_or_reuse_artifact(
         )
 
 
+def _write_or_reuse_artifact(
+    root_path: Path,
+    payload: bytes,
+    *,
+    source: str,
+    url: str,
+    session: date,
+    vintage_type: VintageType,
+    observed_at_ist: datetime,
+) -> OrthogonalArtifact:
+    try:
+        return _write_slot_or_reuse(
+            root_path,
+            payload,
+            source=source,
+            url=url,
+            session=session,
+            vintage_type=vintage_type,
+            observed_at_ist=observed_at_ist,
+        )
+    except OrthogonalEvidenceError:
+        if vintage_type is not VintageType.SNAPSHOT:
+            raise
+        # Updated same-session SNAPSHOT payloads (e.g., new announcements
+        # after an earlier capture) get a distinct digest-keyed slot so
+        # neither snapshot is clobbered or dropped.
+        digest = hashlib.sha256(payload).hexdigest()[:12]
+        return _write_slot_or_reuse(
+            root_path,
+            payload,
+            source=f"{source}-{digest}",
+            url=url,
+            session=session,
+            vintage_type=vintage_type,
+            observed_at_ist=observed_at_ist,
+        )
+
+
 def _write_coverage_artifact(
     root_path: Path,
     coverage_payload: bytes,
@@ -1920,27 +1972,15 @@ def _write_coverage_artifact(
     session: date,
     observed_at_ist: datetime,
 ) -> OrthogonalArtifact:
-    try:
-        return _write_or_reuse_artifact(
-            root_path,
-            coverage_payload,
-            source=COVERAGE_SOURCE,
-            url=COVERAGE_URL,
-            session=session,
-            vintage_type=VintageType.SNAPSHOT,
-            observed_at_ist=observed_at_ist,
-        )
-    except OrthogonalEvidenceError:
-        digest = hashlib.sha256(coverage_payload).hexdigest()[:12]
-        return _write_or_reuse_artifact(
-            root_path,
-            coverage_payload,
-            source=f"{COVERAGE_SOURCE}-{digest}",
-            url=COVERAGE_URL,
-            session=session,
-            vintage_type=VintageType.SNAPSHOT,
-            observed_at_ist=observed_at_ist,
-        )
+    return _write_or_reuse_artifact(
+        root_path,
+        coverage_payload,
+        source=COVERAGE_SOURCE,
+        url=COVERAGE_URL,
+        session=session,
+        vintage_type=VintageType.SNAPSHOT,
+        observed_at_ist=observed_at_ist,
+    )
 
 
 def _clock_observation(clock: Callable[[], datetime]) -> datetime:
