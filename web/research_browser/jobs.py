@@ -22,23 +22,32 @@ from django.db.models import Q
 from django.utils import timezone
 
 from .evaluation_source import (
+    BACKTEST_CASH_MAX,
+    BACKTEST_CASH_MIN,
     BACKTEST_CASH_PRESETS,
     BACKTEST_COST_BPS_MAX,
     BACKTEST_COST_BPS_MIN,
+    BACKTEST_DEFAULT_CASH_INR,
+    BACKTEST_DEFAULT_COST_BPS,
+    BACKTEST_DEFAULT_EXECUTION_MODE,
+    BACKTEST_LOCAL_EXECUTION_MODE,
+    BACKTEST_LOCAL_UNWIRED_REASON,
+    BACKTEST_MAX_DATE,
+    BACKTEST_MAX_PROFILES,
+    BACKTEST_MAX_SPAN_DAYS,
+    BACKTEST_MIN_DATE,
     BACKTEST_PROFILES,
 )
 from .market_data_source import redact_private_text, sanitize_public_json
 from .models import JobAuditEvent, ResearchJob
 from .session_source import _SYMBOL
 
-EXECUTION_MODE = ResearchJob.ExecutionMode.SANDBOXED_FIXTURE.value
+EXECUTION_MODE = BACKTEST_DEFAULT_EXECUTION_MODE
 SUPPORTED_PROFILES = ("NIFTY_50", "NIFTY_NEXT_50", "NIFTY_100", "NIFTY_200")
 SUPPORTED_TIMEFRAMES = ("1m", "3m", "5m", "15m", "30m", "1h", "1d")
 SUPPORTED_SEGMENTS = ("NSE_EQ",)
 MIN_SUPPORTED_DATE = date(2022, 1, 1)
 MAX_TOUCHED_MONTHS = 12
-BACKTEST_MIN_DATE = date(2000, 1, 1)
-BACKTEST_MAX_SPAN_DAYS = 5479
 MAX_TOKEN_LENGTH = 2048
 MAX_PARAM_VALUE_LENGTH = 128
 _SIGNING_DOMAIN = "v1"
@@ -83,7 +92,7 @@ OPERATION_DESCRIPTIONS: dict[str, str] = {
         "Allowlisted NSE_EQ symbol download over a bounded date window up to 12 months."
     ),
     ResearchJob.Operation.BACKTEST_RUN.value: (
-        "Bounded retained sandboxed fixture backtest replay with profile, cash and cost allowlists."
+        "Bounded retained sandboxed fixture backtest replay with allowlisted multi-profile, cash and cost bounds."
     ),
 }
 _OPERATION_REQUIRED_KEYS: dict[str, frozenset[str]] = {
@@ -97,7 +106,9 @@ _OPERATION_REQUIRED_KEYS: dict[str, frozenset[str]] = {
     ResearchJob.Operation.BOUNDED_DOWNLOAD.value: frozenset(
         {"symbol", "from_date", "to_date"}
     ),
-    ResearchJob.Operation.BACKTEST_RUN.value: frozenset({"from_date", "to_date"}),
+    ResearchJob.Operation.BACKTEST_RUN.value: frozenset(
+        {"profiles", "from_date", "to_date"}
+    ),
 }
 _OPERATION_OPTIONAL_KEYS: dict[str, frozenset[str]] = {
     ResearchJob.Operation.COVERAGE_REFRESH.value: frozenset(),
@@ -105,7 +116,7 @@ _OPERATION_OPTIONAL_KEYS: dict[str, frozenset[str]] = {
     ResearchJob.Operation.CUSTOM_RESEARCH.value: frozenset({"segment"}),
     ResearchJob.Operation.BOUNDED_DOWNLOAD.value: frozenset({"segment"}),
     ResearchJob.Operation.BACKTEST_RUN.value: frozenset(
-        {"profile", "starting_cash_inr", "cost_bps"}
+        {"starting_cash_inr", "cost_bps"}
     ),
 }
 
@@ -135,6 +146,37 @@ class JobQueueUnavailable(Exception):
 
 class JobNotFound(Exception):
     pass
+
+
+class JobEngineUnavailable(Exception):
+    def __init__(
+        self,
+        code: str = BACKTEST_LOCAL_UNWIRED_REASON,
+        message: str = (
+            "Local backtest engine execution is not wired in this build; "
+            "no fixture fallback was executed."
+        ),
+    ) -> None:
+        self.code = code
+        self.message = message
+        super().__init__(code)
+
+
+def configured_backtest_execution_mode() -> str:
+    if bool(getattr(settings, "SWING_WEB_LOCAL_BACKTEST_ENABLED", False)):
+        return BACKTEST_LOCAL_EXECUTION_MODE
+    return EXECUTION_MODE
+
+
+def _execution_mode_for(operation: str) -> str:
+    if operation == ResearchJob.Operation.BACKTEST_RUN.value:
+        return configured_backtest_execution_mode()
+    return EXECUTION_MODE
+
+
+def ensure_backtest_execution_available() -> None:
+    if configured_backtest_execution_mode() == BACKTEST_LOCAL_EXECUTION_MODE:
+        raise JobEngineUnavailable()
 
 
 def sanitize_text(value: object, *, limit: int = 500) -> str:
@@ -242,20 +284,43 @@ def _parse_backtest_int(
 
 
 def _validate_backtest_cash(value: object) -> int:
-    starting_cash = _parse_backtest_int(
+    return _parse_backtest_int(
         value,
-        default=1_000_000,
-        minimum=1,
-        maximum=1_000_000_000_000,
+        default=BACKTEST_DEFAULT_CASH_INR,
+        minimum=BACKTEST_CASH_MIN,
+        maximum=BACKTEST_CASH_MAX,
         code="INVALID_STARTING_CASH",
-        message="starting_cash_inr must be a bounded positive integer.",
+        message=(
+            f"starting_cash_inr must be an integer between {BACKTEST_CASH_MIN} "
+            f"and {BACKTEST_CASH_MAX}."
+        ),
     )
-    if starting_cash not in BACKTEST_CASH_PRESETS:
+
+
+def _validate_backtest_profiles(value: object) -> list[str]:
+    if not isinstance(value, list):
         raise JobValidationError(
-            "INVALID_STARTING_CASH",
-            "starting_cash_inr must use a supported cash preset.",
+            "INVALID_PROFILES", "profiles must be a bounded non-empty list."
         )
-    return starting_cash
+    if not 1 <= len(value) <= BACKTEST_MAX_PROFILES:
+        raise JobValidationError(
+            "INVALID_PROFILES",
+            f"profiles must contain between 1 and {BACKTEST_MAX_PROFILES} entries.",
+        )
+    selected: set[str] = set()
+    for raw_profile in value:
+        if type(raw_profile) is not str:
+            raise JobValidationError(
+                "INVALID_PROFILES", "profiles entries must be strings."
+            )
+        if raw_profile in selected:
+            raise JobValidationError(
+                "INVALID_PROFILES", "profiles must not contain duplicates."
+            )
+        if raw_profile not in BACKTEST_PROFILES:
+            raise JobValidationError("INVALID_PROFILE", "Unsupported backtest profile.")
+        selected.add(raw_profile)
+    return [profile for profile in BACKTEST_PROFILES if profile in selected]
 
 
 def _validate_backtest_parameters(parameters: dict[str, Any]) -> dict[str, Any]:
@@ -276,9 +341,7 @@ def _validate_backtest_parameters(parameters: dict[str, Any]) -> dict[str, Any]:
         raise JobValidationError(
             "INVALID_PARAMETERS", "Unexpected parameter for this operation."
         )
-    raw_profile = parameters.get("profile", "NIFTY_500")
-    if type(raw_profile) is not str or raw_profile not in BACKTEST_PROFILES:
-        raise JobValidationError("INVALID_PROFILE", "Unsupported backtest profile.")
+    profiles = _validate_backtest_profiles(parameters["profiles"])
     from_raw = parameters["from_date"]
     to_raw = parameters["to_date"]
     if type(from_raw) is not str or type(to_raw) is not str:
@@ -290,13 +353,17 @@ def _validate_backtest_parameters(parameters: dict[str, Any]) -> dict[str, Any]:
         raise JobValidationError(
             "INVALID_DATE", "A valid ISO date is required."
         ) from exc
-    if from_date < BACKTEST_MIN_DATE:
+    if from_date < BACKTEST_MIN_DATE or to_date > BACKTEST_MAX_DATE:
         raise JobValidationError(
-            "UNSUPPORTED_DATE", "Backtest dates must start on or after 2000-01-01."
+            "UNSUPPORTED_DATE",
+            (
+                "Backtest dates must be between "
+                f"{BACKTEST_MIN_DATE.isoformat()} and {BACKTEST_MAX_DATE.isoformat()}."
+            ),
         )
-    if from_date > to_date:
+    if from_date >= to_date:
         raise JobValidationError(
-            "INVALID_DATE_RANGE", "from_date must not be after to_date."
+            "INVALID_DATE_RANGE", "from_date must be before to_date."
         )
     if (to_date - from_date).days > BACKTEST_MAX_SPAN_DAYS:
         raise JobValidationError(
@@ -305,14 +372,14 @@ def _validate_backtest_parameters(parameters: dict[str, Any]) -> dict[str, Any]:
     starting_cash = _validate_backtest_cash(parameters.get("starting_cash_inr"))
     cost_bps = _parse_backtest_int(
         parameters.get("cost_bps"),
-        default=25,
+        default=BACKTEST_DEFAULT_COST_BPS,
         minimum=BACKTEST_COST_BPS_MIN,
         maximum=BACKTEST_COST_BPS_MAX,
         code="INVALID_COST_BPS",
         message="cost_bps must be an integer within the bounded range.",
     )
     return {
-        "profile": raw_profile,
+        "profiles": profiles,
         "from_date": from_date.isoformat(),
         "to_date": to_date.isoformat(),
         "starting_cash_inr": starting_cash,
@@ -394,12 +461,20 @@ def build_impact_preview(operation: str, parameters: dict[str, Any]) -> dict[str
         )
         provider_effect = "none_retained_snapshot_read_only"
     elif operation == ResearchJob.Operation.BACKTEST_RUN.value:
-        summary = (
-            "Replays a bounded retained SANDBOXED_FIXTURE backtest report; no "
-            "live engine execution, provider HTTP call, broker action, order or "
-            "GTT change occurs."
-        )
-        provider_effect = "none_sandboxed_fixture_replay"
+        if _execution_mode_for(operation) == BACKTEST_LOCAL_EXECUTION_MODE:
+            summary = (
+                "LOCAL_ENGINE execution is not wired in this build and fails closed; "
+                "no fixture fallback, provider HTTP call, broker action, order or GTT "
+                "change occurs."
+            )
+            provider_effect = "local_engine_unavailable_no_fallback"
+        else:
+            summary = (
+                "Replays a bounded retained SANDBOXED_FIXTURE backtest report; no "
+                "live engine execution, provider HTTP call, broker action, order or "
+                "GTT change occurs."
+            )
+            provider_effect = "none_sandboxed_fixture_replay"
     else:
         summary = (
             "Requires explicit provider-impact confirmation. This web build runs "
@@ -413,7 +488,7 @@ def build_impact_preview(operation: str, parameters: dict[str, Any]) -> dict[str
         "provider_impact": provider_impact,
         "provider_effect": provider_effect,
         "confirmation_required": provider_impact,
-        "execution_mode": EXECUTION_MODE,
+        "execution_mode": _execution_mode_for(operation),
         "live_provider_calls": 0,
         "summary": summary,
         "bounded_scope": dict(parameters),
@@ -672,16 +747,33 @@ def operations_metadata() -> list[dict[str, Any]]:
             "backtest_profiles": list(BACKTEST_PROFILES)
             if operation == ResearchJob.Operation.BACKTEST_RUN.value
             else [],
+            "max_backtest_profiles": BACKTEST_MAX_PROFILES
+            if operation == ResearchJob.Operation.BACKTEST_RUN.value
+            else None,
             "cash_presets": list(BACKTEST_CASH_PRESETS)
             if operation == ResearchJob.Operation.BACKTEST_RUN.value
             else [],
+            "cash_bounds": (
+                {"min": BACKTEST_CASH_MIN, "max": BACKTEST_CASH_MAX}
+                if operation == ResearchJob.Operation.BACKTEST_RUN.value
+                else None
+            ),
+            "date_bounds": (
+                {
+                    "min_date": BACKTEST_MIN_DATE.isoformat(),
+                    "max_date": BACKTEST_MAX_DATE.isoformat(),
+                    "max_span_days": BACKTEST_MAX_SPAN_DAYS,
+                }
+                if operation == ResearchJob.Operation.BACKTEST_RUN.value
+                else None
+            ),
             "cost_bps_min": BACKTEST_COST_BPS_MIN
             if operation == ResearchJob.Operation.BACKTEST_RUN.value
             else None,
             "cost_bps_max": BACKTEST_COST_BPS_MAX
             if operation == ResearchJob.Operation.BACKTEST_RUN.value
             else None,
-            "execution_mode": EXECUTION_MODE,
+            "execution_mode": _execution_mode_for(operation),
         }
         for operation in OPERATION_LABELS
     ]
@@ -738,6 +830,9 @@ def _existing_job_for_key(owner: Any, idempotency_key: str) -> ResearchJob | Non
 
 def preview_job(owner: Any, payload: object) -> dict[str, Any]:
     operation, parameters = _parse_preview_body(payload)
+    if operation == ResearchJob.Operation.BACKTEST_RUN.value:
+        ensure_backtest_execution_available()
+    execution_mode = _execution_mode_for(operation)
     idempotency_key = compute_idempotency_key(int(owner.pk), operation, parameters)
     impact_preview = build_impact_preview(operation, parameters)
     provider_impact = OPERATION_PROVIDER_IMPACT[operation]
@@ -759,7 +854,7 @@ def preview_job(owner: Any, payload: object) -> dict[str, Any]:
         "duplicate": existing is not None,
         "existing_job": job_reference(existing) if existing is not None else None,
         "requires_confirmation": provider_impact,
-        "execution_mode": EXECUTION_MODE,
+        "execution_mode": execution_mode,
         "confirmation_token": confirmation_token,
         "confirmation_expires_at": _iso_datetime(expires_at),
     }
@@ -776,6 +871,9 @@ def _record_duplicate(existing: ResearchJob, owner: Any, operation: str) -> None
 
 def create_job(owner: Any, payload: object) -> ResearchJob:
     operation, parameters, confirm, raw_token = _parse_create_body(payload)
+    if operation == ResearchJob.Operation.BACKTEST_RUN.value:
+        ensure_backtest_execution_available()
+    execution_mode = _execution_mode_for(operation)
     idempotency_key = compute_idempotency_key(int(owner.pk), operation, parameters)
     impact_preview = build_impact_preview(operation, parameters)
     provider_impact = OPERATION_PROVIDER_IMPACT[operation]
@@ -826,7 +924,7 @@ def create_job(owner: Any, payload: object) -> ResearchJob:
                 provider_impact=provider_impact,
                 confirmation_token_hash=token_hash,
                 confirmed_at=confirmed_at,
-                execution_mode=EXECUTION_MODE,
+                execution_mode=execution_mode,
             )
             log_job_audit_event(
                 job,
@@ -834,7 +932,7 @@ def create_job(owner: Any, payload: object) -> ResearchJob:
                 actor=owner,
                 details={
                     "provider_impact": provider_impact,
-                    "execution_mode": EXECUTION_MODE,
+                    "execution_mode": execution_mode,
                     "confirmed": confirmed_at is not None,
                 },
             )
@@ -842,7 +940,7 @@ def create_job(owner: Any, payload: object) -> ResearchJob:
                 job,
                 JobAuditEvent.EventType.QUEUED,
                 actor=owner,
-                details={"execution_mode": EXECUTION_MODE, "queue": "redis"},
+                details={"execution_mode": execution_mode, "queue": "redis"},
             )
     except IntegrityError:
         existing = ResearchJob.objects.filter(
@@ -1148,15 +1246,18 @@ __all__ = [
     "SUPPORTED_SEGMENTS",
     "SUPPORTED_TIMEFRAMES",
     "JobConflict",
+    "JobEngineUnavailable",
     "JobNotFound",
     "JobQueueUnavailable",
     "JobValidationError",
     "build_impact_preview",
     "cancel_job",
     "compute_idempotency_key",
+    "configured_backtest_execution_mode",
     "create_job",
     "dequeue_job",
     "enqueue_job",
+    "ensure_backtest_execution_available",
     "get_job_for_owner",
     "issue_confirmation_token",
     "job_reference",

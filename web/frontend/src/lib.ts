@@ -104,7 +104,8 @@ export type JobOperationKey =
   | 'coverage_refresh'
   | 'bounded_scan'
   | 'custom_research'
-  | 'bounded_download';
+  | 'bounded_download'
+  | 'backtest_run';
 
 export type JobAuditEvent = {
   id: string;
@@ -161,7 +162,14 @@ export type JobOperationMeta = {
   profiles: string[];
   timeframes: string[];
   backtest_profiles?: string[];
+  max_backtest_profiles?: number | null;
   cash_presets?: number[];
+  cash_bounds?: { min: number; max: number } | null;
+  date_bounds?: {
+    min_date: string;
+    max_date: string;
+    max_span_days: number;
+  } | null;
   cost_bps_min?: number | null;
   cost_bps_max?: number | null;
   execution_mode: string;
@@ -624,22 +632,89 @@ export type PortfolioResult = {
   portfolio: PortfolioSnapshot | null;
 };
 
+export type BacktestDrawdownEpisode = {
+  depth_pct: number;
+  peak_date: string;
+  trough_date: string;
+  recovery_date: string | null;
+  peak_is_initial_capital: boolean;
+  recovered: boolean;
+  peak_to_trough_sessions: number;
+  trough_to_recovery_sessions: number | null;
+  peak_to_recovery_sessions: number | null;
+};
+
 export type BacktestMetrics = {
-  net_return_percent: number | null;
-  cagr_percent: number | null;
-  win_rate_percent: number | null;
-  trade_count: number | null;
-  winning_trades: number | null;
-  losing_trades: number | null;
-  profit_factor: number | null;
-  max_winning_streak: number | null;
-  max_losing_streak: number | null;
-  max_drawdown_percent: number | null;
-  recovery_days: number | null;
+  starting_capital_inr: number | null;
+  ending_capital_inr: number | null;
+  net_profit_inr: number | null;
+  total_return_pct: number | null;
+  cagr_pct: number | null;
+  partial_period: boolean | null;
+  evaluation_sessions: number | null;
+  calendar_days_inclusive: number | null;
+  max_drawdown_pct: number | null;
+  max_drawdown_inr: number | null;
+  drawdown_peak_date: string | null;
+  drawdown_trough_date: string | null;
+  drawdown_peak_is_initial_capital: boolean | null;
+  drawdown_recovered: boolean | null;
+  drawdown_recovery_date: string | null;
+  drawdown_peak_to_trough_sessions: number | null;
+  drawdown_trough_to_recovery_sessions: number | null;
+  drawdown_peak_to_recovery_sessions: number | null;
+  top_drawdown_episodes: BacktestDrawdownEpisode[] | null;
+  annualized_volatility_pct: number | null;
+  ulcer_index_pct: number | null;
+  worst_day_return_pct: number | null;
+  worst_month_return_pct: number | null;
+  cvar_95_daily_pct: number | null;
+  sharpe_ratio: number | null;
+  sortino_ratio: number | null;
+  calmar_ratio: number | null;
+  longest_losing_streak_days: number | null;
+  longest_losing_streak_months: number | null;
+  sessions_with_exposure: number | null;
+  time_in_market_pct: number | null;
+  mean_exposure_pct: number | null;
+  median_exposure_pct: number | null;
+  minimum_exposure_pct: number | null;
+  maximum_exposure_pct: number | null;
+  mean_idle_cash_pct: number | null;
   fees_inr: number | null;
   turnover_inr: number | null;
-  invested_capital_inr: number | null;
-  benchmark_return_percent: number | null;
+  open_positions: number | null;
+  fills: number | null;
+  closed_trades: number | null;
+  winning_trades: number | null;
+  losing_trades: number | null;
+  breakeven_trades: number | null;
+  win_rate_pct: number | null;
+  average_winning_trade_inr: number | null;
+  average_losing_trade_inr: number | null;
+  median_winning_trade_inr: number | null;
+  median_losing_trade_inr: number | null;
+  payoff_ratio: number | null;
+  profit_factor: number | null;
+  largest_winning_trade_inr: number | null;
+  largest_losing_trade_inr: number | null;
+  expectancy_per_trade_inr: number | null;
+  average_winning_trade_r: number | null;
+  average_losing_trade_r: number | null;
+  median_winning_trade_r: number | null;
+  median_losing_trade_r: number | null;
+  payoff_ratio_r: number | null;
+  profit_factor_r: number | null;
+  largest_winning_trade_r: number | null;
+  largest_losing_trade_r: number | null;
+  expectancy_r: number | null;
+  total_net_r: number | null;
+  max_drawdown_r: number | null;
+  net_r_to_max_drawdown_r: number | null;
+  longest_losing_streak_trades: number | null;
+  longest_winning_streak_trades: number | null;
+  average_holding_sessions: number | null;
+  median_holding_sessions: number | null;
 };
 
 export type BacktestEquityPoint = {
@@ -650,8 +725,11 @@ export type BacktestEquityPoint = {
 
 export type BacktestPeriodicReturn = {
   period: string;
-  return_percent: number | null;
-  partial: boolean;
+  start_date: string;
+  end_date: string;
+  sessions: number;
+  return_pct: number;
+  partial_period: boolean;
 };
 
 export type BacktestRegimeRow = {
@@ -697,10 +775,60 @@ export type BacktestUnfilledSignal = {
   reason: string;
 };
 
-export type BacktestReport = {
-  schema: string;
-  classification: string;
+export type MonthlyDrawdownRow = {
+  month: string;
+  peak_date: string | null;
+  trough_date: string | null;
+  recovery_date: string | null;
+  peak_to_trough_drawdown_pct: number;
+  end_of_month_drawdown_pct: number;
+  partial: boolean;
+  evaluated_sessions: number;
+};
+
+export type BacktestBenchmarkRelative = {
+  status: 'AVAILABLE' | 'UNAVAILABLE';
+  reason: string | null;
+  metadata: JsonRecord | null;
+  benchmark_total_return_pct: number | null;
+  matched_strategy_total_return_pct: number | null;
+  benchmark_cagr_pct: number | null;
+  matched_strategy_cagr_pct: number | null;
+  excess_total_return_pp: number | null;
+  excess_cagr_pp: number | null;
+  paired_return_count: number | null;
+  alpha_annualized_pct: number | null;
+  beta: number | null;
+  alpha_t_stat: number | null;
+  r_squared: number | null;
+  tracking_error_annualized_pct: number | null;
+  information_ratio: number | null;
+  up_capture_pct: number | null;
+  down_capture_pct: number | null;
+  up_capture_days: number | null;
+  down_capture_days: number | null;
+  static_exposure_matched_passive_return_pct: number | null;
+  excess_vs_static_exposure_matched_pp: number | null;
+};
+
+export type BacktestPerformanceSeries = {
+  starting_capital_inr: number;
+  basis: string;
+  session_dates: string[];
+  nav_inr: number[];
+  invested_inr: number[];
+  cash_inr: number[];
+  exposure_pct: number[];
+  drawdown_pct: number[];
+};
+
+export type BacktestPerformanceReport = {
+  schema: 'backtest-performance@v1' | string;
+  scope: string;
+  status: string;
   report_id: string;
+  classification: string;
+  synthetic: boolean;
   generated_at: string;
   engine_revision: string;
   profile: string;
@@ -714,15 +842,52 @@ export type BacktestReport = {
   cost_bps: number;
   accounting_policy: string;
   input_fingerprints: Array<{ name: string; sha256: string }>;
+  provenance: JsonRecord;
   metrics: BacktestMetrics;
-  equity_curve: BacktestEquityPoint[];
-  monthly_returns: BacktestPeriodicReturn[];
-  annual_returns: BacktestPeriodicReturn[];
+  unavailable: Record<string, string[]>;
+  series: BacktestPerformanceSeries | null;
+  monthly_drawdowns: MonthlyDrawdownRow[];
+  benchmark_relative: BacktestBenchmarkRelative;
+  benchmark_unavailable_reason: string | null;
+  period_returns: {
+    monthly_returns: BacktestPeriodicReturn[];
+    annual_returns: BacktestPeriodicReturn[];
+  };
   regime_breakdown: BacktestRegimeRow[];
   trades: BacktestTrade[];
   open_positions: BacktestOpenPosition[];
   unfilled_signals: BacktestUnfilledSignal[];
   disclosure: string;
+};
+
+export type BacktestReportReference = {
+  profile: string;
+  report_id: string;
+  status: string;
+  synthetic: boolean;
+};
+
+export type BacktestRunResult = {
+  execution_mode: string;
+  live_engine_execution: boolean;
+  live_provider_effect: boolean;
+  provider_requests: number;
+  operation: string;
+  fixture_label: string;
+  report_schema: string;
+  requested_parameters: JsonRecord;
+  reports: BacktestPerformanceReport[];
+  summary: string;
+};
+
+export type BacktestDetailApiResponse = {
+  status: 'AVAILABLE' | 'UNAVAILABLE';
+  reason: string | null;
+  schema?: string;
+  job?: JobRecord;
+  reports: BacktestPerformanceReport[];
+  reportRefs: BacktestReportReference[];
+  execution_mode?: string;
 };
 
 export type ReportResult<T> = {
@@ -731,15 +896,32 @@ export type ReportResult<T> = {
   report: T | null;
 };
 
+export type BacktestCashBounds = {
+  min: number;
+  max: number;
+};
+
+export type BacktestDateBounds = {
+  min_date: string;
+  max_date: string;
+  max_span_days: number;
+};
+
 export type BacktestFormOptions = {
   profiles: string[];
+  max_profiles: number;
   cash_presets: number[];
+  cash_bounds: BacktestCashBounds;
+  date_bounds: BacktestDateBounds;
   cost_bps_min: number;
   cost_bps_max: number;
   default_profile: string;
+  default_profiles: string[];
   default_cash_inr: number;
   default_cost_bps: number;
   execution_mode: string;
+  local_engine_enabled?: boolean;
+  local_engine_wired?: boolean;
 };
 
 export type PaperMetrics = {

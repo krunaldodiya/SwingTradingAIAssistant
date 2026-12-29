@@ -7,7 +7,7 @@ import Monitoring from '../pages/Monitoring';
 import Paper from '../pages/Paper';
 import Portfolio from '../pages/Portfolio';
 import type {
-  BacktestReport,
+  BacktestPerformanceReport,
   BaseProps,
   IntelligenceResult,
   JobRecord,
@@ -185,10 +185,10 @@ function jobRecord(overrides: Partial<JobRecord> = {}): JobRecord {
     operation_label: 'Backtest run',
     status: 'COMPLETED',
     parameters: {
-      profile: 'NIFTY_500',
+      profiles: ['BASELINE_R4', 'NOVOL25_RETAIN'],
       from_date: '2026-01-01',
       to_date: '2026-12-31',
-      starting_cash_inr: 1000000,
+      starting_cash_inr: 1250000,
       cost_bps: 25,
     },
     idempotency_key: 'a'.repeat(64),
@@ -215,16 +215,114 @@ function jobRecord(overrides: Partial<JobRecord> = {}): JobRecord {
   };
 }
 
-function backtestReport(): BacktestReport {
+const ENGINE_BENCHMARK_FIELDS = [
+  'benchmark_total_return_pct',
+  'matched_strategy_total_return_pct',
+  'benchmark_cagr_pct',
+  'matched_strategy_cagr_pct',
+  'excess_total_return_pp',
+  'excess_cagr_pp',
+  'paired_return_count',
+  'alpha_annualized_pct',
+  'beta',
+  'alpha_t_stat',
+  'r_squared',
+  'tracking_error_annualized_pct',
+  'information_ratio',
+  'up_capture_pct',
+  'down_capture_pct',
+  'up_capture_days',
+  'down_capture_days',
+  'static_exposure_matched_passive_return_pct',
+  'excess_vs_static_exposure_matched_pp',
+] as const;
+
+function unavailableBenchmarkRelative(): BacktestPerformanceReport['benchmark_relative'] {
   return {
-    schema: 'backtest-report@v1',
+    status: 'UNAVAILABLE',
+    reason: 'BENCHMARK_UNAVAILABLE',
+    metadata: null,
+    benchmark_total_return_pct: null,
+    matched_strategy_total_return_pct: null,
+    benchmark_cagr_pct: null,
+    matched_strategy_cagr_pct: null,
+    excess_total_return_pp: null,
+    excess_cagr_pp: null,
+    paired_return_count: null,
+    alpha_annualized_pct: null,
+    beta: null,
+    alpha_t_stat: null,
+    r_squared: null,
+    tracking_error_annualized_pct: null,
+    information_ratio: null,
+    up_capture_pct: null,
+    down_capture_pct: null,
+    up_capture_days: null,
+    down_capture_days: null,
+    static_exposure_matched_passive_return_pct: null,
+    excess_vs_static_exposure_matched_pp: null,
+  };
+}
+
+function availableBenchmarkRelative(): BacktestPerformanceReport['benchmark_relative'] {
+  return {
+    status: 'AVAILABLE',
+    reason: null,
+    metadata: {
+      benchmark_id: 'NIFTY_500_TRI',
+      source: 'synthetic test fixture',
+      sha256: 'b'.repeat(64),
+      basis: 'TOTAL_RETURN',
+      portfolio_basis: 'PRICE_RETURN_EXCLUDING_CASH_DIVIDENDS',
+    },
+    benchmark_total_return_pct: 8.5,
+    matched_strategy_total_return_pct: 10.0,
+    benchmark_cagr_pct: 6.1,
+    matched_strategy_cagr_pct: 7.2,
+    excess_total_return_pp: 1.5,
+    excess_cagr_pp: 1.1,
+    paired_return_count: 47,
+    alpha_annualized_pct: 1.23,
+    beta: 0.91,
+    alpha_t_stat: 1.7,
+    r_squared: 0.82,
+    tracking_error_annualized_pct: 4.2,
+    information_ratio: 0.55,
+    up_capture_pct: 104.0,
+    down_capture_pct: 96.0,
+    up_capture_days: 25,
+    down_capture_days: 22,
+    static_exposure_matched_passive_return_pct: 6.4,
+    excess_vs_static_exposure_matched_pp: 3.6,
+  };
+}
+
+function unavailableBenchmarkReasons(): Record<string, string[]> {
+  return Object.fromEntries(
+    ENGINE_BENCHMARK_FIELDS.map((field) => [
+      `benchmark_relative.${field}`,
+      ['BENCHMARK_UNAVAILABLE'],
+    ]),
+  );
+}
+
+function backtestReport(
+  profile = 'BASELINE_R4',
+  overrides: Partial<BacktestPerformanceReport> = {},
+): BacktestPerformanceReport {
+  const reportId = `BT-PERF-SYN-${profile.replaceAll('_', '-')}`;
+  return {
+    schema: 'backtest-performance@v1',
+    scope: 'ACCOUNT',
+    status: 'COMPLETE',
+    report_id: reportId,
     classification: 'SANITIZED_SYNTHETIC_FIXTURE',
-    report_id: 'BT-SYN-2026-001',
+    synthetic: true,
     generated_at: '2026-12-28T05:10:00.000000Z',
     engine_revision: 'SANDBOXED_FIXTURE_NO_ENGINE@v1',
-    profile: 'NIFTY_500',
-    profile_version: 'rank-first-r4@v1',
-    research_label: 'Sandboxed synthetic fixture replay',
+    profile,
+    profile_version: `${profile.toLowerCase()}@v1`,
+    research_label: 'Sandboxed synthetic fixture replay — not live engine output',
     supported_history: 'Retained synthetic fixture window only',
     calendar: 'NSE_RETAINED_SYNTHETIC_CALENDAR',
     actual_sessions: 24,
@@ -233,34 +331,191 @@ function backtestReport(): BacktestReport {
     cost_bps: 25,
     accounting_policy: 'FIFO_RAW_PRICE_SYNTHETIC_FIXTURE',
     input_fingerprints: [{ name: 'prices', sha256: 'a'.repeat(64) }],
-    metrics: {
-      net_return_percent: 3.65,
-      cagr_percent: 42.1,
-      win_rate_percent: 66.67,
-      trade_count: 3,
-      winning_trades: 2,
-      losing_trades: 1,
-      profit_factor: 1.84,
-      max_winning_streak: 2,
-      max_losing_streak: 1,
-      max_drawdown_percent: -4.5,
-      recovery_days: null,
-      fees_inr: 120.75,
-      turnover_inr: 84500,
-      invested_capital_inr: 1000000,
-      benchmark_return_percent: 1.85,
+    provenance: {
+      metric_contract_version: 'backtest-performance@v1',
+      day_count_convention: 'synthetic fixture day count',
+      periodicity: 'SESSION',
+      periods_per_year: 252,
+      requested_window: ['2025-01-01', '2026-12-31'],
+      effective_window: ['2025-01-15', '2026-12-31'],
+      starting_capital_inr: 1000000,
+      evaluation_sessions: 24,
+      first_evaluated_date: '2026-11-02',
+      last_evaluated_date: '2026-12-24',
+      partial_period: true,
+      risk_free: {
+        rf_annual_pct: 0,
+        rf_basis: 'ZERO_RATE',
+        basis: 'scalar_annual_rate_converted_to_daily',
+      },
+      risk_free_note: null,
+      benchmark: null,
+      benchmark_unavailable_reason: 'BENCHMARK_UNAVAILABLE',
+      trade_unit_definition: 'synthetic closed trade',
+      legacy_compatibility: 'additive canonical block',
+      missing_mark_session_count: 0,
+      missing_mark_reason: null,
+      data_fingerprint: {
+        basis: 'CANONICAL_CONTRACT_INPUTS_SHA256',
+        sha256: 'c'.repeat(64),
+      },
     },
-    equity_curve: [
-      { date: '2026-11-02', equity_inr: 1000000, drawdown_percent: 0 },
-      { date: '2026-12-24', equity_inr: 1036500, drawdown_percent: -0.12 },
+    metrics: {
+      starting_capital_inr: 1000000,
+      ending_capital_inr: 1036500,
+      net_profit_inr: 36500,
+      total_return_pct: 3.65,
+      cagr_pct: 42.1,
+      partial_period: true,
+      evaluation_sessions: 24,
+      calendar_days_inclusive: 54,
+      max_drawdown_pct: -4.5,
+      max_drawdown_inr: -45000,
+      drawdown_peak_date: '2026-11-06',
+      drawdown_trough_date: '2026-11-20',
+      drawdown_peak_is_initial_capital: false,
+      drawdown_recovered: false,
+      drawdown_recovery_date: null,
+      drawdown_peak_to_trough_sessions: 10,
+      drawdown_trough_to_recovery_sessions: null,
+      drawdown_peak_to_recovery_sessions: null,
+      top_drawdown_episodes: [
+        {
+          depth_pct: -4.5,
+          peak_date: '2026-11-06',
+          trough_date: '2026-11-20',
+          recovery_date: null,
+          peak_is_initial_capital: false,
+          recovered: false,
+          peak_to_trough_sessions: 10,
+          trough_to_recovery_sessions: null,
+          peak_to_recovery_sessions: null,
+        },
+      ],
+      annualized_volatility_pct: 12.4,
+      ulcer_index_pct: 1.8,
+      worst_day_return_pct: -1.9,
+      worst_month_return_pct: -1.59,
+      cvar_95_daily_pct: -1.4,
+      sharpe_ratio: 1.12,
+      sortino_ratio: 1.58,
+      calmar_ratio: 9.35,
+      longest_losing_streak_days: 2,
+      longest_losing_streak_months: 1,
+      sessions_with_exposure: 24,
+      time_in_market_pct: 100,
+      mean_exposure_pct: 62.5,
+      median_exposure_pct: 61.8,
+      minimum_exposure_pct: 59.0,
+      maximum_exposure_pct: 64.0,
+      mean_idle_cash_pct: 37.5,
+      fees_inr: 78.5,
+      turnover_inr: 84500,
+      open_positions: 1,
+      fills: 4,
+      closed_trades: 2,
+      winning_trades: 1,
+      losing_trades: 1,
+      breakeven_trades: 0,
+      win_rate_pct: 66.67,
+      average_winning_trade_inr: 1121.5,
+      average_losing_trade_inr: -382.5,
+      median_winning_trade_inr: 1121.5,
+      median_losing_trade_inr: -382.5,
+      payoff_ratio: 2.93,
+      profit_factor: 1.84,
+      largest_winning_trade_inr: 1121.5,
+      largest_losing_trade_inr: -382.5,
+      expectancy_per_trade_inr: 712.25,
+      average_winning_trade_r: 1.4,
+      average_losing_trade_r: -0.5,
+      median_winning_trade_r: 1.4,
+      median_losing_trade_r: -0.5,
+      payoff_ratio_r: 2.8,
+      profit_factor_r: 2.5,
+      largest_winning_trade_r: 1.4,
+      largest_losing_trade_r: -0.5,
+      expectancy_r: 0.45,
+      total_net_r: 0.9,
+      max_drawdown_r: -0.4,
+      net_r_to_max_drawdown_r: 2.25,
+      longest_losing_streak_trades: 1,
+      longest_winning_streak_trades: 1,
+      average_holding_sessions: 8,
+      median_holding_sessions: 8,
+    },
+    unavailable: {
+      ...unavailableBenchmarkReasons(),
+      drawdown_recovery_date: ['DRAWDOWN_UNRECOVERED'],
+      drawdown_trough_to_recovery_sessions: ['DRAWDOWN_UNRECOVERED'],
+      drawdown_peak_to_recovery_sessions: ['DRAWDOWN_UNRECOVERED'],
+    },
+    series: {
+      starting_capital_inr: 1000000,
+      basis: 'CLOSE_MARK_TO_MARKET',
+      session_dates: ['2026-11-02', '2026-11-20', '2026-12-24'],
+      nav_inr: [1000000, 955000, 1036500],
+      invested_inr: [620000, 590000, 640000],
+      cash_inr: [380000, 365000, 396500],
+      exposure_pct: [62, 61.8, 61.7],
+      drawdown_pct: [0, -4.5, 0],
+    },
+    monthly_drawdowns: [
+      {
+        month: '2026-11',
+        peak_date: '2026-11-02',
+        trough_date: '2026-11-20',
+        recovery_date: null,
+        peak_to_trough_drawdown_pct: -4.5,
+        end_of_month_drawdown_pct: -1.59,
+        partial: true,
+        evaluated_sessions: 2,
+      },
+      {
+        month: '2026-12',
+        peak_date: '2026-12-04',
+        trough_date: '2026-12-18',
+        recovery_date: '2026-12-24',
+        peak_to_trough_drawdown_pct: -0.73,
+        end_of_month_drawdown_pct: 0,
+        partial: false,
+        evaluated_sessions: 1,
+      },
     ],
-    monthly_returns: [
-      { period: '2026-11', return_percent: 2.25, partial: true },
-      { period: '2026-12', return_percent: null, partial: true },
-    ],
-    annual_returns: [{ period: '2026', return_percent: 3.65, partial: true }],
+    benchmark_relative: unavailableBenchmarkRelative(),
+    benchmark_unavailable_reason: 'BENCHMARK_UNAVAILABLE',
+    period_returns: {
+      monthly_returns: [
+        {
+          period: '2026-11',
+          start_date: '2026-11-02',
+          end_date: '2026-11-30',
+          sessions: 10,
+          return_pct: 2.25,
+          partial_period: true,
+        },
+        {
+          period: '2026-12',
+          start_date: '2026-12-01',
+          end_date: '2026-12-24',
+          sessions: 8,
+          return_pct: 3.65,
+          partial_period: true,
+        },
+      ],
+      annual_returns: [
+        {
+          period: '2026',
+          start_date: '2026-11-02',
+          end_date: '2026-12-24',
+          sessions: 18,
+          return_pct: 3.65,
+          partial_period: true,
+        },
+      ],
+    },
     regime_breakdown: [
-      { regime: 'TRENDING_UP', sessions: 10, net_return_percent: 2.8, trades: 2 },
+      { regime: 'TRENDING_UP', sessions: 10, net_return_percent: 2.8, trades: 1 },
     ],
     trades: [
       {
@@ -319,6 +574,7 @@ function backtestReport(): BacktestReport {
       },
     ],
     disclosure: 'Retained sandboxed synthetic backtest fixture.',
+    ...overrides,
   };
 }
 
@@ -546,7 +802,7 @@ describe('Phase 7D/7E/7F pages', () => {
     expect(screen.queryByText('0')).not.toBeInTheDocument();
   });
 
-  test('backtests page submits bounded backtest via preview/create and rejects duplicate', async () => {
+  test('backtests page validates simulator inputs and submits multi-profile custom-capital request', async () => {
     const existing = {
       id: '77777777-8888-4999-8aaa-bbbbbbbbbbbb',
       operation: 'backtest_run',
@@ -579,7 +835,18 @@ describe('Phase 7D/7E/7F pages', () => {
         fetchResponse(201, {
           status: 'QUEUED',
           reason: null,
-          job: jobRecord({ id: '88888888-9999-4aaa-8bbb-cccccccccccc', status: 'QUEUED', progress_percent: 0 }),
+          job: jobRecord({
+            id: '88888888-9999-4aaa-8bbb-cccccccccccc',
+            status: 'QUEUED',
+            progress_percent: 0,
+            parameters: {
+              profiles: ['BASELINE_R4', 'NOVOL25_RETAIN'],
+              from_date: '2026-01-01',
+              to_date: '2026-12-31',
+              starting_cash_inr: 2500000,
+              cost_bps: 30,
+            },
+          }),
         }),
       )
       .mockReturnValueOnce(
@@ -607,11 +874,19 @@ describe('Phase 7D/7E/7F pages', () => {
       retainedStatus: 'AVAILABLE',
       retainedReason: null,
       options: {
-        profiles: ['NIFTY_500', 'RANK_FIRST_R4'],
+        profiles: ['BASELINE_R4', 'NOVOL25_RETAIN', 'GATE_RANK_NOVOL_PLUS_RETAIN'],
+        max_profiles: 2,
         cash_presets: [1000000, 2500000],
+        cash_bounds: { min: 50000, max: 100000000 },
+        date_bounds: {
+          min_date: '2000-01-01',
+          max_date: '2035-12-31',
+          max_span_days: 5479,
+        },
         cost_bps_min: 0,
         cost_bps_max: 500,
-        default_profile: 'NIFTY_500',
+        default_profile: 'BASELINE_R4',
+        default_profiles: ['BASELINE_R4'],
         default_cash_inr: 1000000,
         default_cost_bps: 25,
         execution_mode: 'SANDBOXED_FIXTURE',
@@ -620,46 +895,75 @@ describe('Phase 7D/7E/7F pages', () => {
     render(<Backtests />);
     expect(screen.getByRole('heading', { name: 'Backtests' })).toBeInTheDocument();
     expect(screen.getByText(/SANDBOXED_FIXTURE replay only/)).toBeInTheDocument();
+    expect(screen.getAllByText('SANDBOXED_FIXTURE').length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText('swing-growth-v5')).not.toBeInTheDocument();
+    expect(screen.queryByText(/swing-growth-v5/i)).not.toBeInTheDocument();
+
+    // Validation: date ordering, capital bounds and profile max.
     fireEvent.change(screen.getByLabelText('From date'), {
+      target: { value: '2026-12-31' },
+    });
+    fireEvent.change(screen.getByLabelText('To date'), {
       target: { value: '2026-01-01' },
     });
+    fireEvent.click(screen.getByRole('button', { name: 'Run backtest' }));
+    expect(
+      await screen.findByText('From date must be before To date.'),
+    ).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+
     fireEvent.change(screen.getByLabelText('To date'), {
       target: { value: '2026-12-31' },
     });
-    fireEvent.change(screen.getByLabelText('Starting cash preset'), {
-      target: { value: '2500000' },
+    fireEvent.change(screen.getByLabelText('From date'), {
+      target: { value: '2026-01-01' },
     });
+    fireEvent.change(screen.getByLabelText('Starting capital (₹)'), {
+      target: { value: '49999' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Run backtest' }));
+    expect(
+      await screen.findByText(/Starting capital must be a whole INR amount/),
+    ).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: '₹25,00,000' }));
+    expect(screen.getByLabelText('Starting capital (₹)')).toHaveValue(2500000);
+    fireEvent.click(screen.getByLabelText('NOVOL25_RETAIN'));
+    fireEvent.click(screen.getByLabelText('GATE_RANK_NOVOL_PLUS_RETAIN'));
+    expect(
+      await screen.findByText('Select at most 2 profiles.'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('GATE_RANK_NOVOL_PLUS_RETAIN')).not.toBeChecked();
     fireEvent.change(screen.getByLabelText('Round-trip cost (bps)'), {
       target: { value: '30' },
     });
+
     fireEvent.click(screen.getByRole('button', { name: 'Run backtest' }));
     expect(
       await screen.findByText(/Backtest job queued\. Execution remains SANDBOXED_FIXTURE/),
     ).toBeInTheDocument();
+    const expectedParameters = {
+      profiles: ['BASELINE_R4', 'NOVOL25_RETAIN'],
+      from_date: '2026-01-01',
+      to_date: '2026-12-31',
+      starting_cash_inr: 2500000,
+      cost_bps: 30,
+    };
     expect(requestBody(fetchMock, 0)).toEqual({
       operation: 'backtest_run',
-      parameters: {
-        profile: 'NIFTY_500',
-        from_date: '2026-01-01',
-        to_date: '2026-12-31',
-        starting_cash_inr: 2500000,
-        cost_bps: 30,
-      },
+      parameters: expectedParameters,
     });
     expect(requestBody(fetchMock, 1)).toEqual({
       operation: 'backtest_run',
-      parameters: {
-        profile: 'NIFTY_500',
-        from_date: '2026-01-01',
-        to_date: '2026-12-31',
-        starting_cash_inr: 2500000,
-        cost_bps: 30,
-      },
+      parameters: expectedParameters,
     });
     expect(
       screen.getByRole('link', { name: 'Open backtest 88888888' }),
     ).toHaveAttribute('href', '/backtests/88888888-9999-4aaa-8bbb-cccccccccccc/');
-    expect(screen.getByRole('region', { name: 'Backtest jobs table' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Backtest jobs table' })).toHaveTextContent(
+      'BASELINE_R4, NOVOL25_RETAIN',
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Run backtest' }));
     expect(
@@ -672,24 +976,123 @@ describe('Phase 7D/7E/7F pages', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  test('backtest detail renders metrics, charts with table alternatives, partial periods and searchable ledger', () => {
+  test('backtests page displays LOCAL_ENGINE fail-closed badge', () => {
+    state.props = {
+      ...base,
+      jobs: [],
+      truncated: false,
+      retainedStatus: 'AVAILABLE',
+      retainedReason: null,
+      options: {
+        profiles: ['BASELINE_R4'],
+        max_profiles: 4,
+        cash_presets: [1000000, 2500000],
+        cash_bounds: { min: 50000, max: 100000000 },
+        date_bounds: {
+          min_date: '2000-01-01',
+          max_date: '2035-12-31',
+          max_span_days: 5479,
+        },
+        cost_bps_min: 0,
+        cost_bps_max: 500,
+        default_profile: 'BASELINE_R4',
+        default_profiles: ['BASELINE_R4'],
+        default_cash_inr: 1000000,
+        default_cost_bps: 25,
+        execution_mode: 'LOCAL_ENGINE',
+        local_engine_enabled: true,
+        local_engine_wired: false,
+      },
+    };
+    render(<Backtests />);
+    expect(screen.getAllByText('LOCAL_ENGINE').length).toBeGreaterThan(0);
+    expect(
+      screen.getByText(/LOCAL_ENGINE is selected but is not wired in this build/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/SANDBOXED_FIXTURE replay only/)).not.toBeInTheDocument();
+  });
+
+  test('backtest detail renders canonical metrics, monthly drawdowns, profile switching, null reasons and searchable ledger', () => {
+    const baseline = backtestReport('BASELINE_R4', {
+      trades: [
+        ...backtestReport('BASELINE_R4').trades,
+      ],
+    });
+    const novol = backtestReport('NOVOL25_RETAIN', {
+      metrics: {
+        ...backtestReport('NOVOL25_RETAIN').metrics,
+        profit_factor: null,
+        expectancy_per_trade_inr: null,
+        win_rate_pct: null,
+      },
+      unavailable: {
+        ...unavailableBenchmarkReasons(),
+        profit_factor: ['NO_CLOSED_TRADES'],
+        expectancy_per_trade_inr: ['NO_CLOSED_TRADES'],
+        win_rate_pct: ['NO_CLOSED_TRADES'],
+      },
+      trades: [],
+    });
     state.props = {
       ...base,
       job: jobRecord(),
-      report: backtestReport(),
+      reports: [baseline, novol],
+      reportRefs: [
+        {
+          profile: 'BASELINE_R4',
+          report_id: baseline.report_id,
+          status: 'COMPLETE',
+          synthetic: true,
+        },
+        {
+          profile: 'NOVOL25_RETAIN',
+          report_id: novol.report_id,
+          status: 'COMPLETE',
+          synthetic: true,
+        },
+      ],
       reportReason: null,
     };
     render(<BacktestDetail />);
     expect(screen.getByText(/SANDBOXED_FIXTURE_REPLAY/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Export trades CSV' })).toHaveAttribute(
+    expect(screen.getByText(/synthetic: true/i)).toBeInTheDocument();
+    expect(screen.getAllByText('SANDBOXED_FIXTURE').length).toBeGreaterThan(0);
+    expect(screen.getByRole('heading', { name: 'Profile comparison' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'Profile comparison summary' }),
+    ).toHaveTextContent('NOVOL25_RETAIN');
+    expect(screen.getByRole('tab', { name: 'BASELINE_R4' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByRole('heading', { name: 'BASELINE_R4 report' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Export BASELINE_R4 trades CSV' }),
+    ).toHaveAttribute(
       'href',
-      '/exports/backtest/11111111-2222-4333-8444-555555555555/',
+      '/exports/backtest/11111111-2222-4333-8444-555555555555/?profile=BASELINE_R4',
     );
     expect(screen.getAllByText('+3.65%').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Gain').length).toBeGreaterThan(0);
-    const recovery = screen.getByText('Recovery time').parentElement;
-    expect(recovery?.textContent).toContain('Metric unavailable');
-    expect(recovery?.textContent).not.toMatch(/\b0\b/);
+    expect(screen.getAllByText('+42.10%').length).toBeGreaterThan(0);
+
+    const metrics = screen.getByRole('region', {
+      name: 'Canonical performance metrics table',
+    });
+    expect(within(metrics).getByText('Net CAGR')).toBeInTheDocument();
+    expect(within(metrics).getByText('Alpha (annualized)')).toBeInTheDocument();
+    expect(within(metrics).getByText('Beta')).toBeInTheDocument();
+    expect(within(metrics).getAllByText(/BENCHMARK_UNAVAILABLE/).length).toBeGreaterThan(0);
+    const recoveryRow = within(metrics).getByText('Recovery sessions').closest('tr');
+    expect(recoveryRow?.textContent).toContain('Metric unavailable');
+    expect(recoveryRow?.textContent).toContain('DRAWDOWN_UNRECOVERED');
+    expect(recoveryRow?.textContent).not.toMatch(/\b0\b/);
+
+    const drawdowns = screen.getByRole('region', { name: 'Monthly drawdowns table' });
+    expect(drawdowns).toHaveTextContent('2026-11');
+    expect(drawdowns).toHaveTextContent('2026-12');
+    expect(drawdowns).toHaveTextContent('-4.50%');
+    expect(within(drawdowns).getAllByText('Partial').length).toBe(1);
+
     expect(
       screen.getByRole('img', { name: 'Equity curve (₹) chart' }),
     ).toBeInTheDocument();
@@ -701,7 +1104,11 @@ describe('Phase 7D/7E/7F pages', () => {
     ).toBeInTheDocument();
     const monthly = screen.getByRole('region', { name: 'Monthly returns' });
     expect(within(monthly).getAllByText('Partial').length).toBe(2);
-    expect(within(monthly).getByText('Return unavailable')).toBeInTheDocument();
+    expect(monthly).toHaveTextContent('2026-11-02');
+    expect(monthly).toHaveTextContent('+2.25%');
+    const annual = screen.getByRole('region', { name: 'Annual returns' });
+    expect(annual).toHaveTextContent('2026-12-24');
+    expect(annual).toHaveTextContent('+3.65%');
     expect(
       screen.getByRole('region', { name: 'Trade ledger table' }),
     ).toHaveTextContent('NORTHSTAR');
@@ -714,13 +1121,73 @@ describe('Phase 7D/7E/7F pages', () => {
     expect(screen.getByText('Showing 1 of 2 trades')).toBeInTheDocument();
     expect(screen.getByText('Market price unavailable')).toBeInTheDocument();
     expect(screen.getByText('Unrealized P&L unavailable')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'NOVOL25_RETAIN' }));
+    expect(screen.getByRole('heading', { name: 'NOVOL25_RETAIN report' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'NOVOL25_RETAIN' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(
+      screen.getByRole('link', { name: 'Export NOVOL25_RETAIN trades CSV' }),
+    ).toHaveAttribute(
+      'href',
+      '/exports/backtest/11111111-2222-4333-8444-555555555555/?profile=NOVOL25_RETAIN',
+    );
+    const novolMetrics = screen.getByRole('region', {
+      name: 'Canonical performance metrics table',
+    });
+    const profitFactorRow = within(novolMetrics)
+      .getByText('Profit factor')
+      .closest('tr');
+    expect(profitFactorRow?.textContent).toContain('Metric unavailable');
+    expect(profitFactorRow?.textContent).toContain('NO_CLOSED_TRADES');
+    expect(profitFactorRow?.textContent).not.toMatch(/\b0\b/);
+    expect(screen.getByText('No closed trades retained in this report.')).toBeInTheDocument();
+  });
+
+  test('backtest detail renders available canonical benchmark fields', () => {
+    const report = backtestReport('BASELINE_R4', {
+      benchmark_relative: availableBenchmarkRelative(),
+      benchmark_unavailable_reason: null,
+      unavailable: {
+        drawdown_recovery_date: ['DRAWDOWN_UNRECOVERED'],
+        drawdown_trough_to_recovery_sessions: ['DRAWDOWN_UNRECOVERED'],
+        drawdown_peak_to_recovery_sessions: ['DRAWDOWN_UNRECOVERED'],
+      },
+    });
+    state.props = {
+      ...base,
+      job: jobRecord(),
+      reports: [report],
+      reportRefs: [
+        {
+          profile: 'BASELINE_R4',
+          report_id: report.report_id,
+          status: 'COMPLETE',
+          synthetic: true,
+        },
+      ],
+      reportReason: null,
+    };
+    render(<BacktestDetail />);
+    const metrics = screen.getByRole('region', {
+      name: 'Canonical performance metrics table',
+    });
+    expect(within(metrics).getByText('+1.23%')).toBeInTheDocument();
+    expect(within(metrics).getByText('0.91')).toBeInTheDocument();
+    expect(within(metrics).getByText('0.82')).toBeInTheDocument();
+    expect(within(metrics).getByText('+1.10%')).toBeInTheDocument();
+    expect(within(metrics).getByText('4.20%')).toBeInTheDocument();
+    expect(within(metrics).queryByText(/BENCHMARK_UNAVAILABLE/)).not.toBeInTheDocument();
   });
 
   test('backtest detail handles unavailable, pending and cancelled states', () => {
     state.props = {
       ...base,
       job: null,
-      report: null,
+      reports: [],
+      reportRefs: [],
       reportReason: 'JOB_NOT_FOUND',
     };
     const { unmount } = render(<BacktestDetail />);
@@ -733,7 +1200,8 @@ describe('Phase 7D/7E/7F pages', () => {
         progress_percent: 35,
         progress_message: 'Preparing profile and cost assumptions',
       }),
-      report: null,
+      reports: [],
+      reportRefs: [],
       reportReason: null,
     };
     render(<BacktestDetail />);

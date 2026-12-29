@@ -16,6 +16,7 @@ from django.utils import timezone
 from .job_executor import (
     JobCancelled,
     JobLeaseLost,
+    LocalEngineNotWired,
     execute_operation,
 )
 from .jobs import (
@@ -224,6 +225,45 @@ def failed_job(job_id: uuid.UUID, worker_id: str) -> ResearchJob | None:
         return job
 
 
+def local_engine_unavailable(job_id: uuid.UUID, worker_id: str) -> ResearchJob | None:
+    with transaction.atomic():
+        job = ResearchJob.objects.select_for_update().filter(pk=job_id).first()
+        if (
+            job is None
+            or job.status != ResearchJob.Status.RUNNING
+            or job.worker_id != worker_id
+        ):
+            return None
+        job.status = ResearchJob.Status.FAILED
+        job.execution_mode = ResearchJob.ExecutionMode.UNAVAILABLE.value
+        job.error_code = "LOCAL_ENGINE_NOT_WIRED"
+        job.error_message = (
+            "Local engine execution is not wired in this build; "
+            "no fixture fallback was executed."
+        )
+        job.progress_message = "Unavailable"
+        job.finished_at = timezone.now()
+        job.lease_expires_at = None
+        job.save(
+            update_fields=[
+                "status",
+                "execution_mode",
+                "error_code",
+                "error_message",
+                "progress_message",
+                "finished_at",
+                "lease_expires_at",
+                "updated_at",
+            ]
+        )
+        log_job_audit_event(
+            job,
+            JobAuditEvent.EventType.FAILED,
+            details={"error_code": "LOCAL_ENGINE_NOT_WIRED"},
+        )
+        return job
+
+
 def complete_job(
     job_id: uuid.UUID, worker_id: str, result_summary: dict[str, Any]
 ) -> ResearchJob | None:
@@ -284,6 +324,8 @@ def process_job(job_id: uuid.UUID, worker_id: str | None = None) -> ResearchJob 
         return cancel_running_job(job_id, worker)
     except JobLeaseLost:
         return None
+    except LocalEngineNotWired:
+        return local_engine_unavailable(job_id, worker)
     except Exception:
         return failed_job(job_id, worker)
     return complete_job(job_id, worker, summary)

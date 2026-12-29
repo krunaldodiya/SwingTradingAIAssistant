@@ -230,6 +230,97 @@ def _run_full(
     )
 
 
+def test_runner_writes_research_default_disclosure(tmp_path: Path) -> None:
+    script = Path(__file__).parents[1] / "scripts" / "daily_after_close_scan.sh"
+    _schedule(tmp_path, closed=None)
+    log = tmp_path / "log"
+    log.mkdir()
+    source = tmp_path / "scan-source.json"
+    _page(source, ["AAA"])
+    _page(log / "scan-2026-10-23.json", ["AAA"])
+    doppler = tmp_path / "doppler"
+    stub_log = tmp_path / "calls.log"
+    _stub_doppler(doppler, stub_log, log / "scan-2026-10-23.json")
+
+    result = _run_full(script, tmp_path, log, doppler, stub_log, source)
+
+    assert result.returncode == 0
+    disclosure = json.loads(
+        (log / "research-default-2026-10-23.json").read_text(encoding="utf-8")
+    )
+    assert disclosure["default_research_profile"] == "GATE_RANK_NOVOL_PLUS_RETAIN"
+    assert disclosure["default_research_profile_alias"] == "NOVOL25_RETAIN"
+    assert disclosure["comparison_profile"] == "BASELINE_R4"
+    assert disclosure["status"] == "NOT_COMPUTED"
+    assert disclosure["reason"] == "missing_inputs"
+    assert disclosure["legacy_pass_report_profile"] == "swing-growth-v3"  # noqa: S105
+    assert disclosure["profiles"] is None
+    assert disclosure["research_only"] is True
+    assert disclosure["promotion"] == "owner_approved_research_default_2026_12_29"
+    assert disclosure["historical_max_dd_25bps_pct"] == 26.07
+    assert disclosure["historical_max_dd_25bps_excess_pp"] == 1.07
+    assert disclosure["no_auto_execution"] is True
+    assert disclosure["breadth_policy"] == "DISPLAY_ONLY_NO_EXPOSURE_CAP"
+    report = (log / "report-2026-10-23.md").read_text(encoding="utf-8")
+    assert "NOT_COMPUTED" in report
+    assert "swing-growth-v3" in report
+    assert "GATE_RANK_NOVOL_PLUS_RETAIN" in report
+    assert "BASELINE_R4" in report
+    assert "owner_approved_research_default_2026_12_29" in report
+    assert "historical_max_dd_25bps_pct: 26.07" in report
+    assert "26.07%" in report
+
+
+def test_runner_computes_research_default_from_shadow_inputs(tmp_path: Path) -> None:
+    script = Path(__file__).parents[1] / "scripts" / "daily_after_close_scan.sh"
+    _schedule(tmp_path, closed=None)
+    log = tmp_path / "log"
+    log.mkdir()
+    (tmp_path / "adjusted_daily").mkdir()
+    (log / "rank-first-evening-2026-10-23.json").write_text(
+        json.dumps(
+            {
+                "ranked_pool": [
+                    {"symbol": "AAA", "industry": "I1"},
+                    {"symbol": "BBB", "industry": "I2"},
+                    {"symbol": "CCC", "industry": "I3"},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    source = tmp_path / "scan-source.json"
+    _page(source, ["AAA"])
+    _page(log / "scan-2026-10-23.json", ["AAA"])
+    doppler = tmp_path / "doppler"
+    stub_log = tmp_path / "calls.log"
+    _stub_doppler(doppler, stub_log, log / "scan-2026-10-23.json")
+
+    result = _run_full(script, tmp_path, log, doppler, stub_log, source)
+
+    assert result.returncode == 0
+    disclosure = json.loads(
+        (log / "research-default-2026-10-23.json").read_text(encoding="utf-8")
+    )
+    assert disclosure["status"] == "COMPUTED"
+    assert disclosure["reason"] is None
+    assert disclosure["decision_session"] == "2026-10-23"
+    assert isinstance(disclosure["entry_sha256"], str)
+    assert len(disclosure["entry_sha256"]) == 64
+    assert disclosure["legacy_pass_report_profile"] == "swing-growth-v3"  # noqa: S105
+    assert disclosure["profiles"]["GATE_RANK_NOVOL_PLUS_RETAIN"]["symbols"] == [
+        "AAA",
+        "BBB",
+        "CCC",
+    ]
+    assert disclosure["profiles"]["BASELINE_R4"]["symbols"] == ["AAA", "BBB", "CCC"]
+    report = (log / "report-2026-10-23.md").read_text(encoding="utf-8")
+    assert "Status: `COMPUTED`" in report
+    assert "swing-growth-v3" in report
+    assert "`GATE_RANK_NOVOL_PLUS_RETAIN` (`2026-10-23`): AAA, BBB, CCC" in report
+    assert "`BASELINE_R4` (`2026-10-23`): AAA, BBB, CCC" in report
+
+
 def test_runner_skips_analysis_without_candidates(tmp_path: Path) -> None:
     script = Path(__file__).parents[1] / "scripts" / "daily_after_close_scan.sh"
     _schedule(tmp_path, closed=None)

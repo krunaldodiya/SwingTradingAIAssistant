@@ -78,11 +78,11 @@ function buildParameters(
     fromDate: string;
     toDate: string;
     timeframe: string;
-    backtestProfile: string;
+    backtestProfiles: string[];
     startingCash: string;
     costBps: string;
   },
-): Record<string, string | number> {
+): Record<string, unknown> {
   if (operationKey === 'bounded_scan') {
     return {
       profile: fields.profile,
@@ -107,7 +107,7 @@ function buildParameters(
   }
   if (operationKey === 'backtest_run') {
     return {
-      profile: fields.backtestProfile,
+      profiles: fields.backtestProfiles,
       from_date: fields.fromDate,
       to_date: fields.toDate,
       starting_cash_inr: Number(fields.startingCash),
@@ -131,8 +131,16 @@ export default function Jobs() {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [timeframe, setTimeframe] = useState<string>('1d');
-  const [backtestProfile, setBacktestProfile] = useState<string>('NIFTY_500');
-  const [startingCash, setStartingCash] = useState<string>('1000000');
+  const initialBacktestMeta = operations.find((item) => item.key === 'backtest_run');
+  const initialBacktestProfiles = (initialBacktestMeta?.backtest_profiles ?? []).filter(
+    (value) => !value.toLowerCase().includes('v5'),
+  );
+  const [backtestProfiles, setBacktestProfiles] = useState<string[]>(
+    initialBacktestProfiles.length ? [initialBacktestProfiles[0]] : ['BASELINE_R4'],
+  );
+  const [startingCash, setStartingCash] = useState<string>(
+    String(initialBacktestMeta?.cash_presets?.[0] ?? 1000000),
+  );
   const [costBps, setCostBps] = useState<string>('25');
   const [preview, setPreview] = useState<JobPreviewResponse | null>(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -157,14 +165,27 @@ export default function Jobs() {
     if (meta?.timeframes.length && !meta.timeframes.includes(timeframe)) {
       setTimeframe(meta.timeframes.includes('1d') ? '1d' : meta.timeframes[0]);
     }
-    if (
-      meta?.backtest_profiles?.length &&
-      !meta.backtest_profiles.includes(backtestProfile)
-    ) {
-      setBacktestProfile(meta.backtest_profiles[0]);
+    const availableBacktestProfiles = (meta?.backtest_profiles ?? []).filter(
+      (value) => !value.toLowerCase().includes('v5'),
+    );
+    if (availableBacktestProfiles.length) {
+      const maxProfiles = meta?.max_backtest_profiles ?? 4;
+      const kept = backtestProfiles
+        .filter((value) => availableBacktestProfiles.includes(value))
+        .slice(0, maxProfiles);
+      setBacktestProfiles(
+        kept.length > 0 ? kept : [availableBacktestProfiles[0]],
+      );
     }
-    if (meta?.cash_presets?.length) {
-      setStartingCash(String(meta.cash_presets[0]));
+    if (meta?.cash_bounds) {
+      const currentCash = Number(startingCash);
+      if (
+        !Number.isSafeInteger(currentCash) ||
+        currentCash < meta.cash_bounds.min ||
+        currentCash > meta.cash_bounds.max
+      ) {
+        setStartingCash(String(meta.cash_presets?.[0] ?? 1000000));
+      }
     }
     clearPreviewState();
   }
@@ -186,6 +207,23 @@ export default function Jobs() {
     clearPreviewState();
   }
 
+  function toggleBacktestProfile(value: string) {
+    const maxProfiles = selectedOperation?.max_backtest_profiles ?? 4;
+    if (backtestProfiles.includes(value)) {
+      if (backtestProfiles.length <= 1) {
+        return;
+      }
+      setBacktestProfiles(backtestProfiles.filter((item) => item !== value));
+      clearPreviewState();
+      return;
+    }
+    if (backtestProfiles.length >= maxProfiles) {
+      return;
+    }
+    setBacktestProfiles([...backtestProfiles, value]);
+    clearPreviewState();
+  }
+
   async function handlePreview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const requestGeneration = previewGenerationRef.current + 1;
@@ -196,7 +234,7 @@ export default function Jobs() {
       fromDate,
       toDate,
       timeframe,
-      backtestProfile,
+      backtestProfiles,
       startingCash,
       costBps,
     });
@@ -380,39 +418,59 @@ export default function Jobs() {
 
               {operationKey === 'backtest_run' ? (
                 <>
+                  <fieldset className="field profile-picker">
+                    <legend>Backtest profiles</legend>
+                    <p className="subline">
+                      Select 1 to {selectedOperation?.max_backtest_profiles ?? 4}{' '}
+                      registered profiles. V5 is excluded.
+                    </p>
+                    <div className="checkbox-grid">
+                      {(selectedOperation?.backtest_profiles ?? [])
+                        .filter((value) => !value.toLowerCase().includes('v5'))
+                        .map((value) => (
+                        <label key={value} className="confirm-check profile-check">
+                          <input
+                            type="checkbox"
+                            checked={backtestProfiles.includes(value)}
+                            onChange={() => toggleBacktestProfile(value)}
+                          />
+                          <span>{value}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
                   <div className="field">
-                    <label htmlFor="job-backtest-profile">Backtest profile</label>
-                    <select
-                      id="job-backtest-profile"
-                      value={backtestProfile}
-                      onChange={(event) =>
-                        updateField(setBacktestProfile, event.target.value)
-                      }
-                    >
-                      {(selectedOperation?.backtest_profiles ?? []).map(
-                        (value) => (
-                          <option key={value} value={value}>
-                            {value}
-                          </option>
-                        ),
-                      )}
-                    </select>
-                  </div>
-                  <div className="field">
-                    <label htmlFor="job-starting-cash">Starting cash</label>
-                    <select
+                    <label htmlFor="job-starting-cash">Starting cash (₹)</label>
+                    <input
                       id="job-starting-cash"
+                      name="starting_cash_inr"
+                      type="number"
+                      min={selectedOperation?.cash_bounds?.min ?? 50000}
+                      max={selectedOperation?.cash_bounds?.max ?? 100000000}
+                      step={1}
                       value={startingCash}
                       onChange={(event) =>
                         updateField(setStartingCash, event.target.value)
                       }
-                    >
+                    />
+                    <fieldset className="preset-buttons">
+                      <legend className="sr-only">Starting cash presets</legend>
                       {(selectedOperation?.cash_presets ?? []).map((value) => (
-                        <option key={value} value={String(value)}>
+                        <button
+                          key={value}
+                          type="button"
+                          className={`button button-quiet preset-button${
+                            Number(startingCash) === value ? ' is-active' : ''
+                          }`}
+                          aria-pressed={Number(startingCash) === value}
+                          onClick={() =>
+                            updateField(setStartingCash, String(value))
+                          }
+                        >
                           ₹{formatCount(value) ?? value}
-                        </option>
+                        </button>
                       ))}
-                    </select>
+                    </fieldset>
                   </div>
                   <div className="field">
                     <label htmlFor="job-cost-bps">Round-trip cost (bps)</label>
