@@ -41,6 +41,108 @@ pytestmark = pytest.mark.django_db
 PASSWORD = "ValidPass-7DEF-Test!"
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures"
 
+_ENGINE_METRIC_KEYS = (
+    "starting_capital_inr",
+    "ending_capital_inr",
+    "net_profit_inr",
+    "total_return_pct",
+    "cagr_pct",
+    "partial_period",
+    "evaluation_sessions",
+    "calendar_days_inclusive",
+    "max_drawdown_pct",
+    "max_drawdown_inr",
+    "drawdown_peak_date",
+    "drawdown_trough_date",
+    "drawdown_peak_is_initial_capital",
+    "drawdown_recovered",
+    "drawdown_recovery_date",
+    "drawdown_peak_to_trough_sessions",
+    "drawdown_trough_to_recovery_sessions",
+    "drawdown_peak_to_recovery_sessions",
+    "top_drawdown_episodes",
+    "annualized_volatility_pct",
+    "ulcer_index_pct",
+    "worst_day_return_pct",
+    "worst_month_return_pct",
+    "cvar_95_daily_pct",
+    "sharpe_ratio",
+    "sortino_ratio",
+    "calmar_ratio",
+    "longest_losing_streak_days",
+    "longest_losing_streak_months",
+    "sessions_with_exposure",
+    "time_in_market_pct",
+    "mean_exposure_pct",
+    "median_exposure_pct",
+    "minimum_exposure_pct",
+    "maximum_exposure_pct",
+    "mean_idle_cash_pct",
+    "fees_inr",
+    "turnover_inr",
+    "open_positions",
+    "fills",
+    "closed_trades",
+    "winning_trades",
+    "losing_trades",
+    "breakeven_trades",
+    "win_rate_pct",
+    "average_winning_trade_inr",
+    "average_losing_trade_inr",
+    "median_winning_trade_inr",
+    "median_losing_trade_inr",
+    "payoff_ratio",
+    "profit_factor",
+    "largest_winning_trade_inr",
+    "largest_losing_trade_inr",
+    "expectancy_per_trade_inr",
+    "average_winning_trade_r",
+    "average_losing_trade_r",
+    "median_winning_trade_r",
+    "median_losing_trade_r",
+    "payoff_ratio_r",
+    "profit_factor_r",
+    "largest_winning_trade_r",
+    "largest_losing_trade_r",
+    "expectancy_r",
+    "total_net_r",
+    "max_drawdown_r",
+    "net_r_to_max_drawdown_r",
+    "longest_losing_streak_trades",
+    "longest_winning_streak_trades",
+    "average_holding_sessions",
+    "median_holding_sessions",
+)
+_ENGINE_BENCHMARK_FIELDS = (
+    "benchmark_total_return_pct",
+    "matched_strategy_total_return_pct",
+    "benchmark_cagr_pct",
+    "matched_strategy_cagr_pct",
+    "excess_total_return_pp",
+    "excess_cagr_pp",
+    "paired_return_count",
+    "alpha_annualized_pct",
+    "beta",
+    "alpha_t_stat",
+    "r_squared",
+    "tracking_error_annualized_pct",
+    "information_ratio",
+    "up_capture_pct",
+    "down_capture_pct",
+    "up_capture_days",
+    "down_capture_days",
+    "static_exposure_matched_passive_return_pct",
+    "excess_vs_static_exposure_matched_pp",
+)
+_PERIOD_RETURN_KEYS = {
+    "period",
+    "start_date",
+    "end_date",
+    "sessions",
+    "return_pct",
+    "partial_period",
+}
+
 
 @pytest.fixture(autouse=True)
 def fake_queue(monkeypatch: pytest.MonkeyPatch) -> FakeQueue:
@@ -304,6 +406,81 @@ def test_evaluation_fixture_parity_and_paper_backtest_separation() -> None:
     assert report["schema"] != paper_report["schema"]
 
 
+def _canonical_period_returns() -> dict[str, list[dict[str, Any]]]:
+    return {
+        "monthly_returns": [
+            {
+                "period": "2025-01",
+                "start_date": "2025-01-15",
+                "end_date": "2025-01-31",
+                "sessions": 2,
+                "return_pct": 2.885303,
+                "partial_period": True,
+            },
+            {
+                "period": "2025-02",
+                "start_date": "2025-02-14",
+                "end_date": "2025-02-28",
+                "sessions": 2,
+                "return_pct": 3.211962,
+                "partial_period": False,
+            },
+        ],
+        "annual_returns": [
+            {
+                "period": "2025",
+                "start_date": "2025-01-15",
+                "end_date": "2025-12-31",
+                "sessions": 24,
+                "return_pct": 9.520413,
+                "partial_period": True,
+            }
+        ],
+    }
+
+
+def _canonical_benchmark_block(status: str) -> dict[str, Any]:
+    block: dict[str, Any] = {
+        "status": status,
+        "reason": None if status == "AVAILABLE" else "BENCHMARK_UNAVAILABLE",
+        "metadata": None,
+    }
+    if status == "AVAILABLE":
+        block["metadata"] = {
+            "benchmark_id": "NIFTY_500_TRI",
+            "source": "synthetic test fixture",
+            "sha256": "b" * 64,
+            "basis": "TOTAL_RETURN",
+            "portfolio_basis": "PRICE_RETURN_EXCLUDING_CASH_DIVIDENDS",
+        }
+        values: dict[str, Any] = {
+            "benchmark_total_return_pct": 8.5,
+            "matched_strategy_total_return_pct": 10.0,
+            "benchmark_cagr_pct": 6.1,
+            "matched_strategy_cagr_pct": 7.2,
+            "excess_total_return_pp": 1.5,
+            "excess_cagr_pp": 1.1,
+            "paired_return_count": 47,
+            "alpha_annualized_pct": 1.23,
+            "beta": 0.91,
+            "alpha_t_stat": 1.7,
+            "r_squared": 0.82,
+            "tracking_error_annualized_pct": 4.2,
+            "information_ratio": 0.55,
+            "up_capture_pct": 104.0,
+            "down_capture_pct": 96.0,
+            "up_capture_days": 25,
+            "down_capture_days": 22,
+            "static_exposure_matched_passive_return_pct": 6.4,
+            "excess_vs_static_exposure_matched_pp": 3.6,
+        }
+    else:
+        values = dict.fromkeys(_ENGINE_BENCHMARK_FIELDS)
+    for field in _ENGINE_BENCHMARK_FIELDS:
+        block[field] = values[field]
+    return block
+
+
 def test_canonical_backtest_performance_suite_fixture_shape() -> None:
     loaded = load_backtest_performance_suite()
     assert loaded["status"] == "AVAILABLE"
@@ -335,6 +512,9 @@ def test_canonical_backtest_performance_suite_fixture_shape() -> None:
         assert first_dd["peak_to_trough_drawdown_pct"] <= 0
         assert first_dd["end_of_month_drawdown_pct"] <= 0
         metrics = report["metrics"]
+        assert set(metrics) == set(_ENGINE_METRIC_KEYS)
+        assert "positive_years" not in metrics
+        assert isinstance(metrics["top_drawdown_episodes"], list)
         for key in (
             "cagr_pct",
             "total_return_pct",
@@ -348,13 +528,37 @@ def test_canonical_backtest_performance_suite_fixture_shape() -> None:
             "sortino_ratio",
             "turnover_inr",
             "fees_inr",
-            "positive_years",
             "mean_exposure_pct",
+            "median_exposure_pct",
+            "minimum_exposure_pct",
+            "maximum_exposure_pct",
+            "time_in_market_pct",
         ):
             assert key in metrics
-        assert report["benchmark_relative"] is None
+        benchmark = report["benchmark_relative"]
+        assert set(benchmark) == {
+            "status",
+            "reason",
+            "metadata",
+            *_ENGINE_BENCHMARK_FIELDS,
+        }
+        assert benchmark["status"] == "UNAVAILABLE"
+        assert benchmark["reason"] == "BENCHMARK_UNAVAILABLE"
+        assert benchmark["metadata"] is None
+        assert all(benchmark[field] is None for field in _ENGINE_BENCHMARK_FIELDS)
         assert report["benchmark_unavailable_reason"] == "BENCHMARK_UNAVAILABLE"
-        assert report["unavailable"]["benchmark_relative"] == ["BENCHMARK_UNAVAILABLE"]
+        assert report["unavailable"]["benchmark_relative.alpha_annualized_pct"] == [
+            "BENCHMARK_UNAVAILABLE"
+        ]
+        assert report["provenance"]["day_count_convention"]
+        assert report["provenance"]["risk_free"]["basis"] == (
+            "scalar_annual_rate_converted_to_daily"
+        )
+        for section in ("monthly_returns", "annual_returns"):
+            rows = report["period_returns"][section]
+            assert rows
+            assert all(set(row) == _PERIOD_RETURN_KEYS for row in rows)
+            assert all(row["start_date"] <= row["end_date"] for row in rows)
         assert report["synthetic"] is True
         assert len(report["series"]["session_dates"]) == len(
             report["series"]["nav_inr"]
@@ -366,12 +570,62 @@ def test_canonical_backtest_performance_suite_fixture_shape() -> None:
     )
     assert missing_zero_trade["metrics"]["profit_factor"] is None
     assert missing_zero_trade["metrics"]["expectancy_per_trade_inr"] is None
-    assert missing_zero_trade["unavailable"]["profit_factor"] == ["NO_CLOSED_TRADES"]
+    assert missing_zero_trade["unavailable"]["profit_factor"] == ["NO_TRADES"]
+    assert missing_zero_trade["unavailable"]["expectancy_per_trade_inr"] == [
+        "NO_TRADES"
+    ]
+    assert missing_zero_trade["unavailable"]["win_rate_pct"] == ["NO_TRADES"]
     assert validate_backtest_performance_report(reports[0]) == reports[0]
     assert validate_backtest_performance_suite(suite) == suite
     assert BACKTEST_CASH_MIN == 50_000
     assert BACKTEST_CASH_MAX == 100_000_000
     assert BACKTEST_MAX_PROFILES == 4
+
+
+def test_validate_accepts_canonical_engine_period_returns_and_benchmark_blocks() -> (
+    None
+):
+    suite = _load_fixture_json("evaluation", "backtest-performance.json")
+    base = copy.deepcopy(suite["reports"][0])
+    for status in ("AVAILABLE", "UNAVAILABLE"):
+        payload = copy.deepcopy(base)
+        payload["period_returns"] = _canonical_period_returns()
+        payload["benchmark_relative"] = _canonical_benchmark_block(status)
+        if status == "AVAILABLE":
+            payload["benchmark_unavailable_reason"] = None
+            payload["unavailable"] = {
+                key: value
+                for key, value in payload["unavailable"].items()
+                if not key.startswith("benchmark_relative.")
+            }
+        else:
+            payload["benchmark_unavailable_reason"] = "BENCHMARK_UNAVAILABLE"
+        validated = validate_backtest_performance_report(payload)
+        assert validated == payload
+        assert all(
+            set(row) == _PERIOD_RETURN_KEYS
+            for section in ("monthly_returns", "annual_returns")
+            for row in validated["period_returns"][section]
+        )
+        assert set(validated["benchmark_relative"]) == {
+            "status",
+            "reason",
+            "metadata",
+            *_ENGINE_BENCHMARK_FIELDS,
+        }
+    legacy = copy.deepcopy(base)
+    legacy["period_returns"]["monthly_returns"] = [
+        {"period": "2025-01", "return_percent": 2.885303, "partial": True}
+    ]
+    with pytest.raises(ValueError):
+        validate_backtest_performance_report(legacy)
+    missing_benchmark_fields = copy.deepcopy(base)
+    incomplete = _canonical_benchmark_block("AVAILABLE")
+    del incomplete["metadata"]
+    missing_benchmark_fields["benchmark_relative"] = incomplete
+    missing_benchmark_fields["benchmark_unavailable_reason"] = None
+    with pytest.raises(ValueError):
+        validate_backtest_performance_report(missing_benchmark_fields)
 
 
 def test_backtest_operation_validation_and_job_completion(
@@ -695,7 +949,10 @@ def test_evaluation_routes_csv_export_and_auth(
     assert detail["reports"][0]["schema"] == "backtest-performance@v1"
     assert detail["reports"][0]["synthetic"] is True
     assert detail["reports"][0]["monthly_drawdowns"]
-    assert detail["reports"][0]["benchmark_relative"] is None
+    assert detail["reports"][0]["benchmark_relative"]["status"] == "UNAVAILABLE"
+    assert (
+        detail["reports"][0]["benchmark_relative"]["reason"] == "BENCHMARK_UNAVAILABLE"
+    )
     assert (
         detail["reports"][0]["benchmark_unavailable_reason"] == "BENCHMARK_UNAVAILABLE"
     )

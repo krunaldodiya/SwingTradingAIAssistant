@@ -10,6 +10,7 @@ from .snapshot_source import (
     SnapshotLoadError,
     load_fixed_json_snapshot,
     optional_digest,
+    optional_int,
     optional_number,
     optional_string,
     require_bool,
@@ -110,28 +111,69 @@ _BACKTEST_PERFORMANCE_METRIC_KEYS = (
     "cagr_pct",
     "partial_period",
     "evaluation_sessions",
+    "calendar_days_inclusive",
     "max_drawdown_pct",
     "max_drawdown_inr",
     "drawdown_peak_date",
     "drawdown_trough_date",
+    "drawdown_peak_is_initial_capital",
+    "drawdown_recovered",
     "drawdown_recovery_date",
+    "drawdown_peak_to_trough_sessions",
+    "drawdown_trough_to_recovery_sessions",
     "drawdown_peak_to_recovery_sessions",
-    "win_rate_pct",
-    "profit_factor",
-    "expectancy_per_trade_inr",
+    "top_drawdown_episodes",
+    "annualized_volatility_pct",
+    "ulcer_index_pct",
+    "worst_day_return_pct",
+    "worst_month_return_pct",
+    "cvar_95_daily_pct",
+    "sharpe_ratio",
+    "sortino_ratio",
+    "calmar_ratio",
+    "longest_losing_streak_days",
+    "longest_losing_streak_months",
+    "sessions_with_exposure",
+    "time_in_market_pct",
+    "mean_exposure_pct",
+    "median_exposure_pct",
+    "minimum_exposure_pct",
+    "maximum_exposure_pct",
+    "mean_idle_cash_pct",
+    "fees_inr",
+    "turnover_inr",
+    "open_positions",
+    "fills",
     "closed_trades",
     "winning_trades",
     "losing_trades",
     "breakeven_trades",
-    "open_positions",
-    "calmar_ratio",
-    "sharpe_ratio",
-    "sortino_ratio",
-    "turnover_inr",
-    "fees_inr",
-    "positive_years",
-    "mean_exposure_pct",
-    "time_in_market_pct",
+    "win_rate_pct",
+    "average_winning_trade_inr",
+    "average_losing_trade_inr",
+    "median_winning_trade_inr",
+    "median_losing_trade_inr",
+    "payoff_ratio",
+    "profit_factor",
+    "largest_winning_trade_inr",
+    "largest_losing_trade_inr",
+    "expectancy_per_trade_inr",
+    "average_winning_trade_r",
+    "average_losing_trade_r",
+    "median_winning_trade_r",
+    "median_losing_trade_r",
+    "payoff_ratio_r",
+    "profit_factor_r",
+    "largest_winning_trade_r",
+    "largest_losing_trade_r",
+    "expectancy_r",
+    "total_net_r",
+    "max_drawdown_r",
+    "net_r_to_max_drawdown_r",
+    "longest_losing_streak_trades",
+    "longest_winning_streak_trades",
+    "average_holding_sessions",
+    "median_holding_sessions",
 )
 _BACKTEST_PERFORMANCE_KEYS = (
     "schema",
@@ -187,14 +229,51 @@ _MONTHLY_DRAWDOWN_KEYS = (
     "partial",
     "evaluated_sessions",
 )
+_BENCHMARK_RELATIVE_FIELDS = (
+    "benchmark_total_return_pct",
+    "matched_strategy_total_return_pct",
+    "benchmark_cagr_pct",
+    "matched_strategy_cagr_pct",
+    "excess_total_return_pp",
+    "excess_cagr_pp",
+    "paired_return_count",
+    "alpha_annualized_pct",
+    "beta",
+    "alpha_t_stat",
+    "r_squared",
+    "tracking_error_annualized_pct",
+    "information_ratio",
+    "up_capture_pct",
+    "down_capture_pct",
+    "up_capture_days",
+    "down_capture_days",
+    "static_exposure_matched_passive_return_pct",
+    "excess_vs_static_exposure_matched_pp",
+)
 _BENCHMARK_RELATIVE_KEYS = (
     "status",
     "reason",
-    "alpha_annualized_pct",
-    "beta",
-    "r_squared",
-    "excess_cagr_pp",
-    "tracking_error_annualized_pct",
+    "metadata",
+    *_BENCHMARK_RELATIVE_FIELDS,
+)
+_PERIOD_RETURN_KEYS = (
+    "period",
+    "start_date",
+    "end_date",
+    "sessions",
+    "return_pct",
+    "partial_period",
+)
+_DRAWDOWN_EPISODE_KEYS = (
+    "depth_pct",
+    "peak_date",
+    "trough_date",
+    "recovery_date",
+    "peak_is_initial_capital",
+    "recovered",
+    "peak_to_trough_sessions",
+    "trough_to_recovery_sessions",
+    "peak_to_recovery_sessions",
 )
 _BACKTEST_PERFORMANCE_SUITE_KEYS = (
     "schema",
@@ -312,6 +391,42 @@ def _validate_periodic_returns(
                 "period": period,
                 "return_percent": optional_number(row["return_percent"]),
                 "partial": require_bool(row["partial"]),
+            }
+        )
+    result.sort(key=lambda item: str(item["period"]))
+    return result
+
+
+def _validate_performance_period_returns(
+    value: object, *, pattern: re.Pattern[str], maximum: int
+) -> list[dict[str, Any]]:
+    rows = require_list(value, maximum=maximum)
+    result: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for item in rows:
+        row = require_mapping(item, _PERIOD_RETURN_KEYS)
+        period = row["period"]
+        if type(period) is not str or pattern.fullmatch(period) is None:
+            raise ValueError("invalid return period")
+        if period in seen:
+            raise ValueError("duplicate return period")
+        seen.add(period)
+        start_date = require_iso_date(row["start_date"])
+        end_date = require_iso_date(row["end_date"])
+        if (
+            start_date > end_date
+            or not start_date.startswith(period)
+            or not end_date.startswith(period)
+        ):
+            raise ValueError("invalid return period window")
+        result.append(
+            {
+                "period": period,
+                "start_date": start_date,
+                "end_date": end_date,
+                "sessions": require_int(row["sessions"], minimum=1, maximum=100_000),
+                "return_pct": require_number(row["return_pct"]),
+                "partial_period": require_bool(row["partial_period"]),
             }
         )
     result.sort(key=lambda item: str(item["period"]))
@@ -448,6 +563,53 @@ def _validate_unavailable(value: object) -> dict[str, list[str]]:
     return result
 
 
+def _optional_bool(value: object) -> bool | None:
+    if value is None:
+        return None
+    return require_bool(value)
+
+
+def _validate_drawdown_episodes(value: object) -> list[dict[str, Any]]:
+    rows = require_list(value, maximum=3)
+    result: list[dict[str, Any]] = []
+    for item in rows:
+        row = require_mapping(item, _DRAWDOWN_EPISODE_KEYS)
+        peak = require_iso_date(row["peak_date"])
+        trough = require_iso_date(row["trough_date"])
+        recovery = _validate_optional_iso_date(row["recovery_date"])
+        if peak > trough or (recovery is not None and recovery < trough):
+            raise ValueError("invalid drawdown episode dates")
+        recovered = require_bool(row["recovered"])
+        if recovered != (recovery is not None):
+            raise ValueError("invalid drawdown episode recovery")
+        if not recovered and row["trough_to_recovery_sessions"] is not None:
+            raise ValueError("invalid drawdown episode recovery sessions")
+        result.append(
+            {
+                "depth_pct": require_number(row["depth_pct"], maximum=0),
+                "peak_date": peak,
+                "trough_date": trough,
+                "recovery_date": recovery,
+                "peak_is_initial_capital": require_bool(row["peak_is_initial_capital"]),
+                "recovered": recovered,
+                "peak_to_trough_sessions": require_int(
+                    row["peak_to_trough_sessions"], minimum=0, maximum=100_000
+                ),
+                "trough_to_recovery_sessions": optional_int(
+                    row["trough_to_recovery_sessions"],
+                    minimum=0,
+                    maximum=100_000,
+                ),
+                "peak_to_recovery_sessions": optional_int(
+                    row["peak_to_recovery_sessions"],
+                    minimum=0,
+                    maximum=100_000,
+                ),
+            }
+        )
+    return result
+
+
 def _validate_performance_metrics(
     value: object, unavailable: dict[str, list[str]]
 ) -> dict[str, Any]:
@@ -462,63 +624,114 @@ def _validate_performance_metrics(
         "evaluation_sessions": require_int(
             raw["evaluation_sessions"], minimum=0, maximum=100_000
         ),
+        "calendar_days_inclusive": optional_int(
+            raw["calendar_days_inclusive"], minimum=1, maximum=100_000
+        ),
         "max_drawdown_pct": optional_number(raw["max_drawdown_pct"], maximum=0),
-        "max_drawdown_inr": optional_number(raw["max_drawdown_inr"]),
+        "max_drawdown_inr": optional_number(raw["max_drawdown_inr"], maximum=0),
         "drawdown_peak_date": _validate_optional_iso_date(raw["drawdown_peak_date"]),
         "drawdown_trough_date": _validate_optional_iso_date(
             raw["drawdown_trough_date"]
         ),
+        "drawdown_peak_is_initial_capital": _optional_bool(
+            raw["drawdown_peak_is_initial_capital"]
+        ),
+        "drawdown_recovered": _optional_bool(raw["drawdown_recovered"]),
         "drawdown_recovery_date": _validate_optional_iso_date(
             raw["drawdown_recovery_date"]
         ),
-        "drawdown_peak_to_recovery_sessions": (
-            None
-            if raw["drawdown_peak_to_recovery_sessions"] is None
-            else require_int(
-                raw["drawdown_peak_to_recovery_sessions"], minimum=0, maximum=100_000
-            )
+        "drawdown_peak_to_trough_sessions": optional_int(
+            raw["drawdown_peak_to_trough_sessions"], minimum=0, maximum=100_000
         ),
-        "win_rate_pct": optional_number(raw["win_rate_pct"], minimum=0, maximum=100),
-        "profit_factor": optional_number(raw["profit_factor"], minimum=0),
-        "expectancy_per_trade_inr": optional_number(raw["expectancy_per_trade_inr"]),
-        "closed_trades": (
-            None
-            if raw["closed_trades"] is None
-            else require_int(raw["closed_trades"], minimum=0, maximum=1_000_000)
+        "drawdown_trough_to_recovery_sessions": optional_int(
+            raw["drawdown_trough_to_recovery_sessions"], minimum=0, maximum=100_000
         ),
-        "winning_trades": (
-            None
-            if raw["winning_trades"] is None
-            else require_int(raw["winning_trades"], minimum=0, maximum=1_000_000)
+        "drawdown_peak_to_recovery_sessions": optional_int(
+            raw["drawdown_peak_to_recovery_sessions"], minimum=0, maximum=100_000
         ),
-        "losing_trades": (
+        "top_drawdown_episodes": (
             None
-            if raw["losing_trades"] is None
-            else require_int(raw["losing_trades"], minimum=0, maximum=1_000_000)
+            if raw["top_drawdown_episodes"] is None
+            else _validate_drawdown_episodes(raw["top_drawdown_episodes"])
         ),
-        "breakeven_trades": (
-            None
-            if raw["breakeven_trades"] is None
-            else require_int(raw["breakeven_trades"], minimum=0, maximum=1_000_000)
+        "annualized_volatility_pct": optional_number(
+            raw["annualized_volatility_pct"], minimum=0
         ),
-        "open_positions": (
-            None
-            if raw["open_positions"] is None
-            else require_int(raw["open_positions"], minimum=0, maximum=1_000_000)
-        ),
-        "calmar_ratio": optional_number(raw["calmar_ratio"]),
+        "ulcer_index_pct": optional_number(raw["ulcer_index_pct"], minimum=0),
+        "worst_day_return_pct": optional_number(raw["worst_day_return_pct"]),
+        "worst_month_return_pct": optional_number(raw["worst_month_return_pct"]),
+        "cvar_95_daily_pct": optional_number(raw["cvar_95_daily_pct"]),
         "sharpe_ratio": optional_number(raw["sharpe_ratio"]),
         "sortino_ratio": optional_number(raw["sortino_ratio"]),
-        "turnover_inr": optional_number(raw["turnover_inr"], minimum=0),
-        "fees_inr": optional_number(raw["fees_inr"], minimum=0),
-        "positive_years": (
-            None
-            if raw["positive_years"] is None
-            else require_int(raw["positive_years"], minimum=0, maximum=500)
+        "calmar_ratio": optional_number(raw["calmar_ratio"]),
+        "longest_losing_streak_days": optional_int(
+            raw["longest_losing_streak_days"], minimum=0, maximum=100_000
         ),
-        "mean_exposure_pct": optional_number(raw["mean_exposure_pct"], minimum=0),
+        "longest_losing_streak_months": optional_int(
+            raw["longest_losing_streak_months"], minimum=0, maximum=10_000
+        ),
+        "sessions_with_exposure": optional_int(
+            raw["sessions_with_exposure"], minimum=0, maximum=100_000
+        ),
         "time_in_market_pct": optional_number(
             raw["time_in_market_pct"], minimum=0, maximum=100
+        ),
+        "mean_exposure_pct": optional_number(raw["mean_exposure_pct"], minimum=0),
+        "median_exposure_pct": optional_number(raw["median_exposure_pct"], minimum=0),
+        "minimum_exposure_pct": optional_number(raw["minimum_exposure_pct"], minimum=0),
+        "maximum_exposure_pct": optional_number(raw["maximum_exposure_pct"], minimum=0),
+        "mean_idle_cash_pct": optional_number(raw["mean_idle_cash_pct"]),
+        "fees_inr": optional_number(raw["fees_inr"], minimum=0),
+        "turnover_inr": optional_number(raw["turnover_inr"], minimum=0),
+        "open_positions": optional_int(
+            raw["open_positions"], minimum=0, maximum=1_000_000
+        ),
+        "fills": optional_int(raw["fills"], minimum=0, maximum=1_000_000),
+        "closed_trades": optional_int(
+            raw["closed_trades"], minimum=0, maximum=1_000_000
+        ),
+        "winning_trades": optional_int(
+            raw["winning_trades"], minimum=0, maximum=1_000_000
+        ),
+        "losing_trades": optional_int(
+            raw["losing_trades"], minimum=0, maximum=1_000_000
+        ),
+        "breakeven_trades": optional_int(
+            raw["breakeven_trades"], minimum=0, maximum=1_000_000
+        ),
+        "win_rate_pct": optional_number(raw["win_rate_pct"], minimum=0, maximum=100),
+        "average_winning_trade_inr": optional_number(raw["average_winning_trade_inr"]),
+        "average_losing_trade_inr": optional_number(raw["average_losing_trade_inr"]),
+        "median_winning_trade_inr": optional_number(raw["median_winning_trade_inr"]),
+        "median_losing_trade_inr": optional_number(raw["median_losing_trade_inr"]),
+        "payoff_ratio": optional_number(raw["payoff_ratio"], minimum=0),
+        "profit_factor": optional_number(raw["profit_factor"], minimum=0),
+        "largest_winning_trade_inr": optional_number(raw["largest_winning_trade_inr"]),
+        "largest_losing_trade_inr": optional_number(raw["largest_losing_trade_inr"]),
+        "expectancy_per_trade_inr": optional_number(raw["expectancy_per_trade_inr"]),
+        "average_winning_trade_r": optional_number(raw["average_winning_trade_r"]),
+        "average_losing_trade_r": optional_number(raw["average_losing_trade_r"]),
+        "median_winning_trade_r": optional_number(raw["median_winning_trade_r"]),
+        "median_losing_trade_r": optional_number(raw["median_losing_trade_r"]),
+        "payoff_ratio_r": optional_number(raw["payoff_ratio_r"], minimum=0),
+        "profit_factor_r": optional_number(raw["profit_factor_r"], minimum=0),
+        "largest_winning_trade_r": optional_number(raw["largest_winning_trade_r"]),
+        "largest_losing_trade_r": optional_number(raw["largest_losing_trade_r"]),
+        "expectancy_r": optional_number(raw["expectancy_r"]),
+        "total_net_r": optional_number(raw["total_net_r"]),
+        "max_drawdown_r": optional_number(raw["max_drawdown_r"], maximum=0),
+        "net_r_to_max_drawdown_r": optional_number(raw["net_r_to_max_drawdown_r"]),
+        "longest_losing_streak_trades": optional_int(
+            raw["longest_losing_streak_trades"], minimum=0, maximum=1_000_000
+        ),
+        "longest_winning_streak_trades": optional_int(
+            raw["longest_winning_streak_trades"], minimum=0, maximum=1_000_000
+        ),
+        "average_holding_sessions": optional_number(
+            raw["average_holding_sessions"], minimum=0
+        ),
+        "median_holding_sessions": optional_number(
+            raw["median_holding_sessions"], minimum=0
         ),
     }
     for key, metric in metrics.items():
@@ -618,9 +831,58 @@ def _validate_monthly_drawdowns(value: object) -> list[dict[str, Any]]:
     return result
 
 
-def _validate_benchmark_relative(value: object) -> dict[str, Any] | None:
+def _validate_benchmark_metadata_value(  # noqa: C901 - bounded metadata tree
+    value: object, *, depth: int = 0
+) -> None:
+    if value is None or type(value) is bool:
+        return
+    if type(value) is str:
+        if len(value) > 500:
+            raise ValueError("invalid benchmark metadata string")
+        return
+    if type(value) in (int, float):
+        require_number(value)
+        return
+    if depth >= 3:
+        raise ValueError("invalid benchmark metadata nesting")
+    if isinstance(value, list):
+        if len(value) > 32:
+            raise ValueError("invalid benchmark metadata list")
+        for item in value:
+            _validate_benchmark_metadata_value(item, depth=depth + 1)
+        return
+    if isinstance(value, dict):
+        if len(value) > 32:
+            raise ValueError("invalid benchmark metadata mapping")
+        for key, item in value.items():
+            if type(key) is not str or not 1 <= len(key) <= 64:
+                raise ValueError("invalid benchmark metadata key")
+            _validate_benchmark_metadata_value(item, depth=depth + 1)
+        return
+    raise ValueError("invalid benchmark metadata value")
+
+
+def _validate_benchmark_metadata(
+    value: object, *, status: str
+) -> dict[str, Any] | None:
     if value is None:
+        if status == "AVAILABLE":
+            raise ValueError("benchmark metadata required")
         return None
+    if not isinstance(value, dict):
+        raise ValueError("invalid benchmark metadata")
+    _validate_benchmark_metadata_value(value)
+    if status == "AVAILABLE":
+        for field in ("benchmark_id", "source", "sha256"):
+            raw = value.get(field)
+            if type(raw) is not str or not raw.strip():
+                raise ValueError("benchmark metadata incomplete")
+        if value.get("basis") not in {"TOTAL_RETURN", "PRICE_RETURN"}:
+            raise ValueError("benchmark metadata incomplete")
+    return dict(value)
+
+
+def _validate_benchmark_relative(value: object) -> dict[str, Any]:
     raw = require_mapping(value, _BENCHMARK_RELATIVE_KEYS)
     status = raw["status"]
     if type(status) is not str or status not in {"AVAILABLE", "UNAVAILABLE"}:
@@ -630,17 +892,29 @@ def _validate_benchmark_relative(value: object) -> dict[str, Any] | None:
         raise ValueError("benchmark unavailable reason required")
     if status == "AVAILABLE" and reason is not None:
         raise ValueError("available benchmark cannot carry reason")
-    return {
+    metadata = _validate_benchmark_metadata(raw["metadata"], status=status)
+    result: dict[str, Any] = {
         "status": status,
         "reason": reason,
-        "alpha_annualized_pct": optional_number(raw["alpha_annualized_pct"]),
-        "beta": optional_number(raw["beta"]),
-        "r_squared": optional_number(raw["r_squared"], minimum=0, maximum=1),
-        "excess_cagr_pp": optional_number(raw["excess_cagr_pp"]),
-        "tracking_error_annualized_pct": optional_number(
-            raw["tracking_error_annualized_pct"], minimum=0
-        ),
+        "metadata": metadata,
     }
+    for field in _BENCHMARK_RELATIVE_FIELDS:
+        raw_value = raw[field]
+        parsed: Any
+        if field in {"paired_return_count", "up_capture_days", "down_capture_days"}:
+            parsed = optional_int(raw_value, minimum=0, maximum=1_000_000)
+        elif field == "r_squared":
+            parsed = optional_number(raw_value, minimum=0, maximum=1)
+        elif field == "tracking_error_annualized_pct":
+            parsed = optional_number(raw_value, minimum=0)
+        else:
+            parsed = optional_number(raw_value)
+        result[field] = parsed
+    if status == "UNAVAILABLE" and any(
+        result[field] is not None for field in _BENCHMARK_RELATIVE_FIELDS
+    ):
+        raise ValueError("unavailable benchmark cannot carry values")
+    return result
 
 
 def _validate_provenance(value: object) -> dict[str, Any]:
@@ -682,14 +956,14 @@ def validate_backtest_performance_report(  # noqa: C901
     monthly_drawdowns = _validate_monthly_drawdowns(raw["monthly_drawdowns"])
     benchmark_relative = _validate_benchmark_relative(raw["benchmark_relative"])
     benchmark_reason = optional_string(raw["benchmark_unavailable_reason"], maximum=96)
-    if (
-        benchmark_relative is None
-        and benchmark_reason is None
-        and "benchmark_relative" not in unavailable
-    ):
-        raise ValueError("benchmark unavailable reason required")
-    if benchmark_relative is not None and benchmark_reason is not None:
+    if benchmark_relative["status"] == "AVAILABLE" and benchmark_reason is not None:
         raise ValueError("available benchmark cannot carry unavailable reason")
+    if (
+        benchmark_relative["status"] == "UNAVAILABLE"
+        and benchmark_reason is not None
+        and benchmark_reason != benchmark_relative["reason"]
+    ):
+        raise ValueError("benchmark unavailable reason mismatch")
     period_returns = require_mapping(
         raw["period_returns"], ("monthly_returns", "annual_returns")
     )
@@ -748,10 +1022,10 @@ def validate_backtest_performance_report(  # noqa: C901
         "benchmark_relative": benchmark_relative,
         "benchmark_unavailable_reason": benchmark_reason,
         "period_returns": {
-            "monthly_returns": _validate_periodic_returns(
+            "monthly_returns": _validate_performance_period_returns(
                 period_returns["monthly_returns"], pattern=_MONTH_RE, maximum=240
             ),
-            "annual_returns": _validate_periodic_returns(
+            "annual_returns": _validate_performance_period_returns(
                 period_returns["annual_returns"], pattern=_YEAR_RE, maximum=50
             ),
         },

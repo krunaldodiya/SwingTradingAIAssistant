@@ -37,61 +37,227 @@
         }
       ],
       "provenance": {
-        "metric_contract_version": "backtest-performance@v1",
         "requested_window": [
           "2025-01-01",
           "2026-12-31"
         ],
+        "data_fingerprint": {
+          "basis": "CANONICAL_CONTRACT_INPUTS_SHA256",
+          "sha256": "5b62bc6aa68e96e920d497d7a21f2f6b81ce36680d4fcae54318befcdb2ebe1b"
+        },
+        "metric_contract_version": "backtest-performance@v1",
+        "day_count_convention": "account_cagr_365.25_inclusive_calendar_days; daily_risk_252_sessions_per_year; matched_benchmark_span_elapsed_calendar_days",
+        "periodicity": "SESSION",
+        "periods_per_year": 252,
         "effective_window": [
           "2025-01-15",
           "2026-12-31"
         ],
-        "starting_capital_inr": 1000000,
+        "starting_capital_inr": 1000000.0,
         "evaluation_sessions": 48,
+        "first_evaluated_date": "2025-01-15",
+        "last_evaluated_date": "2026-12-31",
         "partial_period": true,
         "risk_free": {
           "rf_annual_pct": 0.0,
-          "rf_basis": "ZERO_RATE"
+          "rf_basis": "ZERO_RATE",
+          "basis": "scalar_annual_rate_converted_to_daily"
         },
-        "data_fingerprint": {
-          "basis": "CANONICAL_CONTRACT_INPUTS_SHA256",
-          "sha256": "f4e3abde252741ba3a6832bf0973b0d663b6cf0b2b27be2fc67dc24b17f628ca"
-        },
-        "benchmark_unavailable_reason": "BENCHMARK_UNAVAILABLE"
+        "risk_free_note": null,
+        "benchmark": null,
+        "benchmark_unavailable_reason": "BENCHMARK_UNAVAILABLE",
+        "trade_unit_definition": "closed engine round-trip episode from first purchase through final sale, including partial exits, net of modeled costs",
+        "legacy_compatibility": "additive canonical block; existing legacy report keys and frozen artifacts remain unchanged",
+        "missing_mark_session_count": 0,
+        "missing_mark_reason": null
       },
       "metrics": {
         "starting_capital_inr": 1000000.0,
         "ending_capital_inr": 1158610.55,
-        "net_profit_inr": 158610.55,
-        "total_return_pct": 15.861055,
-        "cagr_pct": 7.6442,
+        "net_profit_inr": 158610.55000000005,
+        "total_return_pct": 15.861055000000013,
+        "cagr_pct": 7.79935218753629,
         "partial_period": true,
         "evaluation_sessions": 48,
-        "max_drawdown_pct": -6.606621,
-        "max_drawdown_inr": -76285.6,
+        "calendar_days_inclusive": 716,
+        "max_drawdown_pct": -6.606620634857075,
+        "max_drawdown_inr": -76285.59999999986,
         "drawdown_peak_date": "2025-09-30",
         "drawdown_trough_date": "2026-05-15",
+        "drawdown_peak_is_initial_capital": false,
+        "drawdown_recovered": true,
         "drawdown_recovery_date": "2026-12-31",
-        "drawdown_peak_to_recovery_sessions": 15,
-        "win_rate_pct": 75.0,
-        "profit_factor": 8.852302,
-        "expectancy_per_trade_inr": 818.6025,
+        "drawdown_peak_to_trough_sessions": 15,
+        "drawdown_trough_to_recovery_sessions": 15,
+        "drawdown_peak_to_recovery_sessions": 30,
+        "top_drawdown_episodes": [
+          {
+            "depth_pct": -6.606620634857075,
+            "peak_date": "2025-09-30",
+            "trough_date": "2026-05-15",
+            "recovery_date": "2026-12-31",
+            "peak_is_initial_capital": false,
+            "recovered": true,
+            "peak_to_trough_sessions": 15,
+            "trough_to_recovery_sessions": 15,
+            "peak_to_recovery_sessions": 30
+          },
+          {
+            "depth_pct": -1.1255816087675008,
+            "peak_date": "2025-03-31",
+            "trough_date": "2025-05-30",
+            "recovery_date": "2025-06-30",
+            "peak_is_initial_capital": false,
+            "recovered": true,
+            "peak_to_trough_sessions": 4,
+            "trough_to_recovery_sessions": 2,
+            "peak_to_recovery_sessions": 6
+          }
+        ],
+        "annualized_volatility_pct": 13.84010778426302,
+        "ulcer_index_pct": 3.374973766733215,
+        "worst_day_return_pct": -1.885111390302252,
+        "worst_month_return_pct": -3.283138480227321,
+        "cvar_95_daily_pct": -1.3811480991365346,
+        "sharpe_ratio": 5.660726522941953,
+        "sortino_ratio": 11.597925592545941,
+        "calmar_ratio": 1.1805358016754082,
+        "longest_losing_streak_days": 6,
+        "longest_losing_streak_months": 3,
+        "sessions_with_exposure": 48,
+        "time_in_market_pct": 100.0,
+        "mean_exposure_pct": 63.15442196958495,
+        "median_exposure_pct": 63.6617292626647,
+        "minimum_exposure_pct": 42.07670761049202,
+        "maximum_exposure_pct": 81.93730027533682,
+        "mean_idle_cash_pct": 36.84557803041505,
+        "fees_inr": 182.74,
+        "turnover_inr": 146257.15,
+        "open_positions": 1,
+        "fills": 9,
         "closed_trades": 4,
         "winning_trades": 3,
         "losing_trades": 1,
         "breakeven_trades": 0,
-        "open_positions": 1,
-        "calmar_ratio": 1.157051,
-        "sharpe_ratio": 5.660727,
-        "sortino_ratio": 7.671307,
-        "turnover_inr": 146257.15,
-        "fees_inr": 182.74,
-        "positive_years": 1,
-        "mean_exposure_pct": 63.154421,
-        "time_in_market_pct": 100.0
+        "win_rate_pct": 75.0,
+        "average_winning_trade_inr": 1230.47,
+        "average_losing_trade_inr": -417.0,
+        "median_winning_trade_inr": 1087.75,
+        "median_losing_trade_inr": -417.0,
+        "payoff_ratio": 2.950767386091127,
+        "profit_factor": 8.85230215827338,
+        "largest_winning_trade_inr": 1691.28,
+        "largest_losing_trade_inr": -417.0,
+        "expectancy_per_trade_inr": 818.6025,
+        "average_winning_trade_r": null,
+        "average_losing_trade_r": null,
+        "median_winning_trade_r": null,
+        "median_losing_trade_r": null,
+        "payoff_ratio_r": null,
+        "profit_factor_r": null,
+        "largest_winning_trade_r": null,
+        "largest_losing_trade_r": null,
+        "expectancy_r": null,
+        "total_net_r": null,
+        "max_drawdown_r": null,
+        "net_r_to_max_drawdown_r": null,
+        "longest_losing_streak_trades": 1,
+        "longest_winning_streak_trades": 2,
+        "average_holding_sessions": 35.25,
+        "median_holding_sessions": 38.5
       },
       "unavailable": {
-        "benchmark_relative": [
+        "average_winning_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "average_losing_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "median_winning_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "median_losing_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "payoff_ratio_r": [
+          "R_UNAVAILABLE"
+        ],
+        "profit_factor_r": [
+          "R_UNAVAILABLE"
+        ],
+        "largest_winning_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "largest_losing_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "expectancy_r": [
+          "R_UNAVAILABLE"
+        ],
+        "total_net_r": [
+          "R_UNAVAILABLE"
+        ],
+        "max_drawdown_r": [
+          "R_UNAVAILABLE"
+        ],
+        "net_r_to_max_drawdown_r": [
+          "R_UNAVAILABLE"
+        ],
+        "benchmark_relative.benchmark_total_return_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.matched_strategy_total_return_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.benchmark_cagr_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.matched_strategy_cagr_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.excess_total_return_pp": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.excess_cagr_pp": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.paired_return_count": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.alpha_annualized_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.beta": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.alpha_t_stat": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.r_squared": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.tracking_error_annualized_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.information_ratio": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.up_capture_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.down_capture_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.up_capture_days": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.down_capture_days": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.static_exposure_matched_passive_return_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.excess_vs_static_exposure_matched_pp": [
           "BENCHMARK_UNAVAILABLE"
         ]
       },
@@ -299,54 +465,54 @@
           665957.39
         ],
         "exposure_pct": [
-          73.2928,
-          78.2683,
-          81.2712,
-          81.9373,
-          80.1859,
-          76.2295,
-          70.5476,
-          63.8293,
-          56.8892,
-          50.5688,
-          45.6345,
-          42.6845,
-          42.0767,
-          43.8847,
-          47.8892,
-          53.6047,
-          60.3382,
-          67.2732,
-          73.5688,
-          78.4616,
-          81.3584,
-          81.9079,
-          80.0434,
-          75.9911,
-          70.2424,
-          63.4942,
-          56.5648,
-          50.2945,
-          45.4435,
-          42.6,
-          42.1089,
-          44.0297,
-          48.1295,
-          53.9111,
-          60.6736,
-          67.5968,
-          73.8415,
-          78.6503,
-          81.4402,
-          81.8728,
-          79.8958,
-          75.7489,
-          69.9348,
-          63.1586,
-          56.2419,
-          50.0234,
-          45.2572,
-          42.521
+          73.29284931663183,
+          78.26831010061757,
+          81.27116353606692,
+          81.93730027533682,
+          80.18594863821451,
+          76.22946703816805,
+          70.54759774330326,
+          63.829292857280265,
+          56.88917760648081,
+          50.56877390918646,
+          45.634457939944134,
+          42.684539224834595,
+          42.07670761049202,
+          43.8846674049732,
+          47.88919306589204,
+          53.60472000381343,
+          60.33821175847104,
+          67.27320397137528,
+          73.56879540296225,
+          78.46161796635774,
+          81.3583936055399,
+          81.90787515267913,
+          80.04343639955498,
+          75.99114879159559,
+          70.2423700407521,
+          63.494165668049135,
+          56.564787884240936,
+          50.294453118011,
+          45.44347101183527,
+          42.60004283895487,
+          42.10894808366416,
+          44.029734927676984,
+          48.12949809937148,
+          53.91112388221122,
+          60.673561780131045,
+          67.59683768060452,
+          73.84147045576812,
+          78.65027053453007,
+          81.4401497325936,
+          81.87282210011635,
+          79.89582311681585,
+          75.748873966642,
+          69.9348113473508,
+          63.15861591301852,
+          56.24193398678176,
+          50.023443233012514,
+          45.25716405301314,
+          42.52103176516043
         ],
         "drawdown_pct": [
           0.0,
@@ -355,11 +521,11 @@
           0.0,
           0.0,
           0.0,
-          -0.136543,
-          -0.57829,
-          -1.010591,
-          -1.125582,
-          -0.710684,
+          -0.13654320347782356,
+          -0.5782895349758621,
+          -1.0105913565457647,
+          -1.1255816087675008,
+          -0.7106835817022095,
           0.0,
           0.0,
           0.0,
@@ -367,35 +533,35 @@
           0.0,
           0.0,
           0.0,
-          -0.347666,
-          -0.824374,
-          -2.693945,
-          -4.080447,
-          -4.879883,
-          -5.151192,
-          -5.096118,
-          -5.005789,
-          -5.181367,
-          -5.844507,
-          -5.558927,
-          -5.748377,
-          -6.184264,
-          -6.564279,
-          -6.606621,
-          -6.129689,
-          -5.098147,
-          -3.631076,
-          -2.93744,
-          -2.384878,
-          -2.249386,
-          -2.684082,
-          -2.692956,
-          -3.070486,
-          -3.525603,
-          -3.747234,
-          -3.496302,
-          -2.66916,
-          -1.322509,
+          -0.3476656425510871,
+          -0.824373502041631,
+          -2.693944533558268,
+          -4.080446658602622,
+          -4.879883470815516,
+          -5.151192300529839,
+          -5.096118364422297,
+          -5.005788899168451,
+          -5.181366786430153,
+          -5.844506583804854,
+          -5.558927184701135,
+          -5.74837726400551,
+          -6.184264436023723,
+          -6.564279185165556,
+          -6.606620634857075,
+          -6.129689337637279,
+          -5.098147490777416,
+          -3.631076145473655,
+          -2.9374396961704075,
+          -2.3848781917527373,
+          -2.249385725947395,
+          -2.6840820961140155,
+          -2.6929555184931786,
+          -3.0704856054443175,
+          -3.525603144818479,
+          -3.7472343193978075,
+          -3.496301624930098,
+          -2.6691602663665104,
+          -1.3225088665590135,
           0.0
         ]
       },
@@ -641,141 +807,242 @@
           "evaluated_sessions": 2
         }
       ],
-      "benchmark_relative": null,
+      "benchmark_relative": {
+        "status": "UNAVAILABLE",
+        "reason": "BENCHMARK_UNAVAILABLE",
+        "metadata": null,
+        "benchmark_total_return_pct": null,
+        "matched_strategy_total_return_pct": null,
+        "benchmark_cagr_pct": null,
+        "matched_strategy_cagr_pct": null,
+        "excess_total_return_pp": null,
+        "excess_cagr_pp": null,
+        "paired_return_count": null,
+        "alpha_annualized_pct": null,
+        "beta": null,
+        "alpha_t_stat": null,
+        "r_squared": null,
+        "tracking_error_annualized_pct": null,
+        "information_ratio": null,
+        "up_capture_pct": null,
+        "down_capture_pct": null,
+        "up_capture_days": null,
+        "down_capture_days": null,
+        "static_exposure_matched_passive_return_pct": null,
+        "excess_vs_static_exposure_matched_pp": null
+      },
       "benchmark_unavailable_reason": "BENCHMARK_UNAVAILABLE",
       "period_returns": {
         "monthly_returns": [
           {
             "period": "2025-01",
-            "return_percent": 2.885303,
-            "partial": true
+            "start_date": "2025-01-15",
+            "end_date": "2025-01-31",
+            "sessions": 2,
+            "return_pct": 2.8853030000000057,
+            "partial_period": true
           },
           {
             "period": "2025-02",
-            "return_percent": 3.211962,
-            "partial": false
+            "start_date": "2025-02-14",
+            "end_date": "2025-02-28",
+            "sessions": 2,
+            "return_pct": 3.2119621594543846,
+            "partial_period": false
           },
           {
             "period": "2025-03",
-            "return_percent": 1.384773,
-            "partial": false
+            "start_date": "2025-03-14",
+            "end_date": "2025-03-31",
+            "sessions": 2,
+            "return_pct": 1.384773359887026,
+            "partial_period": false
           },
           {
             "period": "2025-04",
-            "return_percent": -0.57829,
-            "partial": false
+            "start_date": "2025-04-15",
+            "end_date": "2025-04-30",
+            "sessions": 2,
+            "return_pct": -0.5782895349758621,
+            "partial_period": false
           },
           {
             "period": "2025-05",
-            "return_percent": -0.550475,
-            "partial": false
+            "start_date": "2025-05-15",
+            "end_date": "2025-05-30",
+            "sessions": 2,
+            "return_pct": -0.5504754155121527,
+            "partial_period": false
           },
           {
             "period": "2025-06",
-            "return_percent": 1.438387,
-            "partial": false
+            "start_date": "2025-06-13",
+            "end_date": "2025-06-30",
+            "sessions": 2,
+            "return_pct": 1.4383868409609368,
+            "partial_period": false
           },
           {
             "period": "2025-07",
-            "return_percent": 3.232685,
-            "partial": false
+            "start_date": "2025-07-15",
+            "end_date": "2025-07-31",
+            "sessions": 2,
+            "return_pct": 3.2326852492652547,
+            "partial_period": false
           },
           {
             "period": "2025-08",
-            "return_percent": 2.850041,
-            "partial": false
+            "start_date": "2025-08-15",
+            "end_date": "2025-08-29",
+            "sessions": 2,
+            "return_pct": 2.8500405753408398,
+            "partial_period": false
           },
           {
             "period": "2025-09",
-            "return_percent": 0.716151,
-            "partial": false
+            "start_date": "2025-09-15",
+            "end_date": "2025-09-30",
+            "sessions": 2,
+            "return_pct": 0.7161507811365819,
+            "partial_period": false
           },
           {
             "period": "2025-10",
-            "return_percent": -0.824374,
-            "partial": false
+            "start_date": "2025-10-15",
+            "end_date": "2025-10-31",
+            "sessions": 2,
+            "return_pct": -0.824373502041631,
+            "partial_period": false
           },
           {
             "period": "2025-11",
-            "return_percent": -3.283138,
-            "partial": false
+            "start_date": "2025-11-14",
+            "end_date": "2025-11-28",
+            "sessions": 2,
+            "return_pct": -3.283138480227321,
+            "partial_period": false
           },
           {
             "period": "2025-12",
-            "return_percent": -1.116295,
-            "partial": false
+            "start_date": "2025-12-15",
+            "end_date": "2025-12-31",
+            "sessions": 2,
+            "return_pct": -1.1162954836916428,
+            "partial_period": false
           },
           {
             "period": "2026-01",
-            "return_percent": 0.1533,
-            "partial": false
+            "start_date": "2026-01-15",
+            "end_date": "2026-01-30",
+            "sessions": 2,
+            "return_pct": 0.1533001888880836,
+            "partial_period": false
           },
           {
             "period": "2026-02",
-            "return_percent": -0.882915,
-            "partial": false
+            "start_date": "2026-02-13",
+            "end_date": "2026-02-27",
+            "sessions": 2,
+            "return_pct": -0.8829145217555956,
+            "partial_period": false
           },
           {
             "period": "2026-03",
-            "return_percent": 0.102096,
-            "partial": false
+            "start_date": "2026-03-13",
+            "end_date": "2026-03-31",
+            "sessions": 2,
+            "return_pct": 0.10209634755395935,
+            "partial_period": false
           },
           {
             "period": "2026-04",
-            "return_percent": -0.865664,
-            "partial": false
+            "start_date": "2026-04-15",
+            "end_date": "2026-04-30",
+            "sessions": 2,
+            "return_pct": -0.86566352650016,
+            "partial_period": false
           },
           {
             "period": "2026-05",
-            "return_percent": 0.465122,
-            "partial": false
+            "start_date": "2026-05-15",
+            "end_date": "2026-05-29",
+            "sessions": 2,
+            "return_pct": 0.46512173688852965,
+            "partial_period": false
           },
           {
             "period": "2026-06",
-            "return_percent": 2.661772,
-            "partial": false
+            "start_date": "2026-06-15",
+            "end_date": "2026-06-30",
+            "sessions": 2,
+            "return_pct": 2.661771517035638,
+            "partial_period": false
           },
           {
             "period": "2026-07",
-            "return_percent": 1.293153,
-            "partial": false
+            "start_date": "2026-07-15",
+            "end_date": "2026-07-31",
+            "sessions": 2,
+            "return_pct": 1.2931533360298841,
+            "partial_period": false
           },
           {
             "period": "2026-08",
-            "return_percent": -0.306514,
-            "partial": false
+            "start_date": "2026-08-14",
+            "end_date": "2026-08-31",
+            "sessions": 2,
+            "return_pct": -0.30651388721210093,
+            "partial_period": false
           },
           {
             "period": "2026-09",
-            "return_percent": -0.397061,
-            "partial": false
+            "start_date": "2026-09-15",
+            "end_date": "2026-09-30",
+            "sessions": 2,
+            "return_pct": -0.397060951232997,
+            "partial_period": false
           },
           {
             "period": "2026-10",
-            "return_percent": -0.698186,
-            "partial": false
+            "start_date": "2026-10-15",
+            "end_date": "2026-10-30",
+            "sessions": 2,
+            "return_pct": -0.6981864277156635,
+            "partial_period": false
           },
           {
             "period": "2026-11",
-            "return_percent": 1.120045,
-            "partial": false
+            "start_date": "2026-11-13",
+            "end_date": "2026-11-30",
+            "sessions": 2,
+            "return_pct": 1.1200447544631453,
+            "partial_period": false
           },
           {
             "period": "2026-12",
-            "return_percent": 3.091726,
-            "partial": true
+            "start_date": "2026-12-15",
+            "end_date": "2026-12-31",
+            "sessions": 2,
+            "return_pct": 3.09172617150677,
+            "partial_period": false
           }
         ],
         "annual_returns": [
           {
             "period": "2025",
-            "return_percent": 9.520413,
-            "partial": false
+            "start_date": "2025-01-15",
+            "end_date": "2025-12-31",
+            "sessions": 24,
+            "return_pct": 9.520412999999994,
+            "partial_period": true
           },
           {
             "period": "2026",
-            "return_percent": 5.789461,
-            "partial": true
+            "start_date": "2026-01-15",
+            "end_date": "2026-12-31",
+            "sessions": 24,
+            "return_pct": 5.789461367352611,
+            "partial_period": false
           }
         ]
       },
@@ -921,61 +1188,227 @@
         }
       ],
       "provenance": {
-        "metric_contract_version": "backtest-performance@v1",
         "requested_window": [
           "2025-01-01",
           "2026-12-31"
         ],
+        "data_fingerprint": {
+          "basis": "CANONICAL_CONTRACT_INPUTS_SHA256",
+          "sha256": "165dc48b101c4bbcd6a75c5f32be37eca16346d5846990fa557d1b0479d59acc"
+        },
+        "metric_contract_version": "backtest-performance@v1",
+        "day_count_convention": "account_cagr_365.25_inclusive_calendar_days; daily_risk_252_sessions_per_year; matched_benchmark_span_elapsed_calendar_days",
+        "periodicity": "SESSION",
+        "periods_per_year": 252,
         "effective_window": [
           "2025-01-15",
           "2026-12-31"
         ],
-        "starting_capital_inr": 1000000,
+        "starting_capital_inr": 1000000.0,
         "evaluation_sessions": 48,
+        "first_evaluated_date": "2025-01-15",
+        "last_evaluated_date": "2026-12-31",
         "partial_period": true,
         "risk_free": {
           "rf_annual_pct": 0.0,
-          "rf_basis": "ZERO_RATE"
+          "rf_basis": "ZERO_RATE",
+          "basis": "scalar_annual_rate_converted_to_daily"
         },
-        "data_fingerprint": {
-          "basis": "CANONICAL_CONTRACT_INPUTS_SHA256",
-          "sha256": "29448effa27cf53e1795ce1ac28ca0bfc867b518e9b77938e6aab318bee43a9a"
-        },
-        "benchmark_unavailable_reason": "BENCHMARK_UNAVAILABLE"
+        "risk_free_note": null,
+        "benchmark": null,
+        "benchmark_unavailable_reason": "BENCHMARK_UNAVAILABLE",
+        "trade_unit_definition": "closed engine round-trip episode from first purchase through final sale, including partial exits, net of modeled costs",
+        "legacy_compatibility": "additive canonical block; existing legacy report keys and frozen artifacts remain unchanged",
+        "missing_mark_session_count": 0,
+        "missing_mark_reason": null
       },
       "metrics": {
         "starting_capital_inr": 1000000.0,
         "ending_capital_inr": 1178842.99,
         "net_profit_inr": 178842.99,
-        "total_return_pct": 17.884299,
-        "cagr_pct": 8.580654,
+        "total_return_pct": 17.88429899999999,
+        "cagr_pct": 8.75557382564136,
         "partial_period": true,
         "evaluation_sessions": 48,
-        "max_drawdown_pct": -6.500089,
-        "max_drawdown_inr": -74389.95,
+        "calendar_days_inclusive": 716,
+        "max_drawdown_pct": -6.5000885975166405,
+        "max_drawdown_inr": -74389.94999999995,
         "drawdown_peak_date": "2025-09-15",
         "drawdown_trough_date": "2026-04-15",
+        "drawdown_peak_is_initial_capital": false,
+        "drawdown_recovered": true,
         "drawdown_recovery_date": "2026-12-15",
-        "drawdown_peak_to_recovery_sessions": 16,
-        "win_rate_pct": 75.0,
-        "profit_factor": 7.919287,
-        "expectancy_per_trade_inr": 800.475,
+        "drawdown_peak_to_trough_sessions": 14,
+        "drawdown_trough_to_recovery_sessions": 16,
+        "drawdown_peak_to_recovery_sessions": 30,
+        "top_drawdown_episodes": [
+          {
+            "depth_pct": -6.5000885975166405,
+            "peak_date": "2025-09-15",
+            "trough_date": "2026-04-15",
+            "recovery_date": "2026-12-15",
+            "peak_is_initial_capital": false,
+            "recovered": true,
+            "peak_to_trough_sessions": 14,
+            "trough_to_recovery_sessions": 16,
+            "peak_to_recovery_sessions": 30
+          },
+          {
+            "depth_pct": -0.6466899995811182,
+            "peak_date": "2025-03-14",
+            "trough_date": "2025-04-30",
+            "recovery_date": "2025-05-30",
+            "peak_is_initial_capital": false,
+            "recovered": true,
+            "peak_to_trough_sessions": 3,
+            "trough_to_recovery_sessions": 2,
+            "peak_to_recovery_sessions": 5
+          }
+        ],
+        "annualized_volatility_pct": 14.164349000221675,
+        "ulcer_index_pct": 2.8097603869257544,
+        "worst_day_return_pct": -1.4757815439922273,
+        "worst_month_return_pct": -2.4021516552974242,
+        "cvar_95_daily_pct": -1.291700485252393,
+        "sharpe_ratio": 6.1779633424352935,
+        "sortino_ratio": 13.610962753092185,
+        "calmar_ratio": 1.3469929977548964,
+        "longest_losing_streak_days": 14,
+        "longest_losing_streak_months": 7,
+        "sessions_with_exposure": 48,
+        "time_in_market_pct": 100.0,
+        "mean_exposure_pct": 61.7863668675512,
+        "median_exposure_pct": 61.912396773953674,
+        "minimum_exposure_pct": 41.20008272019011,
+        "maximum_exposure_pct": 82.81454155932938,
+        "mean_idle_cash_pct": 38.2136331324488,
+        "fees_inr": 178.5,
+        "turnover_inr": 146180.4,
+        "open_positions": 1,
+        "fills": 9,
         "closed_trades": 4,
         "winning_trades": 3,
         "losing_trades": 1,
         "breakeven_trades": 0,
-        "open_positions": 1,
-        "calmar_ratio": 1.320083,
-        "sharpe_ratio": 6.177963,
-        "sortino_ratio": 9.214665,
-        "turnover_inr": 146180.4,
-        "fees_inr": 178.5,
-        "positive_years": 1,
-        "mean_exposure_pct": 61.786363,
-        "time_in_market_pct": 100.0
+        "win_rate_pct": 75.0,
+        "average_winning_trade_inr": 1221.55,
+        "average_losing_trade_inr": -462.75,
+        "median_winning_trade_inr": 1222.54,
+        "median_losing_trade_inr": -462.75,
+        "payoff_ratio": 2.6397622906537004,
+        "profit_factor": 7.919286871961102,
+        "largest_winning_trade_inr": 1859.01,
+        "largest_losing_trade_inr": -462.75,
+        "expectancy_per_trade_inr": 800.475,
+        "average_winning_trade_r": null,
+        "average_losing_trade_r": null,
+        "median_winning_trade_r": null,
+        "median_losing_trade_r": null,
+        "payoff_ratio_r": null,
+        "profit_factor_r": null,
+        "largest_winning_trade_r": null,
+        "largest_losing_trade_r": null,
+        "expectancy_r": null,
+        "total_net_r": null,
+        "max_drawdown_r": null,
+        "net_r_to_max_drawdown_r": null,
+        "longest_losing_streak_trades": 1,
+        "longest_winning_streak_trades": 2,
+        "average_holding_sessions": 35.25,
+        "median_holding_sessions": 38.5
       },
       "unavailable": {
-        "benchmark_relative": [
+        "average_winning_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "average_losing_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "median_winning_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "median_losing_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "payoff_ratio_r": [
+          "R_UNAVAILABLE"
+        ],
+        "profit_factor_r": [
+          "R_UNAVAILABLE"
+        ],
+        "largest_winning_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "largest_losing_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "expectancy_r": [
+          "R_UNAVAILABLE"
+        ],
+        "total_net_r": [
+          "R_UNAVAILABLE"
+        ],
+        "max_drawdown_r": [
+          "R_UNAVAILABLE"
+        ],
+        "net_r_to_max_drawdown_r": [
+          "R_UNAVAILABLE"
+        ],
+        "benchmark_relative.benchmark_total_return_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.matched_strategy_total_return_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.benchmark_cagr_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.matched_strategy_cagr_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.excess_total_return_pp": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.excess_cagr_pp": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.paired_return_count": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.alpha_annualized_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.beta": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.alpha_t_stat": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.r_squared": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.tracking_error_annualized_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.information_ratio": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.up_capture_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.down_capture_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.up_capture_days": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.down_capture_days": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.static_exposure_matched_passive_return_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.excess_vs_static_exposure_matched_pp": [
           "BENCHMARK_UNAVAILABLE"
         ]
       },
@@ -1183,54 +1616,54 @@
           667274.67
         ],
         "exposure_pct": [
-          82.1191,
-          82.8145,
-          80.9861,
-          76.8556,
-          70.9237,
-          63.9098,
-          56.6643,
-          50.0658,
-          44.9144,
-          41.8347,
-          41.2001,
-          43.0876,
-          47.2683,
-          53.2353,
-          60.2651,
-          67.5052,
-          74.0778,
-          79.1859,
-          82.2102,
-          82.7838,
-          80.8373,
-          76.6068,
-          70.605,
-          63.5599,
-          56.3256,
-          49.7794,
-          44.715,
-          41.7464,
-          41.2337,
-          43.239,
-          47.5192,
-          53.5552,
-          60.6152,
-          67.8431,
-          74.3625,
-          79.3829,
-          82.2955,
-          82.7472,
-          80.6832,
-          76.3538,
-          70.2839,
-          63.2096,
-          55.9886,
-          49.4965,
-          44.5205,
-          41.664,
-          41.2733,
-          43.3958
+          82.11909504387873,
+          82.81454155932938,
+          80.9861303408099,
+          76.85556374848458,
+          70.92369161617871,
+          63.909781830138336,
+          56.66430139707016,
+          50.06579933091785,
+          44.91437403942766,
+          41.834658026495276,
+          41.20008272019011,
+          43.08759222723611,
+          47.2683183756895,
+          53.23532713620632,
+          60.26509303209914,
+          67.50522426282082,
+          74.07782235648739,
+          79.18592873809551,
+          82.21016288167421,
+          82.78382247183364,
+          80.83734799252757,
+          76.60675938026151,
+          70.60503412244525,
+          63.55990906206111,
+          56.325638277451645,
+          49.77940974010739,
+          44.71498297129058,
+          41.7464440717491,
+          41.23374177215867,
+          43.23904302786031,
+          47.51919625232051,
+          53.555213032126815,
+          60.61519839389248,
+          67.8430977086959,
+          74.36249487398732,
+          79.3828830004934,
+          82.29551684031107,
+          82.74722619898839,
+          80.68323977093205,
+          76.3538246822171,
+          70.2839428905011,
+          63.20959515401486,
+          55.988578586329005,
+          49.496474058556394,
+          44.52047936021009,
+          41.66395720456967,
+          41.27327230846954,
+          43.39579777286541
         ],
         "drawdown_pct": [
           0.0,
@@ -1238,10 +1671,10 @@
           0.0,
           0.0,
           0.0,
-          -0.108525,
-          -0.421875,
-          -0.64669,
-          -0.518212,
+          -0.10852463483732588,
+          -0.42187542213659723,
+          -0.6466899995811182,
+          -0.5182118548647918,
           0.0,
           0.0,
           0.0,
@@ -1250,35 +1683,35 @@
           0.0,
           0.0,
           0.0,
-          -0.260881,
-          -0.559278,
-          -0.607671,
-          -1.910935,
-          -2.664413,
-          -2.963841,
-          -3.027366,
-          -3.137047,
-          -3.559847,
-          -4.466622,
-          -5.876486,
-          -6.024393,
-          -6.324727,
-          -6.500089,
-          -6.312187,
-          -5.62787,
-          -4.452929,
-          -2.930916,
-          -1.308302,
-          -0.935451,
-          -1.000269,
-          -1.601531,
-          -2.672193,
-          -2.950442,
-          -3.221014,
-          -3.210281,
-          -2.728003,
-          -1.71729,
-          -0.268664,
+          -0.2608809996550443,
+          -0.5592779949431637,
+          -0.6076708768843808,
+          -1.9109347108345887,
+          -2.664413359357354,
+          -2.963841421952962,
+          -3.027365653524494,
+          -3.1370467490373533,
+          -3.559847257689064,
+          -4.466622022617306,
+          -5.876485983159851,
+          -6.024393462204913,
+          -6.324726766945076,
+          -6.5000885975166405,
+          -6.312187066157138,
+          -5.627870315534633,
+          -4.452928924502331,
+          -2.9309162971957847,
+          -1.3083020831832215,
+          -0.9354506690783637,
+          -1.0002689774993745,
+          -1.6015306351460978,
+          -2.672192674813778,
+          -2.9504419158848827,
+          -3.2210140744444726,
+          -3.210281362802192,
+          -2.728003124867917,
+          -1.7172897850580293,
+          -0.2686638102548766,
           0.0,
           0.0
         ]
@@ -1525,141 +1958,242 @@
           "evaluated_sessions": 2
         }
       ],
-      "benchmark_relative": null,
+      "benchmark_relative": {
+        "status": "UNAVAILABLE",
+        "reason": "BENCHMARK_UNAVAILABLE",
+        "metadata": null,
+        "benchmark_total_return_pct": null,
+        "matched_strategy_total_return_pct": null,
+        "benchmark_cagr_pct": null,
+        "matched_strategy_cagr_pct": null,
+        "excess_total_return_pp": null,
+        "excess_cagr_pp": null,
+        "paired_return_count": null,
+        "alpha_annualized_pct": null,
+        "beta": null,
+        "alpha_t_stat": null,
+        "r_squared": null,
+        "tracking_error_annualized_pct": null,
+        "information_ratio": null,
+        "up_capture_pct": null,
+        "down_capture_pct": null,
+        "up_capture_days": null,
+        "down_capture_days": null,
+        "static_exposure_matched_passive_return_pct": null,
+        "excess_vs_static_exposure_matched_pp": null
+      },
       "benchmark_unavailable_reason": "BENCHMARK_UNAVAILABLE",
       "period_returns": {
         "monthly_returns": [
           {
             "period": "2025-01",
-            "return_percent": 3.311809,
-            "partial": true
+            "start_date": "2025-01-15",
+            "end_date": "2025-01-31",
+            "sessions": 2,
+            "return_pct": 3.311808999999988,
+            "partial_period": true
           },
           {
             "period": "2025-02",
-            "return_percent": 2.237684,
-            "partial": false
+            "start_date": "2025-02-14",
+            "end_date": "2025-02-28",
+            "sessions": 2,
+            "return_pct": 2.237684174129595,
+            "partial_period": false
           },
           {
             "period": "2025-03",
-            "return_percent": 0.220334,
-            "partial": false
+            "start_date": "2025-03-14",
+            "end_date": "2025-03-31",
+            "sessions": 2,
+            "return_pct": 0.22033427926775317,
+            "partial_period": false
           },
           {
             "period": "2025-04",
-            "return_percent": -0.53875,
-            "partial": false
+            "start_date": "2025-04-15",
+            "end_date": "2025-04-30",
+            "sessions": 2,
+            "return_pct": -0.5387500412587509,
+            "partial_period": false
           },
           {
             "period": "2025-05",
-            "return_percent": 0.776972,
-            "partial": false
+            "start_date": "2025-05-15",
+            "end_date": "2025-05-30",
+            "sessions": 2,
+            "return_pct": 0.7769720625315557,
+            "partial_period": false
           },
           {
             "period": "2025-06",
-            "return_percent": 2.748045,
-            "partial": false
+            "start_date": "2025-06-13",
+            "end_date": "2025-06-30",
+            "sessions": 2,
+            "return_pct": 2.7480454378054686,
+            "partial_period": false
           },
           {
             "period": "2025-07",
-            "return_percent": 3.21183,
-            "partial": false
+            "start_date": "2025-07-15",
+            "end_date": "2025-07-31",
+            "sessions": 2,
+            "return_pct": 3.2118295955188003,
+            "partial_period": false
           },
           {
             "period": "2025-08",
-            "return_percent": 1.653286,
-            "partial": false
+            "start_date": "2025-08-15",
+            "end_date": "2025-08-29",
+            "sessions": 2,
+            "return_pct": 1.6532856846735555,
+            "partial_period": false
           },
           {
             "period": "2025-09",
-            "return_percent": -0.206095,
-            "partial": false
+            "start_date": "2025-09-15",
+            "end_date": "2025-09-30",
+            "sessions": 2,
+            "return_pct": -0.20609505255769767,
+            "partial_period": false
           },
           {
             "period": "2025-10",
-            "return_percent": -0.347697,
-            "partial": false
+            "start_date": "2025-10-15",
+            "end_date": "2025-10-31",
+            "sessions": 2,
+            "return_pct": -0.347696952514831,
+            "partial_period": false
           },
           {
             "period": "2025-11",
-            "return_percent": -2.069317,
-            "partial": false
+            "start_date": "2025-11-14",
+            "end_date": "2025-11-28",
+            "sessions": 2,
+            "return_pct": -2.069317119961356,
+            "partial_period": false
           },
           {
             "period": "2025-12",
-            "return_percent": -0.372888,
-            "partial": false
+            "start_date": "2025-12-15",
+            "end_date": "2025-12-31",
+            "sessions": 2,
+            "return_pct": -0.3728875601347492,
+            "partial_period": false
           },
           {
             "period": "2026-01",
-            "return_percent": -0.549105,
-            "partial": false
+            "start_date": "2026-01-15",
+            "end_date": "2026-01-30",
+            "sessions": 2,
+            "return_pct": -0.54910502097123,
+            "partial_period": false
           },
           {
             "period": "2026-02",
-            "return_percent": -2.402152,
-            "partial": false
+            "start_date": "2026-02-13",
+            "end_date": "2026-02-27",
+            "sessions": 2,
+            "return_pct": -2.4021516552974242,
+            "partial_period": false
           },
           {
             "period": "2026-03",
-            "return_percent": -0.476226,
-            "partial": false
+            "start_date": "2026-03-13",
+            "end_date": "2026-03-31",
+            "sessions": 2,
+            "return_pct": -0.47622614653446416,
+            "partial_period": false
           },
           {
             "period": "2026-04",
-            "return_percent": 0.013386,
-            "partial": false
+            "start_date": "2026-04-15",
+            "end_date": "2026-04-30",
+            "sessions": 2,
+            "return_pct": 0.013386350906863242,
+            "partial_period": false
           },
           {
             "period": "2026-05",
-            "return_percent": 1.984525,
-            "partial": false
+            "start_date": "2026-05-15",
+            "end_date": "2026-05-29",
+            "sessions": 2,
+            "return_pct": 1.9845250768824263,
+            "partial_period": false
           },
           {
             "period": "2026-06",
-            "return_percent": 3.291181,
-            "partial": false
+            "start_date": "2026-06-15",
+            "end_date": "2026-06-30",
+            "sessions": 2,
+            "return_pct": 3.2911807823332806,
+            "partial_period": false
           },
           {
             "period": "2026-07",
-            "return_percent": 0.312117,
-            "partial": false
+            "start_date": "2026-07-15",
+            "end_date": "2026-07-31",
+            "sessions": 2,
+            "return_pct": 0.31211653278422347,
+            "partial_period": false
           },
           {
             "period": "2026-08",
-            "return_percent": -1.688816,
-            "partial": false
+            "start_date": "2026-08-14",
+            "end_date": "2026-08-31",
+            "sessions": 2,
+            "return_pct": -1.688816403889415,
+            "partial_period": false
           },
           {
             "period": "2026-09",
-            "return_percent": -0.56389,
-            "partial": false
+            "start_date": "2026-09-15",
+            "end_date": "2026-09-30",
+            "sessions": 2,
+            "return_pct": -0.5638896166611618,
+            "partial_period": false
           },
           {
             "period": "2026-10",
-            "return_percent": 0.509419,
-            "partial": false
+            "start_date": "2026-10-15",
+            "end_date": "2026-10-30",
+            "sessions": 2,
+            "return_pct": 0.5094194208190794,
+            "partial_period": false
           },
           {
             "period": "2026-11",
-            "return_percent": 2.528312,
-            "partial": false
+            "start_date": "2026-11-13",
+            "end_date": "2026-11-30",
+            "sessions": 2,
+            "return_pct": 2.528311737827371,
+            "partial_period": false
           },
           {
             "period": "2026-12",
-            "return_percent": 3.283117,
-            "partial": true
+            "start_date": "2026-12-15",
+            "end_date": "2026-12-31",
+            "sessions": 2,
+            "return_pct": 3.283117209814601,
+            "partial_period": false
           }
         ],
         "annual_returns": [
           {
             "period": "2025",
-            "return_percent": 10.979863,
-            "partial": false
+            "start_date": "2025-01-15",
+            "end_date": "2025-12-31",
+            "sessions": 24,
+            "return_pct": 10.979862999999979,
+            "partial_period": true
           },
           {
             "period": "2026",
-            "return_percent": 6.221341,
-            "partial": true
+            "start_date": "2026-01-15",
+            "end_date": "2026-12-31",
+            "sessions": 24,
+            "return_pct": 6.221341253593016,
+            "partial_period": false
           }
         ]
       },
@@ -1805,61 +2339,238 @@
         }
       ],
       "provenance": {
-        "metric_contract_version": "backtest-performance@v1",
         "requested_window": [
           "2025-01-01",
           "2026-12-31"
         ],
+        "data_fingerprint": {
+          "basis": "CANONICAL_CONTRACT_INPUTS_SHA256",
+          "sha256": "7d360c684eb0dd728ff7ffbb2a87620130bd5d073032b536e33a3e692cc0a446"
+        },
+        "metric_contract_version": "backtest-performance@v1",
+        "day_count_convention": "account_cagr_365.25_inclusive_calendar_days; daily_risk_252_sessions_per_year; matched_benchmark_span_elapsed_calendar_days",
+        "periodicity": "SESSION",
+        "periods_per_year": 252,
         "effective_window": [
           "2025-01-15",
           "2026-12-31"
         ],
-        "starting_capital_inr": 1000000,
+        "starting_capital_inr": 1000000.0,
         "evaluation_sessions": 48,
+        "first_evaluated_date": "2025-01-15",
+        "last_evaluated_date": "2026-12-31",
         "partial_period": true,
         "risk_free": {
           "rf_annual_pct": 0.0,
-          "rf_basis": "ZERO_RATE"
+          "rf_basis": "ZERO_RATE",
+          "basis": "scalar_annual_rate_converted_to_daily"
         },
-        "data_fingerprint": {
-          "basis": "CANONICAL_CONTRACT_INPUTS_SHA256",
-          "sha256": "c6fe7f930b63786581ab621feed373ee5848754125bc6bdacf1252785ccecb78"
-        },
-        "benchmark_unavailable_reason": "BENCHMARK_UNAVAILABLE"
+        "risk_free_note": null,
+        "benchmark": null,
+        "benchmark_unavailable_reason": "BENCHMARK_UNAVAILABLE",
+        "trade_unit_definition": "closed engine round-trip episode from first purchase through final sale, including partial exits, net of modeled costs",
+        "legacy_compatibility": "additive canonical block; existing legacy report keys and frozen artifacts remain unchanged",
+        "missing_mark_session_count": 0,
+        "missing_mark_reason": null
       },
       "metrics": {
         "starting_capital_inr": 1000000.0,
         "ending_capital_inr": 1167728.88,
-        "net_profit_inr": 167728.88,
-        "total_return_pct": 16.772888,
-        "cagr_pct": 8.067243,
+        "net_profit_inr": 167728.8799999999,
+        "total_return_pct": 16.772887999999988,
+        "cagr_pct": 8.231305151704603,
         "partial_period": true,
         "evaluation_sessions": 48,
-        "max_drawdown_pct": -7.359258,
-        "max_drawdown_inr": -82576.4,
+        "calendar_days_inclusive": 716,
+        "max_drawdown_pct": -7.359257926312235,
+        "max_drawdown_inr": -82576.40000000014,
         "drawdown_peak_date": "2025-08-15",
         "drawdown_trough_date": "2026-03-31",
+        "drawdown_peak_is_initial_capital": false,
+        "drawdown_recovered": true,
         "drawdown_recovery_date": "2026-06-30",
-        "drawdown_peak_to_recovery_sessions": 6,
-        "win_rate_pct": 75.0,
-        "profit_factor": 6.312061,
-        "expectancy_per_trade_inr": 675.495,
+        "drawdown_peak_to_trough_sessions": 15,
+        "drawdown_trough_to_recovery_sessions": 6,
+        "drawdown_peak_to_recovery_sessions": 21,
+        "top_drawdown_episodes": [
+          {
+            "depth_pct": -7.359257926312235,
+            "peak_date": "2025-08-15",
+            "trough_date": "2026-03-31",
+            "recovery_date": "2026-06-30",
+            "peak_is_initial_capital": false,
+            "recovered": true,
+            "peak_to_trough_sessions": 15,
+            "trough_to_recovery_sessions": 6,
+            "peak_to_recovery_sessions": 21
+          },
+          {
+            "depth_pct": -4.39023203811667,
+            "peak_date": "2026-06-30",
+            "trough_date": "2026-09-15",
+            "recovery_date": "2026-11-30",
+            "peak_is_initial_capital": false,
+            "recovered": true,
+            "peak_to_trough_sessions": 5,
+            "trough_to_recovery_sessions": 5,
+            "peak_to_recovery_sessions": 10
+          },
+          {
+            "depth_pct": -0.845181158247843,
+            "peak_date": "2025-02-28",
+            "trough_date": "2025-04-15",
+            "recovery_date": "2025-05-15",
+            "peak_is_initial_capital": false,
+            "recovered": true,
+            "peak_to_trough_sessions": 3,
+            "trough_to_recovery_sessions": 2,
+            "peak_to_recovery_sessions": 5
+          }
+        ],
+        "annualized_volatility_pct": 16.7839355479262,
+        "ulcer_index_pct": 2.860836293349419,
+        "worst_day_return_pct": -2.1810880648377773,
+        "worst_month_return_pct": -3.982831937415654,
+        "cvar_95_daily_pct": -1.8576426424123753,
+        "sharpe_ratio": 4.940231144477085,
+        "sortino_ratio": 8.827545628847927,
+        "calmar_ratio": 1.1184966248124633,
+        "longest_losing_streak_days": 10,
+        "longest_losing_streak_months": 5,
+        "sessions_with_exposure": 48,
+        "time_in_market_pct": 100.0,
+        "mean_exposure_pct": 60.265479342228026,
+        "median_exposure_pct": 58.35067306469098,
+        "minimum_exposure_pct": 40.529220199201,
+        "maximum_exposure_pct": 83.44664941281874,
+        "mean_idle_cash_pct": 39.73452065777197,
+        "fees_inr": 172.32,
+        "turnover_inr": 145674.3,
+        "open_positions": 1,
+        "fills": 9,
         "closed_trades": 4,
         "winning_trades": 3,
         "losing_trades": 1,
         "breakeven_trades": 0,
-        "open_positions": 1,
-        "calmar_ratio": 1.096203,
-        "sharpe_ratio": 4.940231,
-        "sortino_ratio": 5.838873,
-        "turnover_inr": 145674.3,
-        "fees_inr": 172.32,
-        "positive_years": 1,
-        "mean_exposure_pct": 60.265479,
-        "time_in_market_pct": 100.0
+        "win_rate_pct": 75.0,
+        "average_winning_trade_inr": 1070.2099999999998,
+        "average_losing_trade_inr": -508.65,
+        "median_winning_trade_inr": 1188.09,
+        "median_losing_trade_inr": -508.65,
+        "payoff_ratio": 2.1040204462793666,
+        "profit_factor": 6.312061338838101,
+        "largest_winning_trade_inr": 1357.12,
+        "largest_losing_trade_inr": -508.65,
+        "expectancy_per_trade_inr": 675.4949999999999,
+        "average_winning_trade_r": null,
+        "average_losing_trade_r": null,
+        "median_winning_trade_r": null,
+        "median_losing_trade_r": null,
+        "payoff_ratio_r": null,
+        "profit_factor_r": null,
+        "largest_winning_trade_r": null,
+        "largest_losing_trade_r": null,
+        "expectancy_r": null,
+        "total_net_r": null,
+        "max_drawdown_r": null,
+        "net_r_to_max_drawdown_r": null,
+        "longest_losing_streak_trades": 1,
+        "longest_winning_streak_trades": 2,
+        "average_holding_sessions": 35.25,
+        "median_holding_sessions": 38.5
       },
       "unavailable": {
-        "benchmark_relative": [
+        "average_winning_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "average_losing_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "median_winning_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "median_losing_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "payoff_ratio_r": [
+          "R_UNAVAILABLE"
+        ],
+        "profit_factor_r": [
+          "R_UNAVAILABLE"
+        ],
+        "largest_winning_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "largest_losing_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "expectancy_r": [
+          "R_UNAVAILABLE"
+        ],
+        "total_net_r": [
+          "R_UNAVAILABLE"
+        ],
+        "max_drawdown_r": [
+          "R_UNAVAILABLE"
+        ],
+        "net_r_to_max_drawdown_r": [
+          "R_UNAVAILABLE"
+        ],
+        "benchmark_relative.benchmark_total_return_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.matched_strategy_total_return_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.benchmark_cagr_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.matched_strategy_cagr_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.excess_total_return_pp": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.excess_cagr_pp": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.paired_return_count": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.alpha_annualized_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.beta": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.alpha_t_stat": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.r_squared": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.tracking_error_annualized_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.information_ratio": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.up_capture_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.down_capture_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.up_capture_days": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.down_capture_days": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.static_exposure_matched_passive_return_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.excess_vs_static_exposure_matched_pp": [
           "BENCHMARK_UNAVAILABLE"
         ]
       },
@@ -2067,64 +2778,64 @@
           518341.15
         ],
         "exposure_pct": [
-          80.6885,
-          75.8076,
-          69.2525,
-          61.818,
-          54.4055,
-          47.914,
-          43.1304,
-          40.6348,
-          40.7299,
-          43.4041,
-          48.3331,
-          54.9193,
-          62.364,
-          69.7646,
-          76.2238,
-          80.9582,
-          83.3938,
-          83.2354,
-          80.5021,
-          75.5253,
-          68.9085,
-          61.454,
-          54.0657,
-          47.6395,
-          42.9546,
-          40.579,
-          40.8008,
-          43.5931,
-          48.6173,
-          55.2643,
-          62.7279,
-          70.1033,
-          76.4962,
-          81.1313,
-          83.4466,
-          83.1615,
-          80.3104,
-          75.2391,
-          68.5625,
-          61.0902,
-          53.7282,
-          47.3691,
-          42.7842,
-          40.5292,
-          40.8777,
-          43.7873,
-          48.9054,
-          55.6112
+          80.68848326204754,
+          75.80760625667638,
+          69.25249368062249,
+          61.81798307898584,
+          54.405542996144405,
+          47.91396609034557,
+          43.130384767480905,
+          40.634830577029504,
+          40.72990051965651,
+          43.40406845058702,
+          48.333077520844995,
+          54.91926285893934,
+          62.36402066289642,
+          69.76463928198822,
+          76.22375967726009,
+          80.95818466749863,
+          83.39384188723479,
+          83.23539934043822,
+          80.50206678369021,
+          75.52527360038769,
+          68.90847945634539,
+          61.45400044670299,
+          54.06572650277297,
+          47.63952011082111,
+          42.95458677720263,
+          40.57899733860019,
+          40.80080253669907,
+          43.593106422924116,
+          48.61733134306416,
+          55.264265893399056,
+          62.727938702343714,
+          70.10334608316224,
+          76.49618508484826,
+          81.131296006732,
+          83.44664941281874,
+          83.16149874883916,
+          80.31041849834578,
+          75.23911778664912,
+          68.56251197451833,
+          61.090172926232256,
+          53.72815365117768,
+          47.36913435786167,
+          42.784173472282625,
+          40.529220199201,
+          40.877696684626606,
+          43.78734947,
+          48.905369374870254,
+          55.6111732031497
         ],
         "drawdown_pct": [
           0.0,
           0.0,
           0.0,
           0.0,
-          -0.307782,
-          -0.696184,
-          -0.845181,
-          -0.507817,
+          -0.3077820198703396,
+          -0.6961841404947711,
+          -0.845181158247843,
+          -0.5078170740182464,
           0.0,
           0.0,
           0.0,
@@ -2132,36 +2843,36 @@
           0.0,
           0.0,
           0.0,
-          -0.17863,
-          -0.572905,
-          -0.859617,
-          -0.750791,
-          -0.073918,
-          -0.653962,
-          -0.820834,
-          -0.862659,
-          -1.100762,
-          -1.796603,
-          -3.06904,
-          -4.854428,
-          -6.929637,
-          -7.276965,
-          -7.359258,
-          -6.96245,
-          -6.008314,
-          -4.573314,
-          -2.870828,
-          -1.198579,
+          -0.17862975640963175,
+          -0.5729046172836982,
+          -0.859617158063819,
+          -0.7507911079284502,
+          -0.07391840415957862,
+          -0.6539615811273491,
+          -0.8208336573981123,
+          -0.8626588439816563,
+          -1.100762338463468,
+          -1.7966034697374789,
+          -3.0690397021468696,
+          -4.854428236170905,
+          -6.929636946133444,
+          -7.276964859811663,
+          -7.359257926312235,
+          -6.962450258119535,
+          -6.008314470290932,
+          -4.573314251187954,
+          -2.8708283685363822,
+          -1.19857932146058,
           0.0,
-          -0.349875,
-          -1.283807,
-          -2.646922,
-          -4.155818,
-          -4.390232,
-          -4.209175,
-          -3.467822,
-          -2.177494,
-          -0.50312,
+          -0.34987526302739935,
+          -1.2838071306872423,
+          -2.6469215042956074,
+          -4.155818424075653,
+          -4.39023203811667,
+          -4.209175229324746,
+          -3.4678221291858824,
+          -2.1774944615705616,
+          -0.5031198949288496,
           0.0,
           0.0,
           0.0
@@ -2409,141 +3120,242 @@
           "evaluated_sessions": 2
         }
       ],
-      "benchmark_relative": null,
+      "benchmark_relative": {
+        "status": "UNAVAILABLE",
+        "reason": "BENCHMARK_UNAVAILABLE",
+        "metadata": null,
+        "benchmark_total_return_pct": null,
+        "matched_strategy_total_return_pct": null,
+        "benchmark_cagr_pct": null,
+        "matched_strategy_cagr_pct": null,
+        "excess_total_return_pp": null,
+        "excess_cagr_pp": null,
+        "paired_return_count": null,
+        "alpha_annualized_pct": null,
+        "beta": null,
+        "alpha_t_stat": null,
+        "r_squared": null,
+        "tracking_error_annualized_pct": null,
+        "information_ratio": null,
+        "up_capture_pct": null,
+        "down_capture_pct": null,
+        "up_capture_days": null,
+        "down_capture_days": null,
+        "static_exposure_matched_passive_return_pct": null,
+        "excess_vs_static_exposure_matched_pp": null
+      },
       "benchmark_unavailable_reason": "BENCHMARK_UNAVAILABLE",
       "period_returns": {
         "monthly_returns": [
           {
             "period": "2025-01",
-            "return_percent": 2.888876,
-            "partial": true
+            "start_date": "2025-01-15",
+            "end_date": "2025-01-31",
+            "sessions": 2,
+            "return_pct": 2.888876000000007,
+            "partial_period": true
           },
           {
             "period": "2025-02",
-            "return_percent": 0.707524,
-            "partial": false
+            "start_date": "2025-02-14",
+            "end_date": "2025-02-28",
+            "sessions": 2,
+            "return_pct": 0.7075235227567367,
+            "partial_period": false
           },
           {
             "period": "2025-03",
-            "return_percent": -0.696184,
-            "partial": false
+            "start_date": "2025-03-14",
+            "end_date": "2025-03-31",
+            "sessions": 2,
+            "return_pct": -0.6961841404947711,
+            "partial_period": false
           },
           {
             "period": "2025-04",
-            "return_percent": 0.189688,
-            "partial": false
+            "start_date": "2025-04-15",
+            "end_date": "2025-04-30",
+            "sessions": 2,
+            "return_pct": 0.18968764175490982,
+            "partial_period": false
           },
           {
             "period": "2025-05",
-            "return_percent": 2.413567,
-            "partial": false
+            "start_date": "2025-05-15",
+            "end_date": "2025-05-30",
+            "sessions": 2,
+            "return_pct": 2.413566971710468,
+            "partial_period": false
           },
           {
             "period": "2025-06",
-            "return_percent": 3.547788,
-            "partial": false
+            "start_date": "2025-06-13",
+            "end_date": "2025-06-30",
+            "sessions": 2,
+            "return_pct": 3.5477883787995212,
+            "partial_period": false
           },
           {
             "period": "2025-07",
-            "return_percent": 2.333283,
-            "partial": false
+            "start_date": "2025-07-15",
+            "end_date": "2025-07-31",
+            "sessions": 2,
+            "return_pct": 2.333283298816835,
+            "partial_period": false
           },
           {
             "period": "2025-08",
-            "return_percent": 0.117713,
-            "partial": false
+            "start_date": "2025-08-15",
+            "end_date": "2025-08-29",
+            "sessions": 2,
+            "return_pct": 0.11771311867083689,
+            "partial_period": false
           },
           {
             "period": "2025-09",
-            "return_percent": -0.682206,
-            "partial": false
+            "start_date": "2025-09-15",
+            "end_date": "2025-09-30",
+            "sessions": 2,
+            "return_pct": -0.6822060246141737,
+            "partial_period": false
           },
           {
             "period": "2025-10",
-            "return_percent": 0.792511,
-            "partial": false
+            "start_date": "2025-10-15",
+            "end_date": "2025-10-31",
+            "sessions": 2,
+            "return_pct": 0.7925113171662002,
+            "partial_period": false
           },
           {
             "period": "2025-11",
-            "return_percent": -0.747468,
-            "partial": false
+            "start_date": "2025-11-14",
+            "end_date": "2025-11-28",
+            "sessions": 2,
+            "return_pct": -0.7474677694853438,
+            "partial_period": false
           },
           {
             "period": "2025-12",
-            "return_percent": -0.282245,
-            "partial": false
+            "start_date": "2025-12-15",
+            "end_date": "2025-12-31",
+            "sessions": 2,
+            "return_pct": -0.28224544668825624,
+            "partial_period": false
           },
           {
             "period": "2026-01",
-            "return_percent": -1.990185,
-            "partial": false
+            "start_date": "2026-01-15",
+            "end_date": "2026-01-30",
+            "sessions": 2,
+            "return_pct": -1.9901845658501838,
+            "partial_period": false
           },
           {
             "period": "2026-02",
-            "return_percent": -3.982832,
-            "partial": false
+            "start_date": "2026-02-13",
+            "end_date": "2026-02-27",
+            "sessions": 2,
+            "return_pct": -3.982831937415654,
+            "partial_period": false
           },
           {
             "period": "2026-03",
-            "return_percent": -0.461609,
-            "partial": false
+            "start_date": "2026-03-13",
+            "end_date": "2026-03-31",
+            "sessions": 2,
+            "return_pct": -0.4616087936931468,
+            "partial_period": false
           },
           {
             "period": "2026-04",
-            "return_percent": 1.458261,
-            "partial": false
+            "start_date": "2026-04-15",
+            "end_date": "2026-04-30",
+            "sessions": 2,
+            "return_pct": 1.4582606159898148,
+            "partial_period": false
           },
           {
             "period": "2026-05",
-            "return_percent": 3.338046,
-            "partial": false
+            "start_date": "2026-05-15",
+            "end_date": "2026-05-29",
+            "sessions": 2,
+            "return_pct": 3.33804642833313,
+            "partial_period": false
           },
           {
             "period": "2026-06",
-            "return_percent": 3.102982,
-            "partial": false
+            "start_date": "2026-06-15",
+            "end_date": "2026-06-30",
+            "sessions": 2,
+            "return_pct": 3.1029820796433905,
+            "partial_period": false
           },
           {
             "period": "2026-07",
-            "return_percent": -1.283807,
-            "partial": false
+            "start_date": "2026-07-15",
+            "end_date": "2026-07-31",
+            "sessions": 2,
+            "return_pct": -1.2838071306872423,
+            "partial_period": false
           },
           {
             "period": "2026-08",
-            "return_percent": -2.909362,
-            "partial": false
+            "start_date": "2026-08-14",
+            "end_date": "2026-08-31",
+            "sessions": 2,
+            "return_pct": -2.909361888773987,
+            "partial_period": false
           },
           {
             "period": "2026-09",
-            "return_percent": -0.05567,
-            "partial": false
+            "start_date": "2026-09-15",
+            "end_date": "2026-09-30",
+            "sessions": 2,
+            "return_pct": -0.05567036451433749,
+            "partial_period": false
           },
           {
             "period": "2026-10",
-            "return_percent": 2.120956,
-            "partial": false
+            "start_date": "2026-10-15",
+            "end_date": "2026-10-30",
+            "sessions": 2,
+            "return_pct": 2.120955501341659,
+            "partial_period": false
           },
           {
             "period": "2026-11",
-            "return_percent": 3.530477,
-            "partial": false
+            "start_date": "2026-11-13",
+            "end_date": "2026-11-30",
+            "sessions": 2,
+            "return_pct": 3.530476944496619,
+            "partial_period": false
           },
           {
             "period": "2026-12",
-            "return_percent": 2.610592,
-            "partial": true
+            "start_date": "2026-12-15",
+            "end_date": "2026-12-31",
+            "sessions": 2,
+            "return_pct": 2.6105915922396417,
+            "partial_period": false
           }
         ],
         "annual_returns": [
           {
             "period": "2025",
-            "return_percent": 10.972371,
-            "partial": false
+            "start_date": "2025-01-15",
+            "end_date": "2025-12-31",
+            "sessions": 24,
+            "return_pct": 10.972370999999992,
+            "partial_period": true
           },
           {
             "period": "2026",
-            "return_percent": 5.226992,
-            "partial": true
+            "start_date": "2026-01-15",
+            "end_date": "2026-12-31",
+            "sessions": 24,
+            "return_pct": 5.226992041109035,
+            "partial_period": false
           }
         ]
       },
@@ -2689,71 +3501,281 @@
         }
       ],
       "provenance": {
-        "metric_contract_version": "backtest-performance@v1",
         "requested_window": [
           "2025-01-01",
           "2026-12-31"
         ],
+        "data_fingerprint": {
+          "basis": "CANONICAL_CONTRACT_INPUTS_SHA256",
+          "sha256": "72b022f21e796e512967fb529877b963e44e365516e6681d2ddb2e313fba0372"
+        },
+        "metric_contract_version": "backtest-performance@v1",
+        "day_count_convention": "account_cagr_365.25_inclusive_calendar_days; daily_risk_252_sessions_per_year; matched_benchmark_span_elapsed_calendar_days",
+        "periodicity": "SESSION",
+        "periods_per_year": 252,
         "effective_window": [
           "2025-01-15",
           "2026-12-31"
         ],
-        "starting_capital_inr": 1000000,
+        "starting_capital_inr": 1000000.0,
         "evaluation_sessions": 48,
+        "first_evaluated_date": "2025-01-15",
+        "last_evaluated_date": "2026-12-31",
         "partial_period": true,
         "risk_free": {
           "rf_annual_pct": 0.0,
-          "rf_basis": "ZERO_RATE"
+          "rf_basis": "ZERO_RATE",
+          "basis": "scalar_annual_rate_converted_to_daily"
         },
-        "data_fingerprint": {
-          "basis": "CANONICAL_CONTRACT_INPUTS_SHA256",
-          "sha256": "1f4e3f0775ad6f8dccb6e8d1d423b05a292404a6f6e1dc1ead8a4856b73b5b55"
-        },
-        "benchmark_unavailable_reason": "BENCHMARK_UNAVAILABLE"
+        "risk_free_note": null,
+        "benchmark": null,
+        "benchmark_unavailable_reason": "BENCHMARK_UNAVAILABLE",
+        "trade_unit_definition": "closed engine round-trip episode from first purchase through final sale, including partial exits, net of modeled costs",
+        "legacy_compatibility": "additive canonical block; existing legacy report keys and frozen artifacts remain unchanged",
+        "missing_mark_session_count": 0,
+        "missing_mark_reason": null
       },
       "metrics": {
         "starting_capital_inr": 1000000.0,
         "ending_capital_inr": 1115487.15,
-        "net_profit_inr": 115487.15,
-        "total_return_pct": 11.548715,
-        "cagr_pct": 5.620578,
+        "net_profit_inr": 115487.1499999999,
+        "total_return_pct": 11.548714999999987,
+        "cagr_pct": 5.733570433665691,
         "partial_period": true,
         "evaluation_sessions": 48,
-        "max_drawdown_pct": -6.629067,
-        "max_drawdown_inr": -71896.41,
+        "calendar_days_inclusive": 716,
+        "max_drawdown_pct": -6.629066518775484,
+        "max_drawdown_inr": -71896.41000000015,
         "drawdown_peak_date": "2025-11-28",
         "drawdown_trough_date": "2026-03-13",
+        "drawdown_peak_is_initial_capital": false,
+        "drawdown_recovered": true,
         "drawdown_recovery_date": "2026-06-30",
-        "drawdown_peak_to_recovery_sessions": 7,
-        "win_rate_pct": null,
-        "profit_factor": null,
-        "expectancy_per_trade_inr": null,
+        "drawdown_peak_to_trough_sessions": 7,
+        "drawdown_trough_to_recovery_sessions": 7,
+        "drawdown_peak_to_recovery_sessions": 14,
+        "top_drawdown_episodes": [
+          {
+            "depth_pct": -6.629066518775484,
+            "peak_date": "2025-11-28",
+            "trough_date": "2026-03-13",
+            "recovery_date": "2026-06-30",
+            "peak_is_initial_capital": false,
+            "recovered": true,
+            "peak_to_trough_sessions": 7,
+            "trough_to_recovery_sessions": 7,
+            "peak_to_recovery_sessions": 14
+          },
+          {
+            "depth_pct": -4.3779848558192835,
+            "peak_date": "2026-06-30",
+            "trough_date": "2026-08-31",
+            "recovery_date": "2026-11-13",
+            "peak_is_initial_capital": false,
+            "recovered": true,
+            "peak_to_trough_sessions": 4,
+            "trough_to_recovery_sessions": 5,
+            "peak_to_recovery_sessions": 9
+          },
+          {
+            "depth_pct": -1.1967004736338716,
+            "peak_date": "2025-01-31",
+            "trough_date": "2025-03-31",
+            "recovery_date": "2025-04-30",
+            "peak_is_initial_capital": false,
+            "recovered": true,
+            "peak_to_trough_sessions": 4,
+            "trough_to_recovery_sessions": 2,
+            "peak_to_recovery_sessions": 6
+          }
+        ],
+        "annualized_volatility_pct": 14.833541772823772,
+        "ulcer_index_pct": 2.478112512846542,
+        "worst_day_return_pct": -1.776064634068597,
+        "worst_month_return_pct": -3.469325544335433,
+        "cvar_95_daily_pct": -1.6793147475608894,
+        "sharpe_ratio": 3.9451797527911436,
+        "sortino_ratio": 6.404164803336571,
+        "calmar_ratio": 0.8649136974906675,
+        "longest_losing_streak_days": 7,
+        "longest_losing_streak_months": 3,
+        "sessions_with_exposure": 48,
+        "time_in_market_pct": 100.0,
+        "mean_exposure_pct": 60.15808841767875,
+        "median_exposure_pct": 58.96254607868274,
+        "minimum_exposure_pct": 44.129171145412485,
+        "maximum_exposure_pct": 79.8507442836678,
+        "mean_idle_cash_pct": 39.84191158232126,
+        "fees_inr": 0.0,
+        "turnover_inr": 0.0,
+        "open_positions": 1,
+        "fills": 1,
         "closed_trades": 0,
         "winning_trades": 0,
         "losing_trades": 0,
         "breakeven_trades": 0,
-        "open_positions": 1,
-        "calmar_ratio": 0.847869,
-        "sharpe_ratio": 3.94518,
-        "sortino_ratio": 3.921734,
-        "turnover_inr": 0,
-        "fees_inr": 0,
-        "positive_years": 1,
-        "mean_exposure_pct": 60.158088,
-        "time_in_market_pct": 100.0
+        "win_rate_pct": null,
+        "average_winning_trade_inr": null,
+        "average_losing_trade_inr": null,
+        "median_winning_trade_inr": null,
+        "median_losing_trade_inr": null,
+        "payoff_ratio": null,
+        "profit_factor": null,
+        "largest_winning_trade_inr": null,
+        "largest_losing_trade_inr": null,
+        "expectancy_per_trade_inr": null,
+        "average_winning_trade_r": null,
+        "average_losing_trade_r": null,
+        "median_winning_trade_r": null,
+        "median_losing_trade_r": null,
+        "payoff_ratio_r": null,
+        "profit_factor_r": null,
+        "largest_winning_trade_r": null,
+        "largest_losing_trade_r": null,
+        "expectancy_r": null,
+        "total_net_r": null,
+        "max_drawdown_r": null,
+        "net_r_to_max_drawdown_r": null,
+        "longest_losing_streak_trades": null,
+        "longest_winning_streak_trades": null,
+        "average_holding_sessions": null,
+        "median_holding_sessions": null
       },
       "unavailable": {
-        "benchmark_relative": [
-          "BENCHMARK_UNAVAILABLE"
-        ],
         "win_rate_pct": [
-          "NO_CLOSED_TRADES"
+          "NO_TRADES"
+        ],
+        "average_winning_trade_inr": [
+          "NO_TRADES"
+        ],
+        "average_losing_trade_inr": [
+          "NO_TRADES"
+        ],
+        "median_winning_trade_inr": [
+          "NO_TRADES"
+        ],
+        "median_losing_trade_inr": [
+          "NO_TRADES"
+        ],
+        "payoff_ratio": [
+          "NO_TRADES"
         ],
         "profit_factor": [
-          "NO_CLOSED_TRADES"
+          "NO_TRADES"
+        ],
+        "largest_winning_trade_inr": [
+          "NO_TRADES"
+        ],
+        "largest_losing_trade_inr": [
+          "NO_TRADES"
         ],
         "expectancy_per_trade_inr": [
-          "NO_CLOSED_TRADES"
+          "NO_TRADES"
+        ],
+        "average_winning_trade_r": [
+          "NO_TRADES"
+        ],
+        "average_losing_trade_r": [
+          "NO_TRADES"
+        ],
+        "median_winning_trade_r": [
+          "NO_TRADES"
+        ],
+        "median_losing_trade_r": [
+          "NO_TRADES"
+        ],
+        "payoff_ratio_r": [
+          "NO_TRADES"
+        ],
+        "profit_factor_r": [
+          "NO_TRADES"
+        ],
+        "largest_winning_trade_r": [
+          "NO_TRADES"
+        ],
+        "largest_losing_trade_r": [
+          "NO_TRADES"
+        ],
+        "expectancy_r": [
+          "NO_TRADES"
+        ],
+        "total_net_r": [
+          "NO_TRADES"
+        ],
+        "max_drawdown_r": [
+          "NO_TRADES"
+        ],
+        "net_r_to_max_drawdown_r": [
+          "NO_TRADES"
+        ],
+        "longest_losing_streak_trades": [
+          "NO_TRADES"
+        ],
+        "longest_winning_streak_trades": [
+          "NO_TRADES"
+        ],
+        "average_holding_sessions": [
+          "NO_TRADES"
+        ],
+        "median_holding_sessions": [
+          "NO_TRADES"
+        ],
+        "benchmark_relative.benchmark_total_return_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.matched_strategy_total_return_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.benchmark_cagr_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.matched_strategy_cagr_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.excess_total_return_pp": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.excess_cagr_pp": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.paired_return_count": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.alpha_annualized_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.beta": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.alpha_t_stat": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.r_squared": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.tracking_error_annualized_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.information_ratio": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.up_capture_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.down_capture_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.up_capture_days": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.down_capture_days": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.static_exposure_matched_passive_return_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.excess_vs_static_exposure_matched_pp": [
+          "BENCHMARK_UNAVAILABLE"
         ]
       },
       "series": {
@@ -2960,63 +3982,63 @@
           345525.62
         ],
         "exposure_pct": [
-          68.0365,
-          61.8485,
-          55.6789,
-          50.2757,
-          46.2942,
-          44.2171,
-          44.2962,
-          46.522,
-          50.6246,
-          56.1065,
-          62.303,
-          68.4628,
-          73.8389,
-          77.7795,
-          79.8068,
-          79.6749,
-          77.3999,
-          73.2575,
-          67.7502,
-          61.5455,
-          55.396,
-          50.0473,
-          46.1479,
-          44.1706,
-          44.3552,
-          46.6793,
-          50.8612,
-          56.3936,
-          62.6059,
-          68.7447,
-          74.0656,
-          77.9236,
-          79.8507,
-          79.6134,
-          77.2404,
-          73.0193,
-          67.4622,
-          61.2427,
-          55.1151,
-          49.8223,
-          46.006,
-          44.1292,
-          44.4192,
-          46.841,
-          51.1009,
-          56.6824,
-          62.9086,
-          69.0247
+          68.03648620730588,
+          61.84850162689788,
+          55.67888597733451,
+          50.27573476120732,
+          46.29420421583352,
+          44.21707383665627,
+          44.296203838261384,
+          46.52200063422242,
+          50.62457508875073,
+          56.10647237351017,
+          62.30298627692197,
+          68.46276210394952,
+          73.83889885320662,
+          77.77951429870222,
+          79.80679174301312,
+          79.67491446432443,
+          77.39987185806707,
+          73.25752554316246,
+          67.75015234046204,
+          61.54554698220942,
+          55.39604587167371,
+          50.04730430117616,
+          46.147882382861674,
+          44.17060211460612,
+          44.35521750291186,
+          46.67934304626537,
+          50.861169151386015,
+          56.39362956962645,
+          62.6058870109978,
+          68.74467844790996,
+          74.06564699094255,
+          77.92360027683846,
+          79.8507442836678,
+          79.61340369240206,
+          77.24035752305372,
+          73.01934850902356,
+          67.4621927688138,
+          61.24272113674388,
+          55.11507296613879,
+          49.82225428084073,
+          46.00604186809981,
+          44.129171145412485,
+          44.41921905032416,
+          46.841017751724266,
+          51.100912982438736,
+          56.6823710206216,
+          62.908616926939196,
+          69.02468845113994
         ],
         "drawdown_pct": [
           0.0,
           0.0,
-          -0.167766,
-          -0.612792,
-          -1.049025,
-          -1.1967,
-          -0.862905,
+          -0.16776585939161093,
+          -0.612791661954748,
+          -1.0490253987705866,
+          -1.1967004736338716,
+          -0.8629054225873456,
           0.0,
           0.0,
           0.0,
@@ -3024,36 +4046,36 @@
           0.0,
           0.0,
           0.0,
-          -0.359696,
-          -0.836494,
-          -1.136789,
-          -1.022546,
-          -0.375994,
+          -0.3596956973933918,
+          -0.8364937516944226,
+          -1.136788500328345,
+          -1.0225463686513336,
+          -0.37599376045781563,
           0.0,
           0.0,
           0.0,
-          -0.069118,
-          -0.605636,
-          -1.678999,
-          -3.191177,
-          -4.910564,
-          -6.54979,
-          -6.629067,
-          -6.236341,
-          -5.340555,
-          -4.051567,
-          -2.59335,
-          -1.24623,
-          -0.26695,
+          -0.06911815394496923,
+          -0.6056355724656681,
+          -1.6789986522775968,
+          -3.1911771367550967,
+          -4.91056440228731,
+          -6.549790357520102,
+          -6.629066518775484,
+          -6.2363406404261745,
+          -5.340555055390006,
+          -4.051566902363113,
+          -2.593350238512171,
+          -1.2462299220190265,
+          -0.26694988731452707,
           0.0,
-          -0.871926,
-          -2.077664,
-          -3.341338,
-          -4.377985,
-          -4.193086,
-          -3.488374,
-          -2.316564,
-          -0.863004,
+          -0.8719260773834003,
+          -2.0776642227109288,
+          -3.3413378879287747,
+          -4.3779848558192835,
+          -4.193085552696452,
+          -3.4883742545504415,
+          -2.3165640390042763,
+          -0.8630042134572302,
           0.0,
           0.0,
           0.0,
@@ -3302,141 +4324,242 @@
           "evaluated_sessions": 2
         }
       ],
-      "benchmark_relative": null,
+      "benchmark_relative": {
+        "status": "UNAVAILABLE",
+        "reason": "BENCHMARK_UNAVAILABLE",
+        "metadata": null,
+        "benchmark_total_return_pct": null,
+        "matched_strategy_total_return_pct": null,
+        "benchmark_cagr_pct": null,
+        "matched_strategy_cagr_pct": null,
+        "excess_total_return_pp": null,
+        "excess_cagr_pp": null,
+        "paired_return_count": null,
+        "alpha_annualized_pct": null,
+        "beta": null,
+        "alpha_t_stat": null,
+        "r_squared": null,
+        "tracking_error_annualized_pct": null,
+        "information_ratio": null,
+        "up_capture_pct": null,
+        "down_capture_pct": null,
+        "up_capture_days": null,
+        "down_capture_days": null,
+        "static_exposure_matched_passive_return_pct": null,
+        "excess_vs_static_exposure_matched_pp": null
+      },
       "benchmark_unavailable_reason": "BENCHMARK_UNAVAILABLE",
       "period_returns": {
         "monthly_returns": [
           {
             "period": "2025-01",
-            "return_percent": 1.170763,
-            "partial": true
+            "start_date": "2025-01-15",
+            "end_date": "2025-01-31",
+            "sessions": 2,
+            "return_pct": 1.170763000000008,
+            "partial_period": true
           },
           {
             "period": "2025-02",
-            "return_percent": -0.612792,
-            "partial": false
+            "start_date": "2025-02-14",
+            "end_date": "2025-02-28",
+            "sessions": 2,
+            "return_pct": -0.612791661954748,
+            "partial_period": false
           },
           {
             "period": "2025-03",
-            "return_percent": -0.587509,
-            "partial": false
+            "start_date": "2025-03-14",
+            "end_date": "2025-03-31",
+            "sessions": 2,
+            "return_pct": -0.5875090179543685,
+            "partial_period": false
           },
           {
             "period": "2025-04",
-            "return_percent": 1.21945,
-            "partial": false
+            "start_date": "2025-04-15",
+            "end_date": "2025-04-30",
+            "sessions": 2,
+            "return_pct": 1.219450145944312,
+            "partial_period": false
           },
           {
             "period": "2025-05",
-            "return_percent": 2.848164,
-            "partial": false
+            "start_date": "2025-05-15",
+            "end_date": "2025-05-30",
+            "sessions": 2,
+            "return_pct": 2.848163722487307,
+            "partial_period": false
           },
           {
             "period": "2025-06",
-            "return_percent": 2.500947,
-            "partial": false
+            "start_date": "2025-06-13",
+            "end_date": "2025-06-30",
+            "sessions": 2,
+            "return_pct": 2.500946586407271,
+            "partial_period": false
           },
           {
             "period": "2025-07",
-            "return_percent": 0.563471,
-            "partial": false
+            "start_date": "2025-07-15",
+            "end_date": "2025-07-31",
+            "sessions": 2,
+            "return_pct": 0.5634714175207778,
+            "partial_period": false
           },
           {
             "period": "2025-08",
-            "return_percent": -0.836494,
-            "partial": false
+            "start_date": "2025-08-15",
+            "end_date": "2025-08-29",
+            "sessions": 2,
+            "return_pct": -0.8364937516944226,
+            "partial_period": false
           },
           {
             "period": "2025-09",
-            "return_percent": -0.187622,
-            "partial": false
+            "start_date": "2025-09-15",
+            "end_date": "2025-09-30",
+            "sessions": 2,
+            "return_pct": -0.1876220637973769,
+            "partial_period": false
           },
           {
             "period": "2025-10",
-            "return_percent": 1.812366,
-            "partial": false
+            "start_date": "2025-10-15",
+            "end_date": "2025-10-31",
+            "sessions": 2,
+            "return_pct": 1.8123661683774106,
+            "partial_period": false
           },
           {
             "period": "2025-11",
-            "return_percent": 0.337413,
-            "partial": false
+            "start_date": "2025-11-14",
+            "end_date": "2025-11-28",
+            "sessions": 2,
+            "return_pct": 0.3374129104357193,
+            "partial_period": false
           },
           {
             "period": "2025-12",
-            "return_percent": -0.605636,
-            "partial": false
+            "start_date": "2025-12-15",
+            "end_date": "2025-12-31",
+            "sessions": 2,
+            "return_pct": -0.6056355724656681,
+            "partial_period": false
           },
           {
             "period": "2026-01",
-            "return_percent": -2.601296,
-            "partial": false
+            "start_date": "2026-01-15",
+            "end_date": "2026-01-30",
+            "sessions": 2,
+            "return_pct": -2.6012959378340583,
+            "partial_period": false
           },
           {
             "period": "2026-02",
-            "return_percent": -3.469326,
-            "partial": false
+            "start_date": "2026-02-13",
+            "end_date": "2026-02-27",
+            "sessions": 2,
+            "return_pct": -3.469325544335433,
+            "partial_period": false
           },
           {
             "period": "2026-03",
-            "return_percent": 0.335419,
-            "partial": false
+            "start_date": "2026-03-13",
+            "end_date": "2026-03-31",
+            "sessions": 2,
+            "return_pct": 0.33541895549844547,
+            "partial_period": false
           },
           {
             "period": "2026-04",
-            "return_percent": 2.330086,
-            "partial": false
+            "start_date": "2026-04-15",
+            "end_date": "2026-04-30",
+            "sessions": 2,
+            "return_pct": 2.330085827478934,
+            "partial_period": false
           },
           {
             "period": "2026-05",
-            "return_percent": 2.923797,
-            "partial": false
+            "start_date": "2026-05-15",
+            "end_date": "2026-05-29",
+            "sessions": 2,
+            "return_pct": 2.9237965538107202,
+            "partial_period": false
           },
           {
             "period": "2026-06",
-            "return_percent": 1.457395,
-            "partial": false
+            "start_date": "2026-06-15",
+            "end_date": "2026-06-30",
+            "sessions": 2,
+            "return_pct": 1.4573945478543848,
+            "partial_period": false
           },
           {
             "period": "2026-07",
-            "return_percent": -2.077664,
-            "partial": false
+            "start_date": "2026-07-15",
+            "end_date": "2026-07-31",
+            "sessions": 2,
+            "return_pct": -2.0776642227109288,
+            "partial_period": false
           },
           {
             "period": "2026-08",
-            "return_percent": -2.349128,
-            "partial": false
+            "start_date": "2026-08-14",
+            "end_date": "2026-08-31",
+            "sessions": 2,
+            "return_pct": -2.3491276171558217,
+            "partial_period": false
           },
           {
             "period": "2026-09",
-            "return_percent": 0.930341,
-            "partial": false
+            "start_date": "2026-09-15",
+            "end_date": "2026-09-30",
+            "sessions": 2,
+            "return_pct": 0.9303407797121466,
+            "partial_period": false
           },
           {
             "period": "2026-10",
-            "return_percent": 2.720263,
-            "partial": false
+            "start_date": "2026-10-15",
+            "end_date": "2026-10-30",
+            "sessions": 2,
+            "return_pct": 2.720262995069267,
+            "partial_period": false
           },
           {
             "period": "2026-11",
-            "return_percent": 2.676472,
-            "partial": false
+            "start_date": "2026-11-13",
+            "end_date": "2026-11-30",
+            "sessions": 2,
+            "return_pct": 2.67647236422488,
+            "partial_period": false
           },
           {
             "period": "2026-12",
-            "return_percent": 0.847622,
-            "partial": true
+            "start_date": "2026-12-15",
+            "end_date": "2026-12-31",
+            "sessions": 2,
+            "return_pct": 0.8476215928717723,
+            "partial_period": false
           }
         ],
         "annual_returns": [
           {
             "period": "2025",
-            "return_percent": 7.799461,
-            "partial": false
+            "start_date": "2025-01-15",
+            "end_date": "2025-12-31",
+            "sessions": 24,
+            "return_pct": 7.799461000000019,
+            "partial_period": true
           },
           {
             "period": "2026",
-            "return_percent": 3.47799,
-            "partial": true
+            "start_date": "2026-01-15",
+            "end_date": "2026-12-31",
+            "sessions": 24,
+            "return_pct": 3.4779895606342315,
+            "partial_period": false
           }
         ]
       },
@@ -3513,61 +4636,238 @@
         }
       ],
       "provenance": {
-        "metric_contract_version": "backtest-performance@v1",
         "requested_window": [
           "2025-01-01",
           "2026-12-31"
         ],
+        "data_fingerprint": {
+          "basis": "CANONICAL_CONTRACT_INPUTS_SHA256",
+          "sha256": "c76f88742d41368533e05df13624cdd36e754f306e45029502f9ad0684f39ef8"
+        },
+        "metric_contract_version": "backtest-performance@v1",
+        "day_count_convention": "account_cagr_365.25_inclusive_calendar_days; daily_risk_252_sessions_per_year; matched_benchmark_span_elapsed_calendar_days",
+        "periodicity": "SESSION",
+        "periods_per_year": 252,
         "effective_window": [
           "2025-01-15",
           "2026-12-31"
         ],
-        "starting_capital_inr": 1000000,
+        "starting_capital_inr": 1000000.0,
         "evaluation_sessions": 48,
+        "first_evaluated_date": "2025-01-15",
+        "last_evaluated_date": "2026-12-31",
         "partial_period": true,
         "risk_free": {
           "rf_annual_pct": 0.0,
-          "rf_basis": "ZERO_RATE"
+          "rf_basis": "ZERO_RATE",
+          "basis": "scalar_annual_rate_converted_to_daily"
         },
-        "data_fingerprint": {
-          "basis": "CANONICAL_CONTRACT_INPUTS_SHA256",
-          "sha256": "b0bbfaf98efb6b829785a94a8ca4650d3243bf9bc86cc10bab649e7ad8c8c3a9"
-        },
-        "benchmark_unavailable_reason": "BENCHMARK_UNAVAILABLE"
+        "risk_free_note": null,
+        "benchmark": null,
+        "benchmark_unavailable_reason": "BENCHMARK_UNAVAILABLE",
+        "trade_unit_definition": "closed engine round-trip episode from first purchase through final sale, including partial exits, net of modeled costs",
+        "legacy_compatibility": "additive canonical block; existing legacy report keys and frozen artifacts remain unchanged",
+        "missing_mark_session_count": 0,
+        "missing_mark_reason": null
       },
       "metrics": {
         "starting_capital_inr": 1000000.0,
         "ending_capital_inr": 1124100.54,
-        "net_profit_inr": 124100.54,
-        "total_return_pct": 12.410054,
-        "cagr_pct": 6.027855,
+        "net_profit_inr": 124100.54000000004,
+        "total_return_pct": 12.410054000000015,
+        "cagr_pct": 6.149270998705125,
         "partial_period": true,
         "evaluation_sessions": 48,
-        "max_drawdown_pct": -9.513379,
-        "max_drawdown_inr": -106045.43,
+        "calendar_days_inclusive": 716,
+        "max_drawdown_pct": -9.513378723868925,
+        "max_drawdown_inr": -106045.43000000017,
         "drawdown_peak_date": "2025-10-31",
         "drawdown_trough_date": "2026-02-27",
+        "drawdown_peak_is_initial_capital": false,
+        "drawdown_recovered": true,
         "drawdown_recovery_date": "2026-11-13",
-        "drawdown_peak_to_recovery_sessions": 17,
-        "win_rate_pct": 75.0,
-        "profit_factor": 8.914355,
-        "expectancy_per_trade_inr": 733.9575,
+        "drawdown_peak_to_trough_sessions": 8,
+        "drawdown_trough_to_recovery_sessions": 17,
+        "drawdown_peak_to_recovery_sessions": 25,
+        "top_drawdown_episodes": [
+          {
+            "depth_pct": -9.513378723868925,
+            "peak_date": "2025-10-31",
+            "trough_date": "2026-02-27",
+            "recovery_date": "2026-11-13",
+            "peak_is_initial_capital": false,
+            "recovered": true,
+            "peak_to_trough_sessions": 8,
+            "trough_to_recovery_sessions": 17,
+            "peak_to_recovery_sessions": 25
+          },
+          {
+            "depth_pct": -0.7684385574794339,
+            "peak_date": "2025-07-15",
+            "trough_date": "2025-08-29",
+            "recovery_date": "2025-09-30",
+            "peak_is_initial_capital": false,
+            "recovered": true,
+            "peak_to_trough_sessions": 3,
+            "trough_to_recovery_sessions": 2,
+            "peak_to_recovery_sessions": 5
+          },
+          {
+            "depth_pct": -0.722710474536703,
+            "peak_date": "2025-01-15",
+            "trough_date": "2025-02-28",
+            "recovery_date": "2025-04-15",
+            "peak_is_initial_capital": false,
+            "recovered": true,
+            "peak_to_trough_sessions": 3,
+            "trough_to_recovery_sessions": 3,
+            "peak_to_recovery_sessions": 6
+          }
+        ],
+        "annualized_volatility_pct": 17.12643313599277,
+        "ulcer_index_pct": 3.628636002142392,
+        "worst_day_return_pct": -2.015721876138321,
+        "worst_month_return_pct": -3.7817437446456825,
+        "cvar_95_daily_pct": -1.9182187576618122,
+        "sharpe_ratio": 3.6743525676348403,
+        "sortino_ratio": 5.837138614179153,
+        "calmar_ratio": 0.6463813937393974,
+        "longest_losing_streak_days": 8,
+        "longest_losing_streak_months": 4,
+        "sessions_with_exposure": 48,
+        "time_in_market_pct": 100.0,
+        "mean_exposure_pct": 60.31037314759848,
+        "median_exposure_pct": 58.539195972207445,
+        "minimum_exposure_pct": 41.638395213276475,
+        "maximum_exposure_pct": 82.3458488390666,
+        "mean_idle_cash_pct": 39.68962685240151,
+        "fees_inr": 163.57,
+        "turnover_inr": 145899.4,
+        "open_positions": 1,
+        "fills": 9,
         "closed_trades": 4,
         "winning_trades": 3,
         "losing_trades": 1,
         "breakeven_trades": 0,
-        "open_positions": 1,
-        "calmar_ratio": 0.633619,
-        "sharpe_ratio": 3.674353,
-        "sortino_ratio": 3.672453,
-        "turnover_inr": 145899.4,
-        "fees_inr": 163.57,
-        "positive_years": 1,
-        "mean_exposure_pct": 60.310369,
-        "time_in_market_pct": 100.0
+        "win_rate_pct": 75.0,
+        "average_winning_trade_inr": 1102.26,
+        "average_losing_trade_inr": -370.95,
+        "median_winning_trade_inr": 953.17,
+        "median_losing_trade_inr": -370.95,
+        "payoff_ratio": 2.9714516781237363,
+        "profit_factor": 8.914355034371209,
+        "largest_winning_trade_inr": 1523.55,
+        "largest_losing_trade_inr": -370.95,
+        "expectancy_per_trade_inr": 733.9575,
+        "average_winning_trade_r": null,
+        "average_losing_trade_r": null,
+        "median_winning_trade_r": null,
+        "median_losing_trade_r": null,
+        "payoff_ratio_r": null,
+        "profit_factor_r": null,
+        "largest_winning_trade_r": null,
+        "largest_losing_trade_r": null,
+        "expectancy_r": null,
+        "total_net_r": null,
+        "max_drawdown_r": null,
+        "net_r_to_max_drawdown_r": null,
+        "longest_losing_streak_trades": 1,
+        "longest_winning_streak_trades": 2,
+        "average_holding_sessions": 35.25,
+        "median_holding_sessions": 38.5
       },
       "unavailable": {
-        "benchmark_relative": [
+        "average_winning_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "average_losing_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "median_winning_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "median_losing_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "payoff_ratio_r": [
+          "R_UNAVAILABLE"
+        ],
+        "profit_factor_r": [
+          "R_UNAVAILABLE"
+        ],
+        "largest_winning_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "largest_losing_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "expectancy_r": [
+          "R_UNAVAILABLE"
+        ],
+        "total_net_r": [
+          "R_UNAVAILABLE"
+        ],
+        "max_drawdown_r": [
+          "R_UNAVAILABLE"
+        ],
+        "net_r_to_max_drawdown_r": [
+          "R_UNAVAILABLE"
+        ],
+        "benchmark_relative.benchmark_total_return_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.matched_strategy_total_return_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.benchmark_cagr_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.matched_strategy_cagr_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.excess_total_return_pp": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.excess_cagr_pp": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.paired_return_count": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.alpha_annualized_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.beta": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.alpha_t_stat": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.r_squared": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.tracking_error_annualized_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.information_ratio": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.up_capture_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.down_capture_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.up_capture_days": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.down_capture_days": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.static_exposure_matched_passive_return_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.excess_vs_static_exposure_matched_pp": [
           "BENCHMARK_UNAVAILABLE"
         ]
       },
@@ -3775,62 +5075,62 @@
           233761.55
         ],
         "exposure_pct": [
-          56.7767,
-          50.3173,
-          45.2744,
-          42.2596,
-          41.6384,
-          43.4861,
-          47.5788,
-          53.42,
-          60.3017,
-          67.3892,
-          73.8233,
-          78.8238,
-          81.7843,
-          82.3458,
-          80.4404,
-          76.299,
-          70.4237,
-          63.527,
-          56.4452,
-          50.0369,
-          45.0792,
-          42.1732,
-          41.6713,
-          43.6344,
-          47.8243,
-          53.7332,
-          60.6444,
-          67.72,
-          74.102,
-          79.0166,
-          81.8678,
-          82.31,
-          80.2895,
-          76.0513,
-          70.1094,
-          63.1841,
-          56.1153,
-          49.76,
-          44.8888,
-          42.0925,
-          41.71,
-          43.7878,
-          48.0739,
-          54.0487,
-          60.9875,
-          68.0491,
-          74.3772,
-          79.2046
+          56.77673971426195,
+          50.317286622736006,
+          45.27441591666387,
+          42.259598910163334,
+          41.638395213276475,
+          43.48613032685779,
+          47.5787556939421,
+          53.42002355113472,
+          60.30165223015294,
+          67.3892145785029,
+          73.82330891712643,
+          78.82377320945683,
+          81.78427767718702,
+          82.3458488390666,
+          80.4403922382761,
+          76.29895349310091,
+          70.42370175672583,
+          63.527037002457966,
+          56.44521242750436,
+          50.03693153194954,
+          45.0792270498618,
+          42.173243665886,
+          41.67134503390232,
+          43.63438940660327,
+          47.82434765970207,
+          53.733168592313426,
+          60.64438004510703,
+          67.71996803973428,
+          74.10198289550553,
+          79.01657661675478,
+          81.86783371209972,
+          82.31002364080801,
+          80.28953171135015,
+          76.05134986745999,
+          70.10937765119063,
+          63.18410614385766,
+          56.115255779407676,
+          49.75995859351756,
+          44.88882216531673,
+          42.09249369658038,
+          41.71004232067154,
+          43.78784091382144,
+          48.0739468977978,
+          54.04864991819464,
+          60.98749146368346,
+          68.04910393659817,
+          74.3772346237411,
+          79.20456919271652
         ],
         "drawdown_pct": [
           0.0,
-          -0.083188,
-          -0.420438,
-          -0.72271,
-          -0.71404,
-          -0.210453,
+          -0.0831881755720687,
+          -0.4204375898464452,
+          -0.722710474536703,
+          -0.7140398096880718,
+          -0.21045289490477792,
           0.0,
           0.0,
           0.0,
@@ -3838,41 +5138,41 @@
           0.0,
           0.0,
           0.0,
-          -0.262363,
-          -0.615986,
-          -0.768439,
-          -0.488833,
+          -0.26236314936797234,
+          -0.6159861478690298,
+          -0.7684385574794339,
+          -0.4888326912277252,
           0.0,
           0.0,
           0.0,
-          -0.058341,
-          -0.394702,
-          -1.209007,
-          -2.551979,
-          -4.308335,
-          -6.237213,
-          -8.053006,
-          -9.513379,
-          -8.979087,
-          -7.959821,
-          -6.572183,
-          -5.040377,
-          -3.638151,
-          -2.609991,
-          -2.092496,
-          -2.065286,
-          -3.37292,
-          -4.708664,
-          -5.794774,
-          -6.434417,
-          -5.588502,
-          -4.295751,
-          -2.745957,
-          -1.208779,
+          -0.05834136921784028,
+          -0.39470157056998856,
+          -1.2090074236887238,
+          -2.5519785015826857,
+          -4.308335136587294,
+          -6.237212958880067,
+          -8.053006327176359,
+          -9.513378723868925,
+          -8.979086862344143,
+          -7.959821435740255,
+          -6.572182648918146,
+          -5.040377443261845,
+          -3.638150847099053,
+          -2.6099906336054968,
+          -2.092496148754641,
+          -2.065286085098572,
+          -3.3729202335337827,
+          -4.708664241010895,
+          -5.794773789242125,
+          -6.434417067649012,
+          -5.58850175249731,
+          -4.295750560642963,
+          -2.7459566241030076,
+          -1.2087786621499674,
           0.0,
           0.0,
           0.0,
-          -0.188075
+          -0.18807537449120337
         ]
       },
       "monthly_drawdowns": [
@@ -4117,141 +5417,242 @@
           "evaluated_sessions": 2
         }
       ],
-      "benchmark_relative": null,
+      "benchmark_relative": {
+        "status": "UNAVAILABLE",
+        "reason": "BENCHMARK_UNAVAILABLE",
+        "metadata": null,
+        "benchmark_total_return_pct": null,
+        "matched_strategy_total_return_pct": null,
+        "benchmark_cagr_pct": null,
+        "matched_strategy_cagr_pct": null,
+        "excess_total_return_pp": null,
+        "excess_cagr_pp": null,
+        "paired_return_count": null,
+        "alpha_annualized_pct": null,
+        "beta": null,
+        "alpha_t_stat": null,
+        "r_squared": null,
+        "tracking_error_annualized_pct": null,
+        "information_ratio": null,
+        "up_capture_pct": null,
+        "down_capture_pct": null,
+        "up_capture_days": null,
+        "down_capture_days": null,
+        "static_exposure_matched_passive_return_pct": null,
+        "excess_vs_static_exposure_matched_pp": null
+      },
       "benchmark_unavailable_reason": "BENCHMARK_UNAVAILABLE",
       "period_returns": {
         "monthly_returns": [
           {
             "period": "2025-01",
-            "return_percent": 0.300951,
-            "partial": true
+            "start_date": "2025-01-15",
+            "end_date": "2025-01-31",
+            "sessions": 2,
+            "return_pct": 0.30095100000000485,
+            "partial_period": true
           },
           {
             "period": "2025-02",
-            "return_percent": -0.640055,
-            "partial": false
+            "start_date": "2025-02-14",
+            "end_date": "2025-02-28",
+            "sessions": 2,
+            "return_pct": -0.6400547488328412,
+            "partial_period": false
           },
           {
             "period": "2025-03",
-            "return_percent": 0.515987,
-            "partial": false
+            "start_date": "2025-03-14",
+            "end_date": "2025-03-31",
+            "sessions": 2,
+            "return_pct": 0.5159866693384529,
+            "partial_period": false
           },
           {
             "period": "2025-04",
-            "return_percent": 2.523217,
-            "partial": false
+            "start_date": "2025-04-15",
+            "end_date": "2025-04-30",
+            "sessions": 2,
+            "return_pct": 2.523216864087896,
+            "partial_period": false
           },
           {
             "period": "2025-05",
-            "return_percent": 3.182926,
-            "partial": false
+            "start_date": "2025-05-15",
+            "end_date": "2025-05-30",
+            "sessions": 2,
+            "return_pct": 3.182926042706735,
+            "partial_period": false
           },
           {
             "period": "2025-06",
-            "return_percent": 1.762816,
-            "partial": false
+            "start_date": "2025-06-13",
+            "end_date": "2025-06-30",
+            "sessions": 2,
+            "return_pct": 1.7628156523346483,
+            "partial_period": false
           },
           {
             "period": "2025-07",
-            "return_percent": -0.166636,
-            "partial": false
+            "start_date": "2025-07-15",
+            "end_date": "2025-07-31",
+            "sessions": 2,
+            "return_pct": -0.1666355643781925,
+            "partial_period": false
           },
           {
             "period": "2025-08",
-            "return_percent": -0.507407,
-            "partial": false
+            "start_date": "2025-08-15",
+            "end_date": "2025-08-29",
+            "sessions": 2,
+            "return_pct": -0.5074066561947532,
+            "partial_period": false
           },
           {
             "period": "2025-09",
-            "return_percent": 1.106688,
-            "partial": false
+            "start_date": "2025-09-15",
+            "end_date": "2025-09-30",
+            "sessions": 2,
+            "return_pct": 1.1066879637982696,
+            "partial_period": false
           },
           {
             "period": "2025-10",
-            "return_percent": 2.92956,
-            "partial": false
+            "start_date": "2025-10-15",
+            "end_date": "2025-10-31",
+            "sessions": 2,
+            "return_pct": 2.9295598221475094,
+            "partial_period": false
           },
           {
             "period": "2025-11",
-            "return_percent": -0.394702,
-            "partial": false
+            "start_date": "2025-11-14",
+            "end_date": "2025-11-28",
+            "sessions": 2,
+            "return_pct": -0.39470157056998856,
+            "partial_period": false
           },
           {
             "period": "2025-12",
-            "return_percent": -2.165825,
-            "partial": false
+            "start_date": "2025-12-15",
+            "end_date": "2025-12-31",
+            "sessions": 2,
+            "return_pct": -2.165825478190919,
+            "partial_period": false
           },
           {
             "period": "2026-01",
-            "return_percent": -3.781744,
-            "partial": false
+            "start_date": "2026-01-15",
+            "end_date": "2026-01-30",
+            "sessions": 2,
+            "return_pct": -3.7817437446456825,
+            "partial_period": false
           },
           {
             "period": "2026-02",
-            "return_percent": -3.4941,
-            "partial": false
+            "start_date": "2026-02-13",
+            "end_date": "2026-02-27",
+            "sessions": 2,
+            "return_pct": -3.4941002378183317,
+            "partial_period": false
           },
           {
             "period": "2026-03",
-            "return_percent": 1.716892,
-            "partial": false
+            "start_date": "2026-03-13",
+            "end_date": "2026-03-31",
+            "sessions": 2,
+            "return_pct": 1.7168916976000315,
+            "partial_period": false
           },
           {
             "period": "2026-04",
-            "return_percent": 3.171923,
-            "partial": false
+            "start_date": "2026-04-15",
+            "end_date": "2026-04-30",
+            "sessions": 2,
+            "return_pct": 3.171923433894852,
+            "partial_period": false
           },
           {
             "period": "2026-05",
-            "return_percent": 2.55939,
-            "partial": false
+            "start_date": "2026-05-15",
+            "end_date": "2026-05-29",
+            "sessions": 2,
+            "return_pct": 2.559389711352522,
+            "partial_period": false
           },
           {
             "period": "2026-06",
-            "return_percent": 0.559302,
-            "partial": false
+            "start_date": "2026-06-15",
+            "end_date": "2026-06-30",
+            "sessions": 2,
+            "return_pct": 0.5593022857793173,
+            "partial_period": false
           },
           {
             "period": "2026-07",
-            "return_percent": -2.699123,
-            "partial": false
+            "start_date": "2026-07-15",
+            "end_date": "2026-07-31",
+            "sessions": 2,
+            "return_pct": -2.6991227627511494,
+            "partial_period": false
           },
           {
             "period": "2026-08",
-            "return_percent": -1.811028,
-            "partial": false
+            "start_date": "2026-08-14",
+            "end_date": "2026-08-31",
+            "sessions": 2,
+            "return_pct": -1.8110280571603021,
+            "partial_period": false
           },
           {
             "period": "2026-09",
-            "return_percent": 2.285741,
-            "partial": false
+            "start_date": "2026-09-15",
+            "end_date": "2026-09-30",
+            "sessions": 2,
+            "return_pct": 2.2857405896272054,
+            "partial_period": false
           },
           {
             "period": "2026-10",
-            "return_percent": 3.225533,
-            "partial": false
+            "start_date": "2026-10-15",
+            "end_date": "2026-10-30",
+            "sessions": 2,
+            "return_pct": 3.225532739221837,
+            "partial_period": false
           },
           {
             "period": "2026-11",
-            "return_percent": 2.038051,
-            "partial": false
+            "start_date": "2026-11-13",
+            "end_date": "2026-11-30",
+            "sessions": 2,
+            "return_pct": 2.0380510538259067,
+            "partial_period": false
           },
           {
             "period": "2026-12",
-            "return_percent": 0.03857,
-            "partial": true
+            "start_date": "2026-12-15",
+            "end_date": "2026-12-31",
+            "sessions": 2,
+            "return_pct": 0.038570140976101897,
+            "partial_period": false
           }
         ],
         "annual_returns": [
           {
             "period": "2025",
-            "return_percent": 8.625102,
-            "partial": false
+            "start_date": "2025-01-15",
+            "end_date": "2025-12-31",
+            "sessions": 24,
+            "return_pct": 8.625101999999995,
+            "partial_period": true
           },
           {
             "period": "2026",
-            "return_percent": 3.484417,
-            "partial": true
+            "start_date": "2026-01-15",
+            "end_date": "2026-12-31",
+            "sessions": 24,
+            "return_pct": 3.484417441559695,
+            "partial_period": false
           }
         ]
       },
@@ -4397,68 +5798,248 @@
         }
       ],
       "provenance": {
-        "metric_contract_version": "backtest-performance@v1",
         "requested_window": [
           "2025-01-01",
           "2026-12-31"
         ],
+        "data_fingerprint": {
+          "basis": "CANONICAL_CONTRACT_INPUTS_SHA256",
+          "sha256": "8dcaf1e16e28f0bef12a7d11eb66ada54099a1b424090caff75aeb7ad4162298"
+        },
+        "metric_contract_version": "backtest-performance@v1",
+        "day_count_convention": "account_cagr_365.25_inclusive_calendar_days; daily_risk_252_sessions_per_year; matched_benchmark_span_elapsed_calendar_days",
+        "periodicity": "SESSION",
+        "periods_per_year": 252,
         "effective_window": [
           "2025-01-15",
           "2026-12-31"
         ],
-        "starting_capital_inr": 1000000,
+        "starting_capital_inr": 1000000.0,
         "evaluation_sessions": 48,
+        "first_evaluated_date": "2025-01-15",
+        "last_evaluated_date": "2026-12-31",
         "partial_period": true,
         "risk_free": {
           "rf_annual_pct": 0.0,
-          "rf_basis": "ZERO_RATE"
+          "rf_basis": "ZERO_RATE",
+          "basis": "scalar_annual_rate_converted_to_daily"
         },
-        "data_fingerprint": {
-          "basis": "CANONICAL_CONTRACT_INPUTS_SHA256",
-          "sha256": "e22fcd34584a4da147b3c280beaedc673ffc31df6f697e54b22fb02f07743bc4"
-        },
-        "benchmark_unavailable_reason": "BENCHMARK_UNAVAILABLE"
+        "risk_free_note": null,
+        "benchmark": null,
+        "benchmark_unavailable_reason": "BENCHMARK_UNAVAILABLE",
+        "trade_unit_definition": "closed engine round-trip episode from first purchase through final sale, including partial exits, net of modeled costs",
+        "legacy_compatibility": "additive canonical block; existing legacy report keys and frozen artifacts remain unchanged",
+        "missing_mark_session_count": 0,
+        "missing_mark_reason": null
       },
       "metrics": {
         "starting_capital_inr": 1000000.0,
         "ending_capital_inr": 1105340.85,
-        "net_profit_inr": 105340.85,
-        "total_return_pct": 10.534085,
-        "cagr_pct": 5.138798,
+        "net_profit_inr": 105340.8500000001,
+        "total_return_pct": 10.534085000000015,
+        "cagr_pct": 5.241866020213259,
         "partial_period": true,
         "evaluation_sessions": 48,
-        "max_drawdown_pct": -10.074596,
-        "max_drawdown_inr": -112908.79,
+        "calendar_days_inclusive": 716,
+        "max_drawdown_pct": -10.074595546070931,
+        "max_drawdown_inr": -112908.79000000004,
         "drawdown_peak_date": "2025-10-31",
         "drawdown_trough_date": "2026-02-27",
+        "drawdown_peak_is_initial_capital": false,
+        "drawdown_recovered": false,
         "drawdown_recovery_date": null,
+        "drawdown_peak_to_trough_sessions": 8,
+        "drawdown_trough_to_recovery_sessions": null,
         "drawdown_peak_to_recovery_sessions": null,
-        "win_rate_pct": 75.0,
-        "profit_factor": 8.852302,
-        "expectancy_per_trade_inr": 818.6025,
+        "top_drawdown_episodes": [
+          {
+            "depth_pct": -10.074595546070931,
+            "peak_date": "2025-10-31",
+            "trough_date": "2026-02-27",
+            "recovery_date": null,
+            "peak_is_initial_capital": false,
+            "recovered": false,
+            "peak_to_trough_sessions": 8,
+            "trough_to_recovery_sessions": null,
+            "peak_to_recovery_sessions": null
+          },
+          {
+            "depth_pct": -0.870456617010773,
+            "peak_date": "2025-06-30",
+            "trough_date": "2025-08-15",
+            "recovery_date": "2025-09-15",
+            "peak_is_initial_capital": false,
+            "recovered": true,
+            "peak_to_trough_sessions": 3,
+            "trough_to_recovery_sessions": 2,
+            "peak_to_recovery_sessions": 5
+          },
+          {
+            "depth_pct": -0.8670850000000008,
+            "peak_date": "2025-01-15",
+            "trough_date": "2025-02-14",
+            "recovery_date": "2025-03-31",
+            "peak_is_initial_capital": true,
+            "recovered": true,
+            "peak_to_trough_sessions": 3,
+            "trough_to_recovery_sessions": 3,
+            "peak_to_recovery_sessions": 6
+          }
+        ],
+        "annualized_volatility_pct": 16.849931955832474,
+        "ulcer_index_pct": 4.078605338182278,
+        "worst_day_return_pct": -1.96490006616018,
+        "worst_month_return_pct": -3.787378505705974,
+        "cvar_95_daily_pct": -1.8668880311759988,
+        "sharpe_ratio": 3.2062962529685057,
+        "sortino_ratio": 5.206798081495489,
+        "calmar_ratio": 0.5203053558073183,
+        "longest_losing_streak_days": 8,
+        "longest_losing_streak_months": 4,
+        "sessions_with_exposure": 48,
+        "time_in_market_pct": 100.0,
+        "mean_exposure_pct": 61.32284763945566,
+        "median_exposure_pct": 58.888574543509336,
+        "minimum_exposure_pct": 42.220194136046324,
+        "maximum_exposure_pct": 81.77984326485195,
+        "mean_idle_cash_pct": 38.67715236054434,
+        "fees_inr": 182.74,
+        "turnover_inr": 146257.15,
+        "open_positions": 1,
+        "fills": 9,
         "closed_trades": 4,
         "winning_trades": 3,
         "losing_trades": 1,
         "breakeven_trades": 0,
-        "open_positions": 1,
-        "calmar_ratio": 0.510075,
-        "sharpe_ratio": 3.206296,
-        "sortino_ratio": 3.525019,
-        "turnover_inr": 146257.15,
-        "fees_inr": 182.74,
-        "positive_years": 1,
-        "mean_exposure_pct": 61.322848,
-        "time_in_market_pct": 100.0
+        "win_rate_pct": 75.0,
+        "average_winning_trade_inr": 1230.47,
+        "average_losing_trade_inr": -417.0,
+        "median_winning_trade_inr": 1087.75,
+        "median_losing_trade_inr": -417.0,
+        "payoff_ratio": 2.950767386091127,
+        "profit_factor": 8.85230215827338,
+        "largest_winning_trade_inr": 1691.28,
+        "largest_losing_trade_inr": -417.0,
+        "expectancy_per_trade_inr": 818.6025,
+        "average_winning_trade_r": null,
+        "average_losing_trade_r": null,
+        "median_winning_trade_r": null,
+        "median_losing_trade_r": null,
+        "payoff_ratio_r": null,
+        "profit_factor_r": null,
+        "largest_winning_trade_r": null,
+        "largest_losing_trade_r": null,
+        "expectancy_r": null,
+        "total_net_r": null,
+        "max_drawdown_r": null,
+        "net_r_to_max_drawdown_r": null,
+        "longest_losing_streak_trades": 1,
+        "longest_winning_streak_trades": 2,
+        "average_holding_sessions": 35.25,
+        "median_holding_sessions": 38.5
       },
       "unavailable": {
-        "benchmark_relative": [
-          "BENCHMARK_UNAVAILABLE"
+        "drawdown_recovery_date": [
+          "DRAWDOWN_UNRECOVERED"
+        ],
+        "drawdown_trough_to_recovery_sessions": [
+          "DRAWDOWN_UNRECOVERED"
         ],
         "drawdown_peak_to_recovery_sessions": [
           "DRAWDOWN_UNRECOVERED"
         ],
-        "drawdown_recovery_date": [
-          "DRAWDOWN_UNRECOVERED"
+        "average_winning_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "average_losing_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "median_winning_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "median_losing_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "payoff_ratio_r": [
+          "R_UNAVAILABLE"
+        ],
+        "profit_factor_r": [
+          "R_UNAVAILABLE"
+        ],
+        "largest_winning_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "largest_losing_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "expectancy_r": [
+          "R_UNAVAILABLE"
+        ],
+        "total_net_r": [
+          "R_UNAVAILABLE"
+        ],
+        "max_drawdown_r": [
+          "R_UNAVAILABLE"
+        ],
+        "net_r_to_max_drawdown_r": [
+          "R_UNAVAILABLE"
+        ],
+        "benchmark_relative.benchmark_total_return_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.matched_strategy_total_return_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.benchmark_cagr_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.matched_strategy_cagr_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.excess_total_return_pp": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.excess_cagr_pp": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.paired_return_count": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.alpha_annualized_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.beta": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.alpha_t_stat": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.r_squared": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.tracking_error_annualized_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.information_ratio": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.up_capture_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.down_capture_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.up_capture_days": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.down_capture_days": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.static_exposure_matched_passive_return_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.excess_vs_static_exposure_matched_pp": [
+          "BENCHMARK_UNAVAILABLE"
         ]
       },
       "series": {
@@ -4665,61 +6246,61 @@
           201489.19
         ],
         "exposure_pct": [
-          47.0304,
-          43.5047,
-          42.2215,
-          43.3366,
-          46.7147,
-          51.9462,
-          58.3968,
-          65.2843,
-          71.7736,
-          77.0777,
-          80.5536,
-          81.7798,
-          80.6077,
-          77.1792,
-          71.9102,
-          65.4395,
-          58.5518,
-          52.0822,
-          46.8152,
-          43.3894,
-          42.2202,
-          43.4494,
-          46.928,
-          52.2341,
-          58.7243,
-          65.6118,
-          72.0613,
-          77.2909,
-          80.6663,
-          81.7784,
-          80.4922,
-          76.9638,
-          71.621,
-          65.1115,
-          58.2248,
-          51.7959,
-          46.6042,
-          43.2793,
-          42.2245,
-          43.5675,
-          47.1455,
-          52.5247,
-          59.0528,
-          65.9383,
-          72.3462,
-          77.4997,
-          80.7737,
-          81.7713
+          47.03044668100475,
+          43.50465970405691,
+          42.22151845328063,
+          43.33660742024851,
+          46.71471871994025,
+          51.9462397246157,
+          58.39682609522781,
+          65.28431249720363,
+          71.77356223296604,
+          77.07772227379078,
+          80.5536393545676,
+          81.77984326485195,
+          80.60765072699573,
+          77.17919468563991,
+          71.91019240665736,
+          65.43953407286413,
+          58.55181669404752,
+          52.08220663400016,
+          46.815174597094106,
+          43.3893718900175,
+          42.220194136046324,
+          43.44940700803347,
+          46.92796462582478,
+          52.2340754689519,
+          58.72434951508256,
+          65.61181086201994,
+          72.06132357091101,
+          77.29085534785226,
+          80.6663007035999,
+          81.77837115845084,
+          80.49222463015897,
+          76.96381081389382,
+          71.6209660815325,
+          65.1115352083693,
+          58.22481764857004,
+          51.79585704195326,
+          46.604196151646704,
+          43.27934623460423,
+          42.224462151430295,
+          43.567451144015315,
+          47.14547245052935,
+          52.52467250267333,
+          59.05279957193612,
+          65.93828794822535,
+          72.34624109537519,
+          77.49966457480704,
+          80.77368390472834,
+          81.77130701357865
         ],
         "drawdown_pct": [
-          -0.156802,
-          -0.54304,
-          -0.867085,
-          -0.858873,
-          -0.346402,
+          -0.15680200000000033,
+          -0.5430400000000057,
+          -0.8670850000000008,
+          -0.8588729999999933,
+          -0.3464020000000012,
           0.0,
           0.0,
           0.0,
@@ -4727,42 +6308,42 @@
           0.0,
           0.0,
           0.0,
-          -0.322776,
-          -0.709623,
-          -0.870457,
-          -0.584091,
+          -0.32277599807821744,
+          -0.7096228626041756,
+          -0.870456617010773,
+          -0.5840906592432304,
           0.0,
           0.0,
           0.0,
           0.0,
-          -0.317712,
-          -1.125829,
-          -2.460701,
-          -4.193738,
-          -6.076236,
-          -7.822284,
-          -9.196016,
-          -10.074596,
-          -9.064674,
-          -7.708457,
-          -6.234718,
-          -4.914283,
-          -3.981253,
-          -3.557027,
-          -3.606177,
-          -3.945231,
-          -5.243698,
-          -6.272017,
-          -6.844363,
-          -6.907744,
-          -5.639307,
-          -4.140636,
-          -2.681242,
-          -1.528446,
-          -0.864486,
-          -0.723645,
-          -0.976859,
-          -1.37294
+          -0.31771230224802993,
+          -1.125829156531022,
+          -2.460701049640268,
+          -4.1937383241605675,
+          -6.076235623214732,
+          -7.822284085991726,
+          -9.196016442066036,
+          -10.074595546070931,
+          -9.064674109038995,
+          -7.708457157263093,
+          -6.234718356269509,
+          -4.9142826183382615,
+          -3.9812531815821783,
+          -3.557027055731843,
+          -3.6061772610488596,
+          -3.94523105285417,
+          -5.24369803025404,
+          -6.272017333879399,
+          -6.844363283690214,
+          -6.9077435281183375,
+          -5.639307037069319,
+          -4.1406362224789,
+          -2.6812416720966903,
+          -1.5284461096203517,
+          -0.8644864756050419,
+          -0.723644957954428,
+          -0.9768589922599991,
+          -1.3729400137912129
         ]
       },
       "monthly_drawdowns": [
@@ -5007,141 +6588,242 @@
           "evaluated_sessions": 2
         }
       ],
-      "benchmark_relative": null,
+      "benchmark_relative": {
+        "status": "UNAVAILABLE",
+        "reason": "BENCHMARK_UNAVAILABLE",
+        "metadata": null,
+        "benchmark_total_return_pct": null,
+        "matched_strategy_total_return_pct": null,
+        "benchmark_cagr_pct": null,
+        "matched_strategy_cagr_pct": null,
+        "excess_total_return_pp": null,
+        "excess_cagr_pp": null,
+        "paired_return_count": null,
+        "alpha_annualized_pct": null,
+        "beta": null,
+        "alpha_t_stat": null,
+        "r_squared": null,
+        "tracking_error_annualized_pct": null,
+        "information_ratio": null,
+        "up_capture_pct": null,
+        "down_capture_pct": null,
+        "up_capture_days": null,
+        "down_capture_days": null,
+        "static_exposure_matched_passive_return_pct": null,
+        "excess_vs_static_exposure_matched_pp": null
+      },
       "benchmark_unavailable_reason": "BENCHMARK_UNAVAILABLE",
       "period_returns": {
         "monthly_returns": [
           {
             "period": "2025-01",
-            "return_percent": -0.54304,
-            "partial": true
+            "start_date": "2025-01-15",
+            "end_date": "2025-01-31",
+            "sessions": 2,
+            "return_pct": -0.5430400000000057,
+            "partial_period": true
           },
           {
             "period": "2025-02",
-            "return_percent": -0.317557,
-            "partial": false
+            "start_date": "2025-02-14",
+            "end_date": "2025-02-28",
+            "sessions": 2,
+            "return_pct": -0.31755746405278673,
+            "partial_period": false
           },
           {
             "period": "2025-03",
-            "return_percent": 1.572383,
-            "partial": false
+            "start_date": "2025-03-14",
+            "end_date": "2025-03-31",
+            "sessions": 2,
+            "return_pct": 1.5723827710774296,
+            "partial_period": false
           },
           {
             "period": "2025-04",
-            "return_percent": 3.073635,
-            "partial": false
+            "start_date": "2025-04-15",
+            "end_date": "2025-04-30",
+            "sessions": 2,
+            "return_pct": 3.0736353985285403,
+            "partial_period": false
           },
           {
             "period": "2025-05",
-            "return_percent": 2.527117,
-            "partial": false
+            "start_date": "2025-05-15",
+            "end_date": "2025-05-30",
+            "sessions": 2,
+            "return_pct": 2.5271169687340667,
+            "partial_period": false
           },
           {
             "period": "2025-06",
-            "return_percent": 0.539649,
-            "partial": false
+            "start_date": "2025-06-13",
+            "end_date": "2025-06-30",
+            "sessions": 2,
+            "return_pct": 0.5396493292814109,
+            "partial_period": false
           },
           {
             "period": "2025-07",
-            "return_percent": -0.709623,
-            "partial": false
+            "start_date": "2025-07-15",
+            "end_date": "2025-07-31",
+            "sessions": 2,
+            "return_pct": -0.7096228626041756,
+            "partial_period": false
           },
           {
             "period": "2025-08",
-            "return_percent": 0.126429,
-            "partial": false
+            "start_date": "2025-08-15",
+            "end_date": "2025-08-29",
+            "sessions": 2,
+            "return_pct": 0.12642937511178065,
+            "partial_period": false
           },
           {
             "period": "2025-09",
-            "return_percent": 2.148223,
-            "partial": false
+            "start_date": "2025-09-15",
+            "end_date": "2025-09-30",
+            "sessions": 2,
+            "return_pct": 2.1482231800938667,
+            "partial_period": false
           },
           {
             "period": "2025-10",
-            "return_percent": 3.147862,
-            "partial": false
+            "start_date": "2025-10-15",
+            "end_date": "2025-10-31",
+            "sessions": 2,
+            "return_pct": 3.1478618379348733,
+            "partial_period": false
           },
           {
             "period": "2025-11",
-            "return_percent": -1.125829,
-            "partial": false
+            "start_date": "2025-11-14",
+            "end_date": "2025-11-28",
+            "sessions": 2,
+            "return_pct": -1.125829156531022,
+            "partial_period": false
           },
           {
             "period": "2025-12",
-            "return_percent": -3.102842,
-            "partial": false
+            "start_date": "2025-12-15",
+            "end_date": "2025-12-31",
+            "sessions": 2,
+            "return_pct": -3.1028418660384527,
+            "partial_period": false
           },
           {
             "period": "2026-01",
-            "return_percent": -3.787379,
-            "partial": false
+            "start_date": "2026-01-15",
+            "end_date": "2026-01-30",
+            "sessions": 2,
+            "return_pct": -3.787378505705974,
+            "partial_period": false
           },
           {
             "period": "2026-02",
-            "return_percent": -2.443445,
-            "partial": false
+            "start_date": "2026-02-13",
+            "end_date": "2026-02-27",
+            "sessions": 2,
+            "return_pct": -2.443444641414594,
+            "partial_period": false
           },
           {
             "period": "2026-03",
-            "return_percent": 2.631224,
-            "partial": false
+            "start_date": "2026-03-13",
+            "end_date": "2026-03-31",
+            "sessions": 2,
+            "return_pct": 2.6312235159532182,
+            "partial_period": false
           },
           {
             "period": "2026-04",
-            "return_percent": 3.027552,
-            "partial": false
+            "start_date": "2026-04-15",
+            "end_date": "2026-04-30",
+            "sessions": 2,
+            "return_pct": 3.0275520950885593,
+            "partial_period": false
           },
           {
             "period": "2026-05",
-            "return_percent": 1.427402,
-            "partial": false
+            "start_date": "2026-05-15",
+            "end_date": "2026-05-29",
+            "sessions": 2,
+            "return_pct": 1.4274021377559398,
+            "partial_period": false
           },
           {
             "period": "2026-06",
-            "return_percent": -0.402522,
-            "partial": false
+            "start_date": "2026-06-15",
+            "end_date": "2026-06-30",
+            "sessions": 2,
+            "return_pct": -0.40252180669156923,
+            "partial_period": false
           },
           {
             "period": "2026-07",
-            "return_percent": -2.422354,
-            "partial": false
+            "start_date": "2026-07-15",
+            "end_date": "2026-07-31",
+            "sessions": 2,
+            "return_pct": -2.4223537326975797,
+            "partial_period": false
           },
           {
             "period": "2026-08",
-            "return_percent": -0.678267,
-            "partial": false
+            "start_date": "2026-08-14",
+            "end_date": "2026-08-31",
+            "sessions": 2,
+            "return_pct": -0.6782672326401618,
+            "partial_period": false
           },
           {
             "period": "2026-09",
-            "return_percent": 2.972436,
-            "partial": false
+            "start_date": "2026-09-15",
+            "end_date": "2026-09-30",
+            "sessions": 2,
+            "return_pct": 2.972435528485917,
+            "partial_period": false
           },
           {
             "period": "2026-10",
-            "return_percent": 2.725023,
-            "partial": false
+            "start_date": "2026-10-15",
+            "end_date": "2026-10-30",
+            "sessions": 2,
+            "return_pct": 2.7250234196433354,
+            "partial_period": false
           },
           {
             "period": "2026-11",
-            "return_percent": 0.817293,
-            "partial": false
+            "start_date": "2026-11-13",
+            "end_date": "2026-11-30",
+            "sessions": 2,
+            "return_pct": 0.8172930352676744,
+            "partial_period": false
           },
           {
             "period": "2026-12",
-            "return_percent": -0.654028,
-            "partial": true
+            "start_date": "2026-12-15",
+            "end_date": "2026-12-31",
+            "sessions": 2,
+            "return_pct": -0.6540278957278378,
+            "partial_period": false
           }
         ],
         "annual_returns": [
           {
             "period": "2025",
-            "return_percent": 7.372738,
-            "partial": false
+            "start_date": "2025-01-15",
+            "end_date": "2025-12-31",
+            "sessions": 24,
+            "return_pct": 7.372737999999979,
+            "partial_period": true
           },
           {
             "period": "2026",
-            "return_percent": 2.944273,
-            "partial": true
+            "start_date": "2026-01-15",
+            "end_date": "2026-12-31",
+            "sessions": 24,
+            "return_pct": 2.9442734337276733,
+            "partial_period": false
           }
         ]
       },
@@ -5287,61 +6969,238 @@
         }
       ],
       "provenance": {
-        "metric_contract_version": "backtest-performance@v1",
         "requested_window": [
           "2025-01-01",
           "2026-12-31"
         ],
+        "data_fingerprint": {
+          "basis": "CANONICAL_CONTRACT_INPUTS_SHA256",
+          "sha256": "128b32da81139b5d62f5c738ecb8b46140f36a14024a94377e1723d049cc7a9a"
+        },
+        "metric_contract_version": "backtest-performance@v1",
+        "day_count_convention": "account_cagr_365.25_inclusive_calendar_days; daily_risk_252_sessions_per_year; matched_benchmark_span_elapsed_calendar_days",
+        "periodicity": "SESSION",
+        "periods_per_year": 252,
         "effective_window": [
           "2025-01-15",
           "2026-12-31"
         ],
-        "starting_capital_inr": 1000000,
+        "starting_capital_inr": 1000000.0,
         "evaluation_sessions": 48,
+        "first_evaluated_date": "2025-01-15",
+        "last_evaluated_date": "2026-12-31",
         "partial_period": true,
         "risk_free": {
           "rf_annual_pct": 0.0,
-          "rf_basis": "ZERO_RATE"
+          "rf_basis": "ZERO_RATE",
+          "basis": "scalar_annual_rate_converted_to_daily"
         },
-        "data_fingerprint": {
-          "basis": "CANONICAL_CONTRACT_INPUTS_SHA256",
-          "sha256": "2a4993c26337983e6517988a61b841d891db5133aa05f494c5dee65a22a79334"
-        },
-        "benchmark_unavailable_reason": "BENCHMARK_UNAVAILABLE"
+        "risk_free_note": null,
+        "benchmark": null,
+        "benchmark_unavailable_reason": "BENCHMARK_UNAVAILABLE",
+        "trade_unit_definition": "closed engine round-trip episode from first purchase through final sale, including partial exits, net of modeled costs",
+        "legacy_compatibility": "additive canonical block; existing legacy report keys and frozen artifacts remain unchanged",
+        "missing_mark_session_count": 0,
+        "missing_mark_reason": null
       },
       "metrics": {
         "starting_capital_inr": 1000000.0,
         "ending_capital_inr": 1124534.32,
-        "net_profit_inr": 124534.32,
-        "total_return_pct": 12.453432,
-        "cagr_pct": 6.048325,
+        "net_profit_inr": 124534.32000000007,
+        "total_return_pct": 12.453431999999998,
+        "cagr_pct": 6.170164803988043,
         "partial_period": true,
         "evaluation_sessions": 48,
-        "max_drawdown_pct": -5.764405,
-        "max_drawdown_inr": -63988.09,
+        "calendar_days_inclusive": 716,
+        "max_drawdown_pct": -5.764404572564164,
+        "max_drawdown_inr": -63988.08999999997,
         "drawdown_peak_date": "2025-10-31",
         "drawdown_trough_date": "2026-02-13",
+        "drawdown_peak_is_initial_capital": false,
+        "drawdown_recovered": true,
         "drawdown_recovery_date": "2026-09-30",
-        "drawdown_peak_to_recovery_sessions": 15,
-        "win_rate_pct": 75.0,
-        "profit_factor": 7.919287,
-        "expectancy_per_trade_inr": 800.475,
+        "drawdown_peak_to_trough_sessions": 7,
+        "drawdown_trough_to_recovery_sessions": 15,
+        "drawdown_peak_to_recovery_sessions": 22,
+        "top_drawdown_episodes": [
+          {
+            "depth_pct": -5.764404572564164,
+            "peak_date": "2025-10-31",
+            "trough_date": "2026-02-13",
+            "recovery_date": "2026-09-30",
+            "peak_is_initial_capital": false,
+            "recovered": true,
+            "peak_to_trough_sessions": 7,
+            "trough_to_recovery_sessions": 15,
+            "peak_to_recovery_sessions": 22
+          },
+          {
+            "depth_pct": -1.0228183243008337,
+            "peak_date": "2025-05-30",
+            "trough_date": "2025-07-31",
+            "recovery_date": "2025-09-15",
+            "peak_is_initial_capital": false,
+            "recovered": true,
+            "peak_to_trough_sessions": 4,
+            "trough_to_recovery_sessions": 3,
+            "peak_to_recovery_sessions": 7
+          },
+          {
+            "depth_pct": -0.9876761197848638,
+            "peak_date": "2026-11-13",
+            "trough_date": "2026-12-31",
+            "recovery_date": null,
+            "peak_is_initial_capital": false,
+            "recovered": false,
+            "peak_to_trough_sessions": 3,
+            "trough_to_recovery_sessions": null,
+            "peak_to_recovery_sessions": null
+          }
+        ],
+        "annualized_volatility_pct": 12.509128358128445,
+        "ulcer_index_pct": 2.07039727241602,
+        "worst_day_return_pct": -1.299628305261713,
+        "worst_month_return_pct": -2.438065288692015,
+        "cvar_95_daily_pct": -1.2111792924464369,
+        "sharpe_ratio": 4.993033548690809,
+        "sortino_ratio": 9.81132078604745,
+        "calmar_ratio": 1.0703906581011169,
+        "longest_losing_streak_days": 7,
+        "longest_losing_streak_months": 4,
+        "sessions_with_exposure": 48,
+        "time_in_market_pct": 100.0,
+        "mean_exposure_pct": 62.393608045967746,
+        "median_exposure_pct": 63.13098444196415,
+        "minimum_exposure_pct": 46.99665381018868,
+        "maximum_exposure_pct": 77.01277099583568,
+        "mean_idle_cash_pct": 37.60639195403225,
+        "fees_inr": 178.5,
+        "turnover_inr": 146180.4,
+        "open_positions": 1,
+        "fills": 9,
         "closed_trades": 4,
         "winning_trades": 3,
         "losing_trades": 1,
         "breakeven_trades": 0,
-        "open_positions": 1,
-        "calmar_ratio": 1.049254,
-        "sharpe_ratio": 4.993034,
-        "sortino_ratio": 6.642296,
-        "turnover_inr": 146180.4,
-        "fees_inr": 178.5,
-        "positive_years": 1,
-        "mean_exposure_pct": 62.393604,
-        "time_in_market_pct": 100.0
+        "win_rate_pct": 75.0,
+        "average_winning_trade_inr": 1221.55,
+        "average_losing_trade_inr": -462.75,
+        "median_winning_trade_inr": 1222.54,
+        "median_losing_trade_inr": -462.75,
+        "payoff_ratio": 2.6397622906537004,
+        "profit_factor": 7.919286871961102,
+        "largest_winning_trade_inr": 1859.01,
+        "largest_losing_trade_inr": -462.75,
+        "expectancy_per_trade_inr": 800.475,
+        "average_winning_trade_r": null,
+        "average_losing_trade_r": null,
+        "median_winning_trade_r": null,
+        "median_losing_trade_r": null,
+        "payoff_ratio_r": null,
+        "profit_factor_r": null,
+        "largest_winning_trade_r": null,
+        "largest_losing_trade_r": null,
+        "expectancy_r": null,
+        "total_net_r": null,
+        "max_drawdown_r": null,
+        "net_r_to_max_drawdown_r": null,
+        "longest_losing_streak_trades": 1,
+        "longest_winning_streak_trades": 2,
+        "average_holding_sessions": 35.25,
+        "median_holding_sessions": 38.5
       },
       "unavailable": {
-        "benchmark_relative": [
+        "average_winning_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "average_losing_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "median_winning_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "median_losing_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "payoff_ratio_r": [
+          "R_UNAVAILABLE"
+        ],
+        "profit_factor_r": [
+          "R_UNAVAILABLE"
+        ],
+        "largest_winning_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "largest_losing_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "expectancy_r": [
+          "R_UNAVAILABLE"
+        ],
+        "total_net_r": [
+          "R_UNAVAILABLE"
+        ],
+        "max_drawdown_r": [
+          "R_UNAVAILABLE"
+        ],
+        "net_r_to_max_drawdown_r": [
+          "R_UNAVAILABLE"
+        ],
+        "benchmark_relative.benchmark_total_return_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.matched_strategy_total_return_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.benchmark_cagr_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.matched_strategy_cagr_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.excess_total_return_pp": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.excess_cagr_pp": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.paired_return_count": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.alpha_annualized_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.beta": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.alpha_t_stat": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.r_squared": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.tracking_error_annualized_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.information_ratio": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.up_capture_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.down_capture_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.up_capture_days": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.down_capture_days": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.static_exposure_matched_passive_return_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.excess_vs_static_exposure_matched_pp": [
           "BENCHMARK_UNAVAILABLE"
         ]
       },
@@ -5549,104 +7408,104 @@
           290535.4
         ],
         "exposure_pct": [
-          47.045,
-          47.3729,
-          49.4744,
-          53.0947,
-          57.7948,
-          63.0048,
-          68.093,
-          72.4424,
-          75.5256,
-          76.9687,
-          76.5968,
-          74.455,
-          70.803,
-          66.0836,
-          60.869,
-          55.7915,
-          51.4669,
-          48.4194,
-          47.0187,
-          47.4345,
-          49.6164,
-          53.2999,
-          58.0384,
-          63.2572,
-          68.3235,
-          72.6231,
-          75.6346,
-          76.9929,
-          76.5331,
-          74.3112,
-          70.5965,
-          65.8394,
-          60.6168,
-          55.5619,
-          51.2876,
-          48.3123,
-          46.9967,
-          47.5002,
-          49.762,
-          53.5076,
-          58.283,
-          63.5091,
-          68.5522,
-          72.8009,
-          75.7398,
-          77.0128,
-          76.4653,
-          74.1639
+          47.044950580142654,
+          47.37285925585065,
+          49.474374704348584,
+          53.09468072404425,
+          57.79479716932135,
+          63.00481288786817,
+          68.0929910065586,
+          72.44236631533971,
+          75.52555715608224,
+          76.96871197983404,
+          76.59684164564743,
+          74.45503820734058,
+          70.80300344831093,
+          66.08356516995705,
+          60.86897548701984,
+          55.79152764296557,
+          51.4668861623383,
+          48.41943220414538,
+          47.01868457536467,
+          47.43448953678442,
+          49.616429340277286,
+          53.299934008450954,
+          58.03836135889455,
+          63.257155996060135,
+          68.32351390498842,
+          72.62311762740168,
+          75.6346189964947,
+          76.99286101767062,
+          76.53314931449181,
+          74.31122770148436,
+          70.59651272605166,
+          65.8394314652628,
+          60.61680212747226,
+          55.56189119213114,
+          51.287630872449675,
+          48.31229346833466,
+          46.99665381018868,
+          47.500238853478116,
+          49.76198518368275,
+          53.50764751981868,
+          58.28304604315053,
+          63.509142711103756,
+          68.55224886002044,
+          72.80086418044807,
+          75.73982598857617,
+          77.01277099583568,
+          76.46534849453201,
+          74.163936588436
         ],
         "drawdown_pct": [
-          -0.414322,
-          -0.748123,
-          -0.763623,
-          -0.316922,
+          -0.4143220000000003,
+          -0.7481230000000005,
+          -0.7636230000000022,
+          -0.31692199999999726,
           0.0,
           0.0,
           0.0,
           0.0,
           0.0,
           0.0,
-          -0.082563,
-          -0.449054,
-          -0.848512,
-          -1.022818,
-          -0.782213,
-          -0.056081,
+          -0.08256330550308055,
+          -0.44905366860539253,
+          -0.848511713146316,
+          -1.0228183243008337,
+          -0.7822134969436512,
+          -0.056080682326775655,
           0.0,
           0.0,
           0.0,
           0.0,
-          -0.303022,
-          -1.085646,
-          -2.226551,
-          -3.497242,
-          -4.63644,
-          -5.429038,
-          -5.764405,
-          -5.662151,
-          -4.434202,
-          -3.122612,
-          -1.979444,
-          -1.213793,
-          -0.923957,
-          -1.061951,
-          -1.447116,
-          -1.824493,
-          -2.484251,
-          -2.712001,
-          -2.465715,
-          -1.837063,
-          -0.487146,
+          -0.30302178584764583,
+          -1.0856457177141121,
+          -2.226550834620422,
+          -3.4972422550043736,
+          -4.63644025005957,
+          -5.4290375571311555,
+          -5.764404572564164,
+          -5.662151126677905,
+          -4.43420171333776,
+          -3.1226123378515713,
+          -1.9794442710296845,
+          -1.21379336438584,
+          -0.9239574057333111,
+          -1.0619505060783019,
+          -1.4471159324916716,
+          -1.8244925591558214,
+          -2.4842505622466704,
+          -2.7120013368700957,
+          -2.465714552110232,
+          -1.8370631017998629,
+          -0.48714591297462917,
           0.0,
           0.0,
           0.0,
           0.0,
-          -0.311916,
-          -0.729255,
-          -0.987676
+          -0.31191584126558647,
+          -0.72925523776598,
+          -0.9876761197848638
         ]
       },
       "monthly_drawdowns": [
@@ -5891,141 +7750,242 @@
           "evaluated_sessions": 2
         }
       ],
-      "benchmark_relative": null,
+      "benchmark_relative": {
+        "status": "UNAVAILABLE",
+        "reason": "BENCHMARK_UNAVAILABLE",
+        "metadata": null,
+        "benchmark_total_return_pct": null,
+        "matched_strategy_total_return_pct": null,
+        "benchmark_cagr_pct": null,
+        "matched_strategy_cagr_pct": null,
+        "excess_total_return_pp": null,
+        "excess_cagr_pp": null,
+        "paired_return_count": null,
+        "alpha_annualized_pct": null,
+        "beta": null,
+        "alpha_t_stat": null,
+        "r_squared": null,
+        "tracking_error_annualized_pct": null,
+        "information_ratio": null,
+        "up_capture_pct": null,
+        "down_capture_pct": null,
+        "up_capture_days": null,
+        "down_capture_days": null,
+        "static_exposure_matched_passive_return_pct": null,
+        "excess_vs_static_exposure_matched_pp": null
+      },
       "benchmark_unavailable_reason": "BENCHMARK_UNAVAILABLE",
       "period_returns": {
         "monthly_returns": [
           {
             "period": "2025-01",
-            "return_percent": -0.748123,
-            "partial": true
+            "start_date": "2025-01-15",
+            "end_date": "2025-01-31",
+            "sessions": 2,
+            "return_pct": -0.7481230000000005,
+            "partial_period": true
           },
           {
             "period": "2025-02",
-            "return_percent": 0.434451,
-            "partial": false
+            "start_date": "2025-02-14",
+            "end_date": "2025-02-28",
+            "sessions": 2,
+            "return_pct": 0.43445122957221916,
+            "partial_period": false
           },
           {
             "period": "2025-03",
-            "return_percent": 2.204529,
-            "partial": false
+            "start_date": "2025-03-14",
+            "end_date": "2025-03-31",
+            "sessions": 2,
+            "return_pct": 2.2045286362445404,
+            "partial_period": false
           },
           {
             "period": "2025-04",
-            "return_percent": 2.620758,
-            "partial": false
+            "start_date": "2025-04-15",
+            "end_date": "2025-04-30",
+            "sessions": 2,
+            "return_pct": 2.620757510113303,
+            "partial_period": false
           },
           {
             "period": "2025-05",
-            "return_percent": 1.221629,
-            "partial": false
+            "start_date": "2025-05-15",
+            "end_date": "2025-05-30",
+            "sessions": 2,
+            "return_pct": 1.221628778943007,
+            "partial_period": false
           },
           {
             "period": "2025-06",
-            "return_percent": -0.449054,
-            "partial": false
+            "start_date": "2025-06-13",
+            "end_date": "2025-06-30",
+            "sessions": 2,
+            "return_pct": -0.44905366860539253,
+            "partial_period": false
           },
           {
             "period": "2025-07",
-            "return_percent": -0.576353,
-            "partial": false
+            "start_date": "2025-07-15",
+            "end_date": "2025-07-31",
+            "sessions": 2,
+            "return_pct": -0.5763527890387254,
+            "partial_period": false
           },
           {
             "period": "2025-08",
-            "return_percent": 0.976728,
-            "partial": false
+            "start_date": "2025-08-15",
+            "end_date": "2025-08-29",
+            "sessions": 2,
+            "return_pct": 0.9767277928175222,
+            "partial_period": false
           },
           {
             "period": "2025-09",
-            "return_percent": 2.52626,
-            "partial": false
+            "start_date": "2025-09-15",
+            "end_date": "2025-09-30",
+            "sessions": 2,
+            "return_pct": 2.5262597943116027,
+            "partial_period": false
           },
           {
             "period": "2025-10",
-            "return_percent": 2.365376,
-            "partial": false
+            "start_date": "2025-10-15",
+            "end_date": "2025-10-31",
+            "sessions": 2,
+            "return_pct": 2.3653758810682213,
+            "partial_period": false
           },
           {
             "period": "2025-11",
-            "return_percent": -1.085646,
-            "partial": false
+            "start_date": "2025-11-14",
+            "end_date": "2025-11-28",
+            "sessions": 2,
+            "return_pct": -1.0856457177141121,
+            "partial_period": false
           },
           {
             "period": "2025-12",
-            "return_percent": -2.438065,
-            "partial": false
+            "start_date": "2025-12-15",
+            "end_date": "2025-12-31",
+            "sessions": 2,
+            "return_pct": -2.438065288692015,
+            "partial_period": false
           },
           {
             "period": "2026-01",
-            "return_percent": -2.001803,
-            "partial": false
+            "start_date": "2026-01-15",
+            "end_date": "2026-01-30",
+            "sessions": 2,
+            "return_pct": -2.001803209843467,
+            "partial_period": false
           },
           {
             "period": "2026-02",
-            "return_percent": -0.246496,
-            "partial": false
+            "start_date": "2026-02-13",
+            "end_date": "2026-02-27",
+            "sessions": 2,
+            "return_pct": -0.24649592594299108,
+            "partial_period": false
           },
           {
             "period": "2026-03",
-            "return_percent": 2.691962,
-            "partial": false
+            "start_date": "2026-03-13",
+            "end_date": "2026-03-31",
+            "sessions": 2,
+            "return_pct": 2.6919617302663346,
+            "partial_period": false
           },
           {
             "period": "2026-04",
-            "return_percent": 1.970345,
-            "partial": false
+            "start_date": "2026-04-15",
+            "end_date": "2026-04-30",
+            "sessions": 2,
+            "return_pct": 1.9703452162878055,
+            "partial_period": false
           },
           {
             "period": "2026-05",
-            "return_percent": 0.153709,
-            "partial": false
+            "start_date": "2026-05-15",
+            "end_date": "2026-05-29",
+            "sessions": 2,
+            "return_pct": 0.15370856264136368,
+            "partial_period": false
           },
           {
             "period": "2026-06",
-            "return_percent": -0.770727,
-            "partial": false
+            "start_date": "2026-06-15",
+            "end_date": "2026-06-30",
+            "sessions": 2,
+            "return_pct": -0.770726790125742,
+            "partial_period": false
           },
           {
             "period": "2026-07",
-            "return_percent": -0.904002,
-            "partial": false
+            "start_date": "2026-07-15",
+            "end_date": "2026-07-31",
+            "sessions": 2,
+            "return_pct": -0.9040022311563201,
+            "partial_period": false
           },
           {
             "period": "2026-08",
-            "return_percent": 0.899328,
-            "partial": false
+            "start_date": "2026-08-14",
+            "end_date": "2026-08-31",
+            "sessions": 2,
+            "return_pct": 0.8993280230789713,
+            "partial_period": false
           },
           {
             "period": "2026-09",
-            "return_percent": 2.684727,
-            "partial": false
+            "start_date": "2026-09-15",
+            "end_date": "2026-09-30",
+            "sessions": 2,
+            "return_pct": 2.6847270993158645,
+            "partial_period": false
           },
           {
             "period": "2026-10",
-            "return_percent": 1.475709,
-            "partial": false
+            "start_date": "2026-10-15",
+            "end_date": "2026-10-30",
+            "sessions": 2,
+            "return_pct": 1.4757092560063079,
+            "partial_period": false
           },
           {
             "period": "2026-11",
-            "return_percent": -0.283615,
-            "partial": false
+            "start_date": "2026-11-13",
+            "end_date": "2026-11-30",
+            "sessions": 2,
+            "return_pct": -0.28361513549854944,
+            "partial_period": false
           },
           {
             "period": "2026-12",
-            "return_percent": -0.677875,
-            "partial": true
+            "start_date": "2026-12-15",
+            "end_date": "2026-12-31",
+            "sessions": 2,
+            "return_pct": -0.6778746770208399,
+            "partial_period": false
           }
         ],
         "annual_returns": [
           {
             "period": "2025",
-            "return_percent": 7.123417,
-            "partial": false
+            "start_date": "2025-01-15",
+            "end_date": "2025-12-31",
+            "sessions": 24,
+            "return_pct": 7.1234169999999875,
+            "partial_period": true
           },
           {
             "period": "2026",
-            "return_percent": 4.975583,
-            "partial": true
+            "start_date": "2026-01-15",
+            "end_date": "2026-12-31",
+            "sessions": 24,
+            "return_pct": 4.975583443160714,
+            "partial_period": false
           }
         ]
       },
@@ -6171,68 +8131,248 @@
         }
       ],
       "provenance": {
-        "metric_contract_version": "backtest-performance@v1",
         "requested_window": [
           "2025-01-01",
           "2026-12-31"
         ],
+        "data_fingerprint": {
+          "basis": "CANONICAL_CONTRACT_INPUTS_SHA256",
+          "sha256": "57e143e07479be51f865c2c581a5dc1f086ed4410d04de704bcd85d76d159661"
+        },
+        "metric_contract_version": "backtest-performance@v1",
+        "day_count_convention": "account_cagr_365.25_inclusive_calendar_days; daily_risk_252_sessions_per_year; matched_benchmark_span_elapsed_calendar_days",
+        "periodicity": "SESSION",
+        "periods_per_year": 252,
         "effective_window": [
           "2025-01-15",
           "2026-12-31"
         ],
-        "starting_capital_inr": 1000000,
+        "starting_capital_inr": 1000000.0,
         "evaluation_sessions": 48,
+        "first_evaluated_date": "2025-01-15",
+        "last_evaluated_date": "2026-12-31",
         "partial_period": true,
         "risk_free": {
           "rf_annual_pct": 0.0,
-          "rf_basis": "ZERO_RATE"
+          "rf_basis": "ZERO_RATE",
+          "basis": "scalar_annual_rate_converted_to_daily"
         },
-        "data_fingerprint": {
-          "basis": "CANONICAL_CONTRACT_INPUTS_SHA256",
-          "sha256": "7d24964c805d522e34b635772c46c8b046bc9e59aafceb7b52e3b7c036853f0f"
-        },
-        "benchmark_unavailable_reason": "BENCHMARK_UNAVAILABLE"
+        "risk_free_note": null,
+        "benchmark": null,
+        "benchmark_unavailable_reason": "BENCHMARK_UNAVAILABLE",
+        "trade_unit_definition": "closed engine round-trip episode from first purchase through final sale, including partial exits, net of modeled costs",
+        "legacy_compatibility": "additive canonical block; existing legacy report keys and frozen artifacts remain unchanged",
+        "missing_mark_session_count": 0,
+        "missing_mark_reason": null
       },
       "metrics": {
         "starting_capital_inr": 1000000.0,
         "ending_capital_inr": 1111311.47,
-        "net_profit_inr": 111311.47,
-        "total_return_pct": 11.131147,
-        "cagr_pct": 5.422569,
+        "net_profit_inr": 111311.46999999997,
+        "total_return_pct": 11.131146999999997,
+        "cagr_pct": 5.531477328440193,
         "partial_period": true,
         "evaluation_sessions": 48,
-        "max_drawdown_pct": -9.078184,
-        "max_drawdown_inr": -104320.2,
+        "calendar_days_inclusive": 716,
+        "max_drawdown_pct": -9.07818413587056,
+        "max_drawdown_inr": -104320.19999999995,
         "drawdown_peak_date": "2025-10-31",
         "drawdown_trough_date": "2026-02-13",
+        "drawdown_peak_is_initial_capital": false,
+        "drawdown_recovered": false,
         "drawdown_recovery_date": null,
+        "drawdown_peak_to_trough_sessions": 7,
+        "drawdown_trough_to_recovery_sessions": null,
         "drawdown_peak_to_recovery_sessions": null,
-        "win_rate_pct": 75.0,
-        "profit_factor": 6.312061,
-        "expectancy_per_trade_inr": 675.495,
+        "top_drawdown_episodes": [
+          {
+            "depth_pct": -9.07818413587056,
+            "peak_date": "2025-10-31",
+            "trough_date": "2026-02-13",
+            "recovery_date": null,
+            "peak_is_initial_capital": false,
+            "recovered": false,
+            "peak_to_trough_sessions": 7,
+            "trough_to_recovery_sessions": null,
+            "peak_to_recovery_sessions": null
+          },
+          {
+            "depth_pct": -1.2836632249348834,
+            "peak_date": "2025-05-15",
+            "trough_date": "2025-07-15",
+            "recovery_date": "2025-08-29",
+            "peak_is_initial_capital": false,
+            "recovered": true,
+            "peak_to_trough_sessions": 4,
+            "trough_to_recovery_sessions": 3,
+            "peak_to_recovery_sessions": 7
+          },
+          {
+            "depth_pct": -0.3917999999999977,
+            "peak_date": "2025-01-15",
+            "trough_date": "2025-01-15",
+            "recovery_date": "2025-02-14",
+            "peak_is_initial_capital": true,
+            "recovered": true,
+            "peak_to_trough_sessions": 1,
+            "trough_to_recovery_sessions": 2,
+            "peak_to_recovery_sessions": 3
+          }
+        ],
+        "annualized_volatility_pct": 15.657430957409934,
+        "ulcer_index_pct": 4.351383650377715,
+        "worst_day_return_pct": -1.9917518130163847,
+        "worst_month_return_pct": -3.7729092837286093,
+        "cvar_95_daily_pct": -1.8836277060957103,
+        "sharpe_ratio": 3.619381449269942,
+        "sortino_ratio": 5.9754880015145115,
+        "calmar_ratio": 0.609315392335314,
+        "longest_losing_streak_days": 7,
+        "longest_losing_streak_months": 4,
+        "sessions_with_exposure": 48,
+        "time_in_market_pct": 100.0,
+        "mean_exposure_pct": 63.479979575888706,
+        "median_exposure_pct": 65.21518822735553,
+        "minimum_exposure_pct": 43.10752755424647,
+        "maximum_exposure_pct": 80.91652989923809,
+        "mean_idle_cash_pct": 36.5200204241113,
+        "fees_inr": 172.32,
+        "turnover_inr": 145674.3,
+        "open_positions": 1,
+        "fills": 9,
         "closed_trades": 4,
         "winning_trades": 3,
         "losing_trades": 1,
         "breakeven_trades": 0,
-        "open_positions": 1,
-        "calmar_ratio": 0.597319,
-        "sharpe_ratio": 3.619381,
-        "sortino_ratio": 3.952414,
-        "turnover_inr": 145674.3,
-        "fees_inr": 172.32,
-        "positive_years": 1,
-        "mean_exposure_pct": 63.479983,
-        "time_in_market_pct": 100.0
+        "win_rate_pct": 75.0,
+        "average_winning_trade_inr": 1070.2099999999998,
+        "average_losing_trade_inr": -508.65,
+        "median_winning_trade_inr": 1188.09,
+        "median_losing_trade_inr": -508.65,
+        "payoff_ratio": 2.1040204462793666,
+        "profit_factor": 6.312061338838101,
+        "largest_winning_trade_inr": 1357.12,
+        "largest_losing_trade_inr": -508.65,
+        "expectancy_per_trade_inr": 675.4949999999999,
+        "average_winning_trade_r": null,
+        "average_losing_trade_r": null,
+        "median_winning_trade_r": null,
+        "median_losing_trade_r": null,
+        "payoff_ratio_r": null,
+        "profit_factor_r": null,
+        "largest_winning_trade_r": null,
+        "largest_losing_trade_r": null,
+        "expectancy_r": null,
+        "total_net_r": null,
+        "max_drawdown_r": null,
+        "net_r_to_max_drawdown_r": null,
+        "longest_losing_streak_trades": 1,
+        "longest_winning_streak_trades": 2,
+        "average_holding_sessions": 35.25,
+        "median_holding_sessions": 38.5
       },
       "unavailable": {
-        "benchmark_relative": [
-          "BENCHMARK_UNAVAILABLE"
+        "drawdown_recovery_date": [
+          "DRAWDOWN_UNRECOVERED"
+        ],
+        "drawdown_trough_to_recovery_sessions": [
+          "DRAWDOWN_UNRECOVERED"
         ],
         "drawdown_peak_to_recovery_sessions": [
           "DRAWDOWN_UNRECOVERED"
         ],
-        "drawdown_recovery_date": [
-          "DRAWDOWN_UNRECOVERED"
+        "average_winning_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "average_losing_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "median_winning_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "median_losing_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "payoff_ratio_r": [
+          "R_UNAVAILABLE"
+        ],
+        "profit_factor_r": [
+          "R_UNAVAILABLE"
+        ],
+        "largest_winning_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "largest_losing_trade_r": [
+          "R_UNAVAILABLE"
+        ],
+        "expectancy_r": [
+          "R_UNAVAILABLE"
+        ],
+        "total_net_r": [
+          "R_UNAVAILABLE"
+        ],
+        "max_drawdown_r": [
+          "R_UNAVAILABLE"
+        ],
+        "net_r_to_max_drawdown_r": [
+          "R_UNAVAILABLE"
+        ],
+        "benchmark_relative.benchmark_total_return_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.matched_strategy_total_return_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.benchmark_cagr_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.matched_strategy_cagr_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.excess_total_return_pp": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.excess_cagr_pp": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.paired_return_count": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.alpha_annualized_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.beta": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.alpha_t_stat": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.r_squared": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.tracking_error_annualized_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.information_ratio": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.up_capture_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.down_capture_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.up_capture_days": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.down_capture_days": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.static_exposure_matched_passive_return_pct": [
+          "BENCHMARK_UNAVAILABLE"
+        ],
+        "benchmark_relative.excess_vs_static_exposure_matched_pp": [
+          "BENCHMARK_UNAVAILABLE"
         ]
       },
       "series": {
@@ -6439,58 +8579,58 @@
           351208.07
         ],
         "exposure_pct": [
-          45.1083,
-          49.2041,
-          54.8515,
-          61.3656,
-          67.9567,
-          73.8255,
-          78.2603,
-          80.7236,
-          80.9165,
-          78.8157,
-          74.676,
-          68.9992,
-          62.4737,
-          55.8908,
-          50.0486,
-          45.6557,
-          43.2445,
-          43.1075,
-          45.2614,
-          49.4448,
-          55.1507,
-          61.687,
-          68.2613,
-          74.0764,
-          78.4272,
-          80.7861,
-          80.8671,
-          78.6604,
-          74.4335,
-          68.699,
-          62.1523,
-          55.587,
-          49.7994,
-          45.4912,
-          43.1847,
-          43.1596,
-          45.4191,
-          49.6891,
-          55.4518,
-          62.0085,
-          68.5642,
-          74.3239,
-          78.5894,
-          80.8432,
-          80.8123,
-          78.5003,
-          74.1875,
-          68.397
+          45.10834650159324,
+          49.20413392440481,
+          54.85147829860021,
+          61.36561339536103,
+          67.95667039735339,
+          73.82545499134405,
+          78.26034811008235,
+          80.72359975655908,
+          80.91652989923809,
+          78.81574329158767,
+          74.67597121931666,
+          68.99918014497894,
+          62.473706057357646,
+          55.89079345061327,
+          50.048648960360495,
+          45.655660990753624,
+          43.24449968069426,
+          43.10752755424647,
+          45.26135433162007,
+          49.44481902228197,
+          55.1506563431998,
+          61.687008068220955,
+          68.2613116065972,
+          74.07640178419547,
+          78.42717346544978,
+          80.78607559551611,
+          80.86707954090315,
+          78.6603647501108,
+          74.43350339077682,
+          68.69902318188252,
+          62.152255626228374,
+          55.587027049056886,
+          49.79940040821913,
+          45.49115161735003,
+          43.184676846209356,
+          43.159646207336856,
+          45.41909455644088,
+          49.689052949380375,
+          55.45177059689796,
+          62.008490501598544,
+          68.56418148931436,
+          74.32393499648191,
+          78.58935517578334,
+          80.84324053765182,
+          80.81229607321647,
+          78.50027449058344,
+          74.1875203629716,
+          68.3969724527364
         ],
         "drawdown_pct": [
-          -0.3918,
-          -0.370989,
+          -0.3917999999999977,
+          -0.37098899999999935,
           0.0,
           0.0,
           0.0,
@@ -6498,45 +8638,45 @@
           0.0,
           0.0,
           0.0,
-          -0.149632,
-          -0.621224,
-          -1.102803,
-          -1.283663,
-          -0.944232,
-          -0.012888,
+          -0.14963181961551442,
+          -0.6212242294320047,
+          -1.102802554882809,
+          -1.2836632249348834,
+          -0.9442321569491208,
+          -0.012888377026487596,
           0.0,
           0.0,
           0.0,
           0.0,
           0.0,
-          -1.411664,
-          -3.227441,
-          -5.154911,
-          -6.878582,
-          -8.154366,
-          -8.872321,
-          -9.078184,
-          -8.956876,
-          -7.443468,
-          -6.147723,
-          -5.307034,
-          -5.024439,
-          -5.229438,
-          -5.698918,
-          -6.130574,
-          -6.237599,
-          -6.692897,
-          -6.594195,
-          -6.06583,
-          -5.35341,
-          -3.889038,
-          -2.802311,
-          -2.266003,
-          -2.284409,
-          -2.687789,
-          -3.187932,
-          -3.471049,
-          -3.291116
+          -1.411664499187637,
+          -3.227441432270861,
+          -5.15491062204595,
+          -6.878582278574418,
+          -8.1543658015086,
+          -8.872320693131952,
+          -9.07818413587056,
+          -8.956875914609853,
+          -7.443468418722676,
+          -6.147722849522008,
+          -5.307034311301873,
+          -5.024438952196109,
+          -5.229438263458075,
+          -5.698918371068828,
+          -6.130574234337094,
+          -6.23759861465365,
+          -6.692896697415673,
+          -6.594195130233615,
+          -6.065829640317066,
+          -5.353410237437828,
+          -3.8890380692904403,
+          -2.802311371563837,
+          -2.2660033559803283,
+          -2.2844094434550266,
+          -2.6877891495526884,
+          -3.1879324361270056,
+          -3.471049058832454,
+          -3.2911156519542573
         ]
       },
       "monthly_drawdowns": [
@@ -6781,141 +8921,242 @@
           "evaluated_sessions": 2
         }
       ],
-      "benchmark_relative": null,
+      "benchmark_relative": {
+        "status": "UNAVAILABLE",
+        "reason": "BENCHMARK_UNAVAILABLE",
+        "metadata": null,
+        "benchmark_total_return_pct": null,
+        "matched_strategy_total_return_pct": null,
+        "benchmark_cagr_pct": null,
+        "matched_strategy_cagr_pct": null,
+        "excess_total_return_pp": null,
+        "excess_cagr_pp": null,
+        "paired_return_count": null,
+        "alpha_annualized_pct": null,
+        "beta": null,
+        "alpha_t_stat": null,
+        "r_squared": null,
+        "tracking_error_annualized_pct": null,
+        "information_ratio": null,
+        "up_capture_pct": null,
+        "down_capture_pct": null,
+        "up_capture_days": null,
+        "down_capture_days": null,
+        "static_exposure_matched_passive_return_pct": null,
+        "excess_vs_static_exposure_matched_pp": null
+      },
       "benchmark_unavailable_reason": "BENCHMARK_UNAVAILABLE",
       "period_returns": {
         "monthly_returns": [
           {
             "period": "2025-01",
-            "return_percent": -0.370989,
-            "partial": true
+            "start_date": "2025-01-15",
+            "end_date": "2025-01-31",
+            "sessions": 2,
+            "return_pct": -0.37098899999999935,
+            "partial_period": true
           },
           {
             "period": "2025-02",
-            "return_percent": 1.776144,
-            "partial": false
+            "start_date": "2025-02-14",
+            "end_date": "2025-02-28",
+            "sessions": 2,
+            "return_pct": 1.776144299977056,
+            "partial_period": false
           },
           {
             "period": "2025-03",
-            "return_percent": 3.269784,
-            "partial": false
+            "start_date": "2025-03-14",
+            "end_date": "2025-03-31",
+            "sessions": 2,
+            "return_pct": 3.269783913906643,
+            "partial_period": false
           },
           {
             "period": "2025-04",
-            "return_percent": 2.455339,
-            "partial": false
+            "start_date": "2025-04-15",
+            "end_date": "2025-04-30",
+            "sessions": 2,
+            "return_pct": 2.4553393392750866,
+            "partial_period": false
           },
           {
             "period": "2025-05",
-            "return_percent": 0.238028,
-            "partial": false
+            "start_date": "2025-05-15",
+            "end_date": "2025-05-30",
+            "sessions": 2,
+            "return_pct": 0.238028247073796,
+            "partial_period": false
           },
           {
             "period": "2025-06",
-            "return_percent": -0.954599,
-            "partial": false
+            "start_date": "2025-06-13",
+            "end_date": "2025-06-30",
+            "sessions": 2,
+            "return_pct": -0.9545991192995373,
+            "partial_period": false
           },
           {
             "period": "2025-07",
-            "return_percent": 0.160339,
-            "partial": false
+            "start_date": "2025-07-15",
+            "end_date": "2025-07-31",
+            "sessions": 2,
+            "return_pct": 0.16033861629061175,
+            "partial_period": false
           },
           {
             "period": "2025-08",
-            "return_percent": 2.384021,
-            "partial": false
+            "start_date": "2025-08-15",
+            "end_date": "2025-08-29",
+            "sessions": 2,
+            "return_pct": 2.384021436918382,
+            "partial_period": false
           },
           {
             "period": "2025-09",
-            "return_percent": 3.283762,
-            "partial": false
+            "start_date": "2025-09-15",
+            "end_date": "2025-09-30",
+            "sessions": 2,
+            "return_pct": 3.2837623394502247,
+            "partial_period": false
           },
           {
             "period": "2025-10",
-            "return_percent": 1.859819,
-            "partial": false
+            "start_date": "2025-10-15",
+            "end_date": "2025-10-31",
+            "sessions": 2,
+            "return_pct": 1.8598187849557135,
+            "partial_period": false
           },
           {
             "period": "2025-11",
-            "return_percent": -3.227441,
-            "partial": false
+            "start_date": "2025-11-14",
+            "end_date": "2025-11-28",
+            "sessions": 2,
+            "return_pct": -3.227441432270861,
+            "partial_period": false
           },
           {
             "period": "2025-12",
-            "return_percent": -3.772909,
-            "partial": false
+            "start_date": "2025-12-15",
+            "end_date": "2025-12-31",
+            "sessions": 2,
+            "return_pct": -3.7729092837286093,
+            "partial_period": false
           },
           {
             "period": "2026-01",
-            "return_percent": -2.14101,
-            "partial": false
+            "start_date": "2026-01-15",
+            "end_date": "2026-01-30",
+            "sessions": 2,
+            "return_pct": -2.1410095156861098,
+            "partial_period": false
           },
           {
             "period": "2026-02",
-            "return_percent": -0.092788,
-            "partial": false
+            "start_date": "2026-02-13",
+            "end_date": "2026-02-27",
+            "sessions": 2,
+            "return_pct": -0.09278763831257475,
+            "partial_period": false
           },
           {
             "period": "2026-03",
-            "return_percent": 3.085519,
-            "partial": false
+            "start_date": "2026-03-13",
+            "end_date": "2026-03-31",
+            "sessions": 2,
+            "return_pct": 3.0855191902829704,
+            "partial_period": false
           },
           {
             "period": "2026-04",
-            "return_percent": 1.196864,
-            "partial": false
+            "start_date": "2026-04-15",
+            "end_date": "2026-04-30",
+            "sessions": 2,
+            "return_pct": 1.196863764450673,
+            "partial_period": false
           },
           {
             "period": "2026-05",
-            "return_percent": -0.710161,
-            "partial": false
+            "start_date": "2026-05-15",
+            "end_date": "2026-05-29",
+            "sessions": 2,
+            "return_pct": -0.7101610260909497,
+            "partial_period": false
           },
           {
             "period": "2026-06",
-            "return_percent": -0.571234,
-            "partial": false
+            "start_date": "2026-06-15",
+            "end_date": "2026-06-30",
+            "sessions": 2,
+            "return_pct": -0.5712344273043346,
+            "partial_period": false
           },
           {
             "period": "2026-07",
-            "return_percent": -0.380319,
-            "partial": false
+            "start_date": "2026-07-15",
+            "end_date": "2026-07-31",
+            "sessions": 2,
+            "return_pct": -0.3803193074315758,
+            "partial_period": false
           },
           {
             "period": "2026-08",
-            "return_percent": 1.328381,
-            "partial": false
+            "start_date": "2026-08-14",
+            "end_date": "2026-08-31",
+            "sessions": 2,
+            "return_pct": 1.3283809229263532,
+            "partial_period": false
           },
           {
             "period": "2026-09",
-            "return_percent": 2.695394,
-            "partial": false
+            "start_date": "2026-09-15",
+            "end_date": "2026-09-30",
+            "sessions": 2,
+            "return_pct": 2.695394384809724,
+            "partial_period": false
           },
           {
             "period": "2026-10",
-            "return_percent": 0.532834,
-            "partial": false
+            "start_date": "2026-10-15",
+            "end_date": "2026-10-30",
+            "sessions": 2,
+            "return_pct": 0.5328335842312404,
+            "partial_period": false
           },
           {
             "period": "2026-11",
-            "return_percent": -0.924646,
-            "partial": false
+            "start_date": "2026-11-13",
+            "end_date": "2026-11-30",
+            "sessions": 2,
+            "return_pct": -0.9246456860424357,
+            "partial_period": false
           },
           {
             "period": "2026-12",
-            "return_percent": -0.106581,
-            "partial": true
+            "start_date": "2026-12-15",
+            "end_date": "2026-12-31",
+            "sessions": 2,
+            "return_pct": -0.10658094432203224,
+            "partial_period": false
           }
         ],
         "annual_returns": [
           {
             "period": "2025",
-            "return_percent": 7.008679,
-            "partial": false
+            "start_date": "2025-01-15",
+            "end_date": "2025-12-31",
+            "sessions": 24,
+            "return_pct": 7.008678999999995,
+            "partial_period": true
           },
           {
             "period": "2026",
-            "return_percent": 3.852461,
-            "partial": true
+            "start_date": "2026-01-15",
+            "end_date": "2026-12-31",
+            "sessions": 24,
+            "return_pct": 3.8524613503545746,
+            "partial_period": false
           }
         ]
       },

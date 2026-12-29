@@ -31,7 +31,9 @@ _MAX_DAILY_QUERY_ROWS = 366
 _MAX_DAILY_VOLUME = 2**63 - 1
 _MAX_JSON_DEPTH = 12
 _MAX_JSON_LIST_ITEMS = 10_000
-_MAX_JSON_OBJECT_KEYS = 64
+# Canonical backtest-performance@v1 metrics expose 70 keys and unavailable maps
+# may carry per-metric plus per-benchmark reasons; keep a bounded but adequate cap.
+_MAX_JSON_OBJECT_KEYS = 256
 _MAX_JSON_KEY_LENGTH = 256
 _IST = timezone(timedelta(hours=5, minutes=30))
 

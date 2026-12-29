@@ -286,14 +286,16 @@ function LineChart({
 function metricRows(report: BacktestPerformanceReport): MetricRow[] {
   const metrics = report.metrics;
   const benchmark = report.benchmark_relative;
-  const benchmarkReason =
-    benchmark !== null && benchmark.status === 'AVAILABLE'
-      ? 'NOT_AVAILABLE'
-      : report.benchmark_unavailable_reason ??
-        benchmark?.reason ??
-        unavailableReason(report, 'benchmark_relative', 'BENCHMARK_UNAVAILABLE');
+  const benchmarkFallback =
+    report.benchmark_unavailable_reason ??
+    benchmark.reason ??
+    'BENCHMARK_UNAVAILABLE';
   const metricReason = (key: string, fallback = 'NOT_AVAILABLE') =>
     unavailableReason(report, key, fallback);
+  const benchmarkReason = (key: string) =>
+    benchmark.status === 'AVAILABLE'
+      ? unavailableReason(report, key, 'NOT_AVAILABLE')
+      : unavailableReason(report, key, benchmarkFallback);
   return [
     { key: 'starting_capital_inr', label: 'Starting capital', value: metrics.starting_capital_inr, kind: 'inr', reason: null },
     { key: 'ending_capital_inr', label: 'Ending capital', value: metrics.ending_capital_inr, kind: 'inr', reason: metricReason('ending_capital_inr') },
@@ -320,46 +322,48 @@ function metricRows(report: BacktestPerformanceReport): MetricRow[] {
     { key: 'sortino_ratio', label: 'Sortino', value: metrics.sortino_ratio, kind: 'ratio', reason: metricReason('sortino_ratio') },
     { key: 'turnover_inr', label: 'Turnover', value: metrics.turnover_inr, kind: 'inr', reason: metricReason('turnover_inr') },
     { key: 'fees_inr', label: 'Fees', value: metrics.fees_inr, kind: 'inr', reason: metricReason('fees_inr') },
-    { key: 'positive_years', label: 'Positive years', value: metrics.positive_years, kind: 'count', reason: metricReason('positive_years') },
     { key: 'mean_exposure_pct', label: 'Mean exposure', value: metrics.mean_exposure_pct, kind: 'percent', reason: metricReason('mean_exposure_pct') },
+    { key: 'median_exposure_pct', label: 'Median exposure', value: metrics.median_exposure_pct, kind: 'percent', reason: metricReason('median_exposure_pct') },
+    { key: 'minimum_exposure_pct', label: 'Minimum exposure', value: metrics.minimum_exposure_pct, kind: 'percent', reason: metricReason('minimum_exposure_pct') },
+    { key: 'maximum_exposure_pct', label: 'Maximum exposure', value: metrics.maximum_exposure_pct, kind: 'percent', reason: metricReason('maximum_exposure_pct') },
     { key: 'time_in_market_pct', label: 'Time in market', value: metrics.time_in_market_pct, kind: 'percent', reason: metricReason('time_in_market_pct') },
     {
       key: 'alpha_annualized_pct',
       label: 'Alpha (annualized)',
-      value: benchmark?.status === 'AVAILABLE' ? benchmark.alpha_annualized_pct : null,
+      value: benchmark.status === 'AVAILABLE' ? benchmark.alpha_annualized_pct : null,
       kind: 'signed-percent',
-      reason: benchmarkReason,
+      reason: benchmarkReason('alpha_annualized_pct'),
     },
     {
       key: 'beta',
       label: 'Beta',
-      value: benchmark?.status === 'AVAILABLE' ? benchmark.beta : null,
+      value: benchmark.status === 'AVAILABLE' ? benchmark.beta : null,
       kind: 'ratio',
-      reason: benchmarkReason,
+      reason: benchmarkReason('beta'),
     },
     {
       key: 'r_squared',
       label: 'R-squared',
-      value: benchmark?.status === 'AVAILABLE' ? benchmark.r_squared : null,
+      value: benchmark.status === 'AVAILABLE' ? benchmark.r_squared : null,
       kind: 'ratio',
-      reason: benchmarkReason,
+      reason: benchmarkReason('r_squared'),
     },
     {
       key: 'excess_cagr_pp',
       label: 'Excess CAGR (pp)',
-      value: benchmark?.status === 'AVAILABLE' ? benchmark.excess_cagr_pp : null,
+      value: benchmark.status === 'AVAILABLE' ? benchmark.excess_cagr_pp : null,
       kind: 'signed-percent',
-      reason: benchmarkReason,
+      reason: benchmarkReason('excess_cagr_pp'),
     },
     {
       key: 'tracking_error_annualized_pct',
       label: 'Tracking error (annualized)',
       value:
-        benchmark?.status === 'AVAILABLE'
+        benchmark.status === 'AVAILABLE'
           ? benchmark.tracking_error_annualized_pct
           : null,
       kind: 'percent',
-      reason: benchmarkReason,
+      reason: benchmarkReason('tracking_error_annualized_pct'),
     },
   ];
 }
@@ -1017,6 +1021,11 @@ export default function BacktestDetail() {
                       <thead>
                         <tr>
                           <th scope="col">Month</th>
+                          <th scope="col">Start</th>
+                          <th scope="col">End</th>
+                          <th scope="col" className="num">
+                            Sessions
+                          </th>
                           <th scope="col" className="num">
                             Return
                           </th>
@@ -1027,17 +1036,16 @@ export default function BacktestDetail() {
                         {monthlyReturns.map((row) => (
                           <tr key={row.period}>
                             <td>{row.period}</td>
+                            <td>{row.start_date}</td>
+                            <td>{row.end_date}</td>
+                            <td className="num">{row.sessions}</td>
                             <td className="num">
-                              {row.return_percent !== null ? (
-                                <span className={`metric-${valueTone(row.return_percent)}`}>
-                                  {formatPercent(row.return_percent, true)}
-                                </span>
-                              ) : (
-                                <Missing label="Return unavailable" />
-                              )}
+                              <span className={`metric-${valueTone(row.return_pct)}`}>
+                                {formatPercent(row.return_pct, true)}
+                              </span>
                             </td>
                             <td>
-                              {row.partial ? (
+                              {row.partial_period ? (
                                 <StatusPill tone="pending">Partial</StatusPill>
                               ) : (
                                 <StatusPill tone="pass">Complete</StatusPill>
@@ -1064,6 +1072,11 @@ export default function BacktestDetail() {
                       <thead>
                         <tr>
                           <th scope="col">Year</th>
+                          <th scope="col">Start</th>
+                          <th scope="col">End</th>
+                          <th scope="col" className="num">
+                            Sessions
+                          </th>
                           <th scope="col" className="num">
                             Return
                           </th>
@@ -1074,17 +1087,16 @@ export default function BacktestDetail() {
                         {annualReturns.map((row) => (
                           <tr key={row.period}>
                             <td>{row.period}</td>
+                            <td>{row.start_date}</td>
+                            <td>{row.end_date}</td>
+                            <td className="num">{row.sessions}</td>
                             <td className="num">
-                              {row.return_percent !== null ? (
-                                <span className={`metric-${valueTone(row.return_percent)}`}>
-                                  {formatPercent(row.return_percent, true)}
-                                </span>
-                              ) : (
-                                <Missing label="Return unavailable" />
-                              )}
+                              <span className={`metric-${valueTone(row.return_pct)}`}>
+                                {formatPercent(row.return_pct, true)}
+                              </span>
                             </td>
                             <td>
-                              {row.partial ? (
+                              {row.partial_period ? (
                                 <StatusPill tone="pending">Partial</StatusPill>
                               ) : (
                                 <StatusPill tone="pass">Complete</StatusPill>

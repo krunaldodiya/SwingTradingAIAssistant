@@ -215,6 +215,97 @@ function jobRecord(overrides: Partial<JobRecord> = {}): JobRecord {
   };
 }
 
+const ENGINE_BENCHMARK_FIELDS = [
+  'benchmark_total_return_pct',
+  'matched_strategy_total_return_pct',
+  'benchmark_cagr_pct',
+  'matched_strategy_cagr_pct',
+  'excess_total_return_pp',
+  'excess_cagr_pp',
+  'paired_return_count',
+  'alpha_annualized_pct',
+  'beta',
+  'alpha_t_stat',
+  'r_squared',
+  'tracking_error_annualized_pct',
+  'information_ratio',
+  'up_capture_pct',
+  'down_capture_pct',
+  'up_capture_days',
+  'down_capture_days',
+  'static_exposure_matched_passive_return_pct',
+  'excess_vs_static_exposure_matched_pp',
+] as const;
+
+function unavailableBenchmarkRelative(): BacktestPerformanceReport['benchmark_relative'] {
+  return {
+    status: 'UNAVAILABLE',
+    reason: 'BENCHMARK_UNAVAILABLE',
+    metadata: null,
+    benchmark_total_return_pct: null,
+    matched_strategy_total_return_pct: null,
+    benchmark_cagr_pct: null,
+    matched_strategy_cagr_pct: null,
+    excess_total_return_pp: null,
+    excess_cagr_pp: null,
+    paired_return_count: null,
+    alpha_annualized_pct: null,
+    beta: null,
+    alpha_t_stat: null,
+    r_squared: null,
+    tracking_error_annualized_pct: null,
+    information_ratio: null,
+    up_capture_pct: null,
+    down_capture_pct: null,
+    up_capture_days: null,
+    down_capture_days: null,
+    static_exposure_matched_passive_return_pct: null,
+    excess_vs_static_exposure_matched_pp: null,
+  };
+}
+
+function availableBenchmarkRelative(): BacktestPerformanceReport['benchmark_relative'] {
+  return {
+    status: 'AVAILABLE',
+    reason: null,
+    metadata: {
+      benchmark_id: 'NIFTY_500_TRI',
+      source: 'synthetic test fixture',
+      sha256: 'b'.repeat(64),
+      basis: 'TOTAL_RETURN',
+      portfolio_basis: 'PRICE_RETURN_EXCLUDING_CASH_DIVIDENDS',
+    },
+    benchmark_total_return_pct: 8.5,
+    matched_strategy_total_return_pct: 10.0,
+    benchmark_cagr_pct: 6.1,
+    matched_strategy_cagr_pct: 7.2,
+    excess_total_return_pp: 1.5,
+    excess_cagr_pp: 1.1,
+    paired_return_count: 47,
+    alpha_annualized_pct: 1.23,
+    beta: 0.91,
+    alpha_t_stat: 1.7,
+    r_squared: 0.82,
+    tracking_error_annualized_pct: 4.2,
+    information_ratio: 0.55,
+    up_capture_pct: 104.0,
+    down_capture_pct: 96.0,
+    up_capture_days: 25,
+    down_capture_days: 22,
+    static_exposure_matched_passive_return_pct: 6.4,
+    excess_vs_static_exposure_matched_pp: 3.6,
+  };
+}
+
+function unavailableBenchmarkReasons(): Record<string, string[]> {
+  return Object.fromEntries(
+    ENGINE_BENCHMARK_FIELDS.map((field) => [
+      `benchmark_relative.${field}`,
+      ['BENCHMARK_UNAVAILABLE'],
+    ]),
+  );
+}
+
 function backtestReport(
   profile = 'BASELINE_R4',
   overrides: Partial<BacktestPerformanceReport> = {},
@@ -242,10 +333,32 @@ function backtestReport(
     input_fingerprints: [{ name: 'prices', sha256: 'a'.repeat(64) }],
     provenance: {
       metric_contract_version: 'backtest-performance@v1',
+      day_count_convention: 'synthetic fixture day count',
+      periodicity: 'SESSION',
+      periods_per_year: 252,
       requested_window: ['2025-01-01', '2026-12-31'],
       effective_window: ['2025-01-15', '2026-12-31'],
+      starting_capital_inr: 1000000,
+      evaluation_sessions: 24,
+      first_evaluated_date: '2026-11-02',
+      last_evaluated_date: '2026-12-24',
       partial_period: true,
-      risk_free: { rf_annual_pct: 0, rf_basis: 'ZERO_RATE' },
+      risk_free: {
+        rf_annual_pct: 0,
+        rf_basis: 'ZERO_RATE',
+        basis: 'scalar_annual_rate_converted_to_daily',
+      },
+      risk_free_note: null,
+      benchmark: null,
+      benchmark_unavailable_reason: 'BENCHMARK_UNAVAILABLE',
+      trade_unit_definition: 'synthetic closed trade',
+      legacy_compatibility: 'additive canonical block',
+      missing_mark_session_count: 0,
+      missing_mark_reason: null,
+      data_fingerprint: {
+        basis: 'CANONICAL_CONTRACT_INPUTS_SHA256',
+        sha256: 'c'.repeat(64),
+      },
     },
     metrics: {
       starting_capital_inr: 1000000,
@@ -255,32 +368,86 @@ function backtestReport(
       cagr_pct: 42.1,
       partial_period: true,
       evaluation_sessions: 24,
+      calendar_days_inclusive: 54,
       max_drawdown_pct: -4.5,
       max_drawdown_inr: -45000,
       drawdown_peak_date: '2026-11-06',
       drawdown_trough_date: '2026-11-20',
+      drawdown_peak_is_initial_capital: false,
+      drawdown_recovered: false,
       drawdown_recovery_date: null,
+      drawdown_peak_to_trough_sessions: 10,
+      drawdown_trough_to_recovery_sessions: null,
       drawdown_peak_to_recovery_sessions: null,
-      win_rate_pct: 66.67,
-      profit_factor: 1.84,
-      expectancy_per_trade_inr: 712.25,
+      top_drawdown_episodes: [
+        {
+          depth_pct: -4.5,
+          peak_date: '2026-11-06',
+          trough_date: '2026-11-20',
+          recovery_date: null,
+          peak_is_initial_capital: false,
+          recovered: false,
+          peak_to_trough_sessions: 10,
+          trough_to_recovery_sessions: null,
+          peak_to_recovery_sessions: null,
+        },
+      ],
+      annualized_volatility_pct: 12.4,
+      ulcer_index_pct: 1.8,
+      worst_day_return_pct: -1.9,
+      worst_month_return_pct: -1.59,
+      cvar_95_daily_pct: -1.4,
+      sharpe_ratio: 1.12,
+      sortino_ratio: 1.58,
+      calmar_ratio: 9.35,
+      longest_losing_streak_days: 2,
+      longest_losing_streak_months: 1,
+      sessions_with_exposure: 24,
+      time_in_market_pct: 100,
+      mean_exposure_pct: 62.5,
+      median_exposure_pct: 61.8,
+      minimum_exposure_pct: 59.0,
+      maximum_exposure_pct: 64.0,
+      mean_idle_cash_pct: 37.5,
+      fees_inr: 78.5,
+      turnover_inr: 84500,
+      open_positions: 1,
+      fills: 4,
       closed_trades: 2,
       winning_trades: 1,
       losing_trades: 1,
       breakeven_trades: 0,
-      open_positions: 1,
-      calmar_ratio: 9.35,
-      sharpe_ratio: 1.12,
-      sortino_ratio: 1.58,
-      turnover_inr: 84500,
-      fees_inr: 78.5,
-      positive_years: 1,
-      mean_exposure_pct: 62.5,
-      time_in_market_pct: 100,
+      win_rate_pct: 66.67,
+      average_winning_trade_inr: 1121.5,
+      average_losing_trade_inr: -382.5,
+      median_winning_trade_inr: 1121.5,
+      median_losing_trade_inr: -382.5,
+      payoff_ratio: 2.93,
+      profit_factor: 1.84,
+      largest_winning_trade_inr: 1121.5,
+      largest_losing_trade_inr: -382.5,
+      expectancy_per_trade_inr: 712.25,
+      average_winning_trade_r: 1.4,
+      average_losing_trade_r: -0.5,
+      median_winning_trade_r: 1.4,
+      median_losing_trade_r: -0.5,
+      payoff_ratio_r: 2.8,
+      profit_factor_r: 2.5,
+      largest_winning_trade_r: 1.4,
+      largest_losing_trade_r: -0.5,
+      expectancy_r: 0.45,
+      total_net_r: 0.9,
+      max_drawdown_r: -0.4,
+      net_r_to_max_drawdown_r: 2.25,
+      longest_losing_streak_trades: 1,
+      longest_winning_streak_trades: 1,
+      average_holding_sessions: 8,
+      median_holding_sessions: 8,
     },
     unavailable: {
-      benchmark_relative: ['BENCHMARK_UNAVAILABLE'],
+      ...unavailableBenchmarkReasons(),
       drawdown_recovery_date: ['DRAWDOWN_UNRECOVERED'],
+      drawdown_trough_to_recovery_sessions: ['DRAWDOWN_UNRECOVERED'],
       drawdown_peak_to_recovery_sessions: ['DRAWDOWN_UNRECOVERED'],
     },
     series: {
@@ -315,14 +482,37 @@ function backtestReport(
         evaluated_sessions: 1,
       },
     ],
-    benchmark_relative: null,
+    benchmark_relative: unavailableBenchmarkRelative(),
     benchmark_unavailable_reason: 'BENCHMARK_UNAVAILABLE',
     period_returns: {
       monthly_returns: [
-        { period: '2026-11', return_percent: 2.25, partial: true },
-        { period: '2026-12', return_percent: null, partial: true },
+        {
+          period: '2026-11',
+          start_date: '2026-11-02',
+          end_date: '2026-11-30',
+          sessions: 10,
+          return_pct: 2.25,
+          partial_period: true,
+        },
+        {
+          period: '2026-12',
+          start_date: '2026-12-01',
+          end_date: '2026-12-24',
+          sessions: 8,
+          return_pct: 3.65,
+          partial_period: true,
+        },
       ],
-      annual_returns: [{ period: '2026', return_percent: 3.65, partial: true }],
+      annual_returns: [
+        {
+          period: '2026',
+          start_date: '2026-11-02',
+          end_date: '2026-12-24',
+          sessions: 18,
+          return_pct: 3.65,
+          partial_period: true,
+        },
+      ],
     },
     regime_breakdown: [
       { regime: 'TRENDING_UP', sessions: 10, net_return_percent: 2.8, trades: 1 },
@@ -836,7 +1026,7 @@ describe('Phase 7D/7E/7F pages', () => {
         win_rate_pct: null,
       },
       unavailable: {
-        benchmark_relative: ['BENCHMARK_UNAVAILABLE'],
+        ...unavailableBenchmarkReasons(),
         profit_factor: ['NO_CLOSED_TRADES'],
         expectancy_per_trade_inr: ['NO_CLOSED_TRADES'],
         win_rate_pct: ['NO_CLOSED_TRADES'],
@@ -914,7 +1104,11 @@ describe('Phase 7D/7E/7F pages', () => {
     ).toBeInTheDocument();
     const monthly = screen.getByRole('region', { name: 'Monthly returns' });
     expect(within(monthly).getAllByText('Partial').length).toBe(2);
-    expect(within(monthly).getByText('Return unavailable')).toBeInTheDocument();
+    expect(monthly).toHaveTextContent('2026-11-02');
+    expect(monthly).toHaveTextContent('+2.25%');
+    const annual = screen.getByRole('region', { name: 'Annual returns' });
+    expect(annual).toHaveTextContent('2026-12-24');
+    expect(annual).toHaveTextContent('+3.65%');
     expect(
       screen.getByRole('region', { name: 'Trade ledger table' }),
     ).toHaveTextContent('NORTHSTAR');
@@ -950,6 +1144,42 @@ describe('Phase 7D/7E/7F pages', () => {
     expect(profitFactorRow?.textContent).toContain('NO_CLOSED_TRADES');
     expect(profitFactorRow?.textContent).not.toMatch(/\b0\b/);
     expect(screen.getByText('No closed trades retained in this report.')).toBeInTheDocument();
+  });
+
+  test('backtest detail renders available canonical benchmark fields', () => {
+    const report = backtestReport('BASELINE_R4', {
+      benchmark_relative: availableBenchmarkRelative(),
+      benchmark_unavailable_reason: null,
+      unavailable: {
+        drawdown_recovery_date: ['DRAWDOWN_UNRECOVERED'],
+        drawdown_trough_to_recovery_sessions: ['DRAWDOWN_UNRECOVERED'],
+        drawdown_peak_to_recovery_sessions: ['DRAWDOWN_UNRECOVERED'],
+      },
+    });
+    state.props = {
+      ...base,
+      job: jobRecord(),
+      reports: [report],
+      reportRefs: [
+        {
+          profile: 'BASELINE_R4',
+          report_id: report.report_id,
+          status: 'COMPLETE',
+          synthetic: true,
+        },
+      ],
+      reportReason: null,
+    };
+    render(<BacktestDetail />);
+    const metrics = screen.getByRole('region', {
+      name: 'Canonical performance metrics table',
+    });
+    expect(within(metrics).getByText('+1.23%')).toBeInTheDocument();
+    expect(within(metrics).getByText('0.91')).toBeInTheDocument();
+    expect(within(metrics).getByText('0.82')).toBeInTheDocument();
+    expect(within(metrics).getByText('+1.10%')).toBeInTheDocument();
+    expect(within(metrics).getByText('4.20%')).toBeInTheDocument();
+    expect(within(metrics).queryByText(/BENCHMARK_UNAVAILABLE/)).not.toBeInTheDocument();
   });
 
   test('backtest detail handles unavailable, pending and cancelled states', () => {
