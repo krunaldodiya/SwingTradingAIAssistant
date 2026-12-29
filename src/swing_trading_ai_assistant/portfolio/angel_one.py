@@ -50,6 +50,7 @@ Transport = Callable[
 
 BASE_URL = "https://apiconnect.angelone.in"
 _ORDER_IST = timezone(timedelta(hours=5, minutes=30), "IST")
+_TIMESTAMP_REFERENCE_DATE = date(2000, 1, 1)
 LOGIN_PATH = "/rest/auth/angelbroking/user/v1/loginByPassword"
 HOLDINGS_PATH = "/rest/secure/angelbroking/portfolio/v1/getAllHolding"
 POSITIONS_PATH = "/rest/secure/angelbroking/order/v1/getPosition"
@@ -1407,10 +1408,29 @@ def parse_provider_timestamp(  # noqa: C901
         raise ValueError(f"{field} is invalid") from exc
 
 
+def _time_on_reference_date(value: dt_time) -> datetime:
+    if value.tzinfo is None:
+        return datetime.combine(_TIMESTAMP_REFERENCE_DATE, value, tzinfo=_ORDER_IST)
+    return datetime.combine(_TIMESTAMP_REFERENCE_DATE, value)
+
+
+def _time_component_in_ist(kind: str, value: date | datetime | dt_time) -> dt_time:
+    if kind == "time":
+        time_value = cast(dt_time, value)
+        if time_value.tzinfo is None:
+            return time_value
+        return _time_on_reference_date(time_value).astimezone(_ORDER_IST).time()
+    datetime_value = cast(datetime, value)
+    if datetime_value.tzinfo is None:
+        return datetime_value.time()
+    return datetime_value.astimezone(_ORDER_IST).time()
+
+
 def _timestamp_values_equivalent(
     first: tuple[str, date | datetime | dt_time],
     second: tuple[str, date | datetime | dt_time],
 ) -> bool:
+    """Strict equivalence for order update aliases (no missing-context guessing)."""
     kind_first, value_first = first
     kind_second, value_second = second
     if kind_first == "datetime" and kind_second == "datetime":
@@ -1418,22 +1438,38 @@ def _timestamp_values_equivalent(
     if kind_first == "date" and kind_second == "date":
         return cast(date, value_first) == cast(date, value_second)
     if kind_first == "time" and kind_second == "time":
-        time_first = cast(dt_time, value_first).replace(tzinfo=None)
-        time_second = cast(dt_time, value_second).replace(tzinfo=None)
-        return time_first == time_second
+        return _time_on_reference_date(
+            cast(dt_time, value_first)
+        ) == _time_on_reference_date(cast(dt_time, value_second))
+    return False
+
+
+def _trade_timestamp_values_equivalent(
+    first: tuple[str, date | datetime | dt_time],
+    second: tuple[str, date | datetime | dt_time],
+) -> bool:
+    """Equivalence for fill timestamps before an order session date is linked.
+
+    Same-kind full datetimes compare absolute instants (timezone preserved).
+    Time-only values compare absolute instants on a reference date, treating
+    naive provider filltime as IST.  A time-only value compared with a full
+    datetime checks the IST time-of-day only; the later normalization boundary
+    must validate the date against the linked order session.
+    """
+    kind_first, value_first = first
+    kind_second, value_second = second
+    if kind_first == "datetime" and kind_second == "datetime":
+        return cast(datetime, value_first) == cast(datetime, value_second)
+    if kind_first == "date" and kind_second == "date":
+        return cast(date, value_first) == cast(date, value_second)
+    if kind_first == "time" and kind_second == "time":
+        return _time_on_reference_date(
+            cast(dt_time, value_first)
+        ) == _time_on_reference_date(cast(dt_time, value_second))
     if {kind_first, kind_second} == {"time", "datetime"}:
-        time_value = cast(
-            dt_time, value_first if kind_first == "time" else value_second
-        ).replace(tzinfo=None)
-        datetime_value = cast(
-            datetime, value_second if kind_first == "time" else value_first
-        )
-        datetime_time = (
-            datetime_value.astimezone(_ORDER_IST).time()
-            if datetime_value.tzinfo is not None
-            else datetime_value.time()
-        )
-        return time_value == datetime_time.replace(tzinfo=None)
+        return _time_component_in_ist(
+            kind_first, value_first
+        ) == _time_component_in_ist(kind_second, value_second)
     return False
 
 
@@ -1444,9 +1480,9 @@ def resolve_order_timestamp_alias(
 
     ``reported_at`` is the normalized alias of raw ``updatetime`` and must
     agree when both are populated.  ``exchtime`` is a distinct documented
-    broker exchange timestamp, used only as the raw fallback when no update
-    timestamp is present; its difference from updatetime is preserved rather
-    than treated as a conflict.
+    broker exchange timestamp, used only as the raw fallback when neither
+    normalized ``reported_at`` nor ``updatetime`` is present; its difference
+    from updatetime is preserved rather than treated as a conflict.
     """
     reported = _present_alias_value(row, "reported_at")
     updated = _present_alias_value(row, "updatetime")
@@ -1464,9 +1500,9 @@ def resolve_order_timestamp_alias(
         return exchange_time
     if updated is not None:
         return updated
-    if exchange_time is not None:
-        return exchange_time
-    return reported
+    if reported is not None:
+        return reported
+    return exchange_time
 
 
 def _normalize_trade_timestamp_candidate(
@@ -1492,7 +1528,13 @@ def resolve_trade_timestamp_alias(
     session_date: date | None = None,
     prefer_reported: bool = True,
 ) -> tuple[object | None, tuple[str, date | datetime | dt_time] | None]:
-    """Resolve fill-time aliases and return the selected raw/normalized pair."""
+    """Resolve fill-time aliases and return the selected raw/normalized pair.
+
+    Time-only values keep their timezone offset for equivalence checks; when
+    ``reported_at`` carries a known date it is selected ahead of time-only
+    ``filltime`` so downstream normalization can validate that date against
+    the linked order's session date.
+    """
     reported = _present_alias_value(row, "reported_at")
     fill_time = _present_alias_value(row, "filltime")
     reported_parsed = (
@@ -1512,7 +1554,7 @@ def resolve_trade_timestamp_alias(
     if (
         reported_parsed is not None
         and fill_parsed is not None
-        and not _timestamp_values_equivalent(reported_parsed, fill_parsed)
+        and not _trade_timestamp_values_equivalent(reported_parsed, fill_parsed)
     ):
         raise ValueError("trade timestamp aliases conflict")
     if prefer_reported:
@@ -2041,7 +2083,7 @@ def _trade_row(raw: object) -> tuple[TradeRecord, tuple[str, ...]]:
     try:
         aliases = resolve_trade_aliases(row)
         reported_raw, _timestamp = resolve_trade_timestamp_alias(
-            row, session_date=None, prefer_reported=False
+            row, session_date=None, prefer_reported=True
         )
     except ValueError:
         raise PortfolioError("MALFORMED_RESPONSE", "trade fields are invalid") from None

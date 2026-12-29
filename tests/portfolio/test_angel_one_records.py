@@ -1294,7 +1294,7 @@ def test_equivalent_trade_aliases_accepted() -> None:
     assert parsed.quantity == 1
     assert parsed.price == Decimal("175.00")
     assert parsed.trade_value == Decimal("175.00")
-    assert parsed.reported_at == "13:27:53"
+    assert parsed.reported_at == "2026-11-25T13:27:53+05:30"
 
 
 def test_trade_gross_value_exact_decimal_validation() -> None:

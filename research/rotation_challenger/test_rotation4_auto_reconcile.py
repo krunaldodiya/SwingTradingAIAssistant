@@ -7,12 +7,16 @@ from dataclasses import replace
 from datetime import datetime
 from decimal import ROUND_CEILING, Decimal
 from pathlib import Path
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import delivery_costs
 import pytest
 import rotation4_auto_reconcile as auto
 import rotation4_readiness as readiness
+
+from swing_trading_ai_assistant.portfolio import angel_one
+from swing_trading_ai_assistant.portfolio.errors import PortfolioError
 
 IST = ZoneInfo("Asia/Kolkata")
 OBSERVED = datetime(2026, 12, 18, 15, 45, tzinfo=IST)
@@ -2849,3 +2853,281 @@ def test_fractional_weighted_averageprice_preserved_and_roundtrip_in_auto(tmp_pa
             [_direct_fill()],
         )
     assert _error_code(bad_price) == "SNAPSHOT_SCHEMA_INVALID"
+
+
+def _adapter_client(holding, order_record, trade_record):
+    class _Client:
+        def funds_evidence(self):
+            return SimpleNamespace(
+                available=Decimal("1000000.00"),
+                net=Decimal("1000000.00"),
+                payout=Decimal("0"),
+            )
+
+        @staticmethod
+        def _empty():
+            return SimpleNamespace(rows=(), limitations=())
+
+        def holdings(self):
+            return SimpleNamespace(
+                rows=(
+                    SimpleNamespace(
+                        symbol=str(holding["symbol"]) + "-EQ",
+                        quantity=Decimal("50"),
+                        t1_quantity=Decimal("0"),
+                        isin=holding["isin"],
+                    ),
+                ),
+                limitations=(),
+            )
+
+        def positions(self):
+            return self._empty()
+
+        def orders(self):
+            return SimpleNamespace(rows=(order_record,), limitations=())
+
+        def trades(self):
+            return SimpleNamespace(rows=(trade_record,), limitations=())
+
+        def gtt_rules(self):
+            return self._empty()
+
+    return _Client()
+
+
+def _direct_path_reconcile(ledger, holding, order, trade):
+    before = json.dumps(ledger, sort_keys=True)
+    result = None
+    error: readiness.ReadinessError | None = None
+    try:
+        snapshot = auto.snapshot_from_document(
+            _snapshot_document(orders=[order], trades=[trade], holdings=[holding])
+        )
+        result = auto.auto_reconcile(
+            ledger,
+            snapshot=snapshot,
+            attribution="strategy",
+            allocation="0",
+            trade_id="fill-probe-1",
+            request_time=REQUEST,
+            apply=False,
+        )
+    except readiness.ReadinessError as exc:
+        error = exc
+    assert json.dumps(ledger, sort_keys=True) == before
+    return result, error
+
+
+def _adapter_path_reconcile(ledger, holding, order, trade):
+    before = json.dumps(ledger, sort_keys=True)
+    result = None
+    error: readiness.ReadinessError | PortfolioError | None = None
+    try:
+        order_record, _order_limitations = angel_one._order_row(order)
+        trade_record, _trade_limitations = angel_one._trade_row(trade)
+        client = _adapter_client(holding, order_record, trade_record)
+        adapter_snapshot = readiness.snapshot_from_angel_one_client(
+            client,
+            account_id=ACCOUNT_ID,
+            observed_at=OBSERVED,
+            funds_semantics={
+                "available_includes_unsettled_credits": False,
+                "available_includes_blocked": False,
+                "available_includes_reservations": False,
+                "available_includes_borrowings": False,
+                "available_includes_collateral": False,
+            },
+            returned_account_ids=(),
+        )
+        document = json.loads(json.dumps(auto.snapshot_to_document(adapter_snapshot)))
+        normalized = auto.snapshot_from_document(document)
+        result = auto.auto_reconcile(
+            ledger,
+            snapshot=normalized,
+            attribution="external",
+            trade_id="fill-probe-1",
+            request_time=REQUEST,
+            apply=False,
+        )
+    except (readiness.ReadinessError, PortfolioError) as exc:
+        error = exc
+    assert json.dumps(ledger, sort_keys=True) == before
+    return result, error
+
+
+def _paired_timestamp_fixture(tmp_path, *, order_updates=None, trade_updates=None):
+    case_dir = tmp_path / f"paired-{len(list(tmp_path.glob('paired-*')))}"
+    case_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    ledger, _ = _ledger(case_dir)
+    holding = _base_holding(ledger)
+    symbol = str(holding["symbol"])
+    order = _raw_order(
+        unique_order_id="order-uuid-probe",
+        trade_order_id="9701",
+        symbol=symbol,
+        side="BUY",
+        quantity=1,
+        filled=1,
+        price="100.00",
+    )
+    trade = _raw_trade(
+        fill_id="fill-probe-1",
+        order_id="9701",
+        symbol=symbol,
+        side="BUY",
+        quantity=1,
+        price="100.00",
+    )
+    if order_updates:
+        order.update(order_updates)
+    if trade_updates:
+        trade.update(trade_updates)
+    return ledger, holding, order, trade
+
+
+def test_paired_paths_wrong_session_date_rejected_and_equivalent_accepted(tmp_path):
+    ledger, holding, order, trade = _paired_timestamp_fixture(
+        tmp_path,
+        trade_updates={
+            "filltime": "15:20:00",
+            "reported_at": "2026-12-17T15:20:00+05:30",
+        },
+    )
+    direct_result, direct_error = _direct_path_reconcile(ledger, holding, order, trade)
+    adapter_result, adapter_error = _adapter_path_reconcile(
+        ledger, holding, order, trade
+    )
+    assert direct_result is None and direct_error is not None
+    assert direct_error.code == "SNAPSHOT_SCHEMA_INVALID"
+    assert adapter_result is None and adapter_error is not None
+    assert getattr(adapter_error, "code", None) == "SNAPSHOT_SCHEMA_INVALID"
+
+    for reported_at in (
+        "2026-12-18T15:20:00+05:30",
+        "2026-12-18T09:50:00Z",
+    ):
+        ledger_case, holding_case, order_case, trade_case = _paired_timestamp_fixture(
+            tmp_path,
+            trade_updates={
+                "filltime": "15:20:00",
+                "reported_at": reported_at,
+            },
+        )
+        direct_ok, direct_none = _direct_path_reconcile(
+            ledger_case, holding_case, order_case, trade_case
+        )
+        adapter_ok, adapter_none = _adapter_path_reconcile(
+            ledger_case, holding_case, order_case, trade_case
+        )
+        assert direct_none is None and direct_ok is not None
+        assert direct_ok["status"] == "DRY_RUN_OK"
+        assert adapter_none is None and adapter_ok is not None
+        assert adapter_ok["status"] == "DRY_RUN_OK"
+
+
+def test_paired_paths_offset_contradictions_rejected_and_equivalent_accepted(
+    tmp_path,
+):
+    contradictions = (
+        {
+            "filltime": "15:20:00+05:30",
+            "reported_at": "15:20:00+00:00",
+        },
+        {
+            "filltime": "15:20:00",
+            "reported_at": "15:20:00+00:00",
+        },
+        {
+            "filltime": "15:20:00",
+            "reported_at": "2026-12-18T15:20:00-05:00",
+        },
+    )
+    for trade_updates in contradictions:
+        ledger, holding, order, trade = _paired_timestamp_fixture(
+            tmp_path, trade_updates=trade_updates
+        )
+        direct_result, direct_error = _direct_path_reconcile(
+            ledger, holding, order, trade
+        )
+        adapter_result, adapter_error = _adapter_path_reconcile(
+            ledger, holding, order, trade
+        )
+        assert direct_result is None and direct_error is not None
+        assert direct_error.code == "SNAPSHOT_SCHEMA_INVALID"
+        assert adapter_result is None and adapter_error is not None
+        assert getattr(adapter_error, "code", None) in {
+            "MALFORMED_RESPONSE",
+            "SNAPSHOT_SCHEMA_INVALID",
+        }
+
+    controls = (
+        {
+            "filltime": "15:20:00+05:30",
+            "reported_at": "15:20:00+05:30",
+        },
+        {
+            "filltime": "15:20:00+05:30",
+            "reported_at": "09:50:00+00:00",
+        },
+        {
+            "filltime": "15:20:00",
+            "reported_at": None,
+        },
+    )
+    for trade_updates in controls:
+        ledger, holding, order, trade = _paired_timestamp_fixture(
+            tmp_path, trade_updates=trade_updates
+        )
+        direct_result, direct_error = _direct_path_reconcile(
+            ledger, holding, order, trade
+        )
+        adapter_result, adapter_error = _adapter_path_reconcile(
+            ledger, holding, order, trade
+        )
+        assert direct_error is None and direct_result is not None
+        assert direct_result["status"] == "DRY_RUN_OK"
+        assert adapter_error is None and adapter_result is not None
+        assert adapter_result["status"] == "DRY_RUN_OK"
+
+
+def test_paired_paths_reported_at_precedes_exchtime_when_updatetime_missing(
+    tmp_path,
+):
+    ledger, holding, order, trade = _paired_timestamp_fixture(
+        tmp_path,
+        order_updates={
+            "updatetime": "",
+            "reported_at": "2026-12-18T15:00:00+05:30",
+            "exchtime": "2026-12-18T15:30:00+05:30",
+        },
+        trade_updates={"filltime": "15:20:00"},
+    )
+    direct_result, direct_error = _direct_path_reconcile(ledger, holding, order, trade)
+    adapter_result, adapter_error = _adapter_path_reconcile(
+        ledger, holding, order, trade
+    )
+    assert direct_result is None and direct_error is not None
+    assert direct_error.code == "ORDER_REVISION_UNVERIFIED"
+    assert adapter_result is None and adapter_error is not None
+    assert getattr(adapter_error, "code", None) == "ORDER_REVISION_UNVERIFIED"
+
+    ledger_case, holding_case, order_case, trade_case = _paired_timestamp_fixture(
+        tmp_path,
+        order_updates={
+            "updatetime": "",
+            "reported_at": "2026-12-18T15:30:00+05:30",
+            "exchtime": "2026-12-18T15:00:00+05:30",
+        },
+        trade_updates={"filltime": "15:20:00"},
+    )
+    direct_ok, direct_none = _direct_path_reconcile(
+        ledger_case, holding_case, order_case, trade_case
+    )
+    adapter_ok, adapter_none = _adapter_path_reconcile(
+        ledger_case, holding_case, order_case, trade_case
+    )
+    assert direct_none is None and direct_ok is not None
+    assert direct_ok["status"] == "DRY_RUN_OK"
+    assert adapter_none is None and adapter_ok is not None
+    assert adapter_ok["status"] == "DRY_RUN_OK"

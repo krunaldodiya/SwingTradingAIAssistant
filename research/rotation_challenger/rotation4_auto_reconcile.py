@@ -499,9 +499,20 @@ def _normalize_trade_row(  # noqa: C901
             _raise("SNAPSHOT_TIME_FUTURE", "trade reported_at is in the future")
         reported_at = combined.isoformat()
     elif timestamp_kind == "date":
-        reported_at = cast(date, timestamp_value).isoformat()
+        timestamp_date = cast(date, timestamp_value)
+        if timestamp_date != session_date:
+            _raise(
+                "SNAPSHOT_SCHEMA_INVALID",
+                "trade timestamp date conflicts with order session",
+            )
+        reported_at = timestamp_date.isoformat()
     else:
         parsed_datetime = cast(datetime, timestamp_value)
+        if parsed_datetime.astimezone(IST).date() != session_date:
+            _raise(
+                "SNAPSHOT_SCHEMA_INVALID",
+                "trade timestamp date conflicts with order session",
+            )
         if parsed_datetime > observed_at + timedelta(seconds=1):
             _raise("SNAPSHOT_TIME_FUTURE", "trade reported_at is in the future")
         reported_at = parsed_datetime.isoformat()
