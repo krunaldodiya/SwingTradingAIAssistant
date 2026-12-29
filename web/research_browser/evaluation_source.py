@@ -657,10 +657,11 @@ def validate_backtest_performance_report(  # noqa: C901
         raise ValueError("unsupported performance schema")
     if raw["scope"] != "ACCOUNT":
         raise ValueError("unsupported performance scope")
-    if raw["status"] not in {"COMPLETE", "PARTIAL", "UNAVAILABLE"}:
+    status = raw["status"]
+    if type(status) is not str or status not in {"COMPLETE", "PARTIAL", "UNAVAILABLE"}:
         raise ValueError("invalid performance status")
     classification = raw["classification"]
-    if classification not in {
+    if type(classification) is not str or classification not in {
         "SANITIZED_SYNTHETIC_FIXTURE",
         "RETAINED_ENGINE_REPORT",
     }:

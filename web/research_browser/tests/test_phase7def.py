@@ -1006,11 +1006,19 @@ def test_non_string_enums_fail_closed_across_all_five_loaders(
     canonical = _load_fixture_json("evaluation", "backtest-performance.json")
     canonical["reports"][0]["synthetic"] = "yes"
     _write_json(tmp_path / "backtest-performance.json", canonical)
+    canonical_status = _load_fixture_json("evaluation", "backtest-performance.json")
+    canonical_status["reports"][0]["status"] = ["COMPLETE"]
+    canonical_class = _load_fixture_json("evaluation", "backtest-performance.json")
+    canonical_class["reports"][0]["classification"] = {"kind": "synthetic"}
     paper = _load_fixture_json("evaluation", "paper.json")
     paper["profiles"][0]["status"] = {}
     _write_json(tmp_path / "paper.json", paper)
     settings.SWING_WEB_EVALUATION_DIR = tmp_path
     assert load_backtest_report()["reason"] == "MALFORMED_BACKTEST_REPORT"
+    assert load_backtest_performance_suite()["reason"] == "MALFORMED_BACKTEST_REPORT"
+    _write_json(tmp_path / "backtest-performance.json", canonical_status)
+    assert load_backtest_performance_suite()["reason"] == "MALFORMED_BACKTEST_REPORT"
+    _write_json(tmp_path / "backtest-performance.json", canonical_class)
     assert load_backtest_performance_suite()["reason"] == "MALFORMED_BACKTEST_REPORT"
     assert load_paper_report()["reason"] == "MALFORMED_PAPER_REPORT"
 
@@ -1023,3 +1031,56 @@ def test_non_string_enums_fail_closed_across_all_five_loaders(
     settings.SWING_WEB_INTELLIGENCE_DIR = tmp_path
     assert load_intelligence_snapshot()["reason"] == "MALFORMED_INTELLIGENCE_SNAPSHOT"
     assert load_monitoring_snapshot()["reason"] == "MALFORMED_MONITORING_SNAPSHOT"
+
+
+def test_legacy_stored_backtest_report_remains_readable_and_exportable() -> None:
+    client, user = _client("legacy-641")
+    legacy = _load_fixture_json("evaluation", "backtest.json")
+    job = ResearchJob.objects.create(
+        owner=user,
+        operation="backtest_run",
+        status=ResearchJob.Status.COMPLETED,
+        parameters={
+            "profile": legacy["profile"],
+            "from_date": "2026-11-01",
+            "to_date": "2026-12-24",
+            "starting_cash_inr": legacy["starting_cash_inr"],
+            "cost_bps": legacy["cost_bps"],
+        },
+        result_summary={"report": legacy},
+        idempotency_key="f" * 64,
+    )
+
+    page = client.get(f"/backtests/{job.id}/")
+    assert page.status_code == 200
+    props = _props(page)
+    assert props["reports"] == []
+    assert props["legacyReport"]["schema"] == "backtest-report@v1"
+    assert props["legacyReport"]["report_id"] == legacy["report_id"]
+    assert props["reportReason"] is None
+
+    api = client.get(f"/api/backtests/{job.id}")
+    assert api.status_code == 200
+    assert api["Cache-Control"].startswith("no-store")
+    assert api["X-Content-Type-Options"] == "nosniff"
+    assert api.json()["status"] == "AVAILABLE"
+    assert api.json()["schema"] == "backtest-report@v1"
+    assert api.json()["report"]["report_id"] == legacy["report_id"]
+
+    exported = client.get(f"/exports/backtest/{job.id}/")
+    assert exported.status_code == 200
+    assert exported["Content-Type"].startswith("text/csv")
+    assert exported["Cache-Control"].startswith("no-store")
+    assert exported["X-Content-Type-Options"] == "nosniff"
+    assert legacy["profile"] in exported["Content-Disposition"]
+    assert legacy["trades"][0]["trade_id"] in exported.content.decode()
+
+    wrong_profile = client.get(f"/exports/backtest/{job.id}/?profile=BASELINE_R4")
+    assert wrong_profile.status_code == 400
+    assert wrong_profile.json()["reason"] == "INVALID_PROFILE"
+
+    job.result_summary = {"report": {**legacy, "schema": "unknown"}}
+    job.save(update_fields=["result_summary", "updated_at"])
+    broken = client.get(f"/api/backtests/{job.id}")
+    assert broken.status_code == 503
+    assert broken.json()["reason"] == "MALFORMED_BACKTEST_REPORT"

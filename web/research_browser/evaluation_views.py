@@ -30,6 +30,7 @@ from .evaluation_source import (
     load_backtest_performance_suite,
     load_paper_report,
     validate_backtest_performance_report,
+    validate_backtest_report,
 )
 from .inertia import render_inertia
 from .jobs import configured_backtest_execution_mode, serialize_job
@@ -50,25 +51,49 @@ def _backtest_jobs(owner: Any) -> tuple[list[ResearchJob], bool]:
 
 def _stored_reports(
     job: ResearchJob,
-) -> tuple[list[dict[str, Any]] | None, str | None]:
+) -> tuple[list[dict[str, Any]] | None, dict[str, Any] | None, str | None]:
     if job.status != ResearchJob.Status.COMPLETED:
-        return None, None
+        return None, None, None
     summary = job.result_summary if isinstance(job.result_summary, dict) else {}
     raw_reports = summary.get("reports")
-    if not isinstance(raw_reports, list) or not raw_reports:
-        return None, "BACKTEST_REPORT_NOT_RETAINED"
-    if len(raw_reports) > BACKTEST_MAX_PROFILES:
-        return None, "MALFORMED_BACKTEST_REPORT"
-    try:
-        reports = [validate_backtest_performance_report(item) for item in raw_reports]
-    except ValueError:
-        return None, "MALFORMED_BACKTEST_REPORT"
-    if len({item["profile"] for item in reports}) != len(reports):
-        return None, "MALFORMED_BACKTEST_REPORT"
-    return reports, None
+    if isinstance(raw_reports, list):
+        if not raw_reports:
+            return None, None, "BACKTEST_REPORT_NOT_RETAINED"
+        if len(raw_reports) > BACKTEST_MAX_PROFILES:
+            return None, None, "MALFORMED_BACKTEST_REPORT"
+        try:
+            reports = [
+                validate_backtest_performance_report(item) for item in raw_reports
+            ]
+        except ValueError:
+            return None, None, "MALFORMED_BACKTEST_REPORT"
+        if len({item["profile"] for item in reports}) != len(reports):
+            return None, None, "MALFORMED_BACKTEST_REPORT"
+        return reports, None, None
+    legacy_raw = summary.get("report")
+    if isinstance(legacy_raw, dict):
+        try:
+            legacy = validate_backtest_report(legacy_raw)
+        except ValueError:
+            return None, None, "MALFORMED_BACKTEST_REPORT"
+        return None, legacy, None
+    return None, None, "BACKTEST_REPORT_NOT_RETAINED"
 
 
-def _report_refs(reports: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _report_refs(
+    reports: list[dict[str, Any]],
+    legacy_report: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    if legacy_report is not None:
+        return [
+            {
+                "profile": legacy_report["profile"],
+                "report_id": legacy_report["report_id"],
+                "status": "COMPLETE",
+                "synthetic": legacy_report["classification"]
+                == "SANITIZED_SYNTHETIC_FIXTURE",
+            }
+        ]
     return [
         {
             "profile": report["profile"],
@@ -144,12 +169,13 @@ def backtest_detail_view(request: HttpRequest, job_id: uuid.UUID) -> HttpRespons
                 **_base_props(request),
                 "job": None,
                 "reports": [],
+                "legacyReport": None,
                 "reportRefs": [],
                 "reportReason": "JOB_NOT_FOUND",
             },
             status=404,
         )
-    reports, report_reason = _stored_reports(job)
+    reports, legacy_report, report_reason = _stored_reports(job)
     resolved = reports or []
     return render_inertia(
         request,
@@ -158,7 +184,8 @@ def backtest_detail_view(request: HttpRequest, job_id: uuid.UUID) -> HttpRespons
             **_base_props(request),
             "job": serialize_job(job),
             "reports": resolved,
-            "reportRefs": _report_refs(resolved),
+            "legacyReport": legacy_report,
+            "reportRefs": _report_refs(resolved, legacy_report),
             "reportReason": report_reason,
         },
     )
@@ -221,7 +248,31 @@ def api_backtest_detail(request: HttpRequest, job_id: uuid.UUID) -> JsonResponse
             },
             status=409,
         )
-    reports, report_reason = _stored_reports(job)
+    reports, legacy_report, report_reason = _stored_reports(job)
+    if reports is None and legacy_report is None:
+        return JsonResponse(
+            {
+                "status": "UNAVAILABLE",
+                "reason": report_reason or "BACKTEST_REPORT_NOT_RETAINED",
+                "job": serialize_job(job),
+                "reports": [],
+                "reportRefs": [],
+            },
+            status=503,
+        )
+    if legacy_report is not None:
+        return JsonResponse(
+            {
+                "status": "AVAILABLE",
+                "reason": None,
+                "schema": legacy_report["schema"],
+                "job": serialize_job(job),
+                "report": legacy_report,
+                "reports": [],
+                "reportRefs": _report_refs([], legacy_report),
+                "execution_mode": job.execution_mode,
+            }
+        )
     if reports is None:
         return JsonResponse(
             {
@@ -251,6 +302,35 @@ def api_paper(request: HttpRequest) -> JsonResponse:
     return JsonResponse(load_paper_report())
 
 
+def _select_export_report(
+    raw_profiles: list[str],
+    reports: list[dict[str, Any]] | None,
+    legacy_report: dict[str, Any] | None,
+) -> tuple[dict[str, Any] | None, tuple[int, str] | None]:
+    if len(raw_profiles) > 1:
+        return None, (400, "INVALID_PROFILE")
+    if legacy_report is not None:
+        if raw_profiles and raw_profiles[0] != legacy_report["profile"]:
+            return None, (400, "INVALID_PROFILE")
+        return legacy_report, None
+    if reports is None:
+        return None, (503, "BACKTEST_REPORT_NOT_RETAINED")
+    if raw_profiles:
+        requested_profile = raw_profiles[0]
+        if requested_profile not in BACKTEST_PROFILES:
+            return None, (400, "INVALID_PROFILE")
+        found_report = next(
+            (item for item in reports if item["profile"] == requested_profile),
+            None,
+        )
+        if found_report is None:
+            return None, (400, "INVALID_PROFILE")
+        return found_report, None
+    if len(reports) == 1:
+        return reports[0], None
+    return None, (400, "PROFILE_REQUIRED")
+
+
 @require_GET
 def export_backtest_trades_view(
     request: HttpRequest, job_id: uuid.UUID
@@ -272,8 +352,8 @@ def export_backtest_trades_view(
             },
             status=409,
         )
-    reports, report_reason = _stored_reports(job)
-    if reports is None:
+    reports, legacy_report, report_reason = _stored_reports(job)
+    if reports is None and legacy_report is None:
         return JsonResponse(
             {
                 "status": "UNAVAILABLE",
@@ -281,30 +361,13 @@ def export_backtest_trades_view(
             },
             status=503,
         )
-    raw_profiles = request.GET.getlist("profile")
-    if len(raw_profiles) > 1:
+    report, err = _select_export_report(
+        request.GET.getlist("profile"), reports, legacy_report
+    )
+    if err is not None or report is None:
+        status_code, reason = err or (503, "BACKTEST_REPORT_NOT_RETAINED")
         return JsonResponse(
-            {"status": "UNAVAILABLE", "reason": "INVALID_PROFILE"}, status=400
-        )
-    if raw_profiles:
-        requested_profile = raw_profiles[0]
-        if requested_profile not in BACKTEST_PROFILES:
-            return JsonResponse(
-                {"status": "UNAVAILABLE", "reason": "INVALID_PROFILE"}, status=400
-            )
-        report = next(
-            (item for item in reports if item["profile"] == requested_profile),
-            None,
-        )
-        if report is None:
-            return JsonResponse(
-                {"status": "UNAVAILABLE", "reason": "INVALID_PROFILE"}, status=400
-            )
-    elif len(reports) == 1:
-        report = reports[0]
-    else:
-        return JsonResponse(
-            {"status": "UNAVAILABLE", "reason": "PROFILE_REQUIRED"}, status=400
+            {"status": "UNAVAILABLE", "reason": reason}, status=status_code
         )
     buffer = io.StringIO()
     writer = csv.writer(buffer)

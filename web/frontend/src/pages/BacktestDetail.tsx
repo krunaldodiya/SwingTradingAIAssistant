@@ -29,6 +29,25 @@ import {
 type BacktestDetailProps = BaseProps & {
   job: JobRecord | null;
   reports: BacktestPerformanceReport[];
+  legacyReport?: {
+    schema: string;
+    report_id: string;
+    profile: string;
+    profile_version: string;
+    classification: string;
+    research_label: string;
+    supported_history: string;
+    disclosure: string;
+    metrics: Record<string, number | null>;
+    trades: Array<{
+      trade_id: string;
+      symbol: string;
+      entry_date: string;
+      exit_date: string;
+      net_pnl_inr: number | null;
+      holding_days: number;
+    }>;
+  } | null;
   reportRefs: BacktestReportReference[];
   reportReason: string | null;
 };
@@ -347,7 +366,7 @@ function metricRows(report: BacktestPerformanceReport): MetricRow[] {
 
 export default function BacktestDetail() {
   const { props } = usePage<BacktestDetailProps>();
-  const { job: initialJob, reports, reportReason, ...base } = props;
+  const { job: initialJob, reports, legacyReport = null, reportReason, ...base } = props;
   const [job, setJob] = useState<JobRecord | null>(initialJob);
   const [selectedProfile, setSelectedProfile] = useState(
     reports[0]?.profile ?? '',
@@ -441,6 +460,67 @@ export default function BacktestDetail() {
     } finally {
       setCancelLoading(false);
     }
+  }
+
+  if (!selectedReport && legacyReport) {
+    return (
+      <>
+        <PageHead title={`Backtest ${job.id.slice(0, 8)}`} />
+        <IdentityRail />
+        <a className="skip-link" href="#backtest-main">
+          Skip to backtest
+        </a>
+        <div className="desk-shell">
+          <WorkspaceMasthead
+            title={`Backtest ${job.id.slice(0, 8)}`}
+            kicker="Legacy evaluation report · backtest-report@v1"
+            active="backtests"
+            base={base}
+            subtitle="Retained legacy backtest report preserved read-only without fabricating canonical performance fields."
+          />
+          <main className="workspace-main" id="backtest-main" tabIndex={-1}>
+            <div className="detail-topbar">
+              <BackLink href="/backtests/">Return to backtests</BackLink>
+              <a
+                className="action-link"
+                href={`/exports/backtest/${encodeURIComponent(job.id)}/?profile=${encodeURIComponent(legacyReport.profile)}`}
+              >
+                Export CSV ({legacyReport.profile})
+              </a>
+            </div>
+            <section className="snapshot-state" aria-labelledby="legacy-report-heading">
+              <div className="group-heading">
+                <div>
+                  <h2 id="legacy-report-heading">
+                    {legacyReport.profile} · {legacyReport.profile_version}
+                  </h2>
+                  <p>{legacyReport.research_label}</p>
+                </div>
+                <StatusPill tone="info">{legacyReport.schema}</StatusPill>
+              </div>
+              <DefinitionGrid
+                entries={[
+                  ['Report ID', legacyReport.report_id],
+                  ['Classification', legacyReport.classification],
+                  ['Supported history', legacyReport.supported_history],
+                  ['Net return', formatPercent(legacyReport.metrics.net_return_percent ?? null)],
+                  ['CAGR', formatPercent(legacyReport.metrics.cagr_percent ?? null)],
+                  ['Max drawdown', formatPercent(legacyReport.metrics.max_drawdown_percent ?? null)],
+                  ['Win rate', formatPercent(legacyReport.metrics.win_rate_percent ?? null)],
+                  ['Profit factor', formatRatio(legacyReport.metrics.profit_factor ?? null)],
+                  ['Trades', formatCount(legacyReport.metrics.trade_count ?? null)],
+                  ['Fees (₹)', formatInr(legacyReport.metrics.fees_inr ?? null)],
+                  ['Turnover (₹)', formatInr(legacyReport.metrics.turnover_inr ?? null)],
+                ]}
+              />
+              <p className="snapshot-note" role="note">
+                {legacyReport.disclosure}
+              </p>
+            </section>
+          </main>
+        </div>
+      </>
+    );
   }
 
   if (!selectedReport) {
