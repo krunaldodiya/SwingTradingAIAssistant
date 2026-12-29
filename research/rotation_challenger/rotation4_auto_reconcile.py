@@ -5,6 +5,11 @@ to the existing rotation4 readiness reconciliation functions and writes the
 local private ledger.  It never places, modifies or cancels broker orders, and
 it never fetches live data unless ``--live-read-only`` is explicitly passed.
 
+For ``--live-read-only --attribution strategy``, dated ``--funds-evidence``
+(or ``--owner-attestation``) is required and bound through the existing
+readiness funds-evidence helpers before reconciliation; the CLI fails closed
+with ``FUNDS_EVIDENCE_REQUIRED`` when absent.
+
 Offline snapshots use a small owner-only (0600) JSON envelope
 (``rotation4-auto-reconcile-snapshot@v1``) containing account id, observed
 timestamp, optional funds evidence, and holdings/orders/trades sections (plus
@@ -585,6 +590,13 @@ def _funds_section(  # noqa: C901
         "statement_date",
         "evidence_schema",
         "evidence_errors",
+        "owner_attestation",
+        "owner_attestation_reference",
+        "owner_attestation_digest",
+        "owner_attestation_reserve_bps",
+        "owner_attestation_attested_at",
+        "owner_attestation_gtt_confirmations",
+        "owner_attestation_gtt_confirmations_digest",
     }
     if not set(value).issubset(allowed):
         _raise("SNAPSHOT_SCHEMA_INVALID", "funds has unexpected keys")
@@ -662,10 +674,49 @@ def _funds_section(  # noqa: C901
     evidence_schema = value.get("evidence_schema")
     if evidence_schema is not None and type(evidence_schema) is not str:
         _raise("SNAPSHOT_SCHEMA_INVALID", "evidence_schema is invalid")
+    owner_attestation = value.get("owner_attestation", False)
+    if type(owner_attestation) is not bool:
+        _raise("SNAPSHOT_SCHEMA_INVALID", "owner_attestation must be a boolean")
+    owner_reserve_bps = _optional_integer(
+        value.get("owner_attestation_reserve_bps"), "owner_attestation_reserve_bps"
+    )
+    if owner_reserve_bps is not None and owner_reserve_bps > 9999:
+        _raise("SNAPSHOT_SCHEMA_INVALID", "owner_attestation_reserve_bps is invalid")
+    owner_confirmations_raw = value.get("owner_attestation_gtt_confirmations", [])
+    if (
+        not isinstance(owner_confirmations_raw, list)
+        or len(owner_confirmations_raw) > 100
+    ):
+        _raise(
+            "SNAPSHOT_SCHEMA_INVALID",
+            "owner_attestation_gtt_confirmations is invalid",
+        )
+    owner_confirmations: list[tuple[str, str]] = []
+    for item in owner_confirmations_raw:
+        if (
+            not isinstance(item, (list, tuple))
+            or len(item) != 2
+            or type(item[0]) is not str
+            or type(item[1]) is not str
+        ):
+            _raise(
+                "SNAPSHOT_SCHEMA_INVALID",
+                "owner_attestation_gtt_confirmations is invalid",
+            )
+        owner_confirmations.append((item[0], item[1]))
     optional_fields = {
         "payout_reference": "payout_reference",
         "statement_reference": "statement_reference",
     }
+    optional_owner_fields = {
+        "owner_attestation_reference": "owner_attestation_reference",
+        "owner_attestation_digest": "owner_attestation_digest",
+        "owner_attestation_attested_at": "owner_attestation_attested_at",
+        "owner_attestation_gtt_confirmations_digest": (
+            "owner_attestation_gtt_confirmations_digest"
+        ),
+    }
+    optional_fields.update(optional_owner_fields)
     strings: dict[str, str | None] = {}
     for key, field in optional_fields.items():
         raw = value.get(key)
@@ -707,6 +758,15 @@ def _funds_section(  # noqa: C901
         statement_date=statement_date,
         evidence_schema=evidence_schema,
         evidence_errors=tuple(errors_raw),
+        owner_attestation=owner_attestation,
+        owner_attestation_reference=strings["owner_attestation_reference"],
+        owner_attestation_digest=strings["owner_attestation_digest"],
+        owner_attestation_reserve_bps=owner_reserve_bps,
+        owner_attestation_attested_at=strings["owner_attestation_attested_at"],
+        owner_attestation_gtt_confirmations=tuple(owner_confirmations),
+        owner_attestation_gtt_confirmations_digest=strings[
+            "owner_attestation_gtt_confirmations_digest"
+        ],
     )
 
 
@@ -818,6 +878,18 @@ def snapshot_to_document(snapshot: readiness.BrokerSnapshot) -> dict[str, Any]:
         "statement_date": funds.statement_date,
         "evidence_schema": funds.evidence_schema,
         "evidence_errors": list(funds.evidence_errors),
+        "owner_attestation": funds.owner_attestation,
+        "owner_attestation_reference": funds.owner_attestation_reference,
+        "owner_attestation_digest": funds.owner_attestation_digest,
+        "owner_attestation_reserve_bps": funds.owner_attestation_reserve_bps,
+        "owner_attestation_attested_at": funds.owner_attestation_attested_at,
+        "owner_attestation_gtt_confirmations": [
+            [rule_id, status]
+            for rule_id, status in funds.owner_attestation_gtt_confirmations
+        ],
+        "owner_attestation_gtt_confirmations_digest": (
+            funds.owner_attestation_gtt_confirmations_digest
+        ),
     }
     return {
         "schema": SNAPSHOT_SCHEMA,
@@ -1460,6 +1532,20 @@ def auto_reconcile(  # noqa: C901
     return plan
 
 
+def _bind_supplementary_funds_evidence(
+    snapshot: readiness.BrokerSnapshot,
+    *,
+    funds_evidence: Mapping[str, Any] | None,
+    owner_attestation: Mapping[str, Any] | None,
+) -> readiness.BrokerSnapshot:
+    """Bind dated funds evidence or owner attestation through readiness gates."""
+    if owner_attestation is not None:
+        return readiness._apply_owner_attestation(snapshot, owner_attestation)
+    if funds_evidence is not None:
+        return readiness._apply_funds_evidence(snapshot, funds_evidence)
+    return snapshot
+
+
 def _parse_request_time(value: str | None) -> datetime:
     if value is None:
         return datetime.now(UTC)
@@ -1485,16 +1571,46 @@ def _build_parser() -> argparse.ArgumentParser:
     target.add_argument("--trade-id")
     target.add_argument("--order-id")
     parser.add_argument("--isin-map", type=Path)
+    parser.add_argument("--funds-evidence", type=Path)
+    parser.add_argument("--owner-attestation", type=Path)
     parser.add_argument("--request-time")
     parser.add_argument("--apply", action="store_true")
     return parser
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:  # noqa: C901 - CLI wiring
     parser = _build_parser()
     args = parser.parse_args(argv)
     try:
+        if args.funds_evidence is not None and args.owner_attestation is not None:
+            _raise(
+                "OWNER_ATTESTATION_SOURCE_CONFLICT",
+                "provide only one of --funds-evidence or --owner-attestation",
+            )
+        if (
+            args.live_read_only
+            and args.attribution == "strategy"
+            and args.funds_evidence is None
+            and args.owner_attestation is None
+        ):
+            _raise(
+                "FUNDS_EVIDENCE_REQUIRED",
+                "--live-read-only --attribution strategy requires --funds-evidence "
+                "or --owner-attestation",
+            )
         request_time = _parse_request_time(args.request_time)
+        funds_evidence = (
+            readiness._load_funds_evidence(Path(args.funds_evidence))
+            if args.funds_evidence is not None
+            else None
+        )
+        owner_attestation = (
+            readiness._load_owner_attestation(
+                Path(args.owner_attestation), now=request_time
+            )
+            if args.owner_attestation is not None
+            else None
+        )
         ledger_path = Path(args.ledger)
         ledger = readiness.load_ledger(ledger_path)
         expected_digest = readiness.canonical_digest(ledger)
@@ -1510,6 +1626,29 @@ def main(argv: Sequence[str] | None = None) -> int:
                     expected_account_id=str(ledger["account_id"]),
                 )
             )
+        if owner_attestation is not None:
+            owner_after = readiness._load_owner_attestation(
+                Path(args.owner_attestation), now=request_time
+            )
+            if owner_after["digest"] != owner_attestation["digest"]:
+                _raise(
+                    "OWNER_ATTESTATION_CHANGED",
+                    "owner attestation changed during snapshot read",
+                )
+            owner_attestation = owner_after
+        elif funds_evidence is not None:
+            funds_after = readiness._load_funds_evidence(Path(args.funds_evidence))
+            if funds_after["digest"] != funds_evidence["digest"]:
+                _raise(
+                    "FUNDS_EVIDENCE_CHANGED",
+                    "funds evidence changed during snapshot read",
+                )
+            funds_evidence = funds_after
+        snapshot = _bind_supplementary_funds_evidence(
+            snapshot,
+            funds_evidence=funds_evidence,
+            owner_attestation=owner_attestation,
+        )
         isin_map = (
             load_isin_map_file(Path(args.isin_map)) if args.isin_map is not None else {}
         )

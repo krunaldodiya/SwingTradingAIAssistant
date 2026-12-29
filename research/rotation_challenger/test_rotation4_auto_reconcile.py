@@ -173,6 +173,95 @@ def _snapshot_document(
     }
 
 
+def _rms_fields(
+    *,
+    available: int = 100_000_000,
+    net: int = 100_000_000,
+    payout: int = 0,
+) -> dict[str, list[object]]:
+    fields: dict[str, list[object]] = {
+        field: ["PRESENT", 0] for field in readiness._RMS_FIELD_NAMES
+    }
+    fields["availablecash"] = ["PRESENT", available]
+    fields["net"] = ["PRESENT", net]
+    fields["utilisedpayout"] = ["PRESENT", payout]
+    return fields
+
+
+def _raw_live_snapshot_document(
+    *,
+    orders: list[dict[str, object]],
+    trades: list[dict[str, object]],
+    holdings: list[dict[str, object]],
+    observed_at: str = OBSERVED.isoformat(),
+) -> dict[str, object]:
+    document = _snapshot_document(
+        orders=orders, trades=trades, holdings=holdings, observed_at=observed_at
+    )
+    document["funds"] = {
+        "provider_status": "OK",
+        "available_paise": 100_000_000,
+        "net_paise": 100_000_000,
+        "utilised_payout_paise": 0,
+        "payout_status": "NONE",
+        "payout_resolved": False,
+        "payout_reference": None,
+        "unsettled_credit_paise": 0,
+        "blocked_paise": 0,
+        "reservation_paise": 0,
+        "borrowed_paise": 0,
+        "collateral_paise": 0,
+        "semantics": None,
+        "observed_at": observed_at,
+        "statement_reference": "raw-getrms-read",
+        "withdrawable_paise": None,
+        "rms_fields": _rms_fields(),
+    }
+    return document
+
+
+def _funds_evidence_document(
+    *,
+    statement_date: str = OBSERVED.astimezone(IST).date().isoformat(),
+    withdrawable_paise: int = 100_000_000,
+) -> dict[str, object]:
+    return {
+        "schema": "rotation4-funds-evidence@v2",
+        "account_id": ACCOUNT_ID,
+        "statement_reference": "synthetic-broker-statement-2026-12-18",
+        "statement_date": statement_date,
+        "withdrawable_paise": withdrawable_paise,
+        "components_paise": {
+            "unsettled_credit_paise": 0,
+            "blocked_paise": 0,
+            "reservation_paise": 0,
+            "borrowed_paise": 0,
+        },
+        "component_inclusion": {},
+        "rms_component_amounts_paise": {},
+        "payout_status": "NONE",
+        "payout_resolved": False,
+        "payout_reference": None,
+    }
+
+
+def _owner_attestation_document(
+    *,
+    reserve_bps: int = 500,
+) -> dict[str, object]:
+    return {
+        "schema": "rotation4-owner-attestation@v1",
+        "account_id": ACCOUNT_ID,
+        "confirmed_by": "synthetic-owner",
+        "attested_at": "2026-12-18T15:50:00+05:30",
+        "reference": "synthetic-owner-attestation-644",
+        "cash_reserve_bps": reserve_bps,
+        "attested_utilised_payout_paise": 0,
+        "accept_null_utilised_as_zero": True,
+        "accept_warning_only_action_coverage": True,
+    }
+
+
 def _estimate_components(gross_paise: int, side: str, debit: bool, quantity: int):
     raw = delivery_costs.delivery_charges(
         Decimal(gross_paise) / Decimal(100),
@@ -1007,8 +1096,9 @@ def test_live_read_only_requires_data_root_and_is_decoupled(
         price="30.00",
     )
     snapshot = auto.snapshot_from_document(
-        _snapshot_document(orders=[order], trades=[trade], holdings=[holding])
+        _raw_live_snapshot_document(orders=[order], trades=[trade], holdings=[holding])
     )
+    assert snapshot.funds.withdrawable_paise is None
     called: list[dict[str, object]] = []
 
     def fake_reader(data_root: Path, *, observed_at, expected_account_id=None):
@@ -1022,6 +1112,9 @@ def test_live_read_only_requires_data_root_and_is_decoupled(
         return snapshot
 
     monkeypatch.setattr(readiness, "read_registered_broker_snapshot", fake_reader)
+    funds_path = _write_private_json(
+        tmp_path / "funds-evidence.json", _funds_evidence_document()
+    )
     base_args = [
         "--live-read-only",
         "--ledger",
@@ -1035,15 +1128,26 @@ def test_live_read_only_requires_data_root_and_is_decoupled(
         "--request-time",
         REQUEST.isoformat(),
     ]
+    # Missing supplementary evidence fails closed before any ledger/broker read.
+    before_bytes = ledger_path.read_bytes()
     assert auto.main(base_args) == 2
     assert called == []
+    assert ledger_path.read_bytes() == before_bytes
+    assert json.loads(capsys.readouterr().out) == {
+        "reason": "FUNDS_EVIDENCE_REQUIRED",
+        "status": "BLOCKED",
+    }
+    assert auto.main([*base_args, "--funds-evidence", str(funds_path)]) == 2
+    assert called == []
+    assert ledger_path.read_bytes() == before_bytes
     assert json.loads(capsys.readouterr().out) == {
         "reason": "DATA_ROOT_REQUIRED",
         "status": "BLOCKED",
     }
-    before_bytes = ledger_path.read_bytes()
     live_args = [
         *base_args,
+        "--funds-evidence",
+        str(funds_path),
         "--data-root",
         str(tmp_path / "data-root"),
     ]
@@ -1058,6 +1162,193 @@ def test_live_read_only_requires_data_root_and_is_decoupled(
             "expected_account_id": ledger["account_id"],
         }
     ]
+    assert ledger_path.read_bytes() == before_bytes
+
+
+def test_live_strategy_missing_funds_evidence_fails_before_ledger_or_broker(
+    tmp_path, monkeypatch, capsys
+):
+    ledger, ledger_path = _ledger(tmp_path)
+    before_bytes = ledger_path.read_bytes()
+    called: list[object] = []
+
+    def fake_reader(*args, **kwargs):
+        called.append((args, kwargs))
+        return auto.snapshot_from_document(
+            _raw_live_snapshot_document(orders=[], trades=[], holdings=[])
+        )
+
+    monkeypatch.setattr(readiness, "read_registered_broker_snapshot", fake_reader)
+    args = [
+        "--live-read-only",
+        "--data-root",
+        str(tmp_path / "data-root"),
+        "--ledger",
+        str(ledger_path),
+        "--trade-id",
+        "fill-missing",
+        "--attribution",
+        "strategy",
+        "--allocation",
+        "0",
+        "--request-time",
+        REQUEST.isoformat(),
+    ]
+    assert auto.main(args) == 2
+    assert called == []
+    assert ledger_path.read_bytes() == before_bytes
+    assert json.loads(capsys.readouterr().out) == {
+        "reason": "FUNDS_EVIDENCE_REQUIRED",
+        "status": "BLOCKED",
+    }
+
+
+def test_live_strategy_binds_funds_evidence_dry_run_and_apply_idempotently(
+    tmp_path, monkeypatch, capsys
+):
+    ledger, ledger_path = _ledger(tmp_path)
+    holding = _base_holding(ledger)
+    symbol = str(holding["symbol"])
+    order = _raw_order(
+        unique_order_id="order-uuid-live-evidence",
+        trade_order_id="8101",
+        symbol=symbol,
+        side="BUY",
+        quantity=1,
+        filled=1,
+        price="30.00",
+    )
+    trade = _raw_trade(
+        fill_id="fill-live-evidence",
+        order_id="8101",
+        symbol=symbol,
+        side="BUY",
+        quantity=1,
+        price="30.00",
+    )
+    raw_snapshot = auto.snapshot_from_document(
+        _raw_live_snapshot_document(orders=[order], trades=[trade], holdings=[holding])
+    )
+    assert raw_snapshot.funds.withdrawable_paise is None
+    assert raw_snapshot.funds.semantics is None
+
+    def fake_reader(data_root: Path, *, observed_at, expected_account_id=None):
+        assert data_root == tmp_path / "data-root"
+        assert observed_at == REQUEST
+        assert expected_account_id == ledger["account_id"]
+        assert raw_snapshot.funds.withdrawable_paise is None
+        return raw_snapshot
+
+    monkeypatch.setattr(readiness, "read_registered_broker_snapshot", fake_reader)
+    funds_path = _write_private_json(
+        tmp_path / "funds-evidence.json", _funds_evidence_document()
+    )
+    args = [
+        "--live-read-only",
+        "--data-root",
+        str(tmp_path / "data-root"),
+        "--ledger",
+        str(ledger_path),
+        "--trade-id",
+        "fill-live-evidence",
+        "--attribution",
+        "strategy",
+        "--allocation",
+        "0",
+        "--funds-evidence",
+        str(funds_path),
+        "--request-time",
+        REQUEST.isoformat(),
+    ]
+    before_bytes = ledger_path.read_bytes()
+    assert auto.main(args) == 0
+    dry_run = json.loads(capsys.readouterr().out)
+    assert dry_run["status"] == "DRY_RUN_OK"
+    assert dry_run["ledger_updated"] is False
+    assert ledger_path.read_bytes() == before_bytes
+
+    assert auto.main(args + ["--apply"]) == 0
+    applied = json.loads(capsys.readouterr().out)
+    assert applied["status"] == "APPLIED"
+    assert applied["ledger_updated"] is True
+    updated_ledger = readiness.load_ledger(ledger_path)
+    assert "fill-live-evidence" in updated_ledger["processed_fills"]
+    assert readiness.replay_ledger(updated_ledger)["status"] == "REPLAY_MATCH"
+    after_apply = ledger_path.read_bytes()
+    assert after_apply != before_bytes
+
+    assert auto.main(args + ["--apply"]) == 0
+    repeated = json.loads(capsys.readouterr().out)
+    assert repeated["status"] == "NO_CHANGES"
+    assert repeated["ledger_updated"] is False
+    assert [
+        result["result"]["status"] for result in repeated["reconciliation_results"]
+    ] == ["DUPLICATE_FILL_IGNORED"]
+    assert ledger_path.read_bytes() == after_apply
+
+
+def test_live_strategy_binds_owner_attestation_and_rejects_stale_evidence(
+    tmp_path, monkeypatch, capsys
+):
+    ledger, ledger_path = _ledger(tmp_path)
+    holding = _base_holding(ledger)
+    symbol = str(holding["symbol"])
+    order = _raw_order(
+        unique_order_id="order-uuid-live-owner",
+        trade_order_id="8201",
+        symbol=symbol,
+        side="BUY",
+        quantity=1,
+        filled=1,
+        price="30.00",
+    )
+    trade = _raw_trade(
+        fill_id="fill-live-owner",
+        order_id="8201",
+        symbol=symbol,
+        side="BUY",
+        quantity=1,
+        price="30.00",
+    )
+    raw_snapshot = auto.snapshot_from_document(
+        _raw_live_snapshot_document(orders=[order], trades=[trade], holdings=[holding])
+    )
+
+    def fake_reader(data_root: Path, *, observed_at, expected_account_id=None):
+        return raw_snapshot
+
+    monkeypatch.setattr(readiness, "read_registered_broker_snapshot", fake_reader)
+    owner_path = _write_private_json(
+        tmp_path / "owner-attestation.json", _owner_attestation_document()
+    )
+    base_args = [
+        "--live-read-only",
+        "--data-root",
+        str(tmp_path / "data-root"),
+        "--ledger",
+        str(ledger_path),
+        "--trade-id",
+        "fill-live-owner",
+        "--attribution",
+        "strategy",
+        "--allocation",
+        "0",
+        "--request-time",
+        REQUEST.isoformat(),
+    ]
+    before_bytes = ledger_path.read_bytes()
+    assert auto.main([*base_args, "--owner-attestation", str(owner_path)]) == 0
+    owner_output = json.loads(capsys.readouterr().out)
+    assert owner_output["status"] == "DRY_RUN_OK"
+    assert ledger_path.read_bytes() == before_bytes
+
+    stale_path = _write_private_json(
+        tmp_path / "stale-funds.json",
+        _funds_evidence_document(statement_date="2026-12-01"),
+    )
+    assert auto.main([*base_args, "--funds-evidence", str(stale_path)]) == 2
+    stale_output = json.loads(capsys.readouterr().out)
+    assert stale_output["reason"] == "MANUAL_TRADE_SNAPSHOT_INVALID"
     assert ledger_path.read_bytes() == before_bytes
 
 
