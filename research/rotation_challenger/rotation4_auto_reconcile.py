@@ -45,6 +45,8 @@ from zoneinfo import ZoneInfo
 import delivery_costs
 import rotation4_readiness as readiness
 
+from swing_trading_ai_assistant.portfolio.angel_one import resolve_order_quantities
+
 IST = ZoneInfo("Asia/Kolkata")
 SNAPSHOT_SCHEMA = "rotation4-auto-reconcile-snapshot@v1"
 PLAN_SCHEMA = "rotation4-auto-reconcile-plan@v1"
@@ -52,7 +54,7 @@ ESTIMATE_LABEL = "ESTIMATED_TARIFF_NOT_CONTRACT_NOTE"
 TARIFF_VERSION = delivery_costs.TARIFF
 SUPPORTED_EXCHANGES = frozenset({"NSE"})
 SUPPORTED_PRODUCT_TYPES = frozenset({"DELIVERY", "CNC"})
-FULL_FILL_ORDER_STATUSES = frozenset({"COMPLETE", "FILLED"})
+FULL_FILL_ORDER_STATUSES = frozenset({"COMPLETE", "TRADED", "FILLED"})
 CHARGE_COMPONENT_ORDER = (
     "brokerage",
     "exchange",
@@ -145,6 +147,40 @@ def _strict_text(value: object, field: str, *, max_len: int = 128) -> str:
     if any(ord(char) < 32 or ord(char) == 127 for char in text):
         _raise("SNAPSHOT_SCHEMA_INVALID", f"{field} is invalid")
     return text
+
+
+def _first_nonblank(row: Mapping[str, Any], keys: Sequence[str]) -> object | None:
+    for key in keys:
+        if key not in row:
+            continue
+        value = row[key]
+        if value is None or (isinstance(value, str) and not value.strip()):
+            continue
+        return value
+    return None
+
+
+def _first_nonblank_text(row: Mapping[str, Any], keys: Sequence[str]) -> str | None:
+    selected: str | None = None
+    for key in keys:
+        if key not in row:
+            continue
+        value = row[key]
+        if value is None or (isinstance(value, str) and not value.strip()):
+            continue
+        if type(value) is not str:
+            _raise("SNAPSHOT_SCHEMA_INVALID", f"{key} is invalid")
+        if selected is None:
+            selected = value
+    return selected
+
+
+def _optional_upper_code(
+    value: object, field: str, *, default: str = "UNKNOWN", max_len: int = 64
+) -> str:
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return default
+    return _strict_text(value, field, max_len=max_len).upper()
 
 
 def _identifier(value: object, field: str, *, max_len: int = 128) -> str:
@@ -327,9 +363,34 @@ def _normalize_order_row(row: object) -> dict[str, Any]:
     )
     if trade_order_id is None and row.get("orderid") is not None:
         trade_order_id = _identifier(row.get("orderid"), "order_id")
-    status = _strict_text(
-        row.get("status", row.get("orderstatus")), "order status", max_len=64
-    ).upper()
+    status = _optional_upper_code(
+        _first_nonblank_text(row, ("status", "orderstatus")),
+        "order status",
+        default="UNKNOWN",
+        max_len=64,
+    )
+    order_type = _optional_upper_code(
+        _first_nonblank_text(row, ("order_type", "ordertype")),
+        "order_type",
+        default="UNKNOWN",
+        max_len=32,
+    )
+    quantity = _integer(row.get("quantity"), "order quantity")
+    filled_raw = _first_nonblank(row, ("filled_quantity", "filledshares"))
+    pending_raw = _first_nonblank(row, ("pending_quantity", "unfilledshares"))
+    filled_value = _optional_integer(filled_raw, "order filled_quantity")
+    pending_value = _optional_integer(pending_raw, "order pending_quantity")
+    try:
+        resolved_filled, resolved_pending = resolve_order_quantities(
+            status=status,
+            quantity=Decimal(quantity),
+            filled_quantity=(None if filled_value is None else Decimal(filled_value)),
+            pending_quantity=(
+                None if pending_value is None else Decimal(pending_value)
+            ),
+        )
+    except ValueError:
+        _raise("SNAPSHOT_SCHEMA_INVALID", "order quantities are invalid")
     if "price_paise" in row:
         price_paise = _integer(row["price_paise"], "price_paise")
     else:
@@ -374,11 +435,7 @@ def _normalize_order_row(row: object) -> dict[str, Any]:
             row.get("symbol_token", row.get("symboltoken")), "symbol_token"
         ),
         "side": _side(row.get("side", row.get("transactiontype"))),
-        "order_type": _strict_text(
-            row.get("order_type", row.get("ordertype", "UNKNOWN")),
-            "order_type",
-            max_len=32,
-        ).upper(),
+        "order_type": order_type,
         "product_type": _product_type(row.get("product_type", row.get("producttype"))),
         "variety": (
             None
@@ -391,15 +448,9 @@ def _normalize_order_row(row: object) -> dict[str, Any]:
             if row.get("status_message", row.get("text")) in (None, "")
             else str(row.get("status_message", row.get("text")))
         ),
-        "quantity": _integer(row.get("quantity"), "order quantity"),
-        "filled_quantity": _integer(
-            row.get("filled_quantity", row.get("filledshares")),
-            "order filled_quantity",
-        ),
-        "pending_quantity": _integer(
-            row.get("pending_quantity", row.get("unfilledshares", 0)),
-            "order pending_quantity",
-        ),
+        "quantity": quantity,
+        "filled_quantity": int(resolved_filled),
+        "pending_quantity": int(resolved_pending),
         "price_paise": price_paise,
         "trigger_price_paise": trigger,
         "average_fill_price_paise": average,
@@ -1033,14 +1084,48 @@ def _validate_order_group(  # noqa: C901
     product_type = _product_type(order.get("product_type"))
     if product_type not in SUPPORTED_PRODUCT_TYPES:
         _raise("UNSUPPORTED_PRODUCT", "only NSE delivery products are supported")
-    status = str(order.get("status") or "").upper()
+    status = _optional_upper_code(
+        _first_nonblank_text(order, ("status", "orderstatus")),
+        "order status",
+        default="UNKNOWN",
+        max_len=64,
+    )
+    if status == "UNKNOWN":
+        _raise("ORDER_STATUS_UNKNOWN", "order status is unknown")
     if status not in FULL_FILL_ORDER_STATUSES:
         _raise("ORDER_INCOMPLETE", "order is not complete/filled")
-    quantity = _integer(order.get("quantity"), "order quantity", minimum=1)
-    filled_quantity = _integer(order.get("filled_quantity"), "order filled_quantity")
-    pending_quantity = _integer(
-        order.get("pending_quantity", 0), "order pending_quantity"
+    order_type = _optional_upper_code(
+        _first_nonblank_text(order, ("order_type", "ordertype")),
+        "order_type",
+        default="UNKNOWN",
+        max_len=32,
     )
+    if order_type not in {"LIMIT", "MARKET"}:
+        _raise("UNSUPPORTED_ORDER_TYPE", "only LIMIT and MARKET orders are supported")
+    quantity = _integer(order.get("quantity"), "order quantity", minimum=0)
+    filled_value = _optional_integer(
+        _first_nonblank(order, ("filled_quantity", "filledshares")),
+        "order filled_quantity",
+    )
+    pending_value = _optional_integer(
+        _first_nonblank(order, ("pending_quantity", "unfilledshares")),
+        "order pending_quantity",
+    )
+    try:
+        resolved_filled, resolved_pending = resolve_order_quantities(
+            status=status,
+            quantity=Decimal(quantity),
+            filled_quantity=(None if filled_value is None else Decimal(filled_value)),
+            pending_quantity=(
+                None if pending_value is None else Decimal(pending_value)
+            ),
+        )
+    except ValueError:
+        _raise("ORDER_INCOMPLETE", "order quantities are invalid")
+    if quantity < 1:
+        _raise("ORDER_INCOMPLETE", "order quantity is invalid")
+    filled_quantity = int(resolved_filled)
+    pending_quantity = int(resolved_pending)
     if filled_quantity != quantity or pending_quantity != 0:
         _raise("ORDER_INCOMPLETE", "order is not fully filled")
     if (
@@ -1065,13 +1150,18 @@ def _validate_order_group(  # noqa: C901
             _raise("ORDER_MISMATCH", "fill symbol mismatch")
         if _optional_identifier(fill.get("symbol_token"), "symbol_token") != token:
             _raise("ORDER_MISMATCH", "fill symbol_token mismatch")
-    if side == "BUY":
+    if order_type == "LIMIT":
         limit = _integer(order.get("price_paise", 0), "order price_paise")
         if limit <= 0:
-            _raise("ORDER_PRICE_MISSING", "buy order limit price is required")
+            _raise("ORDER_PRICE_MISSING", "limit order price is required")
         for fill in fills:
-            if _integer(fill.get("price_paise"), "fill price_paise", minimum=1) > limit:
+            fill_price = _integer(
+                fill.get("price_paise"), "fill price_paise", minimum=1
+            )
+            if side == "BUY" and fill_price > limit:
                 _raise("ORDER_MISMATCH", "buy fill price exceeds order limit")
+            if side == "SELL" and fill_price < limit:
+                _raise("ORDER_MISMATCH", "sell fill price is below order limit")
 
 
 def _resolve_isin(

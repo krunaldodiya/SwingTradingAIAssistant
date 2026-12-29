@@ -1053,6 +1053,110 @@ def _record_side(value: object) -> str:
     return side
 
 
+_FULL_FILL_ORDER_STATUSES = frozenset({"COMPLETE", "TRADED", "FILLED"})
+_OPEN_ORDER_STATUSES = frozenset({"OPEN", "PENDING", "TRIGGER PENDING"})
+
+
+def _whole_share_count(value: Decimal, field: str) -> Decimal:
+    if not value.is_finite() or value != value.to_integral_value() or value < 0:
+        raise ValueError(f"{field} must be a non-negative whole-share count")
+    return value
+
+
+def _derive_filled_quantity(
+    status: str, quantity: Decimal, pending: Decimal
+) -> tuple[Decimal, Decimal]:
+    if status in _FULL_FILL_ORDER_STATUSES:
+        if pending != 0:
+            raise ValueError("complete order cannot have unfilledshares")
+        return quantity, pending
+    if status in _OPEN_ORDER_STATUSES:
+        if pending > quantity:
+            raise ValueError("unfilledshares exceeds quantity")
+        return quantity - pending, pending
+    raise ValueError("filledshares is required for this order status")
+
+
+def _check_order_quantity_invariants(
+    status: str, quantity: Decimal, filled: Decimal, pending: Decimal
+) -> None:
+    if filled + pending > quantity:
+        raise ValueError("order quantities exceed quantity")
+    if status in _FULL_FILL_ORDER_STATUSES:
+        if filled != quantity or pending != 0:
+            raise ValueError(
+                "complete order requires filledshares == quantity and unfilledshares == 0"
+            )
+    elif status in _OPEN_ORDER_STATUSES and filled + pending != quantity:
+        raise ValueError(
+            "open order requires filledshares + unfilledshares == quantity"
+        )
+
+
+def resolve_order_quantities(
+    *,
+    status: str,
+    quantity: Decimal,
+    filled_quantity: Decimal | None,
+    pending_quantity: Decimal | None,
+) -> tuple[Decimal, Decimal]:
+    """Validate whole-share order counts with status-aware invariants.
+
+    Missing counts are derived only when the status makes the value
+    unambiguous. Cancellations/rejections/expiries/unknown statuses never infer
+    a fill from zero pending quantity.
+    """
+    normalized_status = status.strip().upper()
+    total = _whole_share_count(quantity, "quantity")
+    filled = (
+        None
+        if filled_quantity is None
+        else _whole_share_count(filled_quantity, "filledshares")
+    )
+    pending = (
+        None
+        if pending_quantity is None
+        else _whole_share_count(pending_quantity, "unfilledshares")
+    )
+    if filled is None and pending is None:
+        raise ValueError("filledshares or unfilledshares is required")
+    if filled is None:
+        if pending is None:  # pragma: no cover - defensive
+            raise ValueError("filledshares or unfilledshares is required")
+        filled, pending = _derive_filled_quantity(normalized_status, total, pending)
+    elif pending is None:
+        if filled > total:
+            raise ValueError("filledshares exceeds quantity")
+        pending = total - filled
+    _check_order_quantity_invariants(normalized_status, total, filled, pending)
+    return filled, pending
+
+
+def _first_nonblank_field(
+    row: Mapping[str, object], keys: tuple[str, ...]
+) -> str | None:
+    selected: str | None = None
+    for key in keys:
+        if key not in row:
+            continue
+        value = row[key]
+        if value is None or (isinstance(value, str) and not value.strip()):
+            continue
+        if not isinstance(value, str):
+            raise PortfolioError("MALFORMED_RESPONSE", "order field is invalid")
+        if selected is None:
+            selected = value
+    return selected
+
+
+def _optional_code_text(
+    value: object, field: str, *, default: str, max_len: int
+) -> str:
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return default
+    return _upper_text(value, field, max_len=max_len)
+
+
 def _position_row(raw: object) -> tuple[PositionRecord, tuple[str, ...]]:
     row = _record_mapping(raw, "position")
     symbol = _record_symbol(row.get("tradingsymbol"))
@@ -1135,49 +1239,30 @@ def _order_row(raw: object) -> tuple[OrderRecord, tuple[str, ...]]:
     exchange = _record_exchange(row.get("exchange"))
     symbol_token = _optional_identifier(row.get("symboltoken"), "symboltoken")
     side = _record_side(row.get("transactiontype"))
-    order_type = _upper_text(row.get("ordertype"), "ordertype", max_len=24)
+    order_type = _optional_code_text(
+        row.get("ordertype"), "ordertype", default="UNKNOWN", max_len=24
+    )
     product_type = _upper_text(row.get("producttype"), "producttype", max_len=24)
     variety = _optional_upper_text(row.get("variety"), "variety", max_len=24)
-    status = _upper_text(
-        row.get("orderstatus") or row.get("status"), "orderstatus", max_len=64
+    raw_status = _first_nonblank_field(row, ("orderstatus", "status"))
+    status = _optional_code_text(
+        raw_status, "orderstatus", default="UNKNOWN", max_len=64
     )
     status_message = _optional_message_text(row.get("text"), "text")
     quantity = _non_negative(row.get("quantity"), "quantity")
-    raw_filled = row.get("filledshares")
-    raw_pending = row.get("unfilledshares")
-    filled_value = (
-        None
-        if raw_filled is None
-        or (isinstance(raw_filled, str) and not raw_filled.strip())
-        else _non_negative(raw_filled, "filledshares")
-    )
-    pending_value = (
-        None
-        if raw_pending is None
-        or (isinstance(raw_pending, str) and not raw_pending.strip())
-        else _non_negative(raw_pending, "unfilledshares")
-    )
-    if filled_value is None and pending_value is None:
-        raise PortfolioError(
-            "MALFORMED_RESPONSE", "filledshares or unfilledshares is invalid"
+    filled_value = _optional_non_negative(row.get("filledshares"), "filledshares")
+    pending_value = _optional_non_negative(row.get("unfilledshares"), "unfilledshares")
+    try:
+        filled_quantity, pending_quantity = resolve_order_quantities(
+            status=status,
+            quantity=quantity,
+            filled_quantity=filled_value,
+            pending_quantity=pending_value,
         )
-    if filled_value is None:
-        if pending_value is None:
-            raise PortfolioError(
-                "MALFORMED_RESPONSE", "filledshares or unfilledshares is invalid"
-            )
-        pending_quantity = pending_value
-        filled_quantity = quantity - pending_quantity
-        if filled_quantity < 0:
-            raise PortfolioError("MALFORMED_RESPONSE", "filledshares is invalid")
-    elif pending_value is None:
-        filled_quantity = filled_value
-        pending_quantity = quantity - filled_quantity
-        if pending_quantity < 0:
-            raise PortfolioError("MALFORMED_RESPONSE", "unfilledshares is invalid")
-    else:
-        filled_quantity = filled_value
-        pending_quantity = pending_value
+    except ValueError:
+        raise PortfolioError(
+            "MALFORMED_RESPONSE", "order quantities are invalid"
+        ) from None
     price = _non_negative(row.get("price"), "price")
     trigger_price = _optional_positive(row.get("triggerprice"), "triggerprice")
     average_fill_price = _optional_positive(row.get("averageprice"), "averageprice")
@@ -1431,5 +1516,6 @@ __all__ = [
     "generate_totp",
     "load_credentials",
     "parse_rms_funds_evidence",
+    "resolve_order_quantities",
     "review_payload",
 ]

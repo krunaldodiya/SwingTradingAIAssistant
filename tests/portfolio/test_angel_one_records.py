@@ -790,3 +790,172 @@ def test_checked_gtt_detail_never_retries_auth_failure() -> None:
     assert "GTT_STATUS_UNAVAILABLE" in snapshot.limitations
     assert len(_detail_calls(transport)) == 1
     assert sleeps == []
+
+
+_LIVE_NFO_UNKNOWN_TYPE_ORDER = {
+    "orderid": "201020000000082",
+    "uniqueorderid": "order-uuid-live-unknown",
+    "exchangeorderid": "1100000000048360",
+    "parentorderid": "",
+    "tradingsymbol": "MIDCPNIFTY24JAN12000CE",
+    "exchange": "NFO",
+    "symboltoken": "123457",
+    "transactiontype": "SELL",
+    "ordertype": None,
+    "producttype": "CARRYFORWARD",
+    "variety": "NORMAL",
+    "orderstatus": "",
+    "status": "",
+    "text": "",
+    "quantity": "65",
+    "filledshares": "0",
+    "unfilledshares": "0",
+    "price": "125.50",
+    "triggerprice": "0",
+    "averageprice": "0",
+    "duration": "DAY",
+    "updatetime": "29-Dec-2026 15:01:00",
+    "exchtime": "29-Dec-2026 15:01:00",
+}
+
+
+def test_live_nfo_unknown_ordertype_and_blank_status_do_not_poison_book() -> None:
+    payload = {
+        "status": True,
+        "data": [dict(_LIVE_NFO_UNKNOWN_TYPE_ORDER), dict(_FNO_ORDER)],
+    }
+    snapshot = _logged_in(FakeTransport(orders=payload)).orders()
+    assert len(snapshot.rows) == 2
+    live = snapshot.rows[0]
+    assert live.order_id == "order-uuid-live-unknown"
+    assert live.symbol == "MIDCPNIFTY24JAN12000CE"
+    assert live.exchange == "NFO"
+    assert live.product_type == "CARRYFORWARD"
+    assert live.order_type == "UNKNOWN"
+    assert live.status == "UNKNOWN"
+    assert live.quantity == 65
+    assert live.filled_quantity == 0
+    assert live.pending_quantity == 0
+    sibling = snapshot.rows[1]
+    assert sibling.order_type == "LIMIT"
+    assert sibling.status == "OPEN"
+    assert sibling.quantity == 50
+    assert snapshot.limitations == ()
+
+    blank_type = dict(
+        _LIVE_NFO_UNKNOWN_TYPE_ORDER,
+        ordertype="",
+        uniqueorderid="order-uuid-live-blank",
+    )
+    blank_snapshot = _logged_in(
+        FakeTransport(orders={"status": True, "data": [blank_type]})
+    ).orders()
+    assert blank_snapshot.rows[0].order_type == "UNKNOWN"
+    assert blank_snapshot.rows[0].status == "UNKNOWN"
+
+
+def test_non_string_order_type_and_status_rejected() -> None:
+    for changes in ({"ordertype": 123}, {"orderstatus": 123}, {"status": 123}):
+        row = dict(_FNO_ORDER)
+        row.update(changes)
+        with pytest.raises(PortfolioError) as error:
+            _logged_in(FakeTransport(orders={"status": True, "data": [row]})).orders()
+        assert error.value.code == "MALFORMED_RESPONSE"
+
+
+@pytest.mark.parametrize(
+    ("quantity", "filled", "unfilled", "status"),
+    [
+        ("50", "51", "0", "complete"),
+        ("50", "10", "50", "open"),
+        ("50", "0", "51", "open"),
+        ("50", "1.5", "48.5", "complete"),
+        ("50.5", "50", "0", "complete"),
+        ("50", "51", "0", "cancelled"),
+    ],
+)
+def test_order_quantity_invariants_rejected(quantity, filled, unfilled, status) -> None:
+    row = dict(_FNO_ORDER)
+    row.update(
+        quantity=quantity,
+        filledshares=filled,
+        unfilledshares=unfilled,
+        orderstatus=status,
+    )
+    with pytest.raises(PortfolioError) as error:
+        _logged_in(FakeTransport(orders={"status": True, "data": [row]})).orders()
+    assert error.value.code == "MALFORMED_RESPONSE"
+
+
+@pytest.mark.parametrize("status", ["cancelled", "rejected", "expired", "failed"])
+def test_terminal_unfilled_status_does_not_infer_fill_from_zero_pending(
+    status,
+) -> None:
+    row = dict(_FNO_ORDER)
+    row.update(
+        quantity="50",
+        filledshares=None,
+        unfilledshares="0",
+        orderstatus=status,
+    )
+    with pytest.raises(PortfolioError) as error:
+        _logged_in(FakeTransport(orders={"status": True, "data": [row]})).orders()
+    assert error.value.code == "MALFORMED_RESPONSE"
+
+
+@pytest.mark.parametrize(
+    ("quantity", "filled", "unfilled", "status", "expected_filled", "expected_pending"),
+    [
+        ("50", "0", "50", "open", 0, 50),
+        ("50", "10", "40", "open", 10, 40),
+        ("50", "50", "0", "complete", 50, 0),
+        ("50", "50", "0", "traded", 50, 0),
+        ("50", "0", "0", "cancelled", 0, 0),
+        ("50", "10", "40", "cancelled", 10, 40),
+        ("50", "0", "0", "rejected", 0, 0),
+    ],
+)
+def test_valid_status_aware_order_quantities_accepted(
+    quantity, filled, unfilled, status, expected_filled, expected_pending
+) -> None:
+    row = dict(_FNO_ORDER)
+    row.update(
+        quantity=quantity,
+        filledshares=filled,
+        unfilledshares=unfilled,
+        orderstatus=status,
+    )
+    snapshot = _logged_in(
+        FakeTransport(orders={"status": True, "data": [row]})
+    ).orders()
+    parsed = snapshot.rows[0]
+    assert parsed.quantity == int(quantity)
+    assert parsed.filled_quantity == expected_filled
+    assert parsed.pending_quantity == expected_pending
+
+
+@pytest.mark.parametrize(
+    ("filled", "unfilled", "status", "expected_filled", "expected_pending"),
+    [
+        (None, "50", "open", 0, 50),
+        ("50", None, "open", 50, 0),
+        (None, "0", "complete", 50, 0),
+        ("50", None, "complete", 50, 0),
+    ],
+)
+def test_missing_one_order_quantity_derived_strictly_by_status(
+    filled, unfilled, status, expected_filled, expected_pending
+) -> None:
+    row = dict(_FNO_ORDER)
+    row.update(
+        quantity="50",
+        filledshares=filled,
+        unfilledshares=unfilled,
+        orderstatus=status,
+    )
+    snapshot = _logged_in(
+        FakeTransport(orders={"status": True, "data": [row]})
+    ).orders()
+    parsed = snapshot.rows[0]
+    assert parsed.filled_quantity == expected_filled
+    assert parsed.pending_quantity == expected_pending
