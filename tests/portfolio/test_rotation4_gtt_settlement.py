@@ -6084,7 +6084,8 @@ def test_private_review_summary_and_main_review_omit_private_tokens(
     )
     captured = capsys.readouterr()
     assert code == 0
-    assert captured.err == ""
+    assert captured.err.startswith("ROTATION4_REVIEW_ALERT ")
+    assert len(captured.err.splitlines()) == 1
     for token in (
         "SECRET-TRADE-9",
         "SECRET-ORDER-9",

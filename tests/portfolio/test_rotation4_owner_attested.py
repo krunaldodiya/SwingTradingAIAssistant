@@ -1024,6 +1024,39 @@ def test_transform_positions_zero_quantity_is_allowed(tmp_path):
 
 
 @pytest.mark.parametrize(
+    "position",
+    [
+        {
+            "symbol": "SYNTHETIC-FUT",
+            "exchange": "NFO",
+            "quantity": 1,
+            "product_type": "CARRYFORWARD",
+            "instrument_type": "FUT",
+        },
+        {
+            "symbol": "SYNTHETIC-EQ",
+            "exchange": "NSE",
+            "quantity": 1,
+            "product_type": "INTRADAY",
+            "instrument_type": "EQ",
+        },
+    ],
+)
+def test_owner_attested_intentionally_rejects_open_fo_and_intraday_positions(
+    tmp_path, position
+):
+    raw = _raw_snapshot(positions_rows=(position,))
+    assert readiness._owner_positions_clear(raw) is False
+    transformed = _transform(raw, _owner_doc(tmp_path))
+    assert transformed.funds.withdrawable_paise is None
+    assert transformed.funds.rms_fields == raw.funds.rms_fields
+    assert (
+        "OWNER_ATTESTATION_GUARD_FAILED"
+        in readiness.verify_delivery_cash(transformed.funds)["blockers"]
+    )
+
+
+@pytest.mark.parametrize(
     ("attested_payout", "funds_payout", "rms_payout"),
     [
         (0, 1, 1),

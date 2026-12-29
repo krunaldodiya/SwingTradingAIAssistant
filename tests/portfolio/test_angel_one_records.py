@@ -138,7 +138,36 @@ class FakeTransport:
         raise AssertionError(url)
 
 
-def _client(transport: FakeTransport) -> AngelOneClient:
+class _ScriptedTransport(FakeTransport):
+    def __init__(
+        self,
+        *,
+        order_responses: list[object] | None = None,
+        detail_responses: list[object] | None = None,
+        gtt_pages: dict[int, dict[str, object]] | None = None,
+        orders=_ORDERS,
+    ) -> None:
+        super().__init__(orders=orders, gtt_pages=gtt_pages)
+        self._order_responses = list(order_responses or [])
+        self._detail_responses = list(detail_responses or [])
+
+    def __call__(self, method, url, headers, body):
+        if url.endswith(ORDERS_PATH) and self._order_responses:
+            self.calls.append((method, url, body))
+            response = self._order_responses.pop(0)
+            if isinstance(response, PortfolioError):
+                raise response
+            return response
+        if url.endswith(angel_one.GTT_DETAIL_PATH) and self._detail_responses:
+            self.calls.append((method, url, body))
+            response = self._detail_responses.pop(0)
+            if isinstance(response, PortfolioError):
+                raise response
+            return response
+        return super().__call__(method, url, headers, body)
+
+
+def _client(transport: FakeTransport, *, sleep=None) -> AngelOneClient:
     return AngelOneClient(
         AngelOneCredentials(
             api_key=TEST_API,
@@ -148,6 +177,7 @@ def _client(transport: FakeTransport) -> AngelOneClient:
         ),
         transport=transport,
         clock=lambda: 1_800_000_000,
+        sleep=sleep,
         public_ip="203.0.113.10",
         environ={},
     )
@@ -532,3 +562,231 @@ def test_gtt_returned_account_matches() -> None:
     row.update(clientid=TEST_CLIENT)
     client = _logged_in(FakeTransport(gtt_pages={1: {"status": True, "data": [row]}}))
     assert len(client.gtt_rules().rows) == 1
+
+
+_FNO_ORDER = {
+    "orderid": "201020000000081",
+    "uniqueorderid": "order-uuid-fno",
+    "exchangeorderid": "1100000000048359",
+    "parentorderid": "",
+    "tradingsymbol": "MIDCPNIFTY24JAN12000CE",
+    "exchange": "NFO",
+    "symboltoken": "123456",
+    "transactiontype": "SELL",
+    "ordertype": "LIMIT",
+    "producttype": "CARRYFORWARD",
+    "variety": "NORMAL",
+    "orderstatus": "open",
+    "text": "",
+    "quantity": "50",
+    "filledshares": "0",
+    "unfilledshares": "50",
+    "price": "125.50",
+    "triggerprice": "0",
+    "averageprice": "0",
+    "duration": "DAY",
+    "updatetime": "29-Dec-2026 15:29:59",
+    "exchtime": "29-Dec-2026 15:29:59",
+}
+
+
+def test_orders_parse_long_nfo_carryforward_row() -> None:
+    snapshot = _logged_in(
+        FakeTransport(orders={"status": True, "data": [dict(_FNO_ORDER)]})
+    ).orders()
+    row = snapshot.rows[0]
+    assert row.order_id == "order-uuid-fno"
+    assert row.trade_order_id == "201020000000081"
+    assert row.exchange_order_id == "1100000000048359"
+    assert row.symbol == "MIDCPNIFTY24JAN12000CE"
+    assert row.exchange == "NFO"
+    assert row.symbol_token == "123456"  # noqa: S105 - synthetic token
+    assert row.side == "SELL"
+    assert row.product_type == "CARRYFORWARD"
+    assert row.status == "OPEN"
+    assert row.quantity == 50
+    assert row.filled_quantity == 0
+    assert row.pending_quantity == 50
+    assert row.price == 125.5
+    assert row.trigger_price is None
+    assert row.average_fill_price is None
+    assert row.reported_at == "29-Dec-2026 15:29:59"
+    assert snapshot.limitations == ()
+
+
+def test_orders_accept_optional_null_and_variant_fields() -> None:
+    row = dict(
+        _FNO_ORDER,
+        exchangeorderid=None,
+        parentorderid=None,
+        symboltoken=123456,
+        triggerprice=None,
+        averageprice="",
+        text=None,
+        variety=None,
+        duration=None,
+        updatetime="",
+        exchtime="29-Dec-2026 15:29:59",
+        filledshares=None,
+        unfilledshares="50",
+        price=125.5,
+        quantity=50,
+    )
+    snapshot = _logged_in(
+        FakeTransport(orders={"status": True, "data": [row]})
+    ).orders()
+    parsed = snapshot.rows[0]
+    assert parsed.exchange_order_id is None
+    assert parsed.parent_order_id is None
+    assert parsed.symbol_token == "123456"  # noqa: S105 - synthetic token
+    assert parsed.filled_quantity == 0
+    assert parsed.pending_quantity == 50
+    assert parsed.average_fill_price is None
+    assert parsed.reported_at == "29-Dec-2026 15:29:59"
+    assert parsed.price == 125.5
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"tradingsymbol": ""},
+        {"tradingsymbol": "BAD SYMBOL"},
+        {"exchange": "N"},
+        {"producttype": ""},
+        {"quantity": "-1"},
+        {"filledshares": "bad"},
+        {"unfilledshares": "-2"},
+        {"filledshares": None, "unfilledshares": None},
+        {"symboltoken": float("nan")},
+        {"averageprice": "nan"},
+        {"text": "bad\nmessage"},
+    ],
+)
+def test_malformed_fno_order_rejected(changes) -> None:
+    row = dict(_FNO_ORDER)
+    row.update(changes)
+    with pytest.raises(PortfolioError) as error:
+        _logged_in(FakeTransport(orders={"status": True, "data": [row]})).orders()
+    assert error.value.code == "MALFORMED_RESPONSE"
+
+
+def _order_calls(transport: FakeTransport) -> list[tuple[str, str, bytes | None]]:
+    return [call for call in transport.calls if call[1].endswith(ORDERS_PATH)]
+
+
+def _detail_calls(transport: FakeTransport) -> list[tuple[str, str, bytes | None]]:
+    return [
+        call for call in transport.calls if call[1].endswith(angel_one.GTT_DETAIL_PATH)
+    ]
+
+
+def test_orders_retries_retryable_http_statuses_with_bounded_backoff() -> None:
+    sleeps: list[float] = []
+    transport = _ScriptedTransport(
+        order_responses=[
+            (503, {"status": False}),
+            (429, {"status": False}),
+            (200, _ORDERS),
+        ]
+    )
+    client = _client(transport, sleep=sleeps.append)
+    client.login()
+    snapshot = client.orders()
+    assert len(snapshot.rows) == 1
+    assert len(_order_calls(transport)) == 3
+    assert sleeps == [0.25, 0.5]
+
+
+def test_orders_retries_rate_limit_message_and_provider_unavailable() -> None:
+    sleeps: list[float] = []
+    transport = _ScriptedTransport(
+        order_responses=[
+            (200, {"status": False, "message": "Too many requests"}),
+            PortfolioError("PROVIDER_UNAVAILABLE", "synthetic transport outage"),
+            (200, _ORDERS),
+        ]
+    )
+    client = _client(transport, sleep=sleeps.append)
+    client.login()
+    assert len(client.orders().rows) == 1
+    assert len(_order_calls(transport)) == 3
+    assert sleeps == [0.25, 0.5]
+
+
+def test_orders_stops_after_max_retries() -> None:
+    sleeps: list[float] = []
+    transport = _ScriptedTransport(
+        order_responses=[(503, {"status": False}) for _ in range(5)]
+    )
+    client = _client(transport, sleep=sleeps.append)
+    client.login()
+    with pytest.raises(PortfolioError) as error:
+        client.orders()
+    assert error.value.code == "PROVIDER_UNAVAILABLE"
+    assert len(_order_calls(transport)) == 3
+    assert sleeps == [0.25, 0.5]
+
+
+@pytest.mark.parametrize(
+    ("response", "expected_code"),
+    [
+        ((401, {"status": False}), "AUTH_FAILED"),
+        ((403, {"status": False}), "AUTH_FAILED"),
+        ((400, {"status": False}), "PROVIDER_UNAVAILABLE"),
+        (
+            (200, {"status": False, "message": "validation failed"}),
+            "PROVIDER_UNAVAILABLE",
+        ),
+        (
+            PortfolioError("MALFORMED_RESPONSE", "synthetic invalid"),
+            "MALFORMED_RESPONSE",
+        ),
+        (PortfolioError("AUTH_FAILED", "synthetic auth"), "AUTH_FAILED"),
+    ],
+)
+def test_orders_never_retries_non_retryable_errors(response, expected_code) -> None:
+    sleeps: list[float] = []
+    transport = _ScriptedTransport(order_responses=[response, (200, _ORDERS)])
+    client = _client(transport, sleep=sleeps.append)
+    client.login()
+    with pytest.raises(PortfolioError) as error:
+        client.orders()
+    assert error.value.code == expected_code
+    assert len(_order_calls(transport)) == 1
+    assert sleeps == []
+
+
+def test_checked_gtt_detail_retries_transient_and_recovers() -> None:
+    sleeps: list[float] = []
+    transport = _ScriptedTransport(
+        gtt_pages={1: {"status": True, "data": [_gtt_row(1, status=None)]}},
+        detail_responses=[
+            (503, {"status": False}),
+            (200, {"status": True, "data": _gtt_row(1)}),
+        ],
+    )
+    client = _client(transport, sleep=sleeps.append)
+    client.login()
+    snapshot = client.checked_gtt_rules()
+    assert snapshot.rows[0].status == "NEW"
+    assert "GTT_STATUS_UNAVAILABLE" not in snapshot.limitations
+    assert len(_detail_calls(transport)) == 2
+    assert sleeps == [0.25]
+
+
+def test_checked_gtt_detail_never_retries_auth_failure() -> None:
+    sleeps: list[float] = []
+    transport = _ScriptedTransport(
+        gtt_pages={1: {"status": True, "data": [_gtt_row(1, status=None)]}},
+        detail_responses=[
+            (401, {"status": False}),
+            (200, {"status": True, "data": _gtt_row(1)}),
+        ],
+    )
+    client = _client(transport, sleep=sleeps.append)
+    client.login()
+    snapshot = client.checked_gtt_rules()
+    assert snapshot.rows[0].status is None
+    assert "GTT_STATUS_UNAVAILABLE" in snapshot.limitations
+    assert len(_detail_calls(transport)) == 1
+    assert sleeps == []
