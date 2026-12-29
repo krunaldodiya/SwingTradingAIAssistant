@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import stat
+import threading
 from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -129,6 +130,12 @@ def test_parse_nse_sec_bhavdata_delivery_rejects_date_mismatch_and_duplicates() 
     )
     with pytest.raises(OrthogonalEvidenceError, match="duplicate EQ symbol"):
         parse_nse_sec_bhavdata_delivery(duplicate, expected_session=_SESSION)
+
+
+def test_parse_nse_sec_bhavdata_delivery_rejects_truncated_quoted_field() -> None:
+    row = _sec_row(deliv_per='"50.00')
+    with pytest.raises(OrthogonalEvidenceError, match="malformed NSE delivery CSV"):
+        parse_nse_sec_bhavdata_delivery(_sec_csv([row]), expected_session=_SESSION)
 
 
 def test_parse_nse_mto_delivery_valid_and_count_checked() -> None:
@@ -260,6 +267,94 @@ def test_write_orthogonal_artifact_is_immutable_and_hashes_payload(
         )
     assert artifact.raw_path.read_bytes() == payload
     assert artifact.manifest_path.read_bytes() == manifest_bytes
+
+
+def test_write_orthogonal_artifact_concurrent_conflicts_never_clobber(
+    tmp_path: Path,
+) -> None:
+    payloads = (b"winner-payload-a", b"winner-payload-b")
+    timestamps = (
+        datetime(2026, 12, 29, 9, 15, tzinfo=_IST),
+        datetime(2026, 12, 29, 9, 16, tzinfo=_IST),
+    )
+
+    def worker(
+        root: Path,
+        barrier: threading.Barrier,
+        results: list[tuple[str, Any]],
+        payload: bytes,
+        fetched: datetime,
+    ) -> None:
+        barrier.wait(timeout=5)
+        try:
+            artifact = write_orthogonal_artifact(
+                root,
+                payload,
+                source=_SOURCE,
+                url=_URL,
+                session=_SESSION,
+                vintage_type=VintageType.FINAL,
+                fetched_at_ist=fetched,
+            )
+        except BaseException as exc:
+            results.append(("error", exc))
+        else:
+            results.append(("ok", artifact))
+
+    for round_index in range(5):
+        root = tmp_path / f"concurrent-store-{round_index}"
+        barrier = threading.Barrier(2)
+        results: list[tuple[str, Any]] = []
+        threads = [
+            threading.Thread(
+                target=worker,
+                args=(root, barrier, results, payloads[index], timestamps[index]),
+            )
+            for index in range(2)
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=10)
+        assert all(not thread.is_alive() for thread in threads)
+        assert len(results) == 2
+        successes = [value for kind, value in results if kind == "ok"]
+        failures = [value for kind, value in results if kind == "error"]
+        assert len(successes) == 1
+        assert len(failures) == 1
+        assert isinstance(failures[0], OrthogonalArtifactConflictError)
+        artifact = successes[0]
+        manifest_bytes = artifact.manifest_path.read_bytes()
+        manifest = json.loads(manifest_bytes)
+        winner_payload = (
+            payloads[0]
+            if manifest["payload_sha256"] == hashlib.sha256(payloads[0]).hexdigest()
+            else payloads[1]
+        )
+        loser_payload = payloads[1] if winner_payload == payloads[0] else payloads[0]
+        assert manifest["payload_sha256"] == hashlib.sha256(winner_payload).hexdigest()
+        assert (
+            artifact.raw_path == root / "raw" / f"sha256={manifest['payload_sha256']}"
+        )
+        assert artifact.raw_path.read_bytes() == winner_payload
+        assert manifest["fetched_at_ist"] in {
+            timestamps[0].isoformat(),
+            timestamps[1].isoformat(),
+        }
+        assert not list(root.rglob(".orthogonal-*.tmp"))
+
+        with pytest.raises(OrthogonalArtifactConflictError):
+            write_orthogonal_artifact(
+                root,
+                loser_payload,
+                source=_SOURCE,
+                url=_URL,
+                session=_SESSION,
+                vintage_type=VintageType.FINAL,
+                fetched_at_ist=timestamps[0],
+            )
+        assert artifact.manifest_path.read_bytes() == manifest_bytes
+        assert artifact.raw_path.read_bytes() == winner_payload
 
 
 def test_write_orthogonal_artifact_unavailable_and_validation(tmp_path: Path) -> None:

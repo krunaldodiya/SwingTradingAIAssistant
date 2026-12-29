@@ -347,7 +347,10 @@ def _parse_date_text(value: str, field: str) -> date:
 def _parse_sec_header(
     text: str,
 ) -> tuple[int, dict[str, int], list[list[str]]]:
-    all_rows = list(csv.reader(io.StringIO(text)))
+    try:
+        all_rows = list(csv.reader(io.StringIO(text), strict=True))
+    except csv.Error as exc:
+        raise OrthogonalEvidenceError("malformed NSE delivery CSV") from exc
     nonempty = [row for row in all_rows if any(cell.strip() for cell in row)]
     if not nonempty:
         raise OrthogonalEvidenceError("empty NSE delivery CSV")
@@ -708,13 +711,17 @@ def _ensure_private_directory(path: Path) -> None:
             directory.chmod(0o700)
 
 
+def _validate_existing_file(path: Path, body: bytes) -> None:
+    if path.is_symlink() or not path.is_file():
+        raise OrthogonalArtifactConflictError("artifact path is not a regular file")
+    if path.read_bytes() != body:
+        raise OrthogonalArtifactConflictError("immutable artifact bytes differ")
+
+
 def _write_immutable(path: Path, body: bytes) -> None:
     if path.is_symlink() or path.exists():
-        if path.is_symlink() or not path.is_file():
-            raise OrthogonalArtifactConflictError("artifact path is not a regular file")
-        if path.read_bytes() == body:
-            return
-        raise OrthogonalArtifactConflictError("immutable artifact bytes differ")
+        _validate_existing_file(path, body)
+        return
     _ensure_private_directory(path.parent)
     descriptor, temporary_name = tempfile.mkstemp(
         dir=path.parent, prefix=".orthogonal-", suffix=".tmp"
@@ -726,16 +733,13 @@ def _write_immutable(path: Path, body: bytes) -> None:
             stream.flush()
             os.fsync(stream.fileno())
         os.chmod(temporary, 0o600)
-        if path.exists():
-            if path.read_bytes() != body:
-                raise OrthogonalArtifactConflictError("immutable artifact bytes differ")
-            temporary.unlink()
-            return
-        os.replace(temporary, path)
-    except BaseException:
+        try:
+            os.link(temporary, path)
+        except FileExistsError:
+            _validate_existing_file(path, body)
+    finally:
         with suppress(OSError):
             temporary.unlink()
-        raise
 
 
 def _normalize_missing_reason(
@@ -882,7 +886,19 @@ def write_orthogonal_artifact(
     _ensure_private_directory(root_path)
     _write_immutable(raw_path, payload)
     manifest_body = _manifest_bytes(manifest)
-    _write_immutable(manifest_path, manifest_body)
+    try:
+        _write_immutable(manifest_path, manifest_body)
+    except OrthogonalArtifactConflictError:
+        if manifest_path.is_symlink() or manifest_path.exists():
+            return _existing_artifact(
+                manifest_path,
+                raw_path,
+                payload=payload,
+                manifest=manifest,
+                fetched_at_ist=fetched_at_ist,
+                fetched_text=fetched_text,
+            )
+        raise
     return OrthogonalArtifact(
         manifest=manifest,
         raw_path=raw_path,
