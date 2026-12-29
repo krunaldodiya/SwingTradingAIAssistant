@@ -472,6 +472,92 @@ def _write_daily_parquet(
     return path
 
 
+def _write_daily_parquet_v5(
+    root: Path,
+    *,
+    rows: list[dict[str, object]],
+    instrument_keys: list[str],
+    provider: str = "NSE_BHAVCOPY",
+    provider_directory: str = "nse-bhavcopy",
+    request_id: str | None = None,
+    start: date | None = None,
+    end: date | None = None,
+    retrieved_at: datetime | None = None,
+    metadata_overrides: dict[str, str] | None = None,
+    session_as_string: bool = False,
+) -> Path:
+    if not rows:
+        raise ValueError("rows required")
+    sessions = [row["session"] for row in rows]
+    if start is None:
+        start = min(sessions)
+    if end is None:
+        end = max(sessions)
+    if request_id is None:
+        payload = json.dumps(
+            {
+                "provider": provider,
+                "instrument_keys": instrument_keys,
+                "start": start.isoformat(),
+                "end": end.isoformat(),
+                "rows": [
+                    [
+                        str(row.get("symbol")),
+                        str(row.get("session")),
+                        row.get("high"),
+                        row.get("low"),
+                        row.get("close"),
+                    ]
+                    for row in rows
+                ],
+            },
+            sort_keys=True,
+        ).encode()
+        request_id = hashlib.sha256(payload).hexdigest()
+    path = (
+        root
+        / f"provider={provider_directory}"
+        / f"request={request_id}"
+        / "data.parquet"
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    table_rows = []
+    for row in rows:
+        session_value: object = row["session"]
+        if session_as_string:
+            session_value = session_value.isoformat()
+        table_rows.append(
+            {
+                "symbol": str(row["symbol"]),
+                "session": session_value,
+                "high": float(row["high"]),
+                "low": float(row["low"]),
+                "close": float(row["close"]),
+            }
+        )
+    table = pa.Table.from_pylist(table_rows)
+    retrieved = retrieved_at or datetime.combine(end, datetime.min.time(), tzinfo=_IST)
+    metadata = {
+        b"schema_version": b"5",
+        b"provider": provider.encode(),
+        b"provider_version": b"nse-bhavcopy-cm@v1",
+        b"request_identity_sha256": request_id.encode(),
+        b"configuration_identity_sha256": b"a" * 64,
+        b"schema_identity_sha256": b"b" * 64,
+        b"contract_version": b"equity-data-downloader@v5",
+        b"price_basis": b"NSE_BHAVCOPY_SOURCE_REPORTED_OHLC",
+        b"volume_basis": b"NSE_BHAVCOPY_SOURCE_REPORTED_VOLUME",
+        b"retrieved_at": retrieved.astimezone(UTC).isoformat().encode(),
+        b"start": start.isoformat().encode(),
+        b"end": end.isoformat().encode(),
+        b"instrument_keys": json.dumps(instrument_keys).encode(),
+    }
+    for key, value in (metadata_overrides or {}).items():
+        metadata[key.encode()] = value.encode()
+    pq.write_table(table.replace_schema_metadata(metadata), path)
+    return path
+
+
 def _bar_rows(sessions: list[date], *, base: float = 100.0) -> list[dict[str, object]]:
     rows: list[dict[str, object]] = []
     price = base
@@ -493,6 +579,7 @@ def _write_scan_json(
     session: date,
     *,
     symbols: tuple[str, ...] = ("AAA", "BBB"),
+    isins: dict[str, str] | None = None,
     breadth_session: date | None = None,
     ranked_extra: dict[str, object] | None = None,
     breadth_extra: dict[str, object] | None = None,
@@ -502,7 +589,15 @@ def _write_scan_json(
     ranked: dict[str, object] = {
         "session": iso,
         "ranked_pool": [
-            {"symbol": symbol, "industry": f"IND{index % 2}"}
+            (
+                {
+                    "symbol": symbol,
+                    "industry": f"IND{index % 2}",
+                    "isin": isins[symbol],
+                }
+                if isins and symbol in isins
+                else {"symbol": symbol, "industry": f"IND{index % 2}"}
+            )
             for index, symbol in enumerate(symbols)
         ],
     }
@@ -936,3 +1031,292 @@ def test_append_ledger_concurrent_identical_and_conflicting_runs(
     lines = conflict_ledger.read_text(encoding="utf-8").splitlines()
     assert len(lines) == 1
     assert fps.verify_entry_digest(json.loads(lines[0]))
+
+
+def test_loader_reads_v5_request_partition_by_isin_and_filters_before_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session = date(2026, 12, 24)
+    scan_dir = tmp_path / "daily-scan"
+    adjusted = tmp_path / "adjusted_daily"
+    isins = {
+        "AAA": "INEAAA01010",
+        "BBB": "INEBBB01010",
+    }
+    _write_scan_json(scan_dir, session, symbols=("AAA", "BBB"), isins=isins)
+    sessions = [session - timedelta(days=offset) for offset in (2, 1, 0)]
+    matched = _write_daily_parquet_v5(
+        adjusted,
+        rows=[
+            {
+                "symbol": "AAA",
+                "session": session,
+                "high": 102.0,
+                "low": 98.0,
+                "close": 100.0,
+            },
+            {
+                "symbol": "BBB",
+                "session": session,
+                "high": 92.0,
+                "low": 88.0,
+                "close": 90.0,
+            },
+        ],
+        instrument_keys=[
+            "INEAAA01010:NSE:AAA",
+            "INEBBB01010:NSE:BBB",
+            "INEZZZ99999:NSE:ZZZ",
+        ],
+        start=sessions[0],
+        end=session,
+        retrieved_at=datetime.combine(session, datetime.min.time(), tzinfo=_IST),
+    )
+    _write_daily_parquet_v5(
+        adjusted,
+        rows=[
+            {
+                "symbol": "ZZZ",
+                "session": session,
+                "high": 52.0,
+                "low": 48.0,
+                "close": 50.0,
+            },
+        ],
+        instrument_keys=["INEZZZ99999:NSE:ZZZ"],
+        start=session,
+        end=session,
+        retrieved_at=datetime.combine(session, datetime.min.time(), tzinfo=_IST),
+    )
+    calls: list[tuple[Path, dict[str, object]]] = []
+    original_read = fps.pq.read_table
+
+    def _recording_read(path: object, **kwargs: object) -> object:
+        calls.append((Path(str(path)), dict(kwargs)))
+        return original_read(path, **kwargs)
+
+    monkeypatch.setattr(fps.pq, "read_table", _recording_read)
+    ranking, industries, bars, breadth, identity = fps._load_daily_scan_inputs(
+        scan_dir, adjusted, session
+    )
+    assert ranking == ["AAA", "BBB"]
+    assert set(bars) == {"AAA", "BBB"}
+    assert breadth == 55.0
+    assert len(calls) == 1
+    read_path, read_kwargs = calls[0]
+    assert read_path == matched
+    assert read_kwargs["columns"] == ["symbol", "session", "high", "low", "close"]
+    filters = read_kwargs["filters"]
+    assert isinstance(filters, list)
+    assert ("symbol", "in", ["AAA", "BBB"]) in filters
+    assert ("session", "<=", session) in filters
+    identity_files = identity["adjusted_daily"]["files"]
+    assert len(identity_files) == 1
+    assert identity_files[0]["schema_version"] == "5"
+    assert identity_files[0]["instrument_count"] == 3
+    assert identity_files[0]["matched_instrument_count"] == 2
+    assert str(tmp_path) not in json.dumps(identity, sort_keys=True)
+
+    # Backward compatibility: pools without isin still match the key's
+    # third segment against target symbols.
+    fallback_dir = tmp_path / "fallback-scan"
+    _write_scan_json(fallback_dir, session, symbols=("AAA",))
+    fallback_ranking, _, fallback_bars, _, _ = fps._load_daily_scan_inputs(
+        fallback_dir, adjusted, session
+    )
+    assert fallback_ranking == ["AAA"]
+    assert set(fallback_bars) == {"AAA"}
+
+
+def test_loader_skips_future_only_v5_partitions_and_rejects_overlaps(
+    tmp_path: Path,
+) -> None:
+    session = date(2026, 12, 24)
+    scan_dir = tmp_path / "daily-scan"
+    _write_scan_json(scan_dir, session, symbols=("AAA",))
+    adjusted = tmp_path / "adjusted_daily"
+    usable = _write_daily_parquet_v5(
+        adjusted,
+        rows=[
+            {
+                "symbol": "AAA",
+                "session": session,
+                "high": 102.0,
+                "low": 98.0,
+                "close": 100.0,
+            }
+        ],
+        instrument_keys=["INEAAA01010:NSE:AAA"],
+        start=session,
+        end=session,
+        retrieved_at=datetime.combine(session, datetime.min.time(), tzinfo=_IST),
+    )
+    # Strictly future-only partition: start > decision_session must be
+    # skipped before evaluating end/retrieved_at future-revision checks.
+    _write_daily_parquet_v5(
+        adjusted,
+        rows=[
+            {
+                "symbol": "AAA",
+                "session": session + timedelta(days=1),
+                "high": 103.0,
+                "low": 99.0,
+                "close": 101.0,
+            }
+        ],
+        instrument_keys=["INEAAA01010:NSE:AAA"],
+        start=session + timedelta(days=1),
+        end=session + timedelta(days=3),
+        retrieved_at=datetime.combine(
+            session + timedelta(days=4), datetime.min.time(), tzinfo=_IST
+        ),
+    )
+    calls: list[Path] = []
+    original_read = fps.pq.read_table
+
+    def _recording_read(path: object, **kwargs: object) -> object:
+        calls.append(Path(str(path)))
+        return original_read(path, **kwargs)
+
+    fps.pq.read_table = _recording_read
+    try:
+        _, _, bars, _, identity = fps._load_daily_scan_inputs(
+            scan_dir, adjusted, session
+        )
+    finally:
+        fps.pq.read_table = original_read
+    assert set(bars) == {"AAA"}
+    assert calls == [usable]
+    assert identity["adjusted_daily"]["file_count"] == 1
+
+    # Overlapping future retrieval timestamp must fail closed.
+    overlap_retrieved = tmp_path / "overlap-retrieved"
+    _write_daily_parquet_v5(
+        overlap_retrieved,
+        rows=[
+            {
+                "symbol": "AAA",
+                "session": session,
+                "high": 102.0,
+                "low": 98.0,
+                "close": 100.0,
+            }
+        ],
+        instrument_keys=["INEAAA01010:NSE:AAA"],
+        start=session,
+        end=session,
+        retrieved_at=datetime.combine(
+            session + timedelta(days=1), datetime.min.time(), tzinfo=_IST
+        ),
+    )
+    with pytest.raises(ValueError, match="future revision"):
+        fps._load_daily_scan_inputs(scan_dir, overlap_retrieved, session)
+
+    # Overlapping partition extending past the decision session fails closed.
+    overlap_end = tmp_path / "overlap-end"
+    _write_daily_parquet_v5(
+        overlap_end,
+        rows=[
+            {
+                "symbol": "AAA",
+                "session": session,
+                "high": 102.0,
+                "low": 98.0,
+                "close": 100.0,
+            }
+        ],
+        instrument_keys=["INEAAA01010:NSE:AAA"],
+        start=session,
+        end=session + timedelta(days=1),
+        retrieved_at=datetime.combine(session, datetime.min.time(), tzinfo=_IST),
+    )
+    with pytest.raises(ValueError, match="future revision"):
+        fps._load_daily_scan_inputs(scan_dir, overlap_end, session)
+
+
+def test_loader_v5_v1_conflicting_and_identical_duplicates(tmp_path: Path) -> None:
+    session = date(2026, 12, 24)
+    scan_dir = tmp_path / "daily-scan"
+    _write_scan_json(scan_dir, session, symbols=("AAA",), isins={"AAA": "INEAAA01010"})
+    sessions = [session - timedelta(days=1), session]
+    rows = _bar_rows(sessions)
+    v1_rows = [
+        {
+            "symbol": "AAA",
+            "session": row["session"],
+            "high": row["high"],
+            "low": row["low"],
+            "close": row["close"],
+        }
+        for row in rows
+    ]
+    v5_rows = [{"symbol": "AAA", **row} for row in rows]
+
+    identical_root = tmp_path / "identical-cross-schema"
+    _write_daily_parquet(identical_root, symbol="AAA", rows=v1_rows)
+    _write_daily_parquet_v5(
+        identical_root,
+        rows=v5_rows,
+        instrument_keys=["INEAAA01010:NSE:AAA"],
+        start=sessions[0],
+        end=session,
+        retrieved_at=datetime.combine(session, datetime.min.time(), tzinfo=_IST),
+    )
+    _, _, bars, _, identity = fps._load_daily_scan_inputs(
+        scan_dir, identical_root, session
+    )
+    assert set(bars) == {"AAA"}
+    assert identity["adjusted_daily"]["file_count"] == 2
+    assert {
+        entry["schema_version"] for entry in identity["adjusted_daily"]["files"]
+    } == {
+        "1",
+        "5",
+    }
+
+    conflict_root = tmp_path / "conflict-cross-schema"
+    _write_daily_parquet(conflict_root, symbol="AAA", rows=v1_rows)
+    conflicting_v5_rows = [
+        {
+            **row,
+            "close": float(row["close"]) + 1.0,
+        }
+        for row in v5_rows
+    ]
+    _write_daily_parquet_v5(
+        conflict_root,
+        rows=conflicting_v5_rows,
+        instrument_keys=["INEAAA01010:NSE:AAA"],
+        start=sessions[0],
+        end=session,
+        retrieved_at=datetime.combine(session, datetime.min.time(), tzinfo=_IST),
+    )
+    with pytest.raises(ValueError, match="conflicting duplicate adjusted bar"):
+        fps._load_daily_scan_inputs(scan_dir, conflict_root, session)
+
+
+def test_loader_v5_supports_string_session_column(tmp_path: Path) -> None:
+    session = date(2026, 12, 24)
+    scan_dir = tmp_path / "daily-scan"
+    _write_scan_json(scan_dir, session, symbols=("AAA",), isins={"AAA": "INEAAA01010"})
+    adjusted = tmp_path / "adjusted_daily"
+    _write_daily_parquet_v5(
+        adjusted,
+        rows=[
+            {
+                "symbol": "AAA",
+                "session": session,
+                "high": 102.0,
+                "low": 98.0,
+                "close": 100.0,
+            }
+        ],
+        instrument_keys=["INEAAA01010:NSE:AAA"],
+        start=session,
+        end=session,
+        retrieved_at=datetime.combine(session, datetime.min.time(), tzinfo=_IST),
+        session_as_string=True,
+    )
+    _, _, bars, _, _ = fps._load_daily_scan_inputs(scan_dir, adjusted, session)
+    assert set(bars) == {"AAA"}
+    assert [row[0] for row in bars["AAA"]] == [session]

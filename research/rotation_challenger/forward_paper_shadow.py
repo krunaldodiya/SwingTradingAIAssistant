@@ -58,7 +58,7 @@ RETENTION_CAP_POLICY_VERSIONS: Final[dict[str, str]] = {
 }
 _IST = timezone(timedelta(hours=5, minutes=30))
 _PARQUET_COLUMNS = ("symbol", "session", "high", "low", "close")
-_PARQUET_REQUIRED_METADATA = (
+_PARQUET_REQUIRED_METADATA_V1 = (
     "schema_version",
     "provider",
     "request_identity_sha256",
@@ -70,6 +70,24 @@ _PARQUET_REQUIRED_METADATA = (
     "row_count",
     "isin",
     "symbol",
+)
+_PARQUET_REQUIRED_METADATA_V5 = (
+    "schema_version",
+    "provider",
+    "provider_version",
+    "request_identity_sha256",
+    "configuration_identity_sha256",
+    "schema_identity_sha256",
+    "contract_version",
+    "price_basis",
+    "volume_basis",
+    "retrieved_at",
+    "start",
+    "end",
+    "instrument_keys",
+)
+_PARQUET_METADATA_KEYS = frozenset(
+    (*_PARQUET_REQUIRED_METADATA_V1, *_PARQUET_REQUIRED_METADATA_V5)
 )
 
 PRIMARY_PROFILE: Final = "GATE_RANK_NOVOL_PLUS_RETAIN"
@@ -581,8 +599,27 @@ def evaluate_session(
         entry["retention_cap_policy"] = retention_cap_policy
     if input_identity is not None:
         entry["input_identity"] = dict(input_identity)
-    entry["entry_sha256"] = _canonical_sha256(entry)
+    entry["entry_sha256"] = _canonical_sha256(_entry_digest_payload(entry))
     return entry
+
+
+_ENTRY_DIGEST_EXCLUDED_KEYS: Final[frozenset[str]] = frozenset(
+    {"entry_sha256", "input_identity"}
+)
+
+
+def _entry_digest_payload(entry: Mapping[str, Any]) -> dict[str, Any]:
+    """Return the legacy-compatible core payload covered by ``entry_sha256``.
+
+    Additive input provenance is stored in the ledger entry but excluded from
+    the historical entry digest so replayed control hashes remain identical to
+    the frozen Python reference.
+    """
+    return {
+        key: value
+        for key, value in entry.items()
+        if key not in _ENTRY_DIGEST_EXCLUDED_KEYS
+    }
 
 
 def verify_entry_digest(entry: Mapping[str, Any]) -> str:
@@ -592,8 +629,7 @@ def verify_entry_digest(entry: Mapping[str, Any]) -> str:
     recorded = entry.get("entry_sha256")
     if not isinstance(recorded, str) or len(recorded) != 64:
         raise ValueError("forward-paper entry missing valid entry_sha256")
-    payload = {k: v for k, v in entry.items() if k != "entry_sha256"}
-    expected = _canonical_sha256(payload)
+    expected = _canonical_sha256(_entry_digest_payload(entry))
     if recorded != expected:
         raise ValueError(
             f"corrupt forward-paper entry digest for "
@@ -627,7 +663,9 @@ def _core_entry_payload(entry: Mapping[str, Any]) -> dict[str, Any]:
     core = {
         key: value
         for key, value in entry.items()
-        if key != "entry_sha256" and key not in _PROMOTION_METADATA_KEYS
+        if key != "entry_sha256"
+        and key != "input_identity"
+        and key not in _PROMOTION_METADATA_KEYS
     }
     raw_profiles = entry.get("profiles")
     if isinstance(raw_profiles, Mapping):
@@ -780,13 +818,13 @@ def _parse_aware_metadata_datetime(value: str, field: str) -> datetime:
     return parsed
 
 
-def _parquet_footer_metadata(path: Path) -> tuple[dict[str, str], int]:
+def _parquet_footer_metadata(path: Path) -> tuple[dict[str, str], int, bool]:
     try:
         parquet_file = pq.ParquetFile(path)
     except Exception:
         raise ValueError(f"adjusted daily parquet unreadable: {path.name}") from None
     raw_metadata = parquet_file.metadata.metadata or {}
-    wanted = {key.encode("ascii"): key for key in _PARQUET_REQUIRED_METADATA}
+    wanted = {key.encode("ascii"): key for key in _PARQUET_METADATA_KEYS}
     metadata: dict[str, str] = {}
     for key, value in raw_metadata.items():
         key_text = wanted.get(key) if isinstance(key, bytes) else None
@@ -797,17 +835,41 @@ def _parquet_footer_metadata(path: Path) -> tuple[dict[str, str], int]:
             if isinstance(value, bytes)
             else str(value)
         )
-    missing = [key for key in _PARQUET_REQUIRED_METADATA if key not in metadata]
-    if missing:
-        raise ValueError(
-            "adjusted daily metadata missing fields: " + ", ".join(missing)
-        )
-    return metadata, parquet_file.metadata.num_rows
+    if "schema_version" not in metadata:
+        raise ValueError("adjusted daily metadata missing fields: schema_version")
+    session_is_string = False
+    try:
+        field = parquet_file.schema_arrow.field("session")
+        session_is_string = "string" in str(field.type).lower()
+    except Exception:
+        session_is_string = False
+    return metadata, parquet_file.metadata.num_rows, session_is_string
 
 
-def _load_ranked_pool_input(
+def _provider_key(value: str) -> str:
+    return value.strip().casefold().replace("_", "-")
+
+
+def _instrument_key_matches(
+    key: str,
+    target_symbols: set[str],
+    target_isins: Mapping[str, str],
+) -> bool:
+    parts = key.split(":")
+    if len(parts) != 3 or any(not part.strip() for part in parts):
+        raise ValueError("invalid adjusted daily instrument key")
+    isin, _exchange, symbol = (part.strip() for part in parts)
+    expected_isin = target_isins.get(symbol)
+    if expected_isin is not None:
+        return isin == expected_isin
+    if symbol in target_symbols:
+        return True
+    return bool(expected_isin is None and isin in set(target_isins.values()))
+
+
+def _load_ranked_pool_input(  # noqa: C901 - closed ranked pool validation
     rf_path: Path, decision_session: date
-) -> tuple[list[str], dict[str, str], dict[str, Any]]:
+) -> tuple[list[str], dict[str, str], dict[str, Any], dict[str, str]]:
     iso = decision_session.isoformat()
     raw_bytes = rf_path.read_bytes()
     try:
@@ -842,6 +904,12 @@ def _load_ranked_pool_input(
         str(row["symbol"]).strip(): str(row.get("industry") or "UNKNOWN")
         for row in rows
     }
+    target_isins: dict[str, str] = {}
+    for row in rows[:20]:
+        symbol = str(row["symbol"]).strip()
+        raw_isin = row.get("isin")
+        if isinstance(raw_isin, str) and raw_isin.strip():
+            target_isins[symbol] = raw_isin.strip()
     identity = {
         "file": rf_path.name,
         "session": iso,
@@ -849,7 +917,7 @@ def _load_ranked_pool_input(
         "ranked_pool_sha256": _canonical_digest(rows),
         "revision_id": _sha256_bytes(raw_bytes),
     }
-    return symbols, industries, identity
+    return symbols, industries, identity, target_isins
 
 
 def _load_breadth_input(  # noqa: C901 - explicit session/identity validation
@@ -912,10 +980,47 @@ def _load_breadth_input(  # noqa: C901 - explicit session/identity validation
     return breadth_pct, identity
 
 
+def _coerce_bar_session(value: object) -> date:
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str):
+        text = value.strip()
+        if len(text) >= 10:
+            try:
+                return date.fromisoformat(text[:10])
+            except ValueError:
+                pass
+    raise ValueError("invalid adjusted daily session value")
+
+
+def _adjusted_daily_file_paths(adjusted_daily_root: Path) -> list[Path]:
+    patterns = (
+        "provider=*/req=*/data.parquet",
+        "provider=*/request=*/data.parquet",
+    )
+    matched: set[Path] = set()
+    for pattern in patterns:
+        matched.update(adjusted_daily_root.glob(pattern))
+    all_data = set(adjusted_daily_root.rglob("data.parquet"))
+    unexpected = sorted(
+        path.relative_to(adjusted_daily_root).as_posix() for path in all_data - matched
+    )
+    if unexpected:
+        raise ValueError(
+            "unexpected adjusted daily parquet layout: " + ", ".join(unexpected[:5])
+        )
+    return sorted(
+        matched, key=lambda path: path.relative_to(adjusted_daily_root).as_posix()
+    )
+
+
 def _load_adjusted_daily_bars(  # noqa: C901 - bounded metadata and scan checks
     adjusted_daily_root: Path,
     target_symbols: set[str],
     decision_session: date,
+    target_isins: Mapping[str, str] | None = None,
 ) -> tuple[
     dict[str, list[tuple[date, float, float, float]]],
     dict[str, Any],
@@ -930,89 +1035,167 @@ def _load_adjusted_daily_bars(  # noqa: C901 - bounded metadata and scan checks
             "revision_id": _canonical_digest([]),
             "files": [],
         }
-    files = sorted(
-        adjusted_daily_root.glob("provider=*/req=*/data.parquet"),
-        key=lambda path: path.relative_to(adjusted_daily_root).as_posix(),
-    )
+    target_isin_map = dict(target_isins or {})
+    files = _adjusted_daily_file_paths(adjusted_daily_root)
     selected_files: list[dict[str, Any]] = []
     bars_by_sym: dict[str, dict[date, tuple[float, float, float]]] = {}
     for path in files:
         if path.is_symlink() or not path.is_file():
             raise ValueError(f"invalid adjusted daily parquet path: {path.name}")
         relative_path = path.relative_to(adjusted_daily_root).as_posix()
-        metadata, footer_rows = _parquet_footer_metadata(path)
-        if metadata["schema_version"] != "1":
+        metadata, footer_rows, session_is_string = _parquet_footer_metadata(path)
+        schema_version = metadata["schema_version"]
+        if schema_version == "1":
+            required_metadata = _PARQUET_REQUIRED_METADATA_V1
+            schema_label = "1"
+        elif schema_version == "5":
+            required_metadata = _PARQUET_REQUIRED_METADATA_V5
+            schema_label = "5"
+        else:
             raise ValueError(f"unsupported adjusted daily schema: {relative_path}")
+        missing = [key for key in required_metadata if key not in metadata]
+        if missing:
+            raise ValueError(
+                "adjusted daily metadata missing fields: " + ", ".join(missing)
+            )
         provider_directory = path.parent.parent.name
-        if provider_directory != f"provider={metadata['provider']}":
+        if not provider_directory.startswith("provider="):
+            raise ValueError(f"adjusted daily provider mismatch: {relative_path}")
+        if _provider_key(provider_directory.removeprefix("provider=")) != _provider_key(
+            metadata["provider"]
+        ):
             raise ValueError(f"adjusted daily provider mismatch: {relative_path}")
         request_directory = path.parent.name
-        if not request_directory.startswith("req=") or metadata[
-            "request_identity_sha256"
-        ] != request_directory.removeprefix("req="):
+        if request_directory.startswith("request="):
+            request_prefix = "request="
+        elif request_directory.startswith("req="):
+            request_prefix = "req="
+        else:
+            raise ValueError(f"invalid adjusted daily request layout: {relative_path}")
+        if metadata["request_identity_sha256"] != request_directory.removeprefix(
+            request_prefix
+        ):
             raise ValueError(
                 f"adjusted daily request identity mismatch: {relative_path}"
             )
         try:
-            row_count = int(metadata["row_count"])
-            from_session = date.fromisoformat(metadata["from_session"])
-            to_session = date.fromisoformat(metadata["to_session"])
-        except (TypeError, ValueError):
+            if schema_label == "1":
+                row_count = int(metadata["row_count"])
+                start_date = date.fromisoformat(metadata["from_session"])
+                end_date = date.fromisoformat(metadata["to_session"])
+                raw_keys: object = []
+            else:
+                row_count = 1
+                start_date = date.fromisoformat(metadata["start"])
+                end_date = date.fromisoformat(metadata["end"])
+                raw_keys = json.loads(metadata["instrument_keys"])
+        except (TypeError, ValueError, json.JSONDecodeError):
             raise ValueError(
                 f"invalid adjusted daily metadata: {relative_path}"
             ) from None
-        if row_count <= 0 or row_count != footer_rows:
-            raise ValueError(f"adjusted daily row count mismatch: {relative_path}")
-        if not metadata["symbol"].strip() or not metadata["isin"].strip():
-            raise ValueError(f"invalid adjusted daily identity: {relative_path}")
-        if not metadata["adjustment_basis"].strip():
-            raise ValueError(f"invalid adjusted daily basis: {relative_path}")
+        if schema_label == "1":
+            if row_count <= 0 or row_count != footer_rows:
+                raise ValueError(f"adjusted daily row count mismatch: {relative_path}")
+            if not metadata["symbol"].strip() or not metadata["isin"].strip():
+                raise ValueError(f"invalid adjusted daily identity: {relative_path}")
+            if not metadata["adjustment_basis"].strip():
+                raise ValueError(f"invalid adjusted daily basis: {relative_path}")
+            instrument_keys: list[str] = []
+        else:
+            if footer_rows <= 0:
+                raise ValueError(f"adjusted daily row count mismatch: {relative_path}")
+            for field_name in (
+                "provider_version",
+                "configuration_identity_sha256",
+                "schema_identity_sha256",
+                "contract_version",
+                "price_basis",
+                "volume_basis",
+            ):
+                if not metadata[field_name].strip():
+                    raise ValueError(
+                        f"invalid adjusted daily metadata {field_name}: {relative_path}"
+                    )
+            if (
+                not isinstance(raw_keys, list)
+                or not raw_keys
+                or any(
+                    not isinstance(item, str) or not item.strip() for item in raw_keys
+                )
+            ):
+                raise ValueError(
+                    f"invalid adjusted daily instrument_keys: {relative_path}"
+                )
+            instrument_keys = [item.strip() for item in raw_keys]
         retrieved_at = _parse_aware_metadata_datetime(
             metadata["retrieved_at"], "retrieved_at"
         )
+        # Skip strictly future-only partitions before applying overlapping
+        # future-revision rejection: they cannot contribute rows at/before the
+        # decision session.
+        if start_date > decision_session:
+            continue
+        if end_date > decision_session:
+            raise ValueError(
+                f"future revision {relative_path}: end "
+                f"{end_date.isoformat()} exceeds {decision_session.isoformat()}"
+            )
         if retrieved_at.astimezone(_IST).date() > decision_session:
             raise ValueError(
                 f"future revision {relative_path}: retrieved_at "
                 f"{retrieved_at.isoformat()} is after {decision_session.isoformat()}"
             )
-        if to_session > decision_session:
-            raise ValueError(
-                f"future revision {relative_path}: to_session "
-                f"{to_session.isoformat()} exceeds {decision_session.isoformat()}"
-            )
-        if from_session > decision_session:
-            continue
-        symbol = metadata["symbol"].strip()
-        if symbol not in target_symbols:
-            continue
+        if schema_label == "1":
+            symbol = metadata["symbol"].strip()
+            if symbol not in target_symbols:
+                continue
+            matched_keys: list[str] = []
+        else:
+            matched_keys = [
+                key
+                for key in instrument_keys
+                if _instrument_key_matches(key, target_symbols, target_isin_map)
+            ]
+            if not matched_keys:
+                continue
         try:
+            session_filter_value: object = (
+                decision_session.isoformat() if session_is_string else decision_session
+            )
             table = pq.read_table(
                 path,
                 columns=list(_PARQUET_COLUMNS),
                 filters=[
                     ("symbol", "in", sorted(target_symbols)),
-                    ("session", "<=", decision_session),
+                    ("session", "<=", session_filter_value),
                 ],
             )
         except Exception:
             raise ValueError(
                 f"adjusted daily parquet unreadable: {relative_path}"
             ) from None
-        selected_files.append(
-            {
-                "path": relative_path,
-                "provider": metadata["provider"],
-                "request_identity_sha256": metadata["request_identity_sha256"],
-                "retrieved_at": retrieved_at.astimezone(_IST).isoformat(),
-                "from_session": from_session.isoformat(),
-                "to_session": to_session.isoformat(),
-                "symbol": symbol,
-                "isin": metadata["isin"].strip(),
-            }
-        )
+        manifest_entry: dict[str, Any] = {
+            "path": relative_path,
+            "schema_version": schema_label,
+            "provider": metadata["provider"],
+            "request_identity_sha256": metadata["request_identity_sha256"],
+            "retrieved_at": retrieved_at.astimezone(_IST).isoformat(),
+            "from_session": start_date.isoformat(),
+            "to_session": end_date.isoformat(),
+        }
+        if schema_label == "1":
+            manifest_entry["symbol"] = metadata["symbol"].strip()
+            manifest_entry["isin"] = metadata["isin"].strip()
+        else:
+            manifest_entry["instrument_count"] = len(instrument_keys)
+            manifest_entry["instrument_keys_sha256"] = _canonical_digest(
+                instrument_keys
+            )
+            manifest_entry["matched_instrument_count"] = len(matched_keys)
+        selected_files.append(manifest_entry)
         if table.num_rows == 0:
             continue
-        for sym, sess, hi, lo, cl in zip(
+        for sym, raw_session, hi, lo, cl in zip(
             table.column("symbol").to_pylist(),
             table.column("session").to_pylist(),
             table.column("high").to_pylist(),
@@ -1020,7 +1203,16 @@ def _load_adjusted_daily_bars(  # noqa: C901 - bounded metadata and scan checks
             table.column("close").to_pylist(),
             strict=True,
         ):
-            if sym not in target_symbols or sess > decision_session:
+            sym_text = str(sym)
+            if sym_text not in target_symbols:
+                continue
+            try:
+                sess = _coerce_bar_session(raw_session)
+            except ValueError:
+                raise ValueError(
+                    f"invalid adjusted daily session value: {relative_path}"
+                ) from None
+            if sess > decision_session:
                 continue
             if hi is None or lo is None or cl is None:
                 continue
@@ -1031,13 +1223,13 @@ def _load_adjusted_daily_bars(  # noqa: C901 - bounded metadata and scan checks
             ):
                 continue
             value = (high_f, low_f, close_f)
-            existing = bars_by_sym.setdefault(str(sym), {}).get(sess)
+            existing = bars_by_sym.setdefault(sym_text, {}).get(sess)
             if existing is not None and existing != value:
                 raise ValueError(
-                    f"conflicting duplicate adjusted bar for {sym} on "
+                    f"conflicting duplicate adjusted bar for {sym_text} on "
                     f"{sess.isoformat()}"
                 )
-            bars_by_sym[str(sym)][sess] = value
+            bars_by_sym[sym_text][sess] = value
     bars_out = {
         sym: [(s, *dmap[s]) for s in sorted(dmap)] for sym, dmap in bars_by_sym.items()
     }
@@ -1081,14 +1273,14 @@ def _load_daily_scan_inputs(
     rf_path = daily_scan_dir / f"rank-first-evening-{iso}.json"
     if not rf_path.exists():
         raise FileNotFoundError(f"missing ranked pool: {rf_path}")
-    base_ranking, industries, ranked_identity = _load_ranked_pool_input(
+    base_ranking, industries, ranked_identity, target_isins = _load_ranked_pool_input(
         rf_path, decision_session
     )
     target_syms = set(base_ranking[:20])
     br_path = daily_scan_dir / f"breadth-{iso}.json"
     breadth_pct, breadth_identity = _load_breadth_input(br_path, decision_session)
     bars_out, adjusted_identity = _load_adjusted_daily_bars(
-        adjusted_daily_root, target_syms, decision_session
+        adjusted_daily_root, target_syms, decision_session, target_isins
     )
     input_identity = {
         "schema": SCHEMA_INPUT_IDENTITY,
