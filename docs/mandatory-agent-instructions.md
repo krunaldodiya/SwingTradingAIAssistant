@@ -637,3 +637,12 @@ Documentation-only instruction consistency is verified by direct inspection, pro
 8. If a reusable handbook improvement is warranted, change it through the handbook repository's own governed Issue/PR. Project-specific instructions MUST NOT be copied into the global handbook.
 
 A rule removed here is not active merely because an old Sprint, Plan, memory, or conversation still contains it. A scoped product requirement remains active within its own accepted contract even when it is not repeated here.
+
+## Standing portfolio attribution rule — non-equity positions are always external
+
+Owner standing rule (effective 2026-12-30 IST):
+
+- **Anything that is NOT a pure-equity cash-delivery (`NSE` / `EQ`) swing-trading strategy position is ALWAYS `EXTERNAL` (`allocation: null`) automatically.**
+- This includes all derivatives / F&O (`FUTIDX`, `FUTSTK`, `OPTIDX`, `OPTSTK`, `NFO`, `BFO`, `MCX`, `CDS`, futures, options, and `CARRYFORWARD` derivatives), intraday trades, commodities, currencies, bonds, and mutual funds.
+- Agents **MUST NOT** ask the owner to confirm whether non-equity positions or fills are external. Classify them directly as `EXTERNAL` (`allocation: null`).
+- This rule never relaxes financial evidence integrity: never mutate a real ledger with guessed fill prices, fees, or settlement amounts — record only verified broker/contract-note evidence.
