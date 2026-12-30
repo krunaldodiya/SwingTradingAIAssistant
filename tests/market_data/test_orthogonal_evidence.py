@@ -480,10 +480,14 @@ def test_fii_dii_flow_vintages_are_separate_and_fail_closed() -> None:
     }
     provisional = FiiDiiFlowVintage(**common, vintage_type=VintageType.PROVISIONAL)
     final = FiiDiiFlowVintage(**common, vintage_type="FINAL")
+    unknown = FiiDiiFlowVintage(**common, vintage_type="unknown")
 
     assert provisional.vintage_type is VintageType.PROVISIONAL
     assert final.vintage_type is VintageType.FINAL
+    assert unknown.vintage_type is VintageType.UNKNOWN
     assert provisional != final
+    assert unknown != provisional
+    assert unknown != final
 
     bad_values: dict[str, Any] = {
         **common,
@@ -813,7 +817,7 @@ def test_write_orthogonal_artifact_rejects_invalid_inputs(tmp_path: Path) -> Non
             source=_SOURCE,
             url=_URL,
             session=_SESSION,
-            vintage_type="UNKNOWN",
+            vintage_type="BOGUS",
         )
     with pytest.raises(OrthogonalEvidenceError, match="invalid status"):
         write_orthogonal_artifact(

@@ -56,6 +56,8 @@ class VintageType(StrEnum):
     PROVISIONAL = "PROVISIONAL"
     FINAL = "FINAL"
     SNAPSHOT = "SNAPSHOT"
+    # The upstream payload omitted an explicit provisional/final vintage tag.
+    UNKNOWN = "UNKNOWN"
 
 
 class ArtifactStatus(StrEnum):
@@ -658,8 +660,14 @@ class FiiDiiFlowVintage:
         if abs(net - (buy - sell)) > Decimal("0.01"):
             raise OrthogonalEvidenceError("flow net does not match buy minus sell")
         vintage = _coerce_vintage(self.vintage_type)
-        if vintage not in (VintageType.PROVISIONAL, VintageType.FINAL):
-            raise OrthogonalEvidenceError("flow vintage must be PROVISIONAL or FINAL")
+        if vintage not in (
+            VintageType.PROVISIONAL,
+            VintageType.FINAL,
+            VintageType.UNKNOWN,
+        ):
+            raise OrthogonalEvidenceError(
+                "flow vintage must be PROVISIONAL or FINAL (or explicit UNKNOWN)"
+            )
         object.__setattr__(self, "category", category)
         object.__setattr__(self, "buy_value_cr", buy)
         object.__setattr__(self, "sell_value_cr", sell)
