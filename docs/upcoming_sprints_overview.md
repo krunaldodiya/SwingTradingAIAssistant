@@ -1,8 +1,8 @@
 # Upcoming Sprints Overview
 
-[7-phase delivery roadmap](roadmap.md#delivery-roadmap) · [Private web app requirements](prd/2026-12-23-swing-web-app.md)
+[7-phase delivery roadmap](roadmap.md#delivery-roadmap) · [Private web app requirements](prd/2026-12-23-swing-web-app.md) · [Current ten-milestone status](prd/2026-12-29-beyond-16pct-cagr-roadmap-prd.md#current-ten-milestone-status-and-acceptance-checks)
 
-The planned browser interface uses Django sessions, Inertia, React and Docker Compose. The CLI and MCP remain available. The web app is not yet shipped.
+The local-only Phase 7 browser interface uses Django sessions, PostgreSQL/Redis, Inertia, React and Docker Compose. The CLI and MCP remain available. It is not a hosted service; local engine execution remains disabled by default pending Docker worker and benchmark verification under #637. Historical sprint records below remain context; live status is the linked ten-milestone snapshot and GitHub.
 
 
 ## Historical first-release priority
