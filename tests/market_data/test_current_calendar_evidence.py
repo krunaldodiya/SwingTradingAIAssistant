@@ -737,3 +737,102 @@ def test_calendar_admits_exact_40_day_maximum_and_rejects_one_more_before_transp
     with pytest.raises(ValueError, match="invalid current calendar evidence request"):
         _acquire(denied, coverage_from=first - timedelta(days=1), as_of=as_of)
     assert denied.requests == []
+
+
+def test_calendar_accepts_validated_next_year_upstox_preview_rows() -> None:
+    coverage_from = date(2026, 8, 1)
+    bodies = _bodies(coverage_from, _NOW)
+    upstox = json.loads(bodies[api.UPSTOX_HOLIDAYS_URL][0])
+    upstox["data"].append(
+        {
+            "date": "2027-01-01",
+            "description": "New Year Day",
+            "holiday_type": "SPECIAL_TIMING",
+            "closed_exchanges": [],
+            "open_exchanges": [
+                {
+                    "exchange": "NSE",
+                    "start_time": int(
+                        datetime(2027, 1, 1, 3, 45, tzinfo=UTC).timestamp() * 1000
+                    ),
+                    "end_time": int(
+                        datetime(2027, 1, 1, 10, 0, tzinfo=UTC).timestamp() * 1000
+                    ),
+                }
+            ],
+        }
+    )
+    bodies[api.UPSTOX_HOLIDAYS_URL] = (json.dumps(upstox).encode(), "application/json")
+
+    result = _acquire(_CalendarTransport(bodies), coverage_from=coverage_from)
+
+    assert (
+        result.schedule.covered_to == _NOW.astimezone(ZoneInfo("Asia/Kolkata")).date()
+    )
+    assert all(item.trade_date.year == 2026 for item in result.schedule.sessions)
+    assert all(item.trade_date.year == 2026 for item in result.schedule.closures)
+
+
+@pytest.mark.parametrize(
+    "bad_row",
+    [
+        {
+            "date": "2028-01-01",
+            "description": "Too far future",
+            "holiday_type": "TRADING_HOLIDAY",
+            "closed_exchanges": ["NSE"],
+            "open_exchanges": [],
+        },
+        {
+            "date": "2025-12-25",
+            "description": "Prior year stale",
+            "holiday_type": "TRADING_HOLIDAY",
+            "closed_exchanges": ["NSE"],
+            "open_exchanges": [],
+        },
+        {
+            "date": "2027-01-01",
+            "description": "Malformed next year",
+            "holiday_type": "TRADING_HOLIDAY",
+            "closed_exchanges": ["NSE"],
+            "open_exchanges": [],
+            "extra": True,
+        },
+    ],
+)
+def test_calendar_rejects_out_of_range_or_malformed_next_year_upstox_row(
+    bad_row: dict[str, object],
+) -> None:
+    coverage_from = date(2026, 8, 1)
+    bodies = _bodies(coverage_from, _NOW)
+    upstox = json.loads(bodies[api.UPSTOX_HOLIDAYS_URL][0])
+    upstox["data"].append(bad_row)
+    bodies[api.UPSTOX_HOLIDAYS_URL] = (json.dumps(upstox).encode(), "application/json")
+
+    with pytest.raises(api.CurrentEvidenceAcquisitionError, match="^SOURCE_MALFORMED$"):
+        _acquire(_CalendarTransport(bodies), coverage_from=coverage_from)
+
+
+def test_calendar_rejects_upstox_payload_with_only_next_year_rows() -> None:
+    coverage_from = date(2026, 8, 1)
+    bodies = _bodies(coverage_from, _NOW)
+    bodies[api.UPSTOX_HOLIDAYS_URL] = (
+        json.dumps(
+            {
+                "status": "success",
+                "data": [
+                    {
+                        "date": "2027-01-01",
+                        "description": "New Year Day",
+                        "holiday_type": "TRADING_HOLIDAY",
+                        "closed_exchanges": ["NSE"],
+                        "open_exchanges": [],
+                    }
+                ],
+            }
+        ).encode(),
+        "application/json",
+    )
+
+    with pytest.raises(api.CurrentEvidenceAcquisitionError, match="^SOURCE_MALFORMED$"):
+        _acquire(_CalendarTransport(bodies), coverage_from=coverage_from)

@@ -1931,7 +1931,7 @@ def _parse_upstox(  # noqa: C901
         raw_open_exchanges = raw_row["open_exchanges"]
         if (
             trade_date is None
-            or trade_date.year != expected_year
+            or trade_date.year not in (expected_year, expected_year + 1)
             or trade_date in seen
             or type(holiday_type) is not str
             or holiday_type not in _RECOGNIZED_HOLIDAY_TYPES
@@ -1985,16 +1985,17 @@ def _parse_upstox(  # noqa: C901
             close_at = _epoch_millis(nse_open[0]["end_time"], trade_date)
             if open_at is None or close_at is None or open_at >= close_at:
                 raise CurrentEvidenceAcquisitionError("SOURCE_MALFORMED")
-        has_nse_semantics = has_nse_semantics or closed or bool(nse_open)
-        results.append(
-            _UpstoxNseException(
-                trade_date,
-                holiday_type,
-                closed,
-                open_at,
-                close_at,
+        if trade_date.year == expected_year:
+            has_nse_semantics = has_nse_semantics or closed or bool(nse_open)
+            results.append(
+                _UpstoxNseException(
+                    trade_date,
+                    holiday_type,
+                    closed,
+                    open_at,
+                    close_at,
+                )
             )
-        )
         seen.add(trade_date)
     if not has_nse_semantics:
         raise CurrentEvidenceAcquisitionError("SOURCE_MALFORMED")
