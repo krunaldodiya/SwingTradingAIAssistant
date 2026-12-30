@@ -16,9 +16,11 @@ Honest upstream assumptions:
   preserves that series/basis convention rather than claiming an RBI reference
   rate. HTML/challenge/malformed payloads fail closed rather than being scraped
   or retried.
-- FII/FPI and DII rows must explicitly indicate PROVISIONAL or FINAL vintage
-  (row or envelope vintage/type/is_provisional fields); otherwise they fail
-  closed instead of guessing a vintage.
+- FII/FPI and DII rows that explicitly indicate PROVISIONAL or FINAL vintage
+  (row or envelope vintage/type/is_provisional fields) preserve that label;
+  conflicting or malformed indicators fail closed. When the upstream endpoint
+  omits every vintage indicator, the evidence is recorded as explicit UNKNOWN
+  instead of guessing PROVISIONAL or FINAL.
 """
 
 from __future__ import annotations
@@ -1193,6 +1195,36 @@ def _required_text_field(
     return _clean_text(_required_field(row, aliases), "field", max_len=max_len)
 
 
+def _required_field_from_aliases(
+    row: Mapping[str, object], aliases: Sequence[str]
+) -> object:
+    for alias in aliases:
+        found, value = _lookup(row, (alias,))
+        if found and value is not None:
+            return value
+    raise CollectorPayloadError("MISSING_FIELD")
+
+
+def _required_text_field_from_aliases(
+    row: Mapping[str, object],
+    aliases: Sequence[str],
+    *,
+    max_len: int = _MAX_TEXT_CHARS,
+) -> str:
+    saw_blank = False
+    for alias in aliases:
+        found, value = _lookup(row, (alias,))
+        if not found or value is None:
+            continue
+        if isinstance(value, str) and not value.strip():
+            saw_blank = True
+            continue
+        return _clean_text(value, "field", max_len=max_len)
+    if saw_blank:
+        raise CollectorPayloadError("MALFORMED_SCHEMA")
+    raise CollectorPayloadError("MISSING_FIELD")
+
+
 def _optional_text_field(
     row: Mapping[str, object],
     aliases: Sequence[str],
@@ -1411,15 +1443,19 @@ def _parse_board_meetings(
     records: list[OrthogonalRecord] = []
     missing_broadcast = False
     for row in payload.rows:
-        symbol = _required_text_field(row, ("symbol", "tradingsymbol"), max_len=64)
-        isin = _optional_text_field(row, ("isin", "isinCode"), max_len=12)
-        meeting_raw = _required_field(
-            row,
-            ("meeting_date", "meetingDate", "board_meeting_date", "bm_date"),
+        symbol = _required_text_field_from_aliases(
+            row, ("bm_symbol", "symbol", "tradingsymbol"), max_len=64
+        )
+        isin = _optional_text_field(
+            row, ("bm_isin", "sm_isin", "isin", "isinCode"), max_len=12
+        )
+        meeting_raw = _required_field_from_aliases(
+            row, ("bm_date", "meeting_date", "meetingDate", "board_meeting_date")
         )
         meeting_date = _parse_date_value(meeting_raw)
-        purpose = _required_text_field(
-            row, ("purpose", "subject", "bm_purpose", "desc")
+        purpose = _required_text_field_from_aliases(
+            row,
+            ("bm_purpose", "purpose", "subject", "bm_desc", "desc"),
         )
         attachment = _optional_text_field(
             row,
@@ -1605,11 +1641,20 @@ def _parse_brent_crude(
 
 def _canonical_flow_category(value: str) -> str:
     upper = value.strip().upper().replace(" ", "")
-    if upper in {"FII", "FPI", "FII/FPI", "FII/FPI/"}:
+    if upper in {"FII", "FPI", "FII/FPI", "FII/FPI/", "FII/FPI*"}:
         return "FII"
     if upper == "DII":
         return "DII"
     raise CollectorPayloadError("UNEXPECTED_FLOW_CATEGORY")
+
+
+def _flow_json_decimal(value: object, *, allow_negative: bool = False) -> Decimal:
+    if isinstance(value, str) and re.fullmatch(
+        r"-?(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})(?:\.\d+)?",
+        value.strip(),
+    ):
+        value = value.strip().replace(",", "")
+    return _json_decimal(value, allow_negative=allow_negative)
 
 
 def _flow_vintage_indicator(  # noqa: C901 - explicit vintage field aliases
@@ -1630,6 +1675,8 @@ def _flow_vintage_indicator(  # noqa: C901 - explicit vintage field aliases
             candidates.append(VintageType.PROVISIONAL)
         elif vintage_text == "FINAL":
             candidates.append(VintageType.FINAL)
+        elif vintage_text in {"UNKNOWN", "UNSPECIFIED"}:
+            candidates.append(VintageType.UNKNOWN)
         else:
             raise CollectorPayloadError("MALFORMED_VINTAGE")
     for aliases in (("provisional", "is_provisional"),):
@@ -1678,25 +1725,27 @@ def _parse_fii_dii_flows(
             raise CollectorPayloadError("CONFLICTING_VINTAGE")
         vintage = row_vintage if row_vintage is not None else envelope_vintage
         if vintage is None:
-            raise CollectorPayloadError("VINTAGE_INDICATOR_MISSING")
+            # The live NSE endpoint omits any provisional/final tag; preserve
+            # that absence as UNKNOWN rather than guessing a vintage.
+            vintage = VintageType.UNKNOWN
         vintages.add(vintage)
         try:
             records.append(
                 FiiDiiFlowVintage(
                     session=session,
                     category=category,
-                    buy_value_cr=_json_decimal(
+                    buy_value_cr=_flow_json_decimal(
                         _required_field(
                             row, ("buy_value_cr", "buyValue", "buyValueCr", "buy")
                         )
                     ),
-                    sell_value_cr=_json_decimal(
+                    sell_value_cr=_flow_json_decimal(
                         _required_field(
                             row,
                             ("sell_value_cr", "sellValue", "sellValueCr", "sell"),
                         )
                     ),
-                    net_value_cr=_json_decimal(
+                    net_value_cr=_flow_json_decimal(
                         _required_field(
                             row, ("net_value_cr", "netValue", "netValueCr", "net")
                         ),

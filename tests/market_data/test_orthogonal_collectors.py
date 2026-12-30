@@ -117,6 +117,50 @@ def _brent_csv() -> bytes:
     return b"observation_date,DCOILBRENTEU\n2026-12-27,72.15\n2026-12-28,72.80\n"
 
 
+def _live_board_meetings_json() -> bytes:
+    return json.dumps(
+        [
+            {
+                "bm_symbol": "TCS",
+                "bm_date": "30-Dec-2026",
+                "bm_purpose": "Financial Results",
+                "bm_desc": "",
+                "attchmntFile": "https://nsearchives.nseindia.com/corporate/example.pdf",
+                "an_dt": "28-Dec-2026 16:00:00",
+                "sort_date": "2026-12-28 16:00:00",
+            },
+            {
+                "bm_symbol": "INFY",
+                "bm_date": "31-Dec-2026",
+                "bm_purpose": "",
+                "bm_desc": "Dividend",
+                "attchmntFile": "-",
+            },
+        ]
+    ).encode()
+
+
+def _live_fii_dii_json() -> bytes:
+    return json.dumps(
+        [
+            {
+                "category": "DII",
+                "date": "28-Dec-2026",
+                "buyValue": "15,180.14",
+                "sellValue": "13,682.35",
+                "netValue": "1,497.79",
+            },
+            {
+                "category": "FII/FPI *",
+                "date": "28-Dec-2026",
+                "buyValue": "20,302.84",
+                "sellValue": "20,803.36",
+                "netValue": "-500.52",
+            },
+        ]
+    ).encode()
+
+
 def _fii_dii_json(*, vintage: str = "PROVISIONAL") -> bytes:
     return json.dumps(
         {
@@ -730,7 +774,117 @@ def test_cli_dry_run_performs_zero_filesystem_writes(
     assert not root.exists()
 
 
-def test_fii_dii_vintage_variants_and_missing_indicator_fail_closed(
+def test_live_nse_board_meeting_shape_parses_without_fabricating_broadcast() -> None:
+    responses = _happy_responses()
+    responses[_BASE_URLS[CollectionSource.NSE_BOARD_MEETINGS]] = (
+        200,
+        "application/json",
+        _live_board_meetings_json(),
+    )
+    result = collectors.collect_nse_board_meetings(
+        _SESSION,
+        fetch=_FakeFetch(responses),
+        clock=lambda: _OBSERVED,
+    )
+    assert result.receipt.status is CollectionStatus.COLLECTED
+    assert result.receipt.row_count == 2
+    assert result.receipt.flags == ("MISSING_BROADCAST_TIMESTAMP",)
+    first, second = result.records
+    assert isinstance(first, BoardMeetingRecord)
+    assert isinstance(second, BoardMeetingRecord)
+    assert first.symbol == "TCS"
+    assert first.meeting_date == date(2026, 12, 30)
+    assert first.purpose == "Financial Results"
+    assert first.broadcast_at_ist == datetime(2026, 12, 28, 16, 0, tzinfo=IST)
+    assert second.symbol == "INFY"
+    assert second.meeting_date == date(2026, 12, 31)
+    assert second.purpose == "Dividend"
+    assert second.broadcast_at_ist is None
+    assert second.attachment_url is None
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("bm_symbol", None),
+        ("bm_date", None),
+        ("bm_purpose", None),
+        ("bm_date", "not-a-date"),
+        ("bm_symbol", " "),
+    ],
+)
+def test_board_meetings_fail_closed_on_missing_or_invalid_mandatory_fields(
+    field: str, value: object
+) -> None:
+    row: dict[str, object] = {
+        "bm_symbol": "TCS",
+        "bm_date": "30-Dec-2026",
+        "bm_purpose": "Financial Results",
+    }
+    if value is None:
+        row.pop(field)
+    else:
+        row[field] = value
+    responses = _happy_responses()
+    responses[_BASE_URLS[CollectionSource.NSE_BOARD_MEETINGS]] = (
+        200,
+        "application/json",
+        json.dumps([row]).encode(),
+    )
+    result = collectors.collect_nse_board_meetings(
+        _SESSION,
+        fetch=_FakeFetch(responses),
+        clock=lambda: _OBSERVED,
+    )
+    assert result.receipt.status is CollectionStatus.MALFORMED
+    assert result.records == ()
+
+
+def test_live_nse_fii_dii_untagged_shape_records_explicit_unknown_vintage(
+    tmp_path: Path,
+) -> None:
+    responses = _happy_responses()
+    responses[_BASE_URLS[CollectionSource.NSE_FII_DII_FLOWS]] = (
+        200,
+        "application/json",
+        _live_fii_dii_json(),
+    )
+    bundle = collectors.collect_daily_orthogonal_bundle(
+        tmp_path / "flows",
+        session=_SESSION,
+        fetch=_FakeFetch(responses),
+        clock=lambda: _OBSERVED,
+        sleep=lambda _seconds: None,
+        sources=[CollectionSource.NSE_FII_DII_FLOWS],
+    )
+    result = bundle.results[0]
+    assert result.receipt.status is CollectionStatus.COLLECTED
+    assert result.receipt.vintage_type is VintageType.UNKNOWN
+    assert result.receipt.row_count == 2
+    assert len(result.records) == 2
+    assert all(
+        isinstance(record, FiiDiiFlowVintage)
+        and record.vintage_type is VintageType.UNKNOWN
+        for record in result.records
+    )
+    by_category = {
+        record.category: record
+        for record in result.records
+        if isinstance(record, FiiDiiFlowVintage)
+    }
+    assert set(by_category) == {"FII", "DII"}
+    assert by_category["FII"].buy_value_cr == Decimal("20302.84")
+    assert by_category["FII"].net_value_cr == Decimal("-500.52")
+    assert by_category["DII"].net_value_cr == Decimal("1497.79")
+    assert result.artifact is not None
+    assert (
+        result.receipt.artifact_manifest_path
+        == "manifests/nse-fii-dii-flows/2026-12-28/UNKNOWN.json"
+    )
+    assert result.artifact.manifest["vintage_type"] == "UNKNOWN"
+
+
+def test_fii_dii_vintage_variants_and_untagged_default_to_unknown(
     tmp_path: Path,
 ) -> None:
     responses = _happy_responses()
@@ -775,8 +929,8 @@ def test_fii_dii_vintage_variants_and_missing_indicator_fail_closed(
         for record in final_result.records
     )
 
-    missing_indicator = dict(responses)
-    missing_indicator[_BASE_URLS[CollectionSource.NSE_FII_DII_FLOWS]] = (
+    untagged = dict(responses)
+    untagged[_BASE_URLS[CollectionSource.NSE_FII_DII_FLOWS]] = (
         200,
         "application/json",
         json.dumps(
@@ -791,10 +945,45 @@ def test_fii_dii_vintage_variants_and_missing_indicator_fail_closed(
             ]
         ).encode(),
     )
-    malformed_bundle = collectors.collect_daily_orthogonal_bundle(
-        tmp_path / "missing-vintage",
+    untagged_bundle = collectors.collect_daily_orthogonal_bundle(
+        tmp_path / "untagged-vintage",
         session=_SESSION,
-        fetch=_FakeFetch(missing_indicator),
+        fetch=_FakeFetch(untagged),
+        clock=lambda: _OBSERVED,
+        sleep=lambda _seconds: None,
+        sources=[CollectionSource.NSE_FII_DII_FLOWS],
+        dry_run=True,
+    )
+    untagged_result = untagged_bundle.results[0]
+    assert untagged_result.receipt.status is CollectionStatus.COLLECTED
+    assert untagged_result.receipt.vintage_type is VintageType.UNKNOWN
+    assert all(
+        isinstance(record, FiiDiiFlowVintage)
+        and record.vintage_type is VintageType.UNKNOWN
+        for record in untagged_result.records
+    )
+
+    malformed_indicator = dict(responses)
+    malformed_indicator[_BASE_URLS[CollectionSource.NSE_FII_DII_FLOWS]] = (
+        200,
+        "application/json",
+        json.dumps(
+            [
+                {
+                    "date": "2026-12-28",
+                    "category": "FII",
+                    "buyValue": "10.00",
+                    "sellValue": "8.00",
+                    "netValue": "2.00",
+                    "vintage_type": "REVISED",
+                }
+            ]
+        ).encode(),
+    )
+    malformed_bundle = collectors.collect_daily_orthogonal_bundle(
+        tmp_path / "malformed-vintage",
+        session=_SESSION,
+        fetch=_FakeFetch(malformed_indicator),
         clock=lambda: _OBSERVED,
         sleep=lambda _seconds: None,
         sources=[CollectionSource.NSE_FII_DII_FLOWS],
@@ -802,7 +991,7 @@ def test_fii_dii_vintage_variants_and_missing_indicator_fail_closed(
     )
     malformed_result = malformed_bundle.results[0]
     assert malformed_result.receipt.status is CollectionStatus.MALFORMED
-    assert malformed_result.receipt.error_code == "VINTAGE_INDICATOR_MISSING"
+    assert malformed_result.receipt.error_code == "MALFORMED_VINTAGE"
 
 
 def test_connection_reset_and_fetch_error_map_to_blocked_upstream(
