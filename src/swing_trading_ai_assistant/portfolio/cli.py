@@ -29,6 +29,13 @@ from .accounts import (
     verify_account,
 )
 from .angel_one import review_payload
+from .angel_one_trades_xlsx import (
+    TradesXlsxError,
+    build_historical_fill_reconciliation_feed,
+    canonical_json,
+    load_angel_one_trades_xlsx,
+    write_private_json,
+)
 from .brokers import BrokerConnector, open_connector
 from .errors import PortfolioError
 from .heat import build_heat_payload, latest_freshness
@@ -602,6 +609,19 @@ def _build_parser() -> argparse.ArgumentParser:
     reconcile.add_argument("--storage-root", type=Path, required=True)
     reconcile.add_argument("--account", required=True)
     reconcile.add_argument("--output", choices=("json", "table"), default="table")
+    trades_xlsx = commands.add_parser(
+        "import-trades-xlsx",
+        help="parse an offline Angel One Trades and Charges XLSX report",
+    )
+    trades_xlsx.add_argument("--input", type=Path, required=True)
+    trades_xlsx.add_argument(
+        "--output", "--report", dest="output_file", type=Path, default=None
+    )
+    trades_xlsx.add_argument(
+        "--output-kind",
+        choices=("report", "reconciliation-feed"),
+        default="report",
+    )
     return parser
 
 
@@ -883,7 +903,21 @@ def _dispatch_record_family(args: argparse.Namespace) -> int | None:
     return None
 
 
-def _dispatch(args: argparse.Namespace) -> int:
+def _run_import_trades_xlsx(args: argparse.Namespace) -> int:
+    report = load_angel_one_trades_xlsx(args.input)
+    payload: dict[str, object]
+    if args.output_kind == "reconciliation-feed":
+        payload = build_historical_fill_reconciliation_feed(report)
+    else:
+        payload = report
+    if args.output_file is not None:
+        write_private_json(payload, args.output_file)
+    else:
+        print(canonical_json(payload), end="")
+    return 0
+
+
+def _dispatch(args: argparse.Namespace) -> int:  # noqa: C901
     if args.command == "accounts":
         if args.account_command == "add":
             return _emit_account(
@@ -917,6 +951,8 @@ def _dispatch(args: argparse.Namespace) -> int:
         return record_result
     if args.command == "reconcile-paper":
         return _run_reconcile_paper(args)
+    if args.command == "import-trades-xlsx":
+        return _run_import_trades_xlsx(args)
     raise PortfolioError("INVALID_ARGUMENT", "unknown command")
 
 
@@ -926,6 +962,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _dispatch(args)
     except PortfolioError as exc:
         print(_error_json(exc.code, exc.message), file=sys.stderr)
+        if isinstance(exc, TradesXlsxError):
+            return 2 if exc.code != "IO_ERROR" else 1
         return 2 if exc.code in _INVALID_CODES else 1
     except OSError:
         print(
