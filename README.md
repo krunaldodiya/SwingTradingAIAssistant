@@ -1,8 +1,14 @@
 # Swing Trading Research Tool for AI Assistants
 
-[7-phase delivery roadmap](docs/roadmap.md#delivery-roadmap) · [Private web app requirements](docs/prd/2026-12-23-swing-web-app.md)
+[7-phase delivery roadmap](docs/roadmap.md#delivery-roadmap) · [Private web app requirements](docs/prd/2026-12-23-swing-web-app.md) · [Current ten-milestone status](docs/prd/2026-12-29-beyond-16pct-cagr-roadmap-prd.md#current-ten-milestone-status-and-acceptance-checks)
 
-The planned browser interface uses Django sessions, Inertia, React and Docker Compose. The CLI and MCP remain available. The web app is not yet shipped.
+The local-only Phase 7 research web app uses Django sessions, PostgreSQL/Redis, Inertia, React and Docker Compose; the CLI and MCP remain available. It is not a hosted or public service. The default backtest path is `SANDBOXED_FIXTURE`; the opt-in local engine worker is disabled by default (`SWING_WEB_LOCAL_BACKTEST_ENABLED=false`) pending Docker packaging and performance verification. See the [web README](web/README.md).
+
+## Current program status
+
+The single synchronized ten-milestone status and acceptance-check snapshot is the [beyond-16% roadmap PRD](docs/prd/2026-12-29-beyond-16pct-cagr-roadmap-prd.md#current-ten-milestone-status-and-acceptance-checks), verified against `main` `4977e095` and live GitHub on 30 December 2026. Open issues are [#636](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/636), [#637](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/637), [#638](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/638), [#654](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/654) and [#661](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/661).
+
+Key current distinctions: local permission drift is resolved on the current machine only; market-data conflict hardening is merged via PR #664; exact Python-control parity is delivered via PR #657 but accelerated execution is not; local worker/envelope code is merged via PR #658 but the flag stays disabled pending Docker packaging and benchmark limits; #654 experiment results remain scratch/issue-receipt evidence rather than committed reproducible artifacts, with `WIN-HOLD-01`/`TAIL-SWAP-01` rejected, `EXEC-NET-01` stopped below threshold, `METHOD-02` exploratory, and delivery/universe studies data-blocked or deferred; #662 (broker statement XLSX importer) is closed unmerged and stages 1–4 of #661 remain open.
 
 
 ## How to use the assistant
@@ -87,7 +93,7 @@ doppler run -- signal-decisions scan \
 
 Choose exactly one universe per run: `--nifty50` (50), `--niftynext50` (50), `--nifty100` (100), or `--nifty200` (200). `--nifty100` scans exactly the current official Nifty 100. An explicit 1–100 symbol list uses repeated `--symbol`. Nifty 500 is no longer a runtime scan universe.
 
-If a scheduled session was missed, do not skip it: download its bars first, then reconstruct it with `--sessions-back N` oldest → newest **before** running the newest session. See [Filling a missed completed session](docs/workflows/automated-nifty100-scan.md#filling-a-missed-completed-session).
+If a scheduled session was missed, do not skip it: download its bars first, then reconstruct it with `--sessions-back N` oldest → newest **before** running the newest session. See [Filling a missed completed session](docs/workflows/automated-nifty100-scan.md#f-filling-a-missed-completed-session).
 
 ```text
 ================================================================================
@@ -1089,6 +1095,8 @@ Credentials, broker sessions, generated datasets, and private market data must n
 - [Architecture freeze](docs/architecture-freeze-v1.md): authoritative mission,
   module boundaries, and exclusions.
 - [Roadmap](docs/roadmap.md): phased product direction.
+- [Beyond-16% roadmap PRD and current ten-milestone status](docs/prd/2026-12-29-beyond-16pct-cagr-roadmap-prd.md): live status, acceptance checks and issue/PR links.
+- [Astra remediation PRD](docs/prd/2026-12-29-astra-review-remediation-prd.md): reconciliation of Work Items #651–#655.
 - [Data foundation and Upstox ingestion plan](docs/plans/01-data-foundation-and-upstox-ingestion.md):
   downloader milestones and acceptance gates.
 - [Sprint records](docs/sprints/README.md): committed work and retrospectives.

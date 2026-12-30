@@ -1,6 +1,6 @@
 # Swing research web backtester
 
-**Phase 7E requirements · planned.** The [web app PRD](2026-12-23-swing-web-app.md) governs authentication, deployment, navigation and design. The original simulation requirements follow.
+**Phase 7E requirements · UI and canonical fixture/replay delivered; live local-worker execution disabled.** The [web app PRD](2026-12-23-swing-web-app.md) governs authentication, deployment, navigation and design; the [ten-milestone status](2026-12-29-beyond-16pct-cagr-roadmap-prd.md#current-ten-milestone-status-and-acceptance-checks) records current status. Custom dates/capital/profiles and the canonical `backtest-performance@v1` metric views are implemented on `main` (PRs #641/#649/#658), while end-to-end `LOCAL_ENGINE` execution remains disabled (`SWING_WEB_LOCAL_BACKTEST_ENABLED=false`) pending Docker worker packaging/verification and benchmark gates under [#637](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/637). The original simulation requirements follow.
 
 ## User outcome
 

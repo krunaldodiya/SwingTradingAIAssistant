@@ -1,8 +1,8 @@
 # Phase 7 — Private swing research web app
 
-**Owner decision · 23 December 2026 · planned, no running web service yet.**
-[Roadmap](../roadmap.md#delivery-roadmap) · [Web epic](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/457).
-This is the sole interactive product UI direction and supersedes plans 89 and 90. CLI, MCP and scheduled research remain supported. Retiring the previous client does not complete any web slice.
+**Owner decision · 23 December 2026; implementation status synchronized 2026-12-30 IST against `main` `4977e095`.**
+[Roadmap](../roadmap.md#delivery-roadmap) · [Web epic](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/457) · [Ten-milestone status](2026-12-29-beyond-16pct-cagr-roadmap-prd.md#current-ten-milestone-status-and-acceptance-checks).
+This is the sole interactive product UI direction and supersedes plans 89 and 90. CLI, MCP and scheduled research remain supported. Retiring the previous client does not complete any web slice. The local-only Phase 7A–7F app is implemented on `main` (see the ordered-slice delivery note below); it is not a hosted/public service, and local engine execution stays disabled (`SWING_WEB_LOCAL_BACKTEST_ENABLED=false`) pending the Docker worker packaging/benchmark gate under [#637](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/637).
 
 ## User outcome
 
@@ -40,3 +40,5 @@ Prioritize the decision table over decorative cards. Align rupees and percentage
 | 7F — Intelligence | Display dated evidence, alternative explanations, alerts and monitoring results only as Phases 4–5 qualify them. Mark missing capabilities unavailable. No promotion from the UI. |
 
 Each slice requires a reviewed PR, appropriate hosted checks and operator instructions before being marked delivered. External G09 qualification is separate. Phase 6 never implicitly enables execution in this app.
+
+**Delivery state (2026-12-30):** local-only Phase 7A delivered in PR #617; 7B in PR #620 (with hardening in PR #625); 7C-1 in PR #627; 7C-2 jobs/worker in PR #628; 7D–7F portfolio/evaluation/intelligence in PR #629; simulator UI/canonical reports in PR #641 via #649; isolated local-engine worker/validated envelope in PR #658. The default execution mode remains `SANDBOXED_FIXTURE`; `LOCAL_ENGINE` is wired but disabled by default and its live host benchmark exposed interpreter/dependency, stdout-envelope and latency/RSS blockers still open under [#637](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/637). See the [ten-milestone status](2026-12-29-beyond-16pct-cagr-roadmap-prd.md#current-ten-milestone-status-and-acceptance-checks).
