@@ -261,6 +261,31 @@ def _results_by_source(
     return {result.receipt.source: result for result in bundle.results}
 
 
+def _collect_json(
+    source: CollectionSource, payload: object
+) -> collectors.SourceCollectionResult:
+    if source is CollectionSource.NSE_ANNOUNCEMENTS:
+        collector = collectors.collect_nse_announcements
+    elif source is CollectionSource.NSE_BOARD_MEETINGS:
+        collector = collectors.collect_nse_board_meetings
+    else:
+        assert source is CollectionSource.NSE_FII_DII_FLOWS
+        collector = collectors.collect_fii_dii_flows
+    return collector(
+        _SESSION,
+        fetch=_FakeFetch(
+            {
+                _BASE_URLS[source]: (
+                    200,
+                    "application/json",
+                    json.dumps(payload).encode(),
+                )
+            }
+        ),
+        clock=lambda: _OBSERVED,
+    )
+
+
 def _file_snapshot(root: Path) -> dict[str, tuple[int, int, bytes, int]]:
     snapshot: dict[str, tuple[int, int, bytes, int]] = {}
     for path in sorted(root.rglob("*")):
@@ -1109,6 +1134,581 @@ def test_fii_dii_rejects_conflicting_envelope_and_row_vintages(tmp_path: Path) -
     result = bundle.results[0]
     assert result.receipt.status is CollectionStatus.MALFORMED
     assert result.receipt.error_code == "CONFLICTING_VINTAGE"
+
+
+@pytest.mark.parametrize(
+    "aliases",
+    [
+        {"vintage_type": "FINAL", "vintage": "PROVISIONAL"},
+        {"vintage": "PROVISIONAL", "vintage_type": "FINAL"},
+        {"flow_vintage": "FINAL", "vintage_type": "PROVISIONAL"},
+        {"vintage_type": "PROVISIONAL", "flow_vintage": "FINAL"},
+        {"data_type": "FINAL", "report_type": "PROVISIONAL"},
+        {"report_type": "PROVISIONAL", "data_type": "FINAL"},
+        {"provisional": True, "is_provisional": False},
+        {"is_provisional": False, "provisional": True},
+        {"vintage_type": "FINAL", "provisional": True},
+        {"provisional": False, "vintage": "PROVISIONAL"},
+    ],
+)
+def test_fii_dii_rejects_conflicting_row_vintage_aliases(
+    aliases: dict[str, object],
+) -> None:
+    row = {
+        "date": _SESSION.isoformat(),
+        "category": "FII",
+        "buyValue": "10.00",
+        "sellValue": "8.00",
+        "netValue": "2.00",
+        **aliases,
+    }
+    result = _collect_json(CollectionSource.NSE_FII_DII_FLOWS, {"data": [row]})
+    assert result.receipt.status is CollectionStatus.MALFORMED
+    assert result.receipt.error_code == "CONFLICTING_VINTAGE"
+    assert result.receipt.missing_reason == "MALFORMED:CONFLICTING_VINTAGE"
+    assert result.receipt.row_count == 0
+    assert result.records == ()
+    assert result.artifact is None
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        {"vintage_type": "FINAL", "vintage": "PROVISIONAL"},
+        {"vintage": "PROVISIONAL", "vintage_type": "FINAL"},
+        {"data_type": "FINAL", "report_type": "PROVISIONAL"},
+        {"report_type": "PROVISIONAL", "data_type": "FINAL"},
+    ],
+)
+def test_fii_dii_rejects_conflicting_envelope_vintage_aliases(
+    metadata: dict[str, object],
+) -> None:
+    payload = {
+        **metadata,
+        "data": [
+            {
+                "date": _SESSION.isoformat(),
+                "category": "DII",
+                "buyValue": "5.00",
+                "sellValue": "5.00",
+                "netValue": "0.00",
+            }
+        ],
+    }
+    result = _collect_json(CollectionSource.NSE_FII_DII_FLOWS, payload)
+    assert result.receipt.status is CollectionStatus.MALFORMED
+    assert result.receipt.error_code == "CONFLICTING_VINTAGE"
+    assert result.receipt.missing_reason == "MALFORMED:CONFLICTING_VINTAGE"
+    assert result.receipt.row_count == 0
+    assert result.records == ()
+
+
+@pytest.mark.parametrize(
+    ("aliases", "expected"),
+    [
+        (
+            {
+                "vintage_type": " final ",
+                "vintage": "FINAL",
+                "flow_vintage": "Final",
+                "data_type": "final",
+                "report_type": "FINAL",
+                "provisional": False,
+                "is_provisional": False,
+            },
+            VintageType.FINAL,
+        ),
+        (
+            {
+                "vintage": "provisional",
+                "vintage_type": "PROVISIONAL",
+                "provisional": True,
+            },
+            VintageType.PROVISIONAL,
+        ),
+        (
+            {
+                "vintage_type": "UNKNOWN",
+                "vintage": "unspecified",
+                "data_type": "Unknown",
+            },
+            VintageType.UNKNOWN,
+        ),
+        (
+            {"vintage_type": None, "vintage": "FINAL", "provisional": None},
+            VintageType.FINAL,
+        ),
+        (
+            {"vintage_type": "", "vintage": "PROVISIONAL"},
+            VintageType.PROVISIONAL,
+        ),
+        (
+            {"vintage_type": None, "vintage": " ", "provisional": None},
+            VintageType.UNKNOWN,
+        ),
+    ],
+)
+def test_fii_dii_accepts_equivalent_or_fallback_vintage_aliases(
+    aliases: dict[str, object], expected: VintageType
+) -> None:
+    row = {
+        "date": _SESSION.isoformat(),
+        "category": "FII",
+        "buyValue": "10.00",
+        "sellValue": "8.00",
+        "netValue": "2.00",
+        **aliases,
+    }
+    result = _collect_json(CollectionSource.NSE_FII_DII_FLOWS, {"data": [row]})
+    assert result.receipt.status is CollectionStatus.COLLECTED
+    assert result.receipt.vintage_type is expected
+    assert len(result.records) == 1
+    record = result.records[0]
+    assert isinstance(record, FiiDiiFlowVintage)
+    assert record.vintage_type is expected
+
+
+@pytest.mark.parametrize(
+    "aliases",
+    [
+        {"bm_symbol": "TCS", "symbol": "INFY"},
+        {"symbol": "INFY", "bm_symbol": "TCS"},
+        {"bm_symbol": "TCS", "tradingsymbol": "INFY"},
+        {"tradingsymbol": "INFY", "symbol": "TCS"},
+    ],
+)
+def test_board_meetings_reject_conflicting_symbol_aliases(
+    aliases: dict[str, object],
+) -> None:
+    row = {
+        "bm_date": "30-Dec-2026",
+        "bm_purpose": "Financial Results",
+        **aliases,
+    }
+    result = _collect_json(CollectionSource.NSE_BOARD_MEETINGS, {"data": [row]})
+    assert result.receipt.status is CollectionStatus.MALFORMED
+    assert result.receipt.error_code == "CONFLICTING_BOARD_MEETING_SYMBOL"
+    assert result.receipt.missing_reason == "MALFORMED:CONFLICTING_BOARD_MEETING_SYMBOL"
+    assert result.receipt.row_count == 0
+    assert result.records == ()
+
+
+@pytest.mark.parametrize(
+    "aliases",
+    [
+        {"bm_symbol": " TCS ", "symbol": "TCS", "tradingsymbol": "TCS"},
+        {"bm_symbol": None, "symbol": "TCS"},
+        {"bm_symbol": "", "symbol": "TCS"},
+        {"symbol": "TCS", "bm_symbol": " "},
+    ],
+)
+def test_board_meetings_accept_equivalent_or_fallback_symbol_aliases(
+    aliases: dict[str, object],
+) -> None:
+    row = {
+        "bm_date": "30-Dec-2026",
+        "bm_purpose": "Financial Results",
+        **aliases,
+    }
+    result = _collect_json(CollectionSource.NSE_BOARD_MEETINGS, {"data": [row]})
+    assert result.receipt.status is CollectionStatus.COLLECTED
+    assert len(result.records) == 1
+    record = result.records[0]
+    assert isinstance(record, BoardMeetingRecord)
+    assert record.symbol == "TCS"
+
+
+@pytest.mark.parametrize(
+    "aliases",
+    [
+        {"bm_date": "30-Dec-2026", "meeting_date": "31-Dec-2026"},
+        {"meeting_date": "31-Dec-2026", "bm_date": "30-Dec-2026"},
+        {"bm_date": "30-Dec-2026", "board_meeting_date": "31-Dec-2026"},
+        {"board_meeting_date": "31-Dec-2026", "meeting_date": "30-12-2026"},
+    ],
+)
+def test_board_meetings_reject_conflicting_meeting_date_aliases(
+    aliases: dict[str, object],
+) -> None:
+    row = {
+        "bm_symbol": "TCS",
+        "bm_purpose": "Financial Results",
+        **aliases,
+    }
+    result = _collect_json(CollectionSource.NSE_BOARD_MEETINGS, {"data": [row]})
+    assert result.receipt.status is CollectionStatus.MALFORMED
+    assert result.receipt.error_code == "CONFLICTING_BOARD_MEETING_DATE"
+    assert result.receipt.missing_reason == "MALFORMED:CONFLICTING_BOARD_MEETING_DATE"
+    assert result.receipt.row_count == 0
+    assert result.records == ()
+
+
+@pytest.mark.parametrize(
+    "aliases",
+    [
+        {
+            "bm_date": "30-Dec-2026",
+            "meeting_date": "2026-12-30",
+            "board_meeting_date": "30-12-2026",
+        },
+        {"bm_date": None, "meeting_date": "2026-12-30"},
+        {"bm_date": "", "meeting_date": "30-Dec-2026"},
+    ],
+)
+def test_board_meetings_accept_equivalent_or_fallback_meeting_date_aliases(
+    aliases: dict[str, object],
+) -> None:
+    row = {
+        "bm_symbol": "TCS",
+        "bm_purpose": "Financial Results",
+        **aliases,
+    }
+    result = _collect_json(CollectionSource.NSE_BOARD_MEETINGS, {"data": [row]})
+    assert result.receipt.status is CollectionStatus.COLLECTED
+    assert len(result.records) == 1
+    record = result.records[0]
+    assert isinstance(record, BoardMeetingRecord)
+    assert record.meeting_date == date(2026, 12, 30)
+
+
+def test_board_meeting_lower_priority_date_alias_is_validated() -> None:
+    row = {
+        "bm_symbol": "TCS",
+        "bm_purpose": "Financial Results",
+        "bm_date": "30-Dec-2026",
+        "meeting_date": "not-a-date",
+    }
+    result = _collect_json(CollectionSource.NSE_BOARD_MEETINGS, {"data": [row]})
+    assert result.receipt.status is CollectionStatus.MALFORMED
+    assert result.receipt.error_code == "MALFORMED_DATE"
+    assert result.records == ()
+
+
+@pytest.mark.parametrize(
+    ("source", "row"),
+    [
+        (
+            CollectionSource.NSE_ANNOUNCEMENTS,
+            {
+                "symbol": "TCS",
+                "subject": "Board Meeting",
+                "broadcast_at": "2026-12-28 16:00:00",
+                "broadcastDate": "2026-12-28 17:00:00",
+            },
+        ),
+        (
+            CollectionSource.NSE_ANNOUNCEMENTS,
+            {
+                "broadcastDate": "2026-12-28 17:00:00",
+                "broadcast_at": "2026-12-28 16:00:00",
+                "symbol": "TCS",
+                "subject": "Board Meeting",
+            },
+        ),
+        (
+            CollectionSource.NSE_ANNOUNCEMENTS,
+            {
+                "symbol": "TCS",
+                "subject": "Board Meeting",
+                "broadcast_at_ist": "2026-12-28T16:00:00+05:30",
+                "broadcast_date": "2026-12-28 17:00:00",
+            },
+        ),
+        (
+            CollectionSource.NSE_BOARD_MEETINGS,
+            {
+                "bm_symbol": "TCS",
+                "bm_date": "30-Dec-2026",
+                "bm_purpose": "Financial Results",
+                "broadcast_at": "2026-12-28 16:00:00",
+                "an_dt": "28-Dec-2026 17:00:00",
+            },
+        ),
+        (
+            CollectionSource.NSE_BOARD_MEETINGS,
+            {
+                "an_dt": "28-Dec-2026 17:00:00",
+                "broadcast_at": "2026-12-28 16:00:00",
+                "bm_symbol": "TCS",
+                "bm_date": "30-Dec-2026",
+                "bm_purpose": "Financial Results",
+            },
+        ),
+        (
+            CollectionSource.NSE_BOARD_MEETINGS,
+            {
+                "bm_symbol": "TCS",
+                "bm_date": "30-Dec-2026",
+                "bm_purpose": "Financial Results",
+                "broadcastDate": "2026-12-28 16:00:00",
+                "broadcast_at_ist": "2026-12-28T17:00:00+05:30",
+            },
+        ),
+    ],
+)
+def test_shared_broadcast_rejects_conflicting_publication_aliases(
+    source: CollectionSource, row: dict[str, object]
+) -> None:
+    result = _collect_json(source, {"data": [row]})
+    assert result.receipt.status is CollectionStatus.MALFORMED
+    assert result.receipt.error_code == "CONFLICTING_BROADCAST_TIMESTAMP"
+    assert result.receipt.missing_reason == "MALFORMED:CONFLICTING_BROADCAST_TIMESTAMP"
+    assert result.receipt.row_count == 0
+    assert result.records == ()
+
+
+@pytest.mark.parametrize(
+    ("source", "row"),
+    [
+        (
+            CollectionSource.NSE_ANNOUNCEMENTS,
+            {
+                "symbol": "TCS",
+                "subject": "Board Meeting",
+                "broadcast_at_ist": "2026-12-28T16:00:00+05:30",
+                "broadcastDate": "28-Dec-2026 16:00:00",
+                "an_dt": "2026-12-28T10:30:00Z",
+            },
+        ),
+        (
+            CollectionSource.NSE_BOARD_MEETINGS,
+            {
+                "an_dt": "2026-12-28T10:30:00Z",
+                "broadcastDate": "28-Dec-2026 16:00:00",
+                "bm_symbol": "TCS",
+                "bm_date": "30-Dec-2026",
+                "bm_purpose": "Financial Results",
+            },
+        ),
+        (
+            CollectionSource.NSE_ANNOUNCEMENTS,
+            {
+                "symbol": "TCS",
+                "subject": "Board Meeting",
+                "broadcast_at": None,
+                "an_dt": "28-Dec-2026 16:00:00",
+            },
+        ),
+        (
+            CollectionSource.NSE_BOARD_MEETINGS,
+            {
+                "bm_symbol": "TCS",
+                "bm_date": "30-Dec-2026",
+                "bm_purpose": "Financial Results",
+                "broadcast_at": "",
+                "sort_date": "2026-12-28 16:00:00",
+            },
+        ),
+    ],
+)
+def test_shared_broadcast_accepts_equivalent_or_fallback_aliases(
+    source: CollectionSource, row: dict[str, object]
+) -> None:
+    result = _collect_json(source, {"data": [row]})
+    assert result.receipt.status is CollectionStatus.COLLECTED
+    assert len(result.records) == 1
+    record = result.records[0]
+    assert record.broadcast_at_ist == datetime(2026, 12, 28, 16, 0, tzinfo=IST)
+
+
+def test_shared_broadcast_does_not_conflate_publication_and_sort_times() -> None:
+    board = {
+        "bm_symbol": "TCS",
+        "bm_date": "30-Dec-2026",
+        "bm_purpose": "Financial Results",
+        "an_dt": "28-Dec-2026 16:00:00",
+        "sort_date": "2026-12-27 09:00:00",
+    }
+    result = _collect_json(CollectionSource.NSE_BOARD_MEETINGS, {"data": [board]})
+    assert result.receipt.status is CollectionStatus.COLLECTED
+    record = result.records[0]
+    assert isinstance(record, BoardMeetingRecord)
+    assert record.broadcast_at_ist == datetime(2026, 12, 28, 16, 0, tzinfo=IST)
+
+    announcement = {
+        "symbol": "TCS",
+        "subject": "Board Meeting",
+        "broadcastDate": "2026-12-28 16:00:00",
+        "sort_date": "2026-12-20 09:00:00",
+    }
+    result = _collect_json(CollectionSource.NSE_ANNOUNCEMENTS, {"data": [announcement]})
+    assert result.receipt.status is CollectionStatus.COLLECTED
+    record = result.records[0]
+    assert isinstance(record, CorporateAnnouncement)
+    assert record.broadcast_at_ist == datetime(2026, 12, 28, 16, 0, tzinfo=IST)
+
+
+def test_board_meeting_does_not_conflate_purpose_and_description() -> None:
+    row = {
+        "bm_symbol": "TCS",
+        "bm_date": "30-Dec-2026",
+        "bm_purpose": "Financial Results",
+        "bm_desc": "Separate explanatory description",
+    }
+    result = _collect_json(CollectionSource.NSE_BOARD_MEETINGS, {"data": [row]})
+    assert result.receipt.status is CollectionStatus.COLLECTED
+    record = result.records[0]
+    assert isinstance(record, BoardMeetingRecord)
+    assert record.purpose == "Financial Results"
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        {
+            "symbol": "TCS",
+            "subject": "Board Meeting",
+            "broadcast_at": None,
+            "broadcastDate": "2026-12-28",
+        },
+        {
+            "symbol": "TCS",
+            "subject": "Board Meeting",
+            "broadcast_at": " ",
+            "sort_date": None,
+        },
+    ],
+)
+def test_broadcast_null_blank_and_date_only_values_remain_missing(
+    row: dict[str, object],
+) -> None:
+    result = _collect_json(CollectionSource.NSE_ANNOUNCEMENTS, {"data": [row]})
+    assert result.receipt.status is CollectionStatus.COLLECTED
+    assert len(result.records) == 1
+    assert isinstance(result.records[0], CorporateAnnouncementUnavailable)
+    assert result.records[0].broadcast_at_ist is None
+    assert "MISSING_BROADCAST_TIMESTAMP" in result.receipt.flags
+
+
+@pytest.mark.parametrize(
+    "symbols",
+    [
+        {"symbol": "TCS", "tradingsymbol": "INFY"},
+        {"tradingsymbol": "INFY", "symbol": "TCS"},
+    ],
+)
+def test_announcements_reject_conflicting_symbol_aliases(
+    symbols: dict[str, object],
+) -> None:
+    row = {
+        "subject": "Board Meeting",
+        **symbols,
+    }
+    result = _collect_json(CollectionSource.NSE_ANNOUNCEMENTS, {"data": [row]})
+    assert result.receipt.status is CollectionStatus.MALFORMED
+    assert result.receipt.error_code == "CONFLICTING_SYMBOL"
+    assert result.receipt.missing_reason == "MALFORMED:CONFLICTING_SYMBOL"
+    assert result.records == ()
+
+
+def test_conflicting_alias_sources_fail_closed_without_losing_bundle_siblings(
+    tmp_path: Path,
+) -> None:
+    responses = _happy_responses()
+    responses[_BASE_URLS[CollectionSource.NSE_BOARD_MEETINGS]] = (
+        200,
+        "application/json",
+        json.dumps(
+            {
+                "data": [
+                    {
+                        "bm_symbol": "TCS",
+                        "bm_date": "30-Dec-2026",
+                        "bm_purpose": "Financial Results",
+                    },
+                    {
+                        "bm_symbol": "TCS",
+                        "symbol": "INFY",
+                        "bm_date": "31-Dec-2026",
+                        "bm_purpose": "Financial Results",
+                    },
+                ]
+            }
+        ).encode(),
+    )
+    responses[_BASE_URLS[CollectionSource.NSE_FII_DII_FLOWS]] = (
+        200,
+        "application/json",
+        json.dumps(
+            {
+                "data": [
+                    {
+                        "date": _SESSION.isoformat(),
+                        "category": "DII",
+                        "buyValue": "5.00",
+                        "sellValue": "5.00",
+                        "netValue": "0.00",
+                        "vintage_type": "FINAL",
+                    },
+                    {
+                        "date": _SESSION.isoformat(),
+                        "category": "FII",
+                        "buyValue": "10.00",
+                        "sellValue": "8.00",
+                        "netValue": "2.00",
+                        "vintage_type": "FINAL",
+                        "vintage": "PROVISIONAL",
+                    },
+                ]
+            }
+        ).encode(),
+    )
+    store = tmp_path / "bundle-isolation"
+    bundle = collectors.collect_daily_orthogonal_bundle(
+        store,
+        session=_SESSION,
+        fetch=_FakeFetch(responses),
+        clock=lambda: _OBSERVED,
+        sleep=lambda _seconds: None,
+        decision_cutoff_ist=_OBSERVED + timedelta(seconds=1),
+        sources=[
+            CollectionSource.NSE_BOARD_MEETINGS,
+            CollectionSource.NSE_ANNOUNCEMENTS,
+            CollectionSource.NSE_FII_DII_FLOWS,
+            CollectionSource.NSE_INDIA_VIX,
+        ],
+    )
+    by_source = _results_by_source(bundle)
+    for source, error_code in (
+        (CollectionSource.NSE_BOARD_MEETINGS, "CONFLICTING_BOARD_MEETING_SYMBOL"),
+        (CollectionSource.NSE_FII_DII_FLOWS, "CONFLICTING_VINTAGE"),
+    ):
+        result = by_source[source]
+        assert result.receipt.status is CollectionStatus.MALFORMED
+        assert result.receipt.error_code == error_code
+        assert result.receipt.missing_reason == f"MALFORMED:{error_code}"
+        assert result.receipt.row_count == 0
+        assert result.records == ()
+        assert result.artifact is None
+        assert result.receipt.artifact_manifest_path is None
+        assert result.receipt.first_usable_at_ist is None
+        assert collectors.is_usable_for_decision(result.receipt) is False
+    for source in (
+        CollectionSource.NSE_ANNOUNCEMENTS,
+        CollectionSource.NSE_INDIA_VIX,
+    ):
+        result = by_source[source]
+        assert result.receipt.status is CollectionStatus.COLLECTED
+        assert result.records
+        assert result.artifact is not None
+        assert result.receipt.first_usable_at_ist == _OBSERVED
+        assert collectors.is_usable_for_decision(result.receipt) is True
+        assert result.artifact.raw_path.is_file()
+        assert result.artifact.manifest_path.is_file()
+    assert not (
+        store / "manifests" / CollectionSource.NSE_BOARD_MEETINGS.value
+    ).exists()
+    assert not (store / "manifests" / CollectionSource.NSE_FII_DII_FLOWS.value).exists()
+    assert bundle.coverage_document["status_counts"] == {
+        "COLLECTED": 2,
+        "UNAVAILABLE": 0,
+        "BLOCKED_UPSTREAM": 0,
+        "MALFORMED": 2,
+    }
+    assert bundle.coverage_document["malformed_sources"] == [
+        CollectionSource.NSE_BOARD_MEETINGS.value,
+        CollectionSource.NSE_FII_DII_FLOWS.value,
+    ]
 
 
 def test_observation_time_is_sampled_after_fetch_returns(tmp_path: Path) -> None:

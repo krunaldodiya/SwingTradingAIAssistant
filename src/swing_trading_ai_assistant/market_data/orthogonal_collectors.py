@@ -21,6 +21,11 @@ Honest upstream assumptions:
   conflicting or malformed indicators fail closed. When the upstream endpoint
   omits every vintage indicator, the evidence is recorded as explicit UNKNOWN
   instead of guessing PROVISIONAL or FINAL.
+- Multiple populated aliases for one semantically equivalent field must agree
+  after the existing normalization. Conflicting flow-vintage, symbol,
+  board-meeting date, or publication/broadcast timestamp aliases fail closed
+  with sanitized reason codes. Distinct provider fields such as purpose versus
+  description, and publication time versus sorting metadata, remain separate.
 """
 
 from __future__ import annotations
@@ -1195,23 +1200,15 @@ def _required_text_field(
     return _clean_text(_required_field(row, aliases), "field", max_len=max_len)
 
 
-def _required_field_from_aliases(
-    row: Mapping[str, object], aliases: Sequence[str]
-) -> object:
-    for alias in aliases:
-        found, value = _lookup(row, (alias,))
-        if found and value is not None:
-            return value
-    raise CollectorPayloadError("MISSING_FIELD")
-
-
 def _required_text_field_from_aliases(
     row: Mapping[str, object],
     aliases: Sequence[str],
     *,
     max_len: int = _MAX_TEXT_CHARS,
+    conflict_code: str | None = None,
 ) -> str:
     saw_blank = False
+    values: list[str] = []
     for alias in aliases:
         found, value = _lookup(row, (alias,))
         if not found or value is None:
@@ -1219,7 +1216,15 @@ def _required_text_field_from_aliases(
         if isinstance(value, str) and not value.strip():
             saw_blank = True
             continue
-        return _clean_text(value, "field", max_len=max_len)
+        cleaned = _clean_text(value, "field", max_len=max_len)
+        if conflict_code is None:
+            return cleaned
+        values.append(cleaned)
+    if values:
+        first = values[0]
+        if any(value != first for value in values[1:]):
+            raise CollectorPayloadError(conflict_code or "CONFLICTING_ALIASES")
+        return first
     if saw_blank:
         raise CollectorPayloadError("MALFORMED_SCHEMA")
     raise CollectorPayloadError("MISSING_FIELD")
@@ -1279,13 +1284,30 @@ def _parse_optional_datetime(value: object) -> datetime | None:
     return parsed.astimezone(IST)
 
 
-def _optional_datetime_field(
-    row: Mapping[str, object], aliases: Sequence[str]
-) -> datetime | None:
-    found, value = _lookup(row, aliases)
-    if not found:
-        return None
-    return _parse_optional_datetime(value)
+def _required_date_field_from_aliases(
+    row: Mapping[str, object],
+    aliases: Sequence[str],
+    *,
+    conflict_code: str,
+) -> date:
+    parsed_values: list[date] = []
+    saw_blank = False
+    for alias in aliases:
+        found, value = _lookup(row, (alias,))
+        if not found or value is None:
+            continue
+        if isinstance(value, str) and not value.strip():
+            saw_blank = True
+            continue
+        parsed_values.append(_parse_date_value(value))
+    if not parsed_values:
+        if saw_blank:
+            raise CollectorPayloadError("MALFORMED_DATE")
+        raise CollectorPayloadError("MISSING_FIELD")
+    first = parsed_values[0]
+    if any(value != first for value in parsed_values[1:]):
+        raise CollectorPayloadError(conflict_code)
+    return first
 
 
 def _parse_date_value(value: object) -> date:
@@ -1298,6 +1320,42 @@ def _parse_date_value(value: object) -> date:
         except ValueError:
             continue
     raise CollectorPayloadError("MALFORMED_DATE")
+
+
+def _optional_broadcast_timestamp_field(
+    row: Mapping[str, object],
+) -> datetime | None:
+    concrete: list[datetime] = []
+    publication_present = False
+    for alias in (
+        "broadcast_at_ist",
+        "broadcast_at",
+        "broadcastDate",
+        "broadcast_date",
+        "an_dt",
+    ):
+        found, value = _lookup(row, (alias,))
+        if not found or value is None:
+            continue
+        if isinstance(value, str) and not value.strip():
+            continue
+        publication_present = True
+        parsed = _parse_optional_datetime(value)
+        if parsed is not None:
+            concrete.append(parsed)
+    if concrete:
+        first = concrete[0]
+        if any(value != first for value in concrete[1:]):
+            raise CollectorPayloadError("CONFLICTING_BROADCAST_TIMESTAMP")
+        return first
+    if publication_present:
+        return None
+    # sort_date is distinct sorting metadata; keep it only as the legacy
+    # fallback when no publication/broadcast field is populated.
+    found, value = _lookup(row, ("sort_date",))
+    if not found:
+        return None
+    return _parse_optional_datetime(value)
 
 
 def _parse_decimal_text(
@@ -1378,7 +1436,12 @@ def _parse_announcements(
     records: list[OrthogonalRecord] = []
     missing_broadcast = False
     for row in payload.rows:
-        symbol = _required_text_field(row, ("symbol", "tradingsymbol"), max_len=64)
+        symbol = _required_text_field_from_aliases(
+            row,
+            ("symbol", "tradingsymbol"),
+            max_len=64,
+            conflict_code="CONFLICTING_SYMBOL",
+        )
         isin = _optional_text_field(row, ("isin", "isinCode"), max_len=12)
         subject = _required_text_field(
             row, ("subject", "desc", "description", "sm_desc")
@@ -1388,17 +1451,7 @@ def _parse_announcements(
             ("attachment_url", "attachment", "attchmntFile", "attchmntFileUrl"),
             max_len=_MAX_URL_CHARS,
         )
-        broadcast = _optional_datetime_field(
-            row,
-            (
-                "broadcast_at_ist",
-                "broadcast_at",
-                "broadcastDate",
-                "broadcast_date",
-                "an_dt",
-                "sort_date",
-            ),
-        )
+        broadcast = _optional_broadcast_timestamp_field(row)
         try:
             if broadcast is None:
                 missing_broadcast = True
@@ -1444,15 +1497,19 @@ def _parse_board_meetings(
     missing_broadcast = False
     for row in payload.rows:
         symbol = _required_text_field_from_aliases(
-            row, ("bm_symbol", "symbol", "tradingsymbol"), max_len=64
+            row,
+            ("bm_symbol", "symbol", "tradingsymbol"),
+            max_len=64,
+            conflict_code="CONFLICTING_BOARD_MEETING_SYMBOL",
         )
         isin = _optional_text_field(
             row, ("bm_isin", "sm_isin", "isin", "isinCode"), max_len=12
         )
-        meeting_raw = _required_field_from_aliases(
-            row, ("bm_date", "meeting_date", "meetingDate", "board_meeting_date")
+        meeting_date = _required_date_field_from_aliases(
+            row,
+            ("bm_date", "meeting_date", "meetingDate", "board_meeting_date"),
+            conflict_code="CONFLICTING_BOARD_MEETING_DATE",
         )
-        meeting_date = _parse_date_value(meeting_raw)
         purpose = _required_text_field_from_aliases(
             row,
             ("bm_purpose", "purpose", "subject", "bm_desc", "desc"),
@@ -1462,17 +1519,7 @@ def _parse_board_meetings(
             ("attachment_url", "attachment", "attchmntFile", "attchmntFileUrl"),
             max_len=_MAX_URL_CHARS,
         )
-        broadcast = _optional_datetime_field(
-            row,
-            (
-                "broadcast_at_ist",
-                "broadcast_at",
-                "broadcastDate",
-                "broadcast_date",
-                "an_dt",
-                "sort_date",
-            ),
-        )
+        broadcast = _optional_broadcast_timestamp_field(row)
         if broadcast is None:
             missing_broadcast = True
         try:
@@ -1665,23 +1712,28 @@ def _flow_vintage_indicator(  # noqa: C901 - explicit vintage field aliases
         ("vintage_type", "vintage", "flow_vintage"),
         ("data_type", "report_type"),
     ):
-        found, raw = _lookup(row, aliases)
+        for alias in aliases:
+            found, raw = _lookup(row, (alias,))
+            if not found or raw is None:
+                continue
+            if isinstance(raw, str) and not raw.strip():
+                continue
+            if not isinstance(raw, str):
+                raise CollectorPayloadError("MALFORMED_VINTAGE")
+            vintage_text = raw.strip().upper()
+            if vintage_text == "PROVISIONAL":
+                candidates.append(VintageType.PROVISIONAL)
+            elif vintage_text == "FINAL":
+                candidates.append(VintageType.FINAL)
+            elif vintage_text in {"UNKNOWN", "UNSPECIFIED"}:
+                candidates.append(VintageType.UNKNOWN)
+            else:
+                raise CollectorPayloadError("MALFORMED_VINTAGE")
+    for alias in ("provisional", "is_provisional"):
+        found, raw = _lookup(row, (alias,))
         if not found or raw is None:
             continue
-        if not isinstance(raw, str):
-            raise CollectorPayloadError("MALFORMED_VINTAGE")
-        vintage_text = raw.strip().upper()
-        if vintage_text == "PROVISIONAL":
-            candidates.append(VintageType.PROVISIONAL)
-        elif vintage_text == "FINAL":
-            candidates.append(VintageType.FINAL)
-        elif vintage_text in {"UNKNOWN", "UNSPECIFIED"}:
-            candidates.append(VintageType.UNKNOWN)
-        else:
-            raise CollectorPayloadError("MALFORMED_VINTAGE")
-    for aliases in (("provisional", "is_provisional"),):
-        found, raw = _lookup(row, aliases)
-        if not found or raw is None:
+        if isinstance(raw, str) and not raw.strip():
             continue
         if type(raw) is not bool:
             raise CollectorPayloadError("MALFORMED_VINTAGE")
