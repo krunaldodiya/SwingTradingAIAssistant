@@ -65,6 +65,17 @@ Close the highest-value `[DEFERRED_DATA_GAP]` blockers from #571 and the ledger 
 5. **Read-only and safety boundaries:** no broker/private-account access, no order/credential mutation, no Git storage of raw/private data, no network calls in tests; committed tests use small sanitized synthetic fixtures. Credentials, if ever needed for an approved public source, use the existing approved credential route and never appear in logs/artifacts. Collector runs are bounded, cancellable and auditable; no always-on scheduler/timer is enabled inside this milestone without separate owner approval.
 6. **Validation and coverage reporting:** `probe`, `collect`, `verify`, `coverage` and `as_of` commands produce a deterministic coverage/feasibility report (per source/date/symbol counts, missing days, duplicates, schema failures, first/last available dates, publication-latency stats, provisional/final vintage counts). **Coverage and feasibility report must be updated and reviewed before any strategy test is pre-registered.**
 
+### Fail-closed alias consistency
+
+When multiple populated aliases in one semantically equivalent group are present for the same provider row or JSON envelope, every populated value must normalize through the field's existing normalizer to the same value or the source receipt fails closed as `MALFORMED` with a sanitized reason code and zero records. This applies to:
+
+- FII/FPI and DII flow vintage indicators (`vintage_type`/`vintage`/`flow_vintage`, `data_type`/`report_type`, `provisional`/`is_provisional`), including row-versus-envelope agreement; untagged or null/blank indicators remain explicit `UNKNOWN` vintage.
+- Symbol aliases (board-meeting `bm_symbol`/`symbol`/`tradingsymbol` and announcement `symbol`/`tradingsymbol`).
+- Board-meeting date aliases normalized to `date`.
+- Shared announcement/board-meeting publication or broadcast timestamp aliases normalized to an IST instant.
+
+Equivalent representations (for example `30-Dec-2026` and `2026-12-30`, or equivalent UTC/IST timestamps) agree; different normalized values fail closed with `CONFLICTING_VINTAGE`, `CONFLICTING_BOARD_MEETING_SYMBOL`, `CONFLICTING_BOARD_MEETING_DATE`, `CONFLICTING_SYMBOL`, or `CONFLICTING_BROADCAST_TIMESTAMP`. Legitimate null/blank fallback remains valid, missing or date-only timestamps remain `None` with existing missing-timestamp flags, and existing causal clock protections remain unchanged. Distinct provider fields are not merged into one conflict group: purpose versus description/desc aliases, and publication/announcement time versus `sort_date`. A contradictory source produces no usable records or artifact, remains unusable for decisions, and does not suppress unrelated bundle sources.
+
 ### Free-source-first priority order
 
 | Priority | Dataset | Exact scope / fields | Historical-depth rule and caveats |
