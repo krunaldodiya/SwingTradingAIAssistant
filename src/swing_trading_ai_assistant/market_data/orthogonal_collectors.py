@@ -24,8 +24,11 @@ Honest upstream assumptions:
 - Multiple populated aliases for one semantically equivalent field must agree
   after the existing normalization. Conflicting flow-vintage, symbol,
   board-meeting date, or publication/broadcast timestamp aliases fail closed
-  with sanitized reason codes. Distinct provider fields such as purpose versus
-  description, and publication time versus sorting metadata, remain separate.
+  with sanitized reason codes. Publication alias calendar days, including
+  date-only values and the IST day of precise values, must also agree. Distinct
+  provider fields such as purpose versus description, and publication time
+  versus sorting metadata, remain separate; sorting metadata never fabricates a
+  missing publication timestamp.
 """
 
 from __future__ import annotations
@@ -1322,11 +1325,31 @@ def _parse_date_value(value: object) -> date:
     raise CollectorPayloadError("MALFORMED_DATE")
 
 
+def _publication_alias_value(
+    row: Mapping[str, object], alias: str
+) -> tuple[date, datetime | None] | None:
+    found, value = _lookup(row, (alias,))
+    if not found or value is None:
+        return None
+    if not isinstance(value, str):
+        raise CollectorPayloadError("MALFORMED_TIMESTAMP")
+    text = value.strip()
+    if not text or text == "-":
+        return None
+    if _is_date_only_text(text):
+        return _parse_date_value(text), None
+    parsed = _parse_optional_datetime(value)
+    if parsed is None:
+        return None
+    # _parse_optional_datetime normalizes precise values into IST.
+    return parsed.date(), parsed
+
+
 def _optional_broadcast_timestamp_field(
     row: Mapping[str, object],
 ) -> datetime | None:
-    concrete: list[datetime] = []
-    publication_present = False
+    calendar_days: set[date] = set()
+    concrete: set[datetime] = set()
     for alias in (
         "broadcast_at_ist",
         "broadcast_at",
@@ -1334,28 +1357,18 @@ def _optional_broadcast_timestamp_field(
         "broadcast_date",
         "an_dt",
     ):
-        found, value = _lookup(row, (alias,))
-        if not found or value is None:
+        parsed_alias = _publication_alias_value(row, alias)
+        if parsed_alias is None:
             continue
-        if isinstance(value, str) and not value.strip():
-            continue
-        publication_present = True
-        parsed = _parse_optional_datetime(value)
+        day, parsed = parsed_alias
+        calendar_days.add(day)
         if parsed is not None:
-            concrete.append(parsed)
-    if concrete:
-        first = concrete[0]
-        if any(value != first for value in concrete[1:]):
-            raise CollectorPayloadError("CONFLICTING_BROADCAST_TIMESTAMP")
-        return first
-    if publication_present:
+            concrete.add(parsed)
+    if len(calendar_days) > 1 or len(concrete) > 1:
+        raise CollectorPayloadError("CONFLICTING_BROADCAST_TIMESTAMP")
+    if not concrete:
         return None
-    # sort_date is distinct sorting metadata; keep it only as the legacy
-    # fallback when no publication/broadcast field is populated.
-    found, value = _lookup(row, ("sort_date",))
-    if not found:
-        return None
-    return _parse_optional_datetime(value)
+    return next(iter(concrete))
 
 
 def _parse_decimal_text(

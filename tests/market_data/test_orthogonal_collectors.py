@@ -286,6 +286,23 @@ def _collect_json(
     )
 
 
+def _broadcast_row(
+    source: CollectionSource, aliases: list[tuple[str, object]]
+) -> dict[str, object]:
+    if source is CollectionSource.NSE_ANNOUNCEMENTS:
+        row: dict[str, object] = {"symbol": "TCS", "subject": "Board Meeting"}
+    else:
+        assert source is CollectionSource.NSE_BOARD_MEETINGS
+        row = {
+            "bm_symbol": "TCS",
+            "bm_date": "30-Dec-2026",
+            "bm_purpose": "Financial Results",
+        }
+    for key, value in aliases:
+        row[key] = value
+    return row
+
+
 def _file_snapshot(root: Path) -> dict[str, tuple[int, int, bytes, int]]:
     snapshot: dict[str, tuple[int, int, bytes, int]] = {}
     for path in sorted(root.rglob("*")):
@@ -1496,7 +1513,17 @@ def test_shared_broadcast_rejects_conflicting_publication_aliases(
                 "bm_date": "30-Dec-2026",
                 "bm_purpose": "Financial Results",
                 "broadcast_at": "",
-                "sort_date": "2026-12-28 16:00:00",
+                "broadcastDate": "2026-12-28 16:00:00",
+            },
+        ),
+        (
+            CollectionSource.NSE_BOARD_MEETINGS,
+            {
+                "broadcastDate": "2026-12-28 16:00:00",
+                "broadcast_at": None,
+                "bm_symbol": "TCS",
+                "bm_date": "30-Dec-2026",
+                "bm_purpose": "Financial Results",
             },
         ),
     ],
@@ -1509,6 +1536,88 @@ def test_shared_broadcast_accepts_equivalent_or_fallback_aliases(
     assert len(result.records) == 1
     record = result.records[0]
     assert record.broadcast_at_ist == datetime(2026, 12, 28, 16, 0, tzinfo=IST)
+    assert "MISSING_BROADCAST_TIMESTAMP" not in result.receipt.flags
+
+
+@pytest.mark.parametrize(
+    "source",
+    [CollectionSource.NSE_ANNOUNCEMENTS, CollectionSource.NSE_BOARD_MEETINGS],
+)
+@pytest.mark.parametrize("reverse_keys", [False, True])
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ("2026-12-27", "2026-12-28 00:15:00"),
+        ("2026-12-27", "2026-12-28"),
+        ("2026-12-27", "2026-12-27T20:00:00Z"),
+        ("2026-12-27 23:59:59", "2026-12-27T18:30:00Z"),
+    ],
+)
+def test_shared_broadcast_rejects_conflicting_publication_calendar_days(
+    source: CollectionSource,
+    reverse_keys: bool,
+    first: str,
+    second: str,
+) -> None:
+    aliases: list[tuple[str, object]] = [
+        ("broadcastDate", first),
+        ("an_dt", second),
+    ]
+    if reverse_keys:
+        aliases.reverse()
+    row = _broadcast_row(source, aliases)
+    result = _collect_json(source, {"data": [row]})
+    assert result.receipt.status is CollectionStatus.MALFORMED
+    assert result.receipt.error_code == "CONFLICTING_BROADCAST_TIMESTAMP"
+    assert result.receipt.missing_reason == "MALFORMED:CONFLICTING_BROADCAST_TIMESTAMP"
+    assert result.receipt.row_count == 0
+    assert result.records == ()
+
+
+@pytest.mark.parametrize(
+    "source",
+    [CollectionSource.NSE_ANNOUNCEMENTS, CollectionSource.NSE_BOARD_MEETINGS],
+)
+@pytest.mark.parametrize("reverse_keys", [False, True])
+@pytest.mark.parametrize(
+    ("date_only", "precise", "expected"),
+    [
+        (
+            "2026-12-28",
+            "2026-12-28 16:00:00",
+            datetime(2026, 12, 28, 16, 0, tzinfo=IST),
+        ),
+        (
+            "2026-12-28",
+            "2026-12-27T20:00:00Z",
+            datetime(2026, 12, 28, 1, 30, tzinfo=IST),
+        ),
+        (
+            "2026-12-28",
+            "2026-12-27T18:30:00Z",
+            datetime(2026, 12, 28, 0, 0, tzinfo=IST),
+        ),
+    ],
+)
+def test_shared_broadcast_uses_precise_time_for_same_day_date_only_alias(
+    source: CollectionSource,
+    reverse_keys: bool,
+    date_only: str,
+    precise: str,
+    expected: datetime,
+) -> None:
+    aliases: list[tuple[str, object]] = [
+        ("broadcastDate", date_only),
+        ("an_dt", precise),
+    ]
+    if reverse_keys:
+        aliases.reverse()
+    row = _broadcast_row(source, aliases)
+    result = _collect_json(source, {"data": [row]})
+    assert result.receipt.status is CollectionStatus.COLLECTED
+    assert len(result.records) == 1
+    assert result.records[0].broadcast_at_ist == expected
+    assert "MISSING_BROADCAST_TIMESTAMP" not in result.receipt.flags
 
 
 def test_shared_broadcast_does_not_conflate_publication_and_sort_times() -> None:
@@ -1553,31 +1662,46 @@ def test_board_meeting_does_not_conflate_purpose_and_description() -> None:
 
 
 @pytest.mark.parametrize(
-    "row",
+    "source",
+    [CollectionSource.NSE_ANNOUNCEMENTS, CollectionSource.NSE_BOARD_MEETINGS],
+)
+@pytest.mark.parametrize("sort_first", [False, True])
+@pytest.mark.parametrize(
+    "publication_aliases",
     [
-        {
-            "symbol": "TCS",
-            "subject": "Board Meeting",
-            "broadcast_at": None,
-            "broadcastDate": "2026-12-28",
-        },
-        {
-            "symbol": "TCS",
-            "subject": "Board Meeting",
-            "broadcast_at": " ",
-            "sort_date": None,
-        },
+        [],
+        [("broadcast_at", None)],
+        [("broadcast_at", "")],
+        [("broadcast_at", " ")],
+        [("broadcastDate", "2026-12-28")],
+        [("broadcastDate", "2026-12-28"), ("an_dt", "28-Dec-2026")],
     ],
 )
-def test_broadcast_null_blank_and_date_only_values_remain_missing(
-    row: dict[str, object],
+def test_publication_missing_or_sort_only_preserves_missing_treatment(
+    source: CollectionSource,
+    sort_first: bool,
+    publication_aliases: list[tuple[str, object]],
 ) -> None:
-    result = _collect_json(CollectionSource.NSE_ANNOUNCEMENTS, {"data": [row]})
+    sort_alias: tuple[str, object] = ("sort_date", "2026-12-28 16:00:00")
+    aliases = (
+        [sort_alias, *publication_aliases]
+        if sort_first
+        else [*publication_aliases, sort_alias]
+    )
+    row = _broadcast_row(source, aliases)
+    result = _collect_json(source, {"data": [row]})
     assert result.receipt.status is CollectionStatus.COLLECTED
-    assert len(result.records) == 1
-    assert isinstance(result.records[0], CorporateAnnouncementUnavailable)
-    assert result.records[0].broadcast_at_ist is None
     assert "MISSING_BROADCAST_TIMESTAMP" in result.receipt.flags
+    assert result.receipt.first_usable_at_ist == _OBSERVED
+    assert len(result.records) == 1
+    record = result.records[0]
+    assert record.broadcast_at_ist is None
+    if source is CollectionSource.NSE_ANNOUNCEMENTS:
+        assert isinstance(record, CorporateAnnouncementUnavailable)
+        assert record.status is EvidenceStatus.UNAVAILABLE
+        assert record.missing_reason == "broadcast_at_ist_missing"
+    else:
+        assert isinstance(record, BoardMeetingRecord)
 
 
 @pytest.mark.parametrize(
@@ -1709,6 +1833,65 @@ def test_conflicting_alias_sources_fail_closed_without_losing_bundle_siblings(
         CollectionSource.NSE_BOARD_MEETINGS.value,
         CollectionSource.NSE_FII_DII_FLOWS.value,
     ]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [CollectionSource.NSE_ANNOUNCEMENTS, CollectionSource.NSE_BOARD_MEETINGS],
+)
+def test_broadcast_conflict_fails_closed_without_losing_bundle_sibling(
+    tmp_path: Path, source: CollectionSource
+) -> None:
+    responses = _happy_responses()
+    bad_row = _broadcast_row(
+        source,
+        [
+            ("broadcastDate", "2026-12-28"),
+            ("an_dt", "2026-12-29 00:15:00"),
+        ],
+    )
+    responses[_BASE_URLS[source]] = (
+        200,
+        "application/json",
+        json.dumps({"data": [bad_row]}).encode(),
+    )
+    store = tmp_path / f"broadcast-conflict-{source.value}"
+    bundle = collectors.collect_daily_orthogonal_bundle(
+        store,
+        session=_SESSION,
+        fetch=_FakeFetch(responses),
+        clock=lambda: _OBSERVED,
+        sleep=lambda _seconds: None,
+        decision_cutoff_ist=_OBSERVED + timedelta(seconds=1),
+        sources=[source, CollectionSource.NSE_INDIA_VIX],
+    )
+    by_source = _results_by_source(bundle)
+    bad = by_source[source]
+    assert bad.receipt.status is CollectionStatus.MALFORMED
+    assert bad.receipt.error_code == "CONFLICTING_BROADCAST_TIMESTAMP"
+    assert bad.receipt.missing_reason == "MALFORMED:CONFLICTING_BROADCAST_TIMESTAMP"
+    assert bad.receipt.row_count == 0
+    assert bad.records == ()
+    assert bad.artifact is None
+    assert bad.receipt.artifact_manifest_path is None
+    assert bad.receipt.first_usable_at_ist is None
+    assert collectors.is_usable_for_decision(bad.receipt) is False
+    sibling = by_source[CollectionSource.NSE_INDIA_VIX]
+    assert sibling.receipt.status is CollectionStatus.COLLECTED
+    assert sibling.records
+    assert sibling.artifact is not None
+    assert sibling.receipt.first_usable_at_ist == _OBSERVED
+    assert collectors.is_usable_for_decision(sibling.receipt) is True
+    assert sibling.artifact.raw_path.is_file()
+    assert sibling.artifact.manifest_path.is_file()
+    assert not (store / "manifests" / source.value).exists()
+    assert bundle.coverage_document["status_counts"] == {
+        "COLLECTED": 1,
+        "UNAVAILABLE": 0,
+        "BLOCKED_UPSTREAM": 0,
+        "MALFORMED": 1,
+    }
+    assert bundle.coverage_document["malformed_sources"] == [source.value]
 
 
 def test_observation_time_is_sampled_after_fetch_returns(tmp_path: Path) -> None:
