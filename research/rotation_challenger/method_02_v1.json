@@ -1,0 +1,1022 @@
+{
+  "schema": "method-02-churn-twin-audit@v1",
+  "issue": 654,
+  "generated_at_utc": "2026-12-30T05:06:03.481893+00:00",
+  "diagnostic_only": true,
+  "read_only": true,
+  "repo_head": "d80de669f4f0e2978a5bec642bacd25164fe5805",
+  "repo_clean": true,
+  "window": {
+    "start": "2015-01-01",
+    "end": "2026-12-14",
+    "sessions": 2961
+  },
+  "context": {
+    "context_sha256": "70522dcaf25aea93d9b230417a3ecaf5aad59f100aad188c2d8a92e2889cc57e",
+    "data_sha256": "23c9b89862a36d0675daec2a194874b65a1f38ad975327341d8089ce835f1e1f",
+    "daily_reference_diagnostics": {
+      "25": {
+        "eligible_sessions": 326,
+        "first_eligible_session": "2016-08-11"
+      },
+      "50": {
+        "eligible_sessions": 325,
+        "first_eligible_session": "2016-08-11"
+      }
+    },
+    "safe_mask": {
+      "candidate_symbols_in_daily_rankings": 735,
+      "replay_safe_symbols": 598,
+      "excluded_symbols": 137,
+      "excluded_sample": {
+        "CGPOWER": "2019-12-26",
+        "FORCEMOT": "2023-10-26",
+        "GALLANTT": "2017-08-08",
+        "GVT&D": "2024-11-05",
+        "IN9155A01020": "2024-08-30",
+        "INE001A01036": "2023-07-13",
+        "INE00WC01019": "2021-10-08",
+        "INE010B01019": "2015-10-07",
+        "INE013A01015": "2022-09-09",
+        "INE018I01017": "2022-11-23",
+        "INE019A01020": "2017-01-05",
+        "INE036A01016": "2025-12-22",
+        "INE040A01026": "2019-09-20",
+        "INE043D01016": "2024-10-10",
+        "INE047A01013": "2016-10-07",
+        "INE064C01014": "2019-12-16",
+        "INE066A01013": "2020-08-25",
+        "INE066F01012": "2023-09-28",
+        "INE069A01017": "2017-07-05",
+        "INE069I01010": "2026-04-10",
+        "INE081A01012": "2022-07-29",
+        "INE089A01023": "2024-10-28",
+        "INE093A01033": "2020-11-02",
+        "INE095N01015": "2016-06-03",
+        "INE095N01023": "2018-04-26"
+      },
+      "definition": "Symbols in daily context.rankings with a valid close on every session from first bar through period end, or a matching verified gap mark on missing sessions; static replay-availability mask, not a signal. Prevents identical verified-mark guard from blocking random twin paths."
+    }
+  },
+  "source_artifact_sha256": {
+    "snapshot_parquet": "587608f976d413b3b5c13073f28ce89da2c338fe6571df1a5711f3595af357de",
+    "snapshot_meta": "91bd35c115d4f06c34e2c250a0831548be220aaeac89118bb72d53d9ccb57a2a",
+    "reference_script": "77322bb16e85a31f1bb36cc506365fdee7cddf4fa4117a7ef6783af9e4ab6f84",
+    "reference_json": "ed57faf7a03ebac7f1f90f1faf2a9c7233b82b83fd16657672726066e007a8b6"
+  },
+  "parity": {
+    "25": {
+      "nav_sha256_observed": "1f23f68574c31c74bf017b873342175f70c8241fa6cc182b25d68b93ef67f7b4",
+      "nav_sha256_expected": "1f23f68574c31c74bf017b873342175f70c8241fa6cc182b25d68b93ef67f7b4",
+      "nav_sha256_pass": true,
+      "fills_sha256_observed": "9e63e2e70f5b96a33f325ae05f4901a8814dd3068b7e8b15fef5952d649a88a4",
+      "fills_sha256_expected": "9e63e2e70f5b96a33f325ae05f4901a8814dd3068b7e8b15fef5952d649a88a4",
+      "fills_sha256_pass": true,
+      "pass": true
+    },
+    "50": {
+      "nav_sha256_observed": "843d8751b389526036ab868bd0ee8264215e431d5f652bb696e036f7a0283434",
+      "nav_sha256_expected": "843d8751b389526036ab868bd0ee8264215e431d5f652bb696e036f7a0283434",
+      "nav_sha256_pass": true,
+      "fills_sha256_observed": "1475a5a763917efe12b2ed1aaa67f16172d9c7daecbe9a350368cf4b0ef6c71b",
+      "fills_sha256_expected": "1475a5a763917efe12b2ed1aaa67f16172d9c7daecbe9a350368cf4b0ef6c71b",
+      "fills_sha256_pass": true,
+      "pass": true
+    }
+  },
+  "parity_all_passed": true,
+  "exact_controls": {
+    "25": {
+      "metrics": {
+        "ending_equity_inr": 6003607.614709,
+        "net_pnl_inr": 5003607.614709,
+        "cagr_pct": 16.17703,
+        "max_dd_pct": 26.071724,
+        "peak": "2015-08-19",
+        "trough": "2016-06-24",
+        "recovery": "2017-04-25",
+        "peak_to_recovery_sessions": 413,
+        "fees_inr": 846527.565291,
+        "turnover_inr": 435438337.489999,
+        "fee_bps_per_turnover": 19.440814,
+        "fills": 12016
+      },
+      "safe_mask_excluded_count": 137
+    },
+    "50": {
+      "metrics": {
+        "ending_equity_inr": 4896749.822832,
+        "net_pnl_inr": 3896749.822832,
+        "cagr_pct": 14.21317,
+        "max_dd_pct": 27.338316,
+        "peak": "2015-08-19",
+        "trough": "2016-06-24",
+        "recovery": "2017-05-15",
+        "peak_to_recovery_sessions": 426,
+        "fees_inr": 1244243.027168,
+        "turnover_inr": 375650704.22,
+        "fee_bps_per_turnover": 33.12234,
+        "fills": 11989
+      },
+      "safe_mask_excluded_count": 137
+    }
+  },
+  "common_mask_controls": {
+    "25": {
+      "metrics": {
+        "ending_equity_inr": 6696490.891475,
+        "net_pnl_inr": 5696490.891475,
+        "cagr_pct": 17.243446,
+        "max_dd_pct": 27.660428,
+        "peak": "2018-01-23",
+        "trough": "2020-03-23",
+        "recovery": "2020-11-24",
+        "peak_to_recovery_sessions": 701,
+        "fees_inr": 840091.318525,
+        "turnover_inr": 441245145.94,
+        "fee_bps_per_turnover": 19.039106,
+        "fills": 11487
+      },
+      "full_minus_masked_cagr_pp": -1.066416,
+      "full_minus_masked_fees_inr": 6436.246766,
+      "full_minus_masked_turnover_inr": -5806808.450001
+    },
+    "50": {
+      "metrics": {
+        "ending_equity_inr": 5517829.488427,
+        "net_pnl_inr": 4517829.488427,
+        "cagr_pct": 15.359857,
+        "max_dd_pct": 29.202076,
+        "peak": "2018-01-23",
+        "trough": "2020-03-23",
+        "recovery": "2021-01-01",
+        "peak_to_recovery_sessions": 727,
+        "fees_inr": 1270150.411573,
+        "turnover_inr": 390683539.889999,
+        "fee_bps_per_turnover": 32.510978,
+        "fills": 11494
+      },
+      "full_minus_masked_cagr_pp": -1.146687,
+      "full_minus_masked_fees_inr": -25907.384405,
+      "full_minus_masked_turnover_inr": -15032835.669999
+    }
+  },
+  "exact_gross_control": {
+    "ending_equity_inr": 9080195.59,
+    "net_pnl_inr": 8080195.59,
+    "cagr_pct": 20.26857,
+    "max_dd_pct": 23.345577,
+    "peak": "2015-08-19",
+    "trough": "2016-06-24",
+    "recovery": "2016-10-20",
+    "peak_to_recovery_sessions": 286,
+    "fees_inr": 0.0,
+    "turnover_inr": 592278278.129996,
+    "fee_bps_per_turnover": 0.0,
+    "fills": 12079
+  },
+  "target_schedule_comparison": {
+    "review_digest_25": "dc0012a04504b05d910207da8b5e99c0c04725aef4c8cadc1f502ecf62f4c47d",
+    "review_digest_50": "db97d689a9a0239c8417e54c3c9a79906d82b1c2598ae9d67cb7de2e6db70444",
+    "review_digest_gross": "96561584adfc744986f7693a927d21091ecef02a1cd4947db39e19f943c49cff",
+    "diff_25_vs_50": {
+      "differing_days": 303,
+      "differing_symbol_weights": 679
+    },
+    "diff_25_vs_gross": {
+      "differing_days": 282,
+      "differing_symbol_weights": 606
+    }
+  },
+  "fast_engine_validation": {
+    "cost_25_bps": {
+      "daily_return_correlation": 0.98061978,
+      "annualized_tracking_error_pct": 3.656216,
+      "max_abs_daily_return_diff_pct": 2.195625,
+      "mean_daily_return_diff_pct": -0.003455,
+      "exact_cagr_pct": 16.17703,
+      "fast_cagr_pct": 15.434132,
+      "cagr_diff_pp": -0.742898,
+      "exact_ending_equity_inr": 6003607.614709,
+      "fast_ending_equity_inr": 5560446.001052,
+      "ending_equity_diff_inr": -443161.613657,
+      "exact_turnover_inr": 435438337.489999,
+      "fast_turnover_inr": 389471362.788446,
+      "turnover_ratio_fast_over_exact": 0.89443517,
+      "exact_fees_inr": 846527.565291,
+      "fast_fees_inr": 757164.025548,
+      "fees_diff_inr": -89363.539743,
+      "fast_mean_exposure_pct": 75.381845,
+      "fast_mean_cash_exposure_pct": 24.618155,
+      "exact_mean_exposure_pct": 71.573721,
+      "mean_exposure_diff_pp": 3.808124,
+      "fee_rate_per_turnover": 0.00194408,
+      "fee_bps_per_turnover": 19.440814
+    },
+    "cost_50_bps": {
+      "daily_return_correlation": 0.98035533,
+      "annualized_tracking_error_pct": 3.6792,
+      "max_abs_daily_return_diff_pct": 2.095635,
+      "mean_daily_return_diff_pct": -0.00401,
+      "exact_cagr_pct": 14.21317,
+      "fast_cagr_pct": 13.33265,
+      "cagr_diff_pp": -0.88052,
+      "exact_ending_equity_inr": 4896749.822832,
+      "fast_ending_equity_inr": 4464066.315397,
+      "ending_equity_diff_inr": -432683.507435,
+      "exact_turnover_inr": 375650704.22,
+      "fast_turnover_inr": 333215963.921974,
+      "turnover_ratio_fast_over_exact": 0.88703671,
+      "exact_fees_inr": 1244243.027168,
+      "fast_fees_inr": 1103689.238416,
+      "fees_diff_inr": -140553.788752,
+      "fast_mean_exposure_pct": 75.600576,
+      "fast_mean_cash_exposure_pct": 24.399424,
+      "exact_mean_exposure_pct": 71.500352,
+      "mean_exposure_diff_pp": 4.100224,
+      "fee_rate_per_turnover": 0.00331223,
+      "fee_bps_per_turnover": 33.12234
+    },
+    "gross_control": {
+      "daily_return_correlation": 0.9808945,
+      "annualized_tracking_error_pct": 3.611256,
+      "max_abs_daily_return_diff_pct": 2.21681,
+      "mean_daily_return_diff_pct": -0.006431,
+      "exact_cagr_pct": 20.26857,
+      "fast_cagr_pct": 18.605105,
+      "cagr_diff_pp": -1.663465,
+      "exact_ending_equity_inr": 9080195.59,
+      "fast_ending_equity_inr": 7687613.851975,
+      "ending_equity_diff_inr": -1392581.738025,
+      "exact_turnover_inr": 592278278.129996,
+      "fast_turnover_inr": 488684842.268308,
+      "turnover_ratio_fast_over_exact": 0.82509331,
+      "exact_fees_inr": 0.0,
+      "fast_fees_inr": 0.0,
+      "fees_diff_inr": 0.0,
+      "fast_mean_exposure_pct": 75.064373,
+      "fast_mean_cash_exposure_pct": 24.935627
+    }
+  },
+  "benchmark_validation": {
+    "25": {
+      "ew_plus_5_5_cash_cagr_pct": 13.1404,
+      "ew_zero_cash_cagr_pct": 11.4605,
+      "control_cagr_pct": 16.17703,
+      "control_alpha_vs_ew55_pp": 3.03663,
+      "reference_alpha_vs_ew55_pp": 3.0366,
+      "reference_alpha_matches_within_0_01pp": true
+    },
+    "50": {
+      "ew_plus_5_5_cash_cagr_pct": 13.126,
+      "ew_zero_cash_cagr_pct": 11.442,
+      "control_cagr_pct": 14.21317,
+      "control_alpha_vs_ew55_pp": 1.08717,
+      "reference_alpha_vs_ew55_pp": 1.0872,
+      "reference_alpha_matches_within_0_01pp": true
+    }
+  },
+  "reference_v1_diagnosis": {
+    "schema": "random-twins-benchmark@v1",
+    "seeds": [
+      101,
+      202,
+      303,
+      404,
+      505
+    ],
+    "sessions": 2961,
+    "universe_safety": {
+      "candidate_symbols_in_daily_rankings": 735,
+      "replay_safe_symbols": 598,
+      "excluded_symbols": 137,
+      "excluded_sample": {
+        "CGPOWER": "2019-12-26",
+        "FORCEMOT": "2023-10-26",
+        "GALLANTT": "2017-08-08",
+        "GVT&D": "2024-11-05",
+        "IN9155A01020": "2024-08-30",
+        "INE001A01036": "2023-07-13",
+        "INE00WC01019": "2021-10-08",
+        "INE010B01019": "2015-10-07",
+        "INE013A01015": "2022-09-09",
+        "INE018I01017": "2022-11-23",
+        "INE019A01020": "2017-01-05",
+        "INE036A01016": "2025-12-22",
+        "INE040A01026": "2019-09-20",
+        "INE043D01016": "2024-10-10",
+        "INE047A01013": "2016-10-07",
+        "INE064C01014": "2019-12-16",
+        "INE066A01013": "2020-08-25",
+        "INE066F01012": "2023-09-28",
+        "INE069A01017": "2017-07-05",
+        "INE069I01010": "2026-04-10",
+        "INE081A01012": "2022-07-29",
+        "INE089A01023": "2024-10-28",
+        "INE093A01033": "2020-11-02",
+        "INE095N01015": "2016-06-03",
+        "INE095N01023": "2018-04-26"
+      },
+      "definition": "Symbols in daily context.rankings with a valid close on every session from first bar through period end, or a matching verified gap mark on missing sessions; static replay-availability mask, not a signal. Prevents identical verified-mark guard from blocking random twin paths."
+    },
+    "v1_25bps_twin_cagr_pct_values": [
+      -10.07872696,
+      -9.58000429,
+      -7.67298925,
+      -8.51222517,
+      -9.20245873
+    ],
+    "v1_50bps_twin_cagr_pct_values": [
+      -19.99953309,
+      -19.89284167,
+      -16.99147524,
+      -17.827377,
+      -19.27227344
+    ],
+    "v1_25bps_twin_cagr_min_max_pct": [
+      -10.07872696,
+      -7.67298925
+    ],
+    "v1_50bps_twin_cagr_min_max_pct": [
+      -19.99953309,
+      -16.99147524
+    ],
+    "churn_root_cause": "The original five-trial diagnostic shuffled the entire daily ranking every session, so incumbents were not preserved and RETAIN_TOP20_REPLACEMENT churn/turnover and cash exposure diverged materially from NOVOL25_RETAIN (twin turnover/fees were ~0.8x/~1.4x control and mean exposure ~49% vs ~72%). It also removed 137 of 735 ranking symbols with a static future-availability mask (598 safe), compromising inference."
+  },
+  "method_02": {
+    "seeds": {
+      "kind": "deterministic_range",
+      "start": 1,
+      "end": 999,
+      "count": 999,
+      "numpy_rng_seed": 20261230
+    },
+    "strata": {
+      "definition": "Trailing 60-session median traded value (close*volume) quintile x trailing 60-session population standard deviation of daily adjusted-close returns quintile. Mid-rank percentiles are computed daily over as-of eligible ranked symbols with 60 valid observations and no uncertain corporate-action span; bucket = floor(5*p) capped at 4.",
+      "quintiles": 5,
+      "strata_count": 25,
+      "static_industry_cap": "max 2 selected names per static Industry per sleeve (rotation.choose rule)",
+      "issuer_cap": "no duplicate issuer within the same sleeve target map; per-name target weight <= 10% of sleeve (2.5% of total capital per sleeve, implicit 10% four-sleeve issuer ceiling)",
+      "liquidity_treatment": "Exact engine's participation/liquidity clipping is approximated by fractional notional reservation up to close cash; fast engine validation reports exact turnover/fee/tracking gaps. Candidate strata require positive trailing 60-session traded value."
+    },
+    "common_eligibility": {
+      "full_eligible_symbols": 735,
+      "twin_candidate_symbols": 463,
+      "safe_mask_symbols": 598,
+      "static_excluded_symbols": 137,
+      "twin_candidate_universe": "full eligible 463-symbol ranked universe with valid static labels (no static 137-symbol exclusion)",
+      "common_mask_control": "Exact NOVOL25_RETAIN replay with same static safe mask applied to base breadth orders and NOVOL active ranking; reported alongside full eligible controls."
+    },
+    "deterministic_infeasibility": "Primary draw is uniform among feasible symbols in the exact predeclared turnover/volatility stratum. Candidate is feasible only if in the daily eligible ranking, allowed universe, valid static industry/issuer label, not vetoed/action/locked/blocked for the next open, not duplicate in the current sleeve target map, industry count <2 and issuer count <1. When the exact stratum has no feasible symbol for a seed, deterministic widening is nearest Chebyshev distance in quintile space (uniform within the nearest feasible layer); warm-up sessions without 60-session history retain the control identity rather than fabricating a stratum. If no feasible identity exists in the eligible universe and the control identity cannot satisfy duplicate/caps, that new-entry episode is deterministically left in cash (no fabricated/violating identity) and counted in skipped_new_entry_seed_events; the seed remains valid and is never silently discarded. A blocked seed list would still be reported if a structural failure occurred.",
+    "execution_treatment": "Twin mirrors the exact NOVOL25_RETAIN target-weight/retention schedule and review calendar, preserving incumbents and randomizing only new-entry identities. Trades execute fractionally at next open with 2% no-trade buffer, close*1.03 buy limit, cash reserved at decision close from close cash only (no same-day sale-proceeds reuse), and open-missing orders unfilled. Missing adjusted closes are deterministically carried forward from the last valid mark; missing-adjusted-bar duration and mapping counts are reported.",
+    "cost_model": "Fast engine uses the exact control arm's realized fee/turnover ratio as a proportional per-turnover cost rate (25/50 labels are the exact delivery-tariff and tariff+25bps-stress arms, not flat 25/50 bps); gross arm uses zero fees. Exact control parity and fast tracking/fee differences are reported before twin inference.",
+    "null_and_p_value": "p = (1 + count(twin >= control)) / (1 + valid_twins), computed on valid twins only with blocked/fallback counts disclosed; minimum nonzero resolution is 1/(1+valid). Static October-2026 Industry labels are used as the sector/industry cap proxy for all 2015-2026 sessions because independent dated point-in-time industry membership is unavailable; the panel is also an amended/survivor Nifty-500 cohort. The randomization null is therefore conditional on the control retention/churn schedule and static classifications, so p-values are descriptive/exploratory rather than confirmatory proof.",
+    "mapping": {
+      "new_entry_events": 5129,
+      "fallback_events": 85557,
+      "seeds_with_fallback": 999,
+      "zero_pool_events": 0,
+      "warmup_fallback_events": 84,
+      "exact_stratum_seed_draws": 4526954,
+      "nearest_stratum_widened_seed_draws": 493130,
+      "skipped_new_entry_seed_events": 18230,
+      "seeds_with_skipped_new_entry": 999,
+      "missing_incumbent_maps": 0,
+      "changed_events": 4899,
+      "candidate_pool_size": {
+        "min": 0,
+        "median": 4.0,
+        "max": 20,
+        "mean": 4.56808722
+      },
+      "changed_identity_events": 4899,
+      "mean_changed_seeds_per_event": 707.22109573,
+      "valid_seeds": 999,
+      "blocked_seeds": 0
+    },
+    "results": {
+      "25": {
+        "valid_twins": 999,
+        "attempted_twins": 999,
+        "blocked_twins": 0,
+        "blocked_seed_list": [],
+        "blocked_reason_counts": {},
+        "fallback_event_count": 85557,
+        "seeds_with_fallback": 999,
+        "seed_fallback_count_summary": {
+          "n": 999,
+          "min": 84.0,
+          "p5": 84.0,
+          "p25": 85.0,
+          "p50": 86.0,
+          "p75": 86.0,
+          "p95": 87.0,
+          "max": 88.0,
+          "mean": 85.642643,
+          "std_sample": 0.795417
+        },
+        "seed_skipped_new_entry_count_summary": {
+          "n": 999,
+          "min": 13.0,
+          "p5": 16.0,
+          "p25": 17.0,
+          "p50": 18.0,
+          "p75": 19.0,
+          "p95": 21.0,
+          "max": 24.0,
+          "mean": 18.248248,
+          "std_sample": 1.625336
+        },
+        "metrics": {
+          "net_cagr_pct": {
+            "n": 999,
+            "min": 8.511783,
+            "p5": 10.197109,
+            "p25": 11.333731,
+            "p50": 12.096646,
+            "p75": 12.872862,
+            "p95": 14.006913,
+            "max": 15.570345,
+            "mean": 12.12408,
+            "std_sample": 1.15999
+          },
+          "gross_cagr_pct": {
+            "n": 999,
+            "min": 11.570458,
+            "p5": 13.432573,
+            "p25": 14.625323,
+            "p50": 15.40994,
+            "p75": 16.196766,
+            "p95": 17.34982,
+            "max": 18.95113,
+            "mean": 15.42099,
+            "std_sample": 1.188418
+          },
+          "max_dd_pct": {
+            "n": 999,
+            "min": 24.549059,
+            "p5": 27.426154,
+            "p25": 29.640459,
+            "p50": 31.148836,
+            "p75": 32.735344,
+            "p95": 35.001002,
+            "max": 39.224888,
+            "mean": 31.188754,
+            "std_sample": 2.315418
+          },
+          "fees_inr": {
+            "n": 999,
+            "min": 551591.709739,
+            "p5": 643861.877956,
+            "p25": 695178.629719,
+            "p50": 727887.481516,
+            "p75": 765042.024712,
+            "p95": 821145.017468,
+            "max": 938118.133713,
+            "mean": 729845.706394,
+            "std_sample": 53474.798112
+          },
+          "turnover_inr": {
+            "n": 999,
+            "min": 283728713.523388,
+            "p5": 331190804.88984,
+            "p25": 357587205.892292,
+            "p50": 374412042.591942,
+            "p75": 393523661.850341,
+            "p95": 422382017.910531,
+            "max": 482550855.119222,
+            "mean": 375419317.748243,
+            "std_sample": 27506460.678132
+          },
+          "mean_equity_exposure_pct": {
+            "n": 999,
+            "min": 70.65637,
+            "p5": 70.846149,
+            "p25": 70.953692,
+            "p50": 71.032718,
+            "p75": 71.115802,
+            "p95": 71.234689,
+            "max": 71.422662,
+            "mean": 71.034742,
+            "std_sample": 0.117296
+          },
+          "mean_cash_exposure_pct": {
+            "n": 999,
+            "min": 28.577338,
+            "p5": 28.765311,
+            "p25": 28.884198,
+            "p50": 28.967282,
+            "p75": 29.046308,
+            "p95": 29.153851,
+            "max": 29.34363,
+            "mean": 28.965258,
+            "std_sample": 0.117296
+          },
+          "alpha_vs_ew_plus_5_5_cash_pp": {
+            "n": 999,
+            "min": -4.942034,
+            "p5": -3.250104,
+            "p25": -2.064454,
+            "p50": -1.283844,
+            "p75": -0.531792,
+            "p95": 0.613724,
+            "max": 2.19396,
+            "mean": -1.283759,
+            "std_sample": 1.157281
+          },
+          "alpha_vs_ew_zero_cash_pp": {
+            "n": 999,
+            "min": -3.220524,
+            "p5": -1.531207,
+            "p25": -0.346789,
+            "p50": 0.430557,
+            "p75": 1.177222,
+            "p95": 2.332877,
+            "max": 3.904266,
+            "mean": 0.431442,
+            "std_sample": 1.156163
+          },
+          "net_pnl_inr": {
+            "n": 999,
+            "min": 1655043.219962,
+            "p5": 2192123.239466,
+            "p25": 2608701.857554,
+            "p50": 2915643.907671,
+            "p75": 3252327.977304,
+            "p95": 3792084.571864,
+            "max": 4639386.182452,
+            "mean": 2954678.464172,
+            "std_sample": 490311.932627
+          },
+          "gross_pnl_before_costs_inr": {
+            "n": 999,
+            "min": 2701497.573495,
+            "p5": 3511341.686484,
+            "p25": 4112198.884474,
+            "p50": 4546532.415,
+            "p75": 5015810.477375,
+            "p95": 5769478.278209,
+            "max": 6960034.436002,
+            "mean": 4591476.539089,
+            "std_sample": 689619.32807
+          },
+          "cost_difference_vs_control_inr": {
+            "n": 999,
+            "min": -205572.315809,
+            "p5": -113302.147592,
+            "p25": -61985.395829,
+            "p50": -29276.544032,
+            "p75": 7877.999164,
+            "p95": 63980.99192,
+            "max": 180954.108165,
+            "mean": -27318.319154,
+            "std_sample": 53474.798112
+          },
+          "gross_advantage_vs_control_inr": {
+            "n": 999,
+            "min": -3986116.27848,
+            "p5": -3176272.165491,
+            "p25": -2575414.967501,
+            "p50": -2141081.436975,
+            "p75": -1671803.3746,
+            "p95": -918135.573766,
+            "max": 272420.584027,
+            "mean": -2096137.312886,
+            "std_sample": 689619.32807
+          },
+          "net_advantage_vs_control_inr": {
+            "n": 999,
+            "min": -2905402.78109,
+            "p5": -2368322.761586,
+            "p25": -1951744.143498,
+            "p50": -1644802.093381,
+            "p75": -1308118.023748,
+            "p95": -768361.429188,
+            "max": 78940.1814,
+            "mean": -1605767.53688,
+            "std_sample": 490311.932627
+          },
+          "cost_effect_vs_control_inr": {
+            "n": 999,
+            "min": -180954.108165,
+            "p5": -63980.99192,
+            "p25": -7877.999164,
+            "p50": 29276.544032,
+            "p75": 61985.395829,
+            "p95": 113302.147592,
+            "max": 205572.315809,
+            "mean": 27318.319154,
+            "std_sample": 53474.798112
+          },
+          "residual_net_advantage_inr": {
+            "n": 999,
+            "min": -129500.842071,
+            "p5": 199177.805252,
+            "p25": 367771.658974,
+            "p50": 475335.000602,
+            "p75": 570612.241794,
+            "p95": 705801.053101,
+            "max": 913814.208184,
+            "mean": 463051.456852,
+            "std_sample": 154747.984028
+          },
+          "cash_exposure_difference_vs_control_pp": {
+            "n": 999,
+            "min": 3.959182,
+            "p5": 4.147156,
+            "p25": 4.266043,
+            "p50": 4.349127,
+            "p75": 4.428152,
+            "p95": 4.535696,
+            "max": 4.725474,
+            "mean": 4.347103,
+            "std_sample": 0.117296
+          },
+          "exposure_difference_vs_control_pp": {
+            "n": 999,
+            "min": -4.725474,
+            "p5": -4.535696,
+            "p25": -4.428152,
+            "p50": -4.349127,
+            "p75": -4.266043,
+            "p95": -4.147156,
+            "max": -3.959182,
+            "mean": -4.347103,
+            "std_sample": 0.117296
+          }
+        },
+        "control_comparisons": {
+          "full_exact_control_cagr_pct": 16.17703,
+          "common_mask_control_cagr_pct": 17.243446,
+          "fast_control_cagr_pct": 15.434132,
+          "twin_median_minus_full_exact_pp": -4.080384,
+          "twin_median_minus_common_mask_pp": -5.1468,
+          "full_exact_control_alpha_vs_ew55_pp": 3.03663,
+          "fast_control_alpha_vs_ew55_pp": 1.920689,
+          "twin_median_alpha_vs_ew55_pp": -1.283844,
+          "reference_alpha_vs_ew55_pp": 3.0366
+        },
+        "decomposition_control_values": {
+          "fast_control_net_pnl_inr": 4560446.001052,
+          "fast_control_gross_pnl_before_costs_inr": 6687613.851975,
+          "fast_control_fees_inr": 757164.025548,
+          "fast_control_turnover_inr": 389471362.788446,
+          "fast_control_mean_exposure_pct": 75.381845,
+          "fast_control_mean_cash_exposure_pct": 24.618155,
+          "residual_definition": "residual = (twin_net_pnl - control_net_pnl) - (twin_gross_pnl - control_gross_pnl) + (twin_total_costs - control_total_costs)"
+        },
+        "p_values": {
+          "net_cagr_vs_full_exact_control": {
+            "numerator_at_least_as_good_plus_one": 1,
+            "denominator_valid_twins_plus_one": 1000,
+            "p_value": 0.001,
+            "count_twins_at_least_as_good": 0,
+            "valid_twins": 999,
+            "minimum_nonzero_resolution": 0.001
+          },
+          "net_cagr_vs_common_mask_control": {
+            "numerator_at_least_as_good_plus_one": 1,
+            "denominator_valid_twins_plus_one": 1000,
+            "p_value": 0.001,
+            "count_twins_at_least_as_good": 0,
+            "valid_twins": 999,
+            "minimum_nonzero_resolution": 0.001
+          },
+          "gross_cagr_vs_full_exact_control": {
+            "numerator_at_least_as_good_plus_one": 1,
+            "denominator_valid_twins_plus_one": 1000,
+            "p_value": 0.001,
+            "count_twins_at_least_as_good": 0,
+            "valid_twins": 999,
+            "minimum_nonzero_resolution": 0.001
+          }
+        }
+      },
+      "50": {
+        "valid_twins": 999,
+        "attempted_twins": 999,
+        "blocked_twins": 0,
+        "blocked_seed_list": [],
+        "blocked_reason_counts": {},
+        "fallback_event_count": 85557,
+        "seeds_with_fallback": 999,
+        "seed_fallback_count_summary": {
+          "n": 999,
+          "min": 84.0,
+          "p5": 84.0,
+          "p25": 85.0,
+          "p50": 86.0,
+          "p75": 86.0,
+          "p95": 87.0,
+          "max": 88.0,
+          "mean": 85.642643,
+          "std_sample": 0.795417
+        },
+        "seed_skipped_new_entry_count_summary": {
+          "n": 999,
+          "min": 13.0,
+          "p5": 16.0,
+          "p25": 17.0,
+          "p50": 18.0,
+          "p75": 19.0,
+          "p95": 21.0,
+          "max": 24.0,
+          "mean": 18.248248,
+          "std_sample": 1.625336
+        },
+        "metrics": {
+          "net_cagr_pct": {
+            "n": 999,
+            "min": 6.304458,
+            "p5": 7.999475,
+            "p25": 9.094551,
+            "p50": 9.863191,
+            "p75": 10.603602,
+            "p95": 11.713065,
+            "max": 13.250242,
+            "mean": 9.870735,
+            "std_sample": 1.139878
+          },
+          "gross_cagr_pct": {
+            "n": 999,
+            "min": 11.570458,
+            "p5": 13.432573,
+            "p25": 14.625323,
+            "p50": 15.40994,
+            "p75": 16.196766,
+            "p95": 17.34982,
+            "max": 18.95113,
+            "mean": 15.42099,
+            "std_sample": 1.188418
+          },
+          "max_dd_pct": {
+            "n": 999,
+            "min": 27.749347,
+            "p5": 30.254661,
+            "p25": 32.336543,
+            "p50": 33.815478,
+            "p75": 35.374608,
+            "p95": 37.533315,
+            "max": 41.637513,
+            "mean": 33.854316,
+            "std_sample": 2.240332
+          },
+          "fees_inr": {
+            "n": 999,
+            "min": 814185.632184,
+            "p5": 945340.468305,
+            "p25": 1018004.228578,
+            "p50": 1064420.47537,
+            "p75": 1116578.516788,
+            "p95": 1194241.411255,
+            "max": 1369375.545478,
+            "mean": 1066520.131959,
+            "std_sample": 75823.547162
+          },
+          "turnover_inr": {
+            "n": 999,
+            "min": 245811629.575268,
+            "p5": 285408722.325589,
+            "p25": 307346713.635796,
+            "p50": 321360290.898421,
+            "p75": 337107379.338185,
+            "p95": 360554664.443302,
+            "max": 413429592.747185,
+            "mean": 321994200.399145,
+            "std_sample": 22891965.850641
+          },
+          "mean_equity_exposure_pct": {
+            "n": 999,
+            "min": 70.684407,
+            "p5": 70.872418,
+            "p25": 70.983091,
+            "p50": 71.060408,
+            "p75": 71.144635,
+            "p95": 71.264255,
+            "max": 71.454393,
+            "mean": 71.063994,
+            "std_sample": 0.117594
+          },
+          "mean_cash_exposure_pct": {
+            "n": 999,
+            "min": 28.545607,
+            "p5": 28.735745,
+            "p25": 28.855365,
+            "p50": 28.939592,
+            "p75": 29.016909,
+            "p95": 29.127582,
+            "max": 29.315593,
+            "mean": 28.936006,
+            "std_sample": 0.117594
+          },
+          "alpha_vs_ew_plus_5_5_cash_pp": {
+            "n": 999,
+            "min": -7.167059,
+            "p5": -5.442223,
+            "p25": -4.300904,
+            "p50": -3.529236,
+            "p75": -2.782556,
+            "p95": -1.687125,
+            "max": -0.13093,
+            "mean": -3.542228,
+            "std_sample": 1.13687
+          },
+          "alpha_vs_ew_zero_cash_pp": {
+            "n": 999,
+            "min": -5.44676,
+            "p5": -3.735563,
+            "p25": -2.58761,
+            "p50": -1.818554,
+            "p75": -1.071905,
+            "p95": 0.029755,
+            "max": 1.577902,
+            "mean": -1.828668,
+            "std_sample": 1.135693
+          },
+          "net_pnl_inr": {
+            "n": 999,
+            "min": 1076739.133411,
+            "p5": 1509020.177766,
+            "p25": 1830591.681634,
+            "p50": 2078400.348193,
+            "p75": 2335754.653225,
+            "p95": 2758449.299635,
+            "max": 3425419.987384,
+            "mean": 2102679.02006,
+            "std_sample": 385899.644095
+          },
+          "gross_pnl_before_costs_inr": {
+            "n": 999,
+            "min": 2701497.573495,
+            "p5": 3511341.686484,
+            "p25": 4112198.884474,
+            "p50": 4546532.415,
+            "p75": 5015810.477375,
+            "p95": 5769478.278209,
+            "max": 6960034.436002,
+            "mean": 4591476.539089,
+            "std_sample": 689619.32807
+          },
+          "cost_difference_vs_control_inr": {
+            "n": 999,
+            "min": -288842.305625,
+            "p5": -157687.469504,
+            "p25": -85023.709231,
+            "p50": -38607.462439,
+            "p75": 13550.578979,
+            "p95": 91213.473445,
+            "max": 266347.607669,
+            "mean": -36507.805851,
+            "std_sample": 75823.547162
+          },
+          "gross_advantage_vs_control_inr": {
+            "n": 999,
+            "min": -3986116.27848,
+            "p5": -3176272.165491,
+            "p25": -2575414.967501,
+            "p50": -2141081.436975,
+            "p75": -1671803.3746,
+            "p95": -918135.573766,
+            "max": 272420.584027,
+            "mean": -2096137.312886,
+            "std_sample": 689619.32807
+          },
+          "net_advantage_vs_control_inr": {
+            "n": 999,
+            "min": -2327301.857035,
+            "p5": -1895020.81268,
+            "p25": -1573449.308812,
+            "p50": -1325640.642253,
+            "p75": -1068286.337221,
+            "p95": -645591.690811,
+            "max": 21378.996938,
+            "mean": -1301361.970386,
+            "std_sample": 385899.644095
+          },
+          "cost_effect_vs_control_inr": {
+            "n": 999,
+            "min": -266347.607669,
+            "p5": -91213.473445,
+            "p25": -13550.578979,
+            "p50": 38607.462439,
+            "p75": 85023.709231,
+            "p95": 157687.469504,
+            "max": 288842.305625,
+            "mean": 36507.805851,
+            "std_sample": 75823.547162
+          },
+          "residual_net_advantage_inr": {
+            "n": 999,
+            "min": -160470.159987,
+            "p5": 345722.973911,
+            "p25": 611248.190986,
+            "p50": 776214.60183,
+            "p75": 926346.813526,
+            "p95": 1133244.171525,
+            "max": 1423444.133413,
+            "mean": 758267.53665,
+            "std_sample": 240224.218072
+          },
+          "cash_exposure_difference_vs_control_pp": {
+            "n": 999,
+            "min": 4.160943,
+            "p5": 4.351081,
+            "p25": 4.470701,
+            "p50": 4.554929,
+            "p75": 4.632246,
+            "p95": 4.742918,
+            "max": 4.93093,
+            "mean": 4.551342,
+            "std_sample": 0.117594
+          },
+          "exposure_difference_vs_control_pp": {
+            "n": 999,
+            "min": -4.93093,
+            "p5": -4.742918,
+            "p25": -4.632246,
+            "p50": -4.554929,
+            "p75": -4.470701,
+            "p95": -4.351081,
+            "max": -4.160943,
+            "mean": -4.551342,
+            "std_sample": 0.117594
+          }
+        },
+        "control_comparisons": {
+          "full_exact_control_cagr_pct": 14.21317,
+          "common_mask_control_cagr_pct": 15.359857,
+          "fast_control_cagr_pct": 13.204371,
+          "twin_median_minus_full_exact_pp": -4.349979,
+          "twin_median_minus_common_mask_pp": -5.496666,
+          "full_exact_control_alpha_vs_ew55_pp": 1.08717,
+          "fast_control_alpha_vs_ew55_pp": -0.31163,
+          "twin_median_alpha_vs_ew55_pp": -3.529236,
+          "reference_alpha_vs_ew55_pp": 1.0872
+        },
+        "decomposition_control_values": {
+          "fast_control_net_pnl_inr": 3404040.990445,
+          "fast_control_gross_pnl_before_costs_inr": 6687613.851975,
+          "fast_control_fees_inr": 1103027.93781,
+          "fast_control_turnover_inr": 333016309.96931,
+          "fast_control_mean_exposure_pct": 75.615336,
+          "fast_control_mean_cash_exposure_pct": 24.384664,
+          "residual_definition": "residual = (twin_net_pnl - control_net_pnl) - (twin_gross_pnl - control_gross_pnl) + (twin_total_costs - control_total_costs)"
+        },
+        "p_values": {
+          "net_cagr_vs_full_exact_control": {
+            "numerator_at_least_as_good_plus_one": 1,
+            "denominator_valid_twins_plus_one": 1000,
+            "p_value": 0.001,
+            "count_twins_at_least_as_good": 0,
+            "valid_twins": 999,
+            "minimum_nonzero_resolution": 0.001
+          },
+          "net_cagr_vs_common_mask_control": {
+            "numerator_at_least_as_good_plus_one": 1,
+            "denominator_valid_twins_plus_one": 1000,
+            "p_value": 0.001,
+            "count_twins_at_least_as_good": 0,
+            "valid_twins": 999,
+            "minimum_nonzero_resolution": 0.001
+          },
+          "gross_cagr_vs_full_exact_control": {
+            "numerator_at_least_as_good_plus_one": 1,
+            "denominator_valid_twins_plus_one": 1000,
+            "p_value": 0.001,
+            "count_twins_at_least_as_good": 0,
+            "valid_twins": 999,
+            "minimum_nonzero_resolution": 0.001
+          }
+        }
+      }
+    }
+  },
+  "twin_execution_diagnostics": {
+    "gross": {
+      "unfilled_buy_events": 71593,
+      "unfilled_non_target_sell_events": 255284,
+      "dynamic_gap_events": 0
+    },
+    "25": {
+      "unfilled_buy_events": 71495,
+      "unfilled_non_target_sell_events": 255405,
+      "dynamic_gap_events": 0
+    },
+    "50": {
+      "unfilled_buy_events": 71481,
+      "unfilled_non_target_sell_events": 255428,
+      "dynamic_gap_events": 0
+    },
+    "dynamic_gap_events": {
+      "gross": 0,
+      "25": 0,
+      "50": 0
+    }
+  },
+  "caveats": [
+    "Static October-2026 Industry labels are used as the sector/industry cap proxy for all 2015-2026 sessions because independent dated point-in-time industry membership is unavailable; the panel is also an amended/survivor Nifty-500 cohort. The randomization null is therefore conditional on the control retention/churn schedule and static classifications, so p-values are descriptive/exploratory rather than confirmatory proof.",
+    "The audit measures identity-selection churn conditional on the exact NOVOL25_RETAIN retention/review schedule; it isolates turnover-matched new-entry identity risk, not independent re-optimization of retention.",
+    "Fast fractional engine approximates whole-share execution, liquidity/participation clipping and order-level tariff nonlinearities; exact-control parity and fast tracking/cost errors are reported in fast_engine_validation.",
+    "Illustrative 5.5% cash yield is an overlay benchmark only and is kept separate from the pure-equity NOVOL25_RETAIN result."
+  ]
+}
