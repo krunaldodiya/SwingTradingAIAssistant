@@ -956,6 +956,100 @@ def _load_ranked_pool_input(  # noqa: C901 - closed ranked pool validation
     return symbols, industries, identity, target_isins
 
 
+def _paper_digest(value: Mapping[str, Any]) -> str:
+    """Match the canonical sealed-watchlist digest serialization."""
+    body = json.dumps(value, sort_keys=True, allow_nan=False).encode("utf-8")
+    return _sha256_bytes(body)
+
+
+def _canonical_pool_rows(document: Mapping[str, Any]) -> list[dict[str, Any]]:
+    raw_pool = document.get("ranked_pool")
+    if not isinstance(raw_pool, list) or not raw_pool:
+        raise ValueError("canonical ranked pool missing or empty")
+    rows: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for expected_rank, raw_row in enumerate(raw_pool, 1):
+        if not isinstance(raw_row, Mapping):
+            raise ValueError("canonical ranked pool row must be an object")
+        symbol = raw_row.get("symbol")
+        if not isinstance(symbol, str) or not symbol.strip():
+            raise ValueError("canonical ranked pool row missing symbol")
+        symbol = symbol.strip()
+        if symbol in seen:
+            raise ValueError(f"duplicate canonical ranked pool symbol: {symbol}")
+        seen.add(symbol)
+        if raw_row.get("rank") != expected_rank:
+            raise ValueError("canonical ranked pool rank is not sequential")
+        score = raw_row.get("score")
+        if type(score) not in {int, float} or not math.isfinite(float(score)):
+            raise ValueError("canonical ranked pool score is invalid")
+        rows.append(dict(raw_row))
+    return rows
+
+
+def _load_canonical_ranked_pool_input(  # noqa: C901 - closed canonical checks
+    canonical_path: Path, decision_session: date
+) -> tuple[list[str], dict[str, str], dict[str, Any], dict[str, str]]:
+    if canonical_path.is_symlink() or not canonical_path.is_file():
+        raise ValueError("canonical ranked watchlist unavailable or unsafe")
+    if canonical_path.stat().st_size > 512_000:
+        raise ValueError("canonical ranked watchlist too large")
+    raw_bytes = canonical_path.read_bytes()
+    try:
+        envelope = json.loads(raw_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise ValueError("invalid canonical ranked watchlist JSON") from None
+    if not isinstance(envelope, Mapping):
+        raise ValueError("canonical ranked watchlist must be an object")
+    decision = envelope.get("decision")
+    recorded_at = envelope.get("recorded_at")
+    receipt_digest = envelope.get("receipt_digest")
+    if (
+        not isinstance(decision, Mapping)
+        or not isinstance(recorded_at, str)
+        or not isinstance(receipt_digest, str)
+    ):
+        raise ValueError("canonical ranked watchlist envelope is invalid")
+    expected_receipt = _paper_digest({"recorded_at": recorded_at, "decision": decision})
+    if receipt_digest != expected_receipt:
+        raise ValueError("canonical ranked watchlist receipt digest mismatch")
+    decision_raw = dict(decision)
+    digest = decision_raw.pop("digest", None)
+    if not isinstance(digest, str) or digest != _paper_digest(decision_raw):
+        raise ValueError("canonical ranked watchlist digest mismatch")
+    iso = decision_session.isoformat()
+    if (
+        decision.get("schema") != "isolated-swing-paper-close@v1"
+        or decision.get("profile") != "nifty500-industry-buffered-breadth-rank-first"
+        or decision.get("status") != "WATCHLIST_ONLY"
+        or decision.get("universe") != "NIFTY_500"
+        or decision.get("session") != iso
+    ):
+        raise ValueError("canonical ranked watchlist identity mismatch")
+    rows = _canonical_pool_rows(decision)
+    symbols = [str(row["symbol"]).strip() for row in rows]
+    industries = {
+        str(row["symbol"]).strip(): str(row.get("industry") or "UNKNOWN")
+        for row in rows
+    }
+    target_isins: dict[str, str] = {}
+    for row in rows[:20]:
+        symbol = str(row["symbol"]).strip()
+        raw_isin = row.get("isin")
+        if isinstance(raw_isin, str) and raw_isin.strip():
+            target_isins[symbol] = raw_isin.strip()
+    identity = {
+        "file": canonical_path.name,
+        "source": "canonical_sealed_ranked_watchlist",
+        "session": iso,
+        "raw_sha256": _sha256_bytes(raw_bytes),
+        "ranked_pool_sha256": _canonical_digest(rows),
+        "revision_id": _sha256_bytes(raw_bytes),
+        "receipt_digest": receipt_digest,
+    }
+    return symbols, industries, identity, target_isins
+
+
 def _load_breadth_input(  # noqa: C901 - explicit session/identity validation
     br_path: Path, decision_session: date
 ) -> tuple[float | None, dict[str, Any] | None]:
@@ -1298,6 +1392,8 @@ def _load_daily_scan_inputs(
     daily_scan_dir: Path,
     adjusted_daily_root: Path,
     decision_session: date,
+    *,
+    canonical_ranked_watchlist: Path | None = None,
 ) -> tuple[
     list[str],
     dict[str, str],
@@ -1306,12 +1402,19 @@ def _load_daily_scan_inputs(
     dict[str, Any],
 ]:
     iso = decision_session.isoformat()
-    rf_path = daily_scan_dir / f"rank-first-evening-{iso}.json"
-    if not rf_path.exists():
-        raise FileNotFoundError(f"missing ranked pool: {rf_path}")
-    base_ranking, industries, ranked_identity, target_isins = _load_ranked_pool_input(
-        rf_path, decision_session
-    )
+    if canonical_ranked_watchlist is not None:
+        base_ranking, industries, ranked_identity, target_isins = (
+            _load_canonical_ranked_pool_input(
+                canonical_ranked_watchlist, decision_session
+            )
+        )
+    else:
+        rf_path = daily_scan_dir / f"rank-first-evening-{iso}.json"
+        if not rf_path.exists():
+            raise FileNotFoundError(f"missing ranked pool: {rf_path}")
+        base_ranking, industries, ranked_identity, target_isins = (
+            _load_ranked_pool_input(rf_path, decision_session)
+        )
     target_syms = set(base_ranking[:20])
     br_path = daily_scan_dir / f"breadth-{iso}.json"
     breadth_pct, breadth_identity = _load_breadth_input(br_path, decision_session)
@@ -1339,6 +1442,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     rec.add_argument("--session", required=True, help="ISO decision session YYYY-MM-DD")
     rec.add_argument("--daily-scan-dir", type=Path, required=True)
     rec.add_argument("--adjusted-daily-root", type=Path, required=True)
+    rec.add_argument(
+        "--ranked-watchlist",
+        type=Path,
+        default=None,
+        help="canonical sealed ranked watchlist JSON (required for scheduled runs)",
+    )
     rec.add_argument(
         "--retention-cap-policy",
         choices=tuple(RETENTION_CAP_POLICY_VERSIONS),
@@ -1372,7 +1481,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     session_date = date.fromisoformat(args.session)
     base_ranking, industries, bars_by_sym, breadth_pct, input_identity = (
         _load_daily_scan_inputs(
-            args.daily_scan_dir, args.adjusted_daily_root, session_date
+            args.daily_scan_dir,
+            args.adjusted_daily_root,
+            session_date,
+            canonical_ranked_watchlist=args.ranked_watchlist,
         )
     )
     with _ledger_exclusive_lock(args.ledger):

@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -111,6 +113,52 @@ def _page(path: Path, candidates: list[str]) -> None:
                 },
             }
         )
+    )
+
+
+def _canonical_watchlist(
+    root: Path, session: str, symbols: tuple[str, ...] = ("AAA", "BBB", "CCC")
+) -> None:
+    directory = (
+        root / "paper-observations-v1" / "rank-first-daily" / "ranked-watchlists"
+    )
+    directory.mkdir(parents=True, exist_ok=True)
+    pool = [
+        {
+            "rank": index,
+            "symbol": symbol,
+            "isin": f"INE{index:09d}",
+            "industry": f"IND{index}",
+            "score": float(len(symbols) - index + 1),
+        }
+        for index, symbol in enumerate(symbols, 1)
+    ]
+    decision = {
+        "schema": "isolated-swing-paper-close@v1",
+        "profile": "nifty500-industry-buffered-breadth-rank-first",
+        "status": "WATCHLIST_ONLY",
+        "universe": "NIFTY_500",
+        "session": session,
+        "next_session": None,
+        "review": None,
+        "shortlist": list(symbols[:2]),
+        "ranked_pool": pool,
+        "sources": {},
+        "inception_digest": None,
+        "policy_exposure": None,
+    }
+    decision["digest"] = hashlib.sha256(
+        json.dumps(decision, sort_keys=True, allow_nan=False).encode()
+    ).hexdigest()
+    envelope = {
+        "recorded_at": "2026-10-23T11:00:00+00:00",
+        "decision": decision,
+    }
+    envelope["receipt_digest"] = hashlib.sha256(
+        json.dumps(envelope, sort_keys=True, allow_nan=False).encode()
+    ).hexdigest()
+    (directory / f"paper-rank-first-{session}.json").write_text(
+        json.dumps(envelope), encoding="utf-8"
     )
 
 
@@ -277,18 +325,7 @@ def test_runner_computes_research_default_from_shadow_inputs(tmp_path: Path) -> 
     log = tmp_path / "log"
     log.mkdir()
     (tmp_path / "adjusted_daily").mkdir()
-    (log / "rank-first-evening-2026-10-23.json").write_text(
-        json.dumps(
-            {
-                "ranked_pool": [
-                    {"symbol": "AAA", "industry": "I1"},
-                    {"symbol": "BBB", "industry": "I2"},
-                    {"symbol": "CCC", "industry": "I3"},
-                ]
-            }
-        ),
-        encoding="utf-8",
-    )
+    _canonical_watchlist(tmp_path, "2026-10-23")
     source = tmp_path / "scan-source.json"
     _page(source, ["AAA"])
     _page(log / "scan-2026-10-23.json", ["AAA"])
@@ -464,6 +501,10 @@ def _ledger_stub_repo(tmp_path: Path) -> tuple[Path, Path]:
     real_script = Path(__file__).parents[1] / "scripts" / "daily_after_close_scan.sh"
     (scripts / "daily_after_close_scan.sh").write_text(real_script.read_text())
     (scripts / "daily_after_close_scan.sh").chmod(0o755)
+    shutil.copy2(
+        real_script.with_name("research_default_freshness.py"),
+        scripts / "research_default_freshness.py",
+    )
     venv_bin = repo / ".venv" / "bin"
     venv_bin.mkdir(parents=True)
     (venv_bin / "python").symlink_to(sys.executable)

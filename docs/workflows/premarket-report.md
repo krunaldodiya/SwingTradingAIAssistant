@@ -35,3 +35,20 @@ The wrapper validates the local environment and waits for the storage lease
 within its configured budget. Inspect the private log for blocked or skipped
 results. Do not substitute a previous report for a failed refresh. Keep files
 owner-only and outside Git. No broker access or orders are needed.
+
+## Research-default freshness (#667)
+
+`research-default-YYYY-MM-DD.json` is evaluated separately from the factual
+brief. The expected session is the last completed trading session from the
+retained NSE calendar (weekends and exchange holidays do not create a missing
+session); the actual session and both required profiles
+(`GATE_RANK_NOVOL_PLUS_RETAIN` / `NOVOL25_RETAIN` and `BASELINE_R4`) are
+reported independently. `status`/`freshness_state` distinguish current output
+from `HISTORICAL_ONLY`/`STALE`, `PARTIAL`, `MISMATCHED`, and `NOT_COMPUTED`
+failed or missing runs. Historical/reference profiles have
+`current_eligibility: false`; a missing profile is never filled from another
+profile, session, or legacy artifact. The wrapper removes an earlier
+same-date output on a real retry, and freshness failures are alerted once per
+distinct active failure with recovery clearing recorded in
+`daily-scan/premarket/freshness-alert-state.json` and
+`freshness-alerts.log`.

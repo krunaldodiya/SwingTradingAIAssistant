@@ -657,6 +657,16 @@ are retired (the wrapper exits `78` and writes nothing); existing retained
 legacy files remain read-only history, are never treated as current quantities,
 and `broker_now` ignores retired legacy evening placeholders.
 
+The after-close research-default projection (`research-default-YYYY-MM-DD.json`)
+is evaluated separately from the Rotation-4 review and consumes only the
+canonical sealed ranked watchlist produced by the ranking seal (never the
+retired `rank-first-evening` file). It records expected versus actual session,
+independent primary/comparison profile status, `current_eligibility`, and
+deduplicated freshness alerts with recovery clearing; a failed or closed-day
+retry removes an earlier same-date output, while dry runs preserve retained
+files. A valid Rotation-4 ranking or review pointer does not imply
+default-profile success.
+
 The same installer enables `swing-premarket.timer` at **08:30 IST** for the
 factual retained-evidence premarket brief only. The legacy Rank-First morning
 paper projection and its `rank-first-morning`/simulation outputs are retired

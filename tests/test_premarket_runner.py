@@ -19,6 +19,10 @@ def _repo(tmp_path: Path) -> Path:
     (repo / "scripts").mkdir(parents=True)
     (repo / ".venv" / "bin").mkdir(parents=True)
     shutil.copy2(SCRIPT, repo / "scripts" / "premarket_brief.sh")
+    shutil.copy2(
+        SCRIPT.with_name("research_default_freshness.py"),
+        repo / "scripts" / "research_default_freshness.py",
+    )
     ensure = repo / "scripts" / "ensure_local_environment.sh"
     ensure.write_text("#!/usr/bin/env bash\nexit 0\n")
     ensure.chmod(0o755)

@@ -155,7 +155,8 @@ case "$legacy_paper" in
   0 | "") ;;
   *)
     if [ "$rotation4_review" = "1" ] && [ "$DRY_RUN" != "1" ]; then
-      rm -f -- "$LOG/rotation4-ranking-$STAMP.json" "$LOG/rotation4-review-$STAMP.json"
+      rm -f -- "$LOG/rotation4-ranking-$STAMP.json" "$LOG/rotation4-review-$STAMP.json" \
+        "$LOG/research-default-$STAMP.json"
     fi
     if [ "$rotation4_review" = "1" ] && [ "$DRY_RUN" = "1" ]; then
       echo "legacy_daily_paper_removed: SWING_DAILY_PAPER is retired; use SWING_ROTATION4_REVIEW=1" >&2
@@ -183,12 +184,14 @@ if [ "$rotation4_review" = "1" ]; then
       exit 78
     fi
     # A failed attempt must not leave an earlier successful pointer current.
-    rm -f -- "$LOG/rotation4-ranking-$STAMP.json" "$LOG/rotation4-review-$STAMP.json"
+    rm -f -- "$LOG/rotation4-ranking-$STAMP.json" "$LOG/rotation4-review-$STAMP.json" \
+      "$LOG/research-default-$STAMP.json"
     echo "$(date -Is) rotation4_review_unavailable: $rotation4_config_error" >> "$LOG/scan-$STAMP.err"
     exit 78
   fi
   if [ "$DRY_RUN" != "1" ]; then
-    rm -f -- "$LOG/rotation4-ranking-$STAMP.json" "$LOG/rotation4-review-$STAMP.json"
+    rm -f -- "$LOG/rotation4-ranking-$STAMP.json" "$LOG/rotation4-review-$STAMP.json" \
+      "$LOG/research-default-$STAMP.json"
   fi
 else
   case "$SWING_SCAN_UNIVERSE" in
@@ -201,6 +204,7 @@ dow=$(date -d "$STAMP" +%u)
 hour=$(TZ=Asia/Kolkata date +%-H)
 minute=$(TZ=Asia/Kolkata date +%-M)
 if [ "$dow" -ge 6 ]; then
+  [ "$DRY_RUN" = "1" ] || rm -f -- "$LOG/research-default-$STAMP.json"
   echo "$(date -Is) skipped: weekend (NSE closed)" >> "$LOG/skipped.log"
   [ "$DRY_RUN" = "1" ] && echo "SKIP weekend"
   exit 0
@@ -208,6 +212,7 @@ fi
 if [ -z "${SWING_DATE_OVERRIDE:-}" ] && {
   [ "$hour" -lt 16 ] || { [ "$hour" -eq 16 ] && [ "$minute" -lt 45 ]; };
 }; then
+  [ "$DRY_RUN" = "1" ] || rm -f -- "$LOG/research-default-$STAMP.json"
   echo "$(date -Is) skipped: before the 16:45 IST after-close window" >> "$LOG/skipped.log"
   [ "$DRY_RUN" = "1" ] && echo "SKIP before-after-close"
   exit 0
@@ -253,6 +258,7 @@ else:
 PY
 )
 if [ "$holiday" = "CLOSED" ]; then
+  [ "$DRY_RUN" = "1" ] || rm -f -- "$LOG/research-default-$STAMP.json"
   echo "$(date -Is) skipped: NSE closure ($STAMP)" >> "$LOG/skipped.log"
   [ "$DRY_RUN" = "1" ] && echo "SKIP holiday"
   exit 0
@@ -264,6 +270,7 @@ fi
 PAGE="$LOG/scan-$STAMP.json"
 if [ -f "$PAGE" ] && [ "${SWING_ALLOW_OVERWRITE:-0}" != "1" ]; then
   if [ "$rotation4_review" = "1" ] && [ "$DRY_RUN" != "1" ]; then
+    rm -f -- "$LOG/research-default-$STAMP.json"
     echo "$(date -Is) rotation4_review_unavailable: duplicate_page_requires_overwrite" \
       >> "$LOG/scan-$STAMP.err"
     exit 75
@@ -277,6 +284,10 @@ if [ "$DRY_RUN" = "1" ]; then
   echo "WOULD_SCAN $STAMP"
   exit 0
 fi
+
+# A failed or interrupted real retry must not leave an earlier same-date
+# research-default output looking current.
+rm -f -- "$LOG/research-default-$STAMP.json"
 
 cd "$REPO" || exit 1
 
@@ -768,107 +779,6 @@ echo "$(date -Is) staged_paper_exit=$?" >> "$LOG/scan-$STAMP.err"
   > "$LOG/report-$STAMP.md" 2> "$LOG/report-$STAMP.err"
 echo "$(date -Is) pass_report_exit=$?" >> "$LOG/scan-$STAMP.err"
 
-# Issue #644: compute the owner-approved primary research profile alongside the
-# frozen BASELINE_R4 comparison via forward_paper_shadow.py when retained
-# rank-first + adjusted_daily inputs exist; otherwise emit NOT_COMPUTED honestly.
-# Never claim NOVOL25_RETAIN produced the retained pass_report.py (swing-growth-v3)
-# ranking, and never touch live/broker/GTT/order state.
-(
-  umask 077
-  SHADOW_LEDGER=${SWING_SHADOW_LEDGER:-$LOG/forward-paper-shadow.jsonl}
-  SHADOW_OUT="$LOG/research-default-shadow-$STAMP.json"
-  SHADOW_ERR="$LOG/research-default-$STAMP.err"
-  SHADOW_STATUS="NOT_COMPUTED"
-  SHADOW_REASON="missing_inputs"
-  if [ -f "$LOG/rank-first-evening-$STAMP.json" ] && [ -d "$STORE/adjusted_daily" ]; then
-    timeout 60 "$REPO/.venv/bin/python" -B \
-      "$REPO/research/rotation_challenger/forward_paper_shadow.py" \
-      --ledger "$SHADOW_LEDGER" record \
-      --session "$STAMP" \
-      --daily-scan-dir "$LOG" \
-      --adjusted-daily-root "$STORE/adjusted_daily" \
-      > "$SHADOW_OUT" 2> "$SHADOW_ERR"
-    shadow_code=$?
-    echo "$(date -Is) research_default_shadow_exit=$shadow_code" >> "$LOG/scan-$STAMP.err"
-    if [ "$shadow_code" -eq 0 ] && [ -s "$SHADOW_OUT" ]; then
-      SHADOW_STATUS="COMPUTED"
-      SHADOW_REASON=""
-    else
-      SHADOW_REASON="shadow_exit_$shadow_code"
-    fi
-  else
-    echo "$(date -Is) research_default_shadow_skipped=missing_inputs" >> "$LOG/scan-$STAMP.err"
-  fi
-  python3 - "$SHADOW_STATUS" "$SHADOW_REASON" "$SHADOW_OUT" \
-    "$LOG/research-default-$STAMP.json" "$LOG/report-$STAMP.md" "$STAMP" <<'PY'
-import json
-import sys
-from pathlib import Path
-
-status, reason, shadow_out_s, out_json_s, report_md_s, stamp = sys.argv[1:7]
-shadow_out = Path(shadow_out_s)
-payload = {
-    "schema": "research-default-profile@v1",
-    "status": status,
-    "reason": reason or None,
-    "decision_session": stamp,
-    "default_research_profile": "GATE_RANK_NOVOL_PLUS_RETAIN",
-    "default_research_profile_alias": "NOVOL25_RETAIN",
-    "comparison_profile": "BASELINE_R4",
-    "profile_order": ["GATE_RANK_NOVOL_PLUS_RETAIN", "BASELINE_R4"],
-    "legacy_pass_report_profile": "swing-growth-v3",
-    "research_only": True,
-    "promotion": "owner_approved_research_default_2026_12_29",
-    "historical_max_dd_25bps_pct": 26.07,
-    "historical_max_dd_25bps_excess_pp": 1.07,
-    "historical_max_dd_ceiling_pct": 25.0,
-    "no_auto_execution": True,
-    "breadth_policy": "DISPLAY_ONLY_NO_EXPOSURE_CAP",
-    "breadth_parity": "EXACT_DISCREPANCY_DOCUMENTED",
-    "entry_sha256": None,
-    "profiles": None,
-}
-if status == "COMPUTED":
-    try:
-        shadow = json.loads(shadow_out.read_text(encoding="utf-8"))
-        profiles = shadow.get("profiles")
-        if not isinstance(profiles, dict):
-            raise ValueError("missing profiles")
-        payload["decision_session"] = shadow.get("decision_session", stamp)
-        payload["entry_sha256"] = shadow.get("entry_sha256")
-        payload["profiles"] = profiles
-        payload["reason"] = None
-    except (OSError, ValueError):
-        payload["status"] = "NOT_COMPUTED"
-        payload["reason"] = "invalid_shadow_output"
-
-Path(out_json_s).write_text(
-    json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-)
-report_md = Path(report_md_s)
-if report_md.exists():
-    lines = [
-        "",
-        "## Default research profile (`#644`)",
-        "",
-        f"- Status: `{payload['status']}`"
-        + (f" (`{payload['reason']}`)" if payload["reason"] else ""),
-        "- Retained `pass_report.py` ranking above uses legacy scheduled profile `swing-growth-v3` (NOT `NOVOL25_RETAIN`).",
-        "- Primary research default: `GATE_RANK_NOVOL_PLUS_RETAIN` (`NOVOL25_RETAIN`); frozen comparison benchmark: `BASELINE_R4` (computed separately via `forward_paper_shadow.py`).",
-        "- Research-only metadata: `research_only: true`, `promotion: owner_approved_research_default_2026_12_29`, `historical_max_dd_25bps_pct: 26.07` (`26.07%`, `+1.07 pp` above the strict `25%` ceiling), `no_auto_execution: true`. This research default does not relax any risk ceiling or change live/broker/GTT/order defaults.",
-        "- Breadth is display-only for uncapped `NOVOL25_RETAIN` (no exposure cap); CLI `pct_positive_60d` and backtest `context.features[1][4]` are not identical metrics (documented in `docs/prd/2026-12-27-forward-paper-shadow-tracker.md`).",
-    ]
-    if payload["status"] == "COMPUTED" and isinstance(payload["profiles"], dict):
-        for name in ("GATE_RANK_NOVOL_PLUS_RETAIN", "BASELINE_R4"):
-            pdata = payload["profiles"].get(name) or {}
-            syms = ", ".join(pdata.get("symbols") or []) or "(none)"
-            lines.append(f"- `{name}` (`{payload['decision_session']}`): {syms}")
-    with report_md.open("a", encoding="utf-8") as fh:
-        fh.write("\n".join(lines) + "\n")
-PY
-  rm -f -- "$SHADOW_OUT"
-)
-
 # Every real pass must reach the owner's private ledger. This stage is what keeps
 # an unattended run from producing evidence with no research record. It skips a
 # degenerate page (all members failing one upstream reason) and never overwrites
@@ -1054,6 +964,62 @@ print(payload.get("status", "") if isinstance(payload, dict) else "")'
     exit 75
   }
 fi
+
+# Issue #644/#667: compute the owner-approved primary research profile alongside
+# the frozen BASELINE_R4 comparison only from canonical sealed ranking evidence
+# and adjusted_daily. This consumer runs after the Rotation-4 ranking producer
+# and records expected vs actual session, per-profile status, and deduplicated
+# freshness alerts without substituting another profile or legacy input.
+(
+  umask 077
+  SHADOW_LEDGER=${SWING_SHADOW_LEDGER:-$LOG/forward-paper-shadow.jsonl}
+  SHADOW_OUT="$LOG/research-default-shadow-$STAMP.json"
+  SHADOW_ERR="$LOG/research-default-$STAMP.err"
+  CANONICAL_RANKING="$STORE/paper-observations-v1/rank-first-daily/ranked-watchlists/paper-rank-first-$STAMP.json"
+  missing_inputs=()
+  if [ ! -f "$CANONICAL_RANKING" ]; then
+    missing_inputs+=(canonical_ranked_watchlist)
+  fi
+  if [ ! -d "$STORE/adjusted_daily" ]; then
+    missing_inputs+=(adjusted_daily)
+  fi
+  shadow_code=0
+  shadow_ran=0
+  if [ "${#missing_inputs[@]}" -eq 0 ]; then
+    shadow_ran=1
+    timeout 60 "$REPO/.venv/bin/python" -B \
+      "$REPO/research/rotation_challenger/forward_paper_shadow.py" \
+      --ledger "$SHADOW_LEDGER" record \
+      --session "$STAMP" \
+      --daily-scan-dir "$LOG" \
+      --adjusted-daily-root "$STORE/adjusted_daily" \
+      --ranked-watchlist "$CANONICAL_RANKING" \
+      > "$SHADOW_OUT" 2> "$SHADOW_ERR"
+    shadow_code=$?
+    echo "$(date -Is) research_default_shadow_exit=$shadow_code" >> "$LOG/scan-$STAMP.err"
+  else
+    echo "$(date -Is) research_default_shadow_skipped=missing_inputs" >> "$LOG/scan-$STAMP.err"
+  fi
+  helper_args=(
+    after-close
+    --storage-root "$STORE"
+    --log-dir "$LOG"
+    --session "$STAMP"
+    --output "$LOG/research-default-$STAMP.json"
+    --report "$LOG/report-$STAMP.md"
+    --log "$LOG/scan-$STAMP.err"
+    --state "$LOG/freshness-alert-state.json"
+    --canonical-ranking "$CANONICAL_RANKING"
+    --shadow-output "$SHADOW_OUT"
+    --shadow-exit "$shadow_code"
+  )
+  [ "$shadow_ran" -eq 1 ] || helper_args+=(--shadow-not-run)
+  for input in "${missing_inputs[@]}"; do
+    helper_args+=(--missing-input "$input")
+  done
+  python3 "$REPO/scripts/research_default_freshness.py" "${helper_args[@]}"
+  rm -f -- "$SHADOW_OUT"
+)
 
 if [ "${SWING_BSE_IDENTITY:-0}" = 1 ]; then
   # Supplemental public reference only. No broker login, account, or new ranking.
