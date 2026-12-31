@@ -838,8 +838,8 @@ def test_after_close_helper_reports_partial_mismatched_and_failed_separately(
     assert missing["status"] == "NOT_COMPUTED"
     assert missing["reason"] == "missing_inputs"
     assert missing["missing_inputs"] == [
-        "canonical_ranked_watchlist",
         "adjusted_daily",
+        "canonical_ranked_watchlist",
     ]
     assert missing["decision_session"] is None
     assert missing["current_eligibility"] is False
@@ -999,6 +999,6 @@ def test_valid_rotation4_review_does_not_mask_missing_research_default(
     )
     assert payload["status"] == "NOT_COMPUTED"
     assert payload["reason"] == "missing_inputs"
-    assert payload["missing_inputs"] == ["canonical_ranked_watchlist", "adjusted_daily"]
+    assert payload["missing_inputs"] == ["adjusted_daily", "canonical_ranked_watchlist"]
     assert payload["current_eligibility"] is False
     assert payload["profiles"] is None

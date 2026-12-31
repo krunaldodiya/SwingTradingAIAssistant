@@ -21,6 +21,7 @@ import re
 import stat
 import sys
 import tempfile
+from collections.abc import Iterable
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, cast
@@ -175,6 +176,19 @@ def _as_dict(value: object) -> dict[str, Any] | None:
 
 def _as_list(value: object) -> list[Any] | None:
     return cast("list[Any]", value) if isinstance(value, list) else None
+
+
+def _normalize_missing_inputs(values: object) -> list[str]:
+    if not isinstance(values, (list, tuple, set, frozenset)):
+        return []
+    items = cast("Iterable[object]", values)
+    return sorted(
+        {
+            item
+            for item in items
+            if isinstance(item, str) and item in _ALLOWED_MISSING_INPUTS
+        }
+    )
 
 
 class FreshnessError(RuntimeError):
@@ -487,7 +501,7 @@ def _load_state(state_path: Path | None) -> dict[str, Any]:
     }
 
 
-def _update_alerts(
+def _update_alerts(  # noqa: C901 - closed alert dedupe projection
     state_path: Path | None,
     log_path: Path | None,
     *,
@@ -498,8 +512,10 @@ def _update_alerts(
     freshness_state: str,
     reason: str | None,
     failed_profiles: list[str],
+    missing_inputs: object = (),
     suppress_failure: bool = False,
 ) -> dict[str, Any]:
+    normalized_missing = _normalize_missing_inputs(missing_inputs)
     now = datetime.now(_IST).isoformat(timespec="seconds")
     persistent_log = _persistent_alert_log(state_path)
     state = _load_state(state_path)
@@ -513,6 +529,7 @@ def _update_alerts(
         "key": None,
         "active_count": len(active),
         "suppressed": False,
+        "missing_inputs": normalized_missing,
     }
 
     def emit(line: str) -> None:
@@ -522,17 +539,18 @@ def _update_alerts(
             _append_line_safe(persistent_log, line)
 
     if failure:
-        key = "|".join(
-            [
-                view,
-                expected_session or "-",
-                status,
-                freshness_state,
-                actual_session or "-",
-                reason or "-",
-                ",".join(failed_profiles) or "-",
-            ]
-        )
+        key_parts = [
+            view,
+            expected_session or "-",
+            status,
+            freshness_state,
+            actual_session or "-",
+            reason or "-",
+            ",".join(failed_profiles) or "-",
+        ]
+        if normalized_missing:
+            key_parts.append(f"missing_inputs={','.join(normalized_missing)}")
+        key = "|".join(key_parts)
         summary["key"] = key
         if suppress_failure:
             summary["suppressed"] = True
@@ -552,6 +570,7 @@ def _update_alerts(
                     "freshness_state": freshness_state,
                     "reason": reason,
                     "failed_profiles": failed_profiles,
+                    "missing_inputs": normalized_missing,
                     "seen_count": 1,
                     "first_recorded_at": now,
                     "last_seen_at": now,
@@ -567,17 +586,21 @@ def _update_alerts(
                         "freshness_state": freshness_state,
                         "reason": reason,
                         "failed_profiles": failed_profiles,
+                        "missing_inputs": normalized_missing,
                         "recorded_at": now,
                     }
                 )
                 summary["alert_emitted"] = True
-                emit(
+                alert_line = (
                     "FRESHNESS_ALERT "
                     f"view={view} expected_session={expected_session or '-'} "
                     f"actual_session={actual_session or '-'} status={status} "
                     f"state={freshness_state} reason={reason or '-'} "
-                    f"profiles={','.join(failed_profiles) or '-'}",
+                    f"profiles={','.join(failed_profiles) or '-'}"
                 )
+                if normalized_missing:
+                    alert_line += f" missing_inputs={','.join(normalized_missing)}"
+                emit(alert_line)
     else:
         existing = active.pop(view, None)
         if existing is not None:
@@ -709,12 +732,13 @@ def _project_profile(  # noqa: C901 - closed profile projection
     if (
         symbol_list is None
         or len(symbol_list) > _MAX_PROFILE_SYMBOLS
-        or len(set(symbol_list)) != len(symbol_list)
         or any(
             not isinstance(symbol, str) or _SYMBOL.fullmatch(symbol) is None
             for symbol in symbol_list
         )
     ):
+        return None, "profile_symbols_invalid"
+    if len(set(symbol_list)) != len(symbol_list):
         return None, "profile_symbols_invalid"
     projected: dict[str, Any] = {
         "role": role,
@@ -890,16 +914,9 @@ def _classify_artifact(  # noqa: C901 - explicit state precedence matrix
         result["reason"] = _closed_reason(
             payload.get("reason"), "source_reason_unavailable"
         )
-        missing = payload.get("missing_inputs")
-        if _as_list(missing) is not None:
-            missing = cast("list[Any]", missing)
-            result["missing_inputs"] = sorted(
-                {
-                    item
-                    for item in missing
-                    if isinstance(item, str) and item in _ALLOWED_MISSING_INPUTS
-                }
-            )
+        result["missing_inputs"] = _normalize_missing_inputs(
+            payload.get("missing_inputs")
+        )
         return result
     if declared_status == "MISMATCHED":
         result["reason"] = _closed_reason(payload.get("reason"), "declared_mismatched")
@@ -1495,13 +1512,9 @@ def evaluate_morning(  # noqa: C901 - explicit artifact state projection
             "brief_reason": brief["reason"],
             "status": status,
             "reason": reason,
-            "missing_inputs": [
-                str(x)
-                for x in cast(
-                    "list[Any]", expected_artifact.get("missing_inputs") or []
-                )
-                if isinstance(x, str)
-            ],
+            "missing_inputs": _normalize_missing_inputs(
+                expected_artifact.get("missing_inputs")
+            ),
             "freshness_state": freshness_state,
             "historical_only": historical_only,
             "current_eligibility": current_eligibility,
@@ -1537,6 +1550,9 @@ def evaluate_morning(  # noqa: C901 - explicit artifact state projection
         freshness_state=freshness_state,
         reason=reason,
         failed_profiles=failed_profiles,
+        missing_inputs=_normalize_missing_inputs(
+            expected_artifact.get("missing_inputs")
+        ),
         suppress_failure=alert_suppressed,
     )
     payload["alert"] = alert
@@ -1868,11 +1884,7 @@ def evaluate_after_close(  # noqa: C901 - explicit artifact state projection
         evidence_output,
     )
     _load_state(state_path)
-    missing = list(
-        dict.fromkeys(
-            item for item in missing_inputs if item in _ALLOWED_MISSING_INPUTS
-        )
-    )
+    missing = _normalize_missing_inputs(missing_inputs)
     status = "NOT_COMPUTED"
     freshness_state = "MISSING"
     reason: str | None = None
@@ -2092,6 +2104,7 @@ def evaluate_after_close(  # noqa: C901 - explicit artifact state projection
         freshness_state=freshness_state,
         reason=reason,
         failed_profiles=failed_profiles,
+        missing_inputs=missing,
     )
     payload["alert"] = alert
     _write_json_safe(output_path, payload)
