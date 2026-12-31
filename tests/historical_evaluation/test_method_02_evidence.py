@@ -363,6 +363,8 @@ def test_twin_aggregate_evidence_is_complete_and_internally_consistent() -> None
             assert stats["std_sample"] >= 0, metric_name
         for metric_name, median in expected_medians[cost].items():
             _assert_close(result["metrics"][metric_name]["p50"], median)
+        # Retained artifact fields only: they compare fast twins with exact controls
+        # and are not fair same-engine inference (disclosed in report/PRD regression).
         for p_value in result["p_values"].values():
             assert p_value["valid_twins"] == 999
             assert p_value["count_twins_at_least_as_good"] == 0
@@ -485,3 +487,120 @@ def test_twin_aggregate_evidence_is_complete_and_internally_consistent() -> None
     assert any(
         "Fast fractional engine approximates" in caveat for caveat in payload["caveats"]
     )
+
+
+def test_report_and_prd_disclose_fast_vs_exact_confounding_and_like_for_like_maxima() -> (
+    None
+):
+    payload = _load()
+    assert hashlib.sha256(ARTIFACT.read_bytes()).hexdigest() == EXPECTED_ARTIFACT_SHA256
+    results = payload["method_02"]["results"]
+    validation = payload["fast_engine_validation"]
+    schedule = payload["target_schedule_comparison"]
+
+    max_25 = results["25"]["metrics"]["net_cagr_pct"]["max"]
+    fast_25 = results["25"]["control_comparisons"]["fast_control_cagr_pct"]
+    _assert_close(fast_25, validation["cost_25_bps"]["fast_cagr_pct"])
+    _assert_close(
+        validation["cost_25_bps"]["fast_ending_equity_inr"] - 1_000_000.0,
+        results["25"]["decomposition_control_values"]["fast_control_net_pnl_inr"],
+        tolerance=1e-3,
+    )
+    assert max_25 > fast_25
+
+    max_50 = results["50"]["metrics"]["net_cagr_pct"]["max"]
+    fast_50_shared = results["50"]["control_comparisons"]["fast_control_cagr_pct"]
+    fast_50_exact_schedule = validation["cost_50_bps"]["fast_cagr_pct"]
+    _assert_close(fast_50_shared, 13.204371)
+    _assert_close(fast_50_exact_schedule, 13.33265)
+    _assert_close(fast_50_exact_schedule - fast_50_shared, 0.128279, tolerance=1e-6)
+    _assert_close(
+        results["50"]["decomposition_control_values"]["fast_control_net_pnl_inr"]
+        + 1_000_000.0,
+        4404040.990445,
+        tolerance=1e-3,
+    )
+    assert max_50 > fast_50_shared
+    assert max_50 < fast_50_exact_schedule
+
+    max_gross = results["25"]["metrics"]["gross_cagr_pct"]["max"]
+    assert max_gross == results["50"]["metrics"]["gross_cagr_pct"]["max"]
+    fast_gross = validation["gross_control"]["fast_cagr_pct"]
+    _assert_close(fast_gross, 18.605105)
+    _assert_close(max_gross, 18.95113)
+    assert max_gross > fast_gross
+
+    assert schedule["diff_25_vs_50"] == {
+        "differing_days": 303,
+        "differing_symbol_weights": 679,
+    }
+    assert schedule["diff_25_vs_gross"] == {
+        "differing_days": 282,
+        "differing_symbol_weights": 606,
+    }
+    for arm in ("25", "50"):
+        p_values = results[arm]["p_values"]
+        assert set(p_values) == {
+            "net_cagr_vs_full_exact_control",
+            "net_cagr_vs_common_mask_control",
+            "gross_cagr_vs_full_exact_control",
+        }
+        for p_value in p_values.values():
+            assert p_value["count_twins_at_least_as_good"] == 0
+            assert p_value["valid_twins"] == 999
+            _assert_close(p_value["p_value"], 0.001, tolerance=1e-10)
+
+    report = REPORT.read_text(encoding="utf-8")
+    assert "| Exact control CAGR % | Twins >= control | p-value |" not in report
+    assert "**0 / 999**" not in report
+    assert "not fair same-engine inference" in report
+    assert "fast fractional-engine twins" in report
+    assert "No same-engine p-values or significance claims are made" in report
+    assert "not derivable from the aggregate evidence" in report
+    assert "shared 25-bps review schedule" in report
+    for token in (
+        "15.570345",
+        "15.434132",
+        "+0.136213",
+        "13.250242",
+        "13.204371",
+        "+0.045871",
+        "13.332650",
+        "0.128279",
+        "-0.082408",
+        "14.213170",
+        "18.951130",
+        "18.605105",
+        "+0.346025",
+        "20.268570",
+        "-1.317440",
+        "303",
+        "679",
+        "282",
+        "606",
+        "Exploratory only; no promotion",
+        "promotion: none",
+    ):
+        assert token in report, token
+
+    astra = (
+        ROOT / "docs" / "prd" / "2026-12-29-astra-review-remediation-prd.md"
+    ).read_text(encoding="utf-8")
+    roadmap = (
+        ROOT / "docs" / "prd" / "2026-12-29-beyond-16pct-cagr-roadmap-prd.md"
+    ).read_text(encoding="utf-8")
+    for prd in (astra, roadmap):
+        assert "not fair same-engine inference" in prd
+        assert "no same-engine p-values or significance" in prd
+        assert "not derivable from aggregate evidence" in prd
+        for token in (
+            "15.570345",
+            "15.434132",
+            "13.250242",
+            "13.204371",
+            "13.332650",
+            "18.951130",
+            "18.605105",
+            "20.268570",
+        ):
+            assert token in prd, token
