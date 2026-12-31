@@ -1,6 +1,7 @@
 # GitHub-hosted CI and cost controls
 
-Status: active owner direction, updated 2026-10-09.
+Status: active owner direction, updated 2026-12-31 (hosted-CI direction
+2026-10-09; narrow GHCR container-image exception 2026-12-31).
 Risk owner: Krunal Dodiya. The owner requested GitHub-only CI after repeated
 memory pressure on the daily-use PC. This supersedes the self-hosted execution
 policy in Issues #222/#228 and [the historical runner procedure](self-hosted-ci.md).
@@ -8,7 +9,10 @@ The owner then made the repository public, as retained in the
 [visibility decision](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/163#issuecomment-6081009817),
 to use standard public GitHub-hosted runners without private-repository
 Actions-minute charges. The OCI package must remain separately private and its
-pre-push privacy gate and post-publication verification remain required.
+pre-push privacy gate and post-publication verification remain required. The
+owner's 2026-12-31 narrow exception for the currently free GHCR container-image
+storage and bandwidth (release of #667; related to #250 and #163) is the only
+exception to the storage/budget preflight below.
 
 ## Execution and acceptance
 
@@ -114,7 +118,7 @@ If either fact is unavailable, changed or ambiguous, do not apply the public
 standard-runner compute rule. Larger runners are always charged, including for
 public repositories, so a changed runner is a separate cost/authority boundary.
 
-Before a workflow persists Actions artifact/cache storage or publishes the OCI
+Before a workflow persists Actions artifact/cache storage or publishes a
 package, also record:
 
 1. account/plan and current relevant storage usage;
@@ -127,10 +131,41 @@ package, also record:
 
 Actions artifacts and GitHub Packages share storage allowance. Missing or
 ambiguous storage, budget or Stop-use evidence blocks the persisted-storage or
-publication event; it does not convert standard public-runner compute into a
-paid action or authorize a local fallback. A repository policy file cannot
-configure GitHub billing. Any billing-setting change requires exact owner
-approval and readback.
+publication event, except only for the narrow GHCR container-image exception
+below; it does not convert standard public-runner compute into a paid action or
+authorize a local fallback. A repository policy file cannot configure GitHub
+billing. Any billing-setting change requires exact owner approval and readback.
+
+### Narrow GHCR container-image exception
+
+Owner decision 2026-12-31 (release of #667; related to #250 and #163) authorizes
+a narrow exception for the currently free GHCR container-image storage and
+bandwidth ONLY. Before merge or publication under this exception, record a
+dated current readback of the official [GitHub Packages billing
+documentation](https://docs.github.com/en/billing/concepts/product-billing/github-packages)
+confirming that container image storage and bandwidth remain free, including
+its applicability and any change notice. On 2026-12-31 that source states:
+"Container image storage and bandwidth for the Container registry is currently
+free. If you use Container registry, you'll be informed at least one month in
+advance of any change to this policy."
+
+The exception applies only when all of these hold:
+
+- the repository is public and the runner is the standard public
+  `ubuntu-24.04` class, read back as in the public-runner preflight above;
+- no persisted Actions artifacts or caches and no other metered services are
+  used; and
+- only the existing private GHCR container image is published, with the
+  pre-push private-package check and post-pull private-visibility assertion
+  unchanged.
+
+For this exact path, no paid storage/budget evidence is required for the GHCR
+container image. The approved **$0 paid-usage budgets with Stop usage Yes**,
+billing refusal and every other safeguard remain unchanged. If the dated
+official source is unavailable or ambiguous, pricing or its applicability
+changes, a change notice applies, or any extra service is involved, do not use
+the exception: fall back to the existing applicable storage/budget checks and
+block any paid usage. This exception changes no workflow, code or settings.
 
 Before any OCI registry login, manifest lookup, local tag, or push, the
 publisher must use its job token to read the existing exact package metadata and
@@ -138,7 +173,8 @@ require `visibility=private`. A missing package, unreadable metadata, or another
 visibility fails before a registry mutation; the workflow must not create the
 package or change its visibility. It repeats the private-visibility assertion
 after the fresh pull, but that later check only verifies the published result and
-cannot replace the preventive pre-push gate.
+cannot replace the preventive pre-push gate. These pre-push and post-pull
+visibility safeguards are unchanged by the narrow exception.
 
 The 2026-10-03 private-repository billing readback remains historical only and
 does not establish present storage, package, budget or visibility state. The
@@ -150,7 +186,9 @@ so allowing a public repository's publisher to create a missing package would
 expose the image before a post-push assertion.
 
 GitHub documents the standard public-runner compute rule, larger-runner charges,
-and shared artifact/Packages storage in its [Actions billing guidance](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
+and shared artifact/Packages storage in its [Actions billing guidance](https://docs.github.com/en/billing/concepts/product-billing/github-actions),
+and the currently free Container registry storage/bandwidth plus its one-month
+change notice in its [Packages billing guidance](https://docs.github.com/en/billing/concepts/product-billing/github-packages).
 
 ## Receipts and retention
 
@@ -189,7 +227,9 @@ approved suitable hosted environment proves the original contract.
 
 Prepare and review the complete workflow/admission/policy delta on a clean isolated
 candidate. Use a draft PR for review; after exact independent review and the
-applicable public-runner/storage preflight, mark it ready once. Verify hosted PR
+applicable public-runner preflight plus either the storage/budget preflight or
+the dated official GHCR-free source readback for the existing private container
+image, mark it ready once. Verify hosted PR
 quality, security checks, exact merge ancestry/tree, main admission and private
 registry publication/pull. A publisher change also needs an adversarial
 workflow-shell test proving missing, unreadable, or non-private package metadata
