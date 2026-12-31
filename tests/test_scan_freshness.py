@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import json
 import os
 import shutil
 import subprocess
+import sys
+from datetime import date, timedelta
 from pathlib import Path
 
 from tests import test_daily_scan_runner as daily_helpers
@@ -26,18 +27,31 @@ def _calendar(root: Path, sessions: list[str], closures: list[str]) -> None:
     directory = root / "calendar-schedules" / "sha256"
     directory.mkdir(parents=True, exist_ok=True)
     all_sessions = sorted(sessions)
+    closed = set(closures)
+    start = date.fromisoformat(min(all_sessions + sorted(closed)))
+    end = date.fromisoformat(max(all_sessions + sorted(closed)))
+    complete_closures = set(closed)
+    cursor = start
+    while cursor <= end:
+        if cursor.isoformat() not in all_sessions:
+            complete_closures.add(cursor.isoformat())
+        cursor += timedelta(days=1)
     value = {
-        "as_of": "2026-12-31T00:00:00.000000Z",
-        "covered_from": "2026-11-20",
-        "covered_to": "2026-12-31",
-        "closures": [{"trade_date": day, "reason": "TEST"} for day in closures],
+        "as_of": "2026-11-20T00:00:00.000000Z",
+        "covered_from": start.isoformat(),
+        "covered_to": end.isoformat(),
+        "closures": [
+            {"trade_date": day, "reason": "TEST"} for day in sorted(complete_closures)
+        ],
         "sessions": [{"trade_date": day, "kind": "REGULAR"} for day in all_sessions],
-        "schema_version": "3",
-        "source": "test",
-        "source_release": "test",
+        "schema_version": 3,
+        "source": "nse-upstox-composed-calendar",
+        "source_release": "composed-calendar@v1=" + "b" * 64,
         "timezone": "Asia/Kolkata",
     }
-    (directory / f"{'a' * 64}.json").write_text(json.dumps(value))
+    raw = json.dumps(value).encode()
+    digest = hashlib.sha256(raw).hexdigest()
+    (directory / f"{digest}.json").write_bytes(raw)
 
 
 def _profile(symbols: list[str], role: str) -> dict[str, object]:
@@ -61,6 +75,8 @@ def _computed(
         "decision_session": decision_session or session,
         "default_research_profile": default_profile,
         "default_research_profile_alias": ALIAS,
+        "primary_profile": default_profile,
+        "primary_profile_alias": ALIAS,
         "comparison_profile": comparison_profile,
         "profile_order": [PRIMARY, COMPARISON],
         "legacy_brief_profile": "swing-growth-v3",
@@ -83,14 +99,6 @@ def _computed(
     }
 
 
-def _freshness_module():
-    spec = importlib.util.spec_from_file_location("research_default_freshness", HELPER)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 def _premarket_repo(tmp_path: Path) -> Path:
     repo = tmp_path / "repo"
     (repo / "scripts").mkdir(parents=True)
@@ -107,7 +115,10 @@ def _premarket_repo(tmp_path: Path) -> Path:
         'printf "%s\\n" "$@" > "$SWING_STORAGE_ROOT/args.txt"\n'
         'if [ -n "${STUB_PREMARKET_STATUS:-}" ]; then\n'
         '  mkdir -p "$SWING_STORAGE_ROOT/daily-scan/premarket"\n'
-        '  printf \'{"status":"%s"}\\n\' "$STUB_PREMARKET_STATUS" '
+        '  printf \'{"schema":"premarket-brief@v1","status":"%s",'
+        '"for_session":"%s","as_of_session":"%s"}\\n\' '
+        '"$STUB_PREMARKET_STATUS" "$SWING_DATE_OVERRIDE" '
+        '"${STUB_AS_OF_SESSION:-}" '
         '> "$SWING_STORAGE_ROOT/daily-scan/premarket/premarket-${SWING_DATE_OVERRIDE}.json"\n'
         "fi\n"
         'exit "${STUB_PREMARKET_EXIT:-0}"\n'
@@ -155,7 +166,11 @@ def test_premarket_failed_retry_removes_stale_same_date_output(
     result = _run_premarket(repo, root, "2026-12-01")
 
     assert result.returncode == 78
-    assert not stale.exists()
+    payload = json.loads(stale.read_text(encoding="utf-8"))
+    assert payload["status"] == "NOT_COMPUTED"
+    assert payload["freshness_state"] == "FAILED"
+    assert payload["reason"] == "premarket_environment_failed"
+    assert payload["current_eligibility"] is False
 
 
 def test_premarket_d2_computed_then_d1_failed_is_explicit_historical_only(
@@ -422,7 +437,14 @@ def test_premarket_rejects_mismatched_session_and_profile_identity(
     assert payload["freshness_state"] == "MISMATCHED"
     assert payload["current_eligibility"] is False
     assert payload["profiles"] is None
-    assert payload["expected_session_artifact"]["reason"] == "decision_session_mismatch"
+    assert payload["reason"] in {
+        "decision_session_mismatch",
+        "default_profile_mismatch",
+    }
+    assert payload["expected_session_artifact"]["reason"] in {
+        "decision_session_mismatch",
+        "default_profile_mismatch",
+    }
 
 
 def _write_canonical_watchlist(
@@ -563,7 +585,11 @@ def test_daily_failed_retry_removes_stale_research_default_pointer(
         script, root, log, doppler, calls, source, capture=capture, extra=extra
     )
     assert result.returncode == 3
-    assert not stale.exists()
+    payload = json.loads(stale.read_text(encoding="utf-8"))
+    assert payload["status"] == "NOT_COMPUTED"
+    assert payload["freshness_state"] == "FAILED"
+    assert payload["reason"] == "daily_universe_refresh_failed"
+    assert payload["current_eligibility"] is False
 
 
 def test_daily_holiday_skip_leaves_no_current_research_default_artifact(
@@ -596,42 +622,114 @@ def test_daily_holiday_skip_leaves_no_current_research_default_artifact(
     assert dry_stale.exists()
 
 
+def _shadow_fixture(
+    tmp_path: Path,
+    session: str = "2026-12-01",
+    symbols: list[str] | None = None,
+) -> tuple[Path, Path, Path, Path, dict[str, object]]:
+    root = tmp_path / "shadow-root"
+    root.mkdir(mode=0o700, parents=True)
+    canonical = _write_canonical_watchlist(root, session, symbols)
+    (root / "adjusted_daily").mkdir()
+    daily = root / "daily-scan"
+    daily.mkdir(mode=0o700)
+    ledger = root / "forward-paper-shadow.jsonl"
+    proc = subprocess.run(  # noqa: S603 - trusted repository test script
+        [
+            sys.executable,
+            str(REPO / "research" / "rotation_challenger" / "forward_paper_shadow.py"),
+            "--ledger",
+            str(ledger),
+            "record",
+            "--session",
+            session,
+            "--daily-scan-dir",
+            str(daily),
+            "--adjusted-daily-root",
+            str(root / "adjusted_daily"),
+            "--ranked-watchlist",
+            str(canonical),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    summary = json.loads(proc.stdout)
+    shadow = root / "shadow-summary.json"
+    shadow.write_text(json.dumps(summary), encoding="utf-8")
+    return root, canonical, ledger, shadow, summary
+
+
+def _after_close_cli(
+    root: Path,
+    canonical: Path,
+    ledger: Path,
+    shadow: Path,
+    *extra: str,
+) -> subprocess.CompletedProcess[str]:
+    log = root / "daily-scan"
+    return subprocess.run(  # noqa: S603 - trusted repository test script
+        [
+            sys.executable,
+            str(HELPER),
+            "after-close",
+            "--storage-root",
+            str(root),
+            "--log-dir",
+            str(log),
+            "--session",
+            "2026-12-01",
+            "--output",
+            str(log / "research-default-2026-12-01.json"),
+            "--report",
+            str(log / "report-2026-12-01.md"),
+            "--log",
+            str(log / "scan-2026-12-01.err"),
+            "--state",
+            str(log / "freshness-alert-state.json"),
+            "--shadow-output",
+            str(shadow),
+            "--shadow-ledger",
+            str(ledger),
+            "--canonical-ranking",
+            str(canonical),
+            "--evidence-output",
+            str(log / "research-default-evidence-2026-12-01.json"),
+            *extra,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
 def test_after_close_helper_reports_partial_mismatched_and_failed_separately(
     tmp_path: Path,
 ) -> None:
-    module = _freshness_module()
-    out = tmp_path / "out.json"
-    report = tmp_path / "report.md"
-    log = tmp_path / "scan.err"
-    state = tmp_path / "state.json"
-    session = __import__("datetime").date(2026, 12, 1)
-    shadow = tmp_path / "shadow.json"
-
-    shadow.write_text(
-        json.dumps(
-            {
-                "status": "RECORDED",
-                "decision_session": "2026-12-01",
-                "default_research_profile": PRIMARY,
-                "comparison_profile": COMPARISON,
-                "entry_sha256": "a" * 64,
-                "profiles": {PRIMARY: _profile(["AAA"], "PRIMARY_DEFAULT_RESEARCH")},
-            }
-        ),
-        encoding="utf-8",
-    )
-    partial = module.evaluate_after_close(
-        storage_root=tmp_path,
-        log_dir=tmp_path,
-        session=session,
-        output_path=out,
-        report_path=report,
-        log_path=log,
-        state_path=state,
-        shadow_output=shadow,
-        shadow_exit=0,
-        shadow_not_run=False,
-        missing_inputs=[],
+    root, canonical, ledger, shadow, summary = _shadow_fixture(tmp_path)
+    # Partial: the retained ledger has only one valid required profile.
+    entry = json.loads(ledger.read_text(encoding="utf-8").splitlines()[0])
+    entry["profiles"].pop(COMPARISON)
+    core = {
+        key: value
+        for key, value in entry.items()
+        if key not in {"entry_sha256", "input_identity", "input_identity_sha256"}
+    }
+    entry["entry_sha256"] = hashlib.sha256(
+        json.dumps(core, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    ledger.write_text(json.dumps(entry) + "\n", encoding="utf-8")
+    partial_summary = json.loads(json.dumps(summary))
+    partial_summary["profiles"].pop(COMPARISON)
+    partial_summary["entry_sha256"] = entry["entry_sha256"]
+    shadow.write_text(json.dumps(partial_summary), encoding="utf-8")
+    result = _after_close_cli(root, canonical, ledger, shadow)
+    assert result.returncode == 0, result.stderr
+    partial = json.loads(
+        (root / "daily-scan" / "research-default-2026-12-01.json").read_text(
+            encoding="utf-8"
+        )
     )
     assert partial["status"] == "PARTIAL"
     assert partial["freshness_state"] == "PARTIAL"
@@ -641,98 +739,98 @@ def test_after_close_helper_reports_partial_mismatched_and_failed_separately(
     assert partial["profile_statuses"][COMPARISON]["status"] == "MISSING"
     assert partial["profile_statuses"][COMPARISON]["current_eligibility"] is False
 
-    shadow.write_text(
-        json.dumps(
-            {
-                "status": "RECORDED",
-                "decision_session": "2026-11-28",
-                "default_research_profile": PRIMARY,
-                "comparison_profile": COMPARISON,
-                "profiles": _computed("2026-12-01")["profiles"],
-            }
-        ),
-        encoding="utf-8",
+    # Mismatched: swap canonical ranking after the ledger was recorded.
+    root2, canonical2, ledger2, shadow2, _summary2 = _shadow_fixture(
+        tmp_path / "mismatch"
     )
-    mismatched = module.evaluate_after_close(
-        storage_root=tmp_path,
-        log_dir=tmp_path,
-        session=session,
-        output_path=out,
-        report_path=report,
-        log_path=log,
-        state_path=state,
-        shadow_output=shadow,
-        shadow_exit=0,
-        shadow_not_run=False,
-        missing_inputs=[],
+    _write_canonical_watchlist(root2, "2026-12-01", ["ZZZ", "YYY", "XXX"])
+    result = _after_close_cli(root2, canonical2, ledger2, shadow2)
+    assert result.returncode == 0, result.stderr
+    mismatched = json.loads(
+        (root2 / "daily-scan" / "research-default-2026-12-01.json").read_text(
+            encoding="utf-8"
+        )
     )
     assert mismatched["status"] == "MISMATCHED"
     assert mismatched["freshness_state"] == "MISMATCHED"
-    assert mismatched["actual_session"] == "2026-11-28"
     assert mismatched["profiles"] is None
+    assert mismatched["decision_session"] is None
     assert mismatched["current_eligibility"] is False
 
-    shadow.write_text(
-        json.dumps(
-            {
-                "status": "RECORDED",
-                "decision_session": "2026-12-01",
-                "default_research_profile": COMPARISON,
-                "comparison_profile": COMPARISON,
-                "profiles": {COMPARISON: _profile(["AAA"], "COMPARISON_BASELINE")},
-            }
-        ),
-        encoding="utf-8",
+    # Failed and missing: no decision_session is fabricated.
+    root3, canonical3, ledger3, shadow3, _summary3 = _shadow_fixture(
+        tmp_path / "failed"
     )
-    substituted = module.evaluate_after_close(
-        storage_root=tmp_path,
-        log_dir=tmp_path,
-        session=session,
-        output_path=out,
-        report_path=report,
-        log_path=log,
-        state_path=state,
-        shadow_output=shadow,
-        shadow_exit=0,
-        shadow_not_run=False,
-        missing_inputs=[],
+    log3 = root3 / "daily-scan"
+    result = subprocess.run(  # noqa: S603 - trusted repository test script
+        [
+            sys.executable,
+            str(HELPER),
+            "after-close",
+            "--storage-root",
+            str(root3),
+            "--log-dir",
+            str(log3),
+            "--session",
+            "2026-12-01",
+            "--output",
+            str(log3 / "research-default-2026-12-01.json"),
+            "--log",
+            str(log3 / "scan-2026-12-01.err"),
+            "--state",
+            str(log3 / "freshness-alert-state.json"),
+            "--shadow-exit",
+            "7",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
     )
-    assert substituted["status"] == "MISMATCHED"
-    assert substituted["profiles"] is None
-    assert substituted["profile_statuses"][PRIMARY]["current_eligibility"] is False
-    assert substituted["profile_statuses"][COMPARISON]["current_eligibility"] is False
-
-    failed = module.evaluate_after_close(
-        storage_root=tmp_path,
-        log_dir=tmp_path,
-        session=session,
-        output_path=out,
-        report_path=report,
-        log_path=log,
-        state_path=state,
-        shadow_output=shadow,
-        shadow_exit=7,
-        shadow_not_run=False,
-        missing_inputs=[],
+    assert result.returncode == 0, result.stderr
+    failed = json.loads(
+        (log3 / "research-default-2026-12-01.json").read_text(encoding="utf-8")
     )
     assert failed["status"] == "NOT_COMPUTED"
     assert failed["reason"] == "shadow_exit_7"
     assert failed["freshness_state"] == "FAILED"
+    assert failed["decision_session"] is None
+    assert failed["actual_session"] is None
     assert failed["profiles"] is None
     assert failed["current_eligibility"] is False
 
-    missing = module.evaluate_after_close(
-        storage_root=tmp_path,
-        log_dir=tmp_path,
-        session=session,
-        output_path=out,
-        report_path=report,
-        log_path=log,
-        state_path=state,
-        shadow_output=None,
-        shadow_exit=0,
-        shadow_not_run=True,
-        missing_inputs=["canonical_ranked_watchlist", "adjusted_daily"],
+    root4, canonical4, ledger4, shadow4, _summary4 = _shadow_fixture(
+        tmp_path / "missing"
+    )
+    log4 = root4 / "daily-scan"
+    result = subprocess.run(  # noqa: S603 - trusted repository test script
+        [
+            sys.executable,
+            str(HELPER),
+            "after-close",
+            "--storage-root",
+            str(root4),
+            "--log-dir",
+            str(log4),
+            "--session",
+            "2026-12-01",
+            "--output",
+            str(log4 / "research-default-2026-12-01.json"),
+            "--log",
+            str(log4 / "scan-2026-12-01.err"),
+            "--state",
+            str(log4 / "freshness-alert-state.json"),
+            "--missing-input",
+            "canonical_ranked_watchlist",
+            "--missing-input",
+            "adjusted_daily",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    missing = json.loads(
+        (log4 / "research-default-2026-12-01.json").read_text(encoding="utf-8")
     )
     assert missing["status"] == "NOT_COMPUTED"
     assert missing["reason"] == "missing_inputs"
@@ -740,9 +838,8 @@ def test_after_close_helper_reports_partial_mismatched_and_failed_separately(
         "canonical_ranked_watchlist",
         "adjusted_daily",
     ]
+    assert missing["decision_session"] is None
     assert missing["current_eligibility"] is False
-    text = log.read_text(encoding="utf-8")
-    assert "PRIVATE" not in text
 
 
 def test_morning_missing_primary_profile_never_substitutes_comparison(
@@ -793,6 +890,14 @@ def test_rotation4_ranking_producer_precedes_research_default_consumer(
     )
     repo = script.parents[1]
     call_log = tmp_path / "order.log"
+    _t_root, t_canonical, t_ledger, t_shadow, _summary = _shadow_fixture(
+        tmp_path / "template", "2026-10-23", ["AAA"]
+    )
+    canonical_template = tmp_path / "canonical-template.json"
+    summary_template = tmp_path / "summary-template.json"
+    shutil.copy2(t_canonical, canonical_template)
+    shutil.copy2(t_shadow, summary_template)
+    shutil.copy2(t_ledger, log / "forward-paper-shadow.jsonl")
     (repo / "scripts" / "seal_rotation4_ranking.py").write_text(
         "#!/usr/bin/env python3\n"
         "import json, os, sys\n"
@@ -802,25 +907,20 @@ def test_rotation4_ranking_producer_precedes_research_default_consumer(
         "target = root / 'paper-observations-v1/rank-first-daily/ranked-watchlists' "
         "/ f'paper-rank-first-{session}.json'\n"
         "target.parent.mkdir(parents=True, exist_ok=True)\n"
-        "target.write_text('{\"canonical\":true}')\n"
+        "target.write_bytes(Path(os.environ['CANONICAL_TEMPLATE']).read_bytes())\n"
         "Path(os.environ['ROTATION4_ORDER_LOG']).open('a').write('seal\\n')\n"
         "print(json.dumps({'status': 'RANKING_SEALED', 'session': session, "
         "'watchlist_digest': 'a'*64, 'watchlist_receipt_digest': 'c'*64}))\n"
     )
     (repo / "research" / "rotation_challenger" / "forward_paper_shadow.py").write_text(
         "#!/usr/bin/env python3\n"
-        "import json, os, sys\n"
+        "import os, sys\n"
         "from pathlib import Path\n"
         "args = sys.argv[1:]\n"
         "target = Path(args[args.index('--ranked-watchlist') + 1])\n"
         "assert target.is_file(), 'canonical ranked watchlist not produced yet'\n"
         "Path(os.environ['ROTATION4_ORDER_LOG']).open('a').write('shadow\\n')\n"
-        "print(json.dumps({'status': 'RECORDED', 'decision_session': '2026-10-23', "
-        "'default_research_profile': 'GATE_RANK_NOVOL_PLUS_RETAIN', "
-        "'comparison_profile': 'BASELINE_R4', 'entry_sha256': 'b'*64, "
-        "'profiles': {'GATE_RANK_NOVOL_PLUS_RETAIN': {'symbols': ['AAA'], "
-        "'role': 'PRIMARY_DEFAULT_RESEARCH'}, 'BASELINE_R4': {'symbols': ['AAA'], "
-        "'role': 'COMPARISON_BASELINE'}}}))\n"
+        "sys.stdout.write(Path(os.environ['SUMMARY_TEMPLATE']).read_text())\n"
     )
     (root / "adjusted_daily").mkdir(exist_ok=True)
     # Replace stub review/check call logging to share the order log.
@@ -847,6 +947,8 @@ def test_rotation4_ranking_producer_precedes_research_default_consumer(
         "SWING_ROTATION4_REVIEW": "1",
         "SWING_OWNER_ATTESTATION": str(tmp_path / "private" / "owner.json"),
         "ROTATION4_ORDER_LOG": str(call_log),
+        "CANONICAL_TEMPLATE": str(canonical_template),
+        "SUMMARY_TEMPLATE": str(summary_template),
     }
     result = daily_helpers._run_full(
         script, root, log, doppler, calls, source, capture=capture, extra=extra

@@ -139,6 +139,37 @@ raise SystemExit(0)
 PY
 }
 
+FRESHNESS_OUT="$LOG/research-default-$STAMP.json"
+FRESHNESS_EVIDENCE="$LOG/research-default-evidence-$STAMP.json"
+FRESHNESS_STATE="$LOG/freshness-alert-state.json"
+FRESHNESS_SCAN_LOG="$LOG/scan-$STAMP.err"
+
+clear_daily_freshness() {
+  rm -f -- "$FRESHNESS_OUT" "$FRESHNESS_EVIDENCE"
+}
+
+record_daily_freshness_failure() {
+  reason=$1
+  if [ "$DRY_RUN" = "1" ]; then
+    return 0
+  fi
+  if ! python3 "$REPO/scripts/research_default_freshness.py" failure \
+      --view after-close --storage-root "$STORE" --session "$STAMP" \
+      --output "$FRESHNESS_OUT" --log-dir "$LOG" --log "$FRESHNESS_SCAN_LOG" \
+      --state "$FRESHNESS_STATE" --evidence-output "$FRESHNESS_EVIDENCE" \
+      --reason "$reason" >/dev/null; then
+    echo "freshness_failure_record_failed" >&2
+  fi
+  return 0
+}
+
+fail_daily() {
+  reason=$1
+  code=$2
+  record_daily_freshness_failure "$reason"
+  exit "$code"
+}
+
 rotation4_review=${SWING_ROTATION4_REVIEW:-0}
 rotation4_ledger=${SWING_ROTATION4_LEDGER:-$STORE/rotation4-readiness/ledger.json}
 if [ "$rotation4_review" = "1" ]; then
@@ -147,16 +178,28 @@ if [ "$rotation4_review" = "1" ]; then
     exit 75
   fi
 else
-  mkdir -p "$LOG"
+  if ! ensure_private_log_directory; then
+    echo "daily_log_directory_unsafe" >&2
+    exit 75
+  fi
 fi
+for freshness_path in "$LOG" "$FRESHNESS_OUT" "$FRESHNESS_EVIDENCE" \
+    "$FRESHNESS_STATE" "$LOG/freshness-alerts.log" \
+    "$LOG/scan-$STAMP.err" "$LOG/research-default-$STAMP.err" \
+    "$LOG/research-default-shadow-$STAMP.json" "$LOG/report-$STAMP.md"; do
+  if [ -L "$freshness_path" ]; then
+    echo "daily_freshness_unsafe_path" >&2
+    exit 75
+  fi
+done
 
 legacy_paper=${SWING_DAILY_PAPER:-0}
 case "$legacy_paper" in
   0 | "") ;;
   *)
     if [ "$rotation4_review" = "1" ] && [ "$DRY_RUN" != "1" ]; then
-      rm -f -- "$LOG/rotation4-ranking-$STAMP.json" "$LOG/rotation4-review-$STAMP.json" \
-        "$LOG/research-default-$STAMP.json"
+      rm -f -- "$LOG/rotation4-ranking-$STAMP.json" "$LOG/rotation4-review-$STAMP.json"
+      clear_daily_freshness
     fi
     if [ "$rotation4_review" = "1" ] && [ "$DRY_RUN" = "1" ]; then
       echo "legacy_daily_paper_removed: SWING_DAILY_PAPER is retired; use SWING_ROTATION4_REVIEW=1" >&2
@@ -165,7 +208,7 @@ case "$legacy_paper" in
         >> "$LOG/scan-$STAMP.err"
       echo "legacy daily paper is retired" >&2
     fi
-    exit 78
+    fail_daily legacy_daily_paper_removed 78
     ;;
 esac
 
@@ -184,14 +227,14 @@ if [ "$rotation4_review" = "1" ]; then
       exit 78
     fi
     # A failed attempt must not leave an earlier successful pointer current.
-    rm -f -- "$LOG/rotation4-ranking-$STAMP.json" "$LOG/rotation4-review-$STAMP.json" \
-      "$LOG/research-default-$STAMP.json"
+    rm -f -- "$LOG/rotation4-ranking-$STAMP.json" "$LOG/rotation4-review-$STAMP.json"
+    clear_daily_freshness
     echo "$(date -Is) rotation4_review_unavailable: $rotation4_config_error" >> "$LOG/scan-$STAMP.err"
-    exit 78
+    fail_daily rotation4_config_invalid 78
   fi
   if [ "$DRY_RUN" != "1" ]; then
-    rm -f -- "$LOG/rotation4-ranking-$STAMP.json" "$LOG/rotation4-review-$STAMP.json" \
-      "$LOG/research-default-$STAMP.json"
+    rm -f -- "$LOG/rotation4-ranking-$STAMP.json" "$LOG/rotation4-review-$STAMP.json"
+    clear_daily_freshness
   fi
 else
   case "$SWING_SCAN_UNIVERSE" in
@@ -204,7 +247,7 @@ dow=$(date -d "$STAMP" +%u)
 hour=$(TZ=Asia/Kolkata date +%-H)
 minute=$(TZ=Asia/Kolkata date +%-M)
 if [ "$dow" -ge 6 ]; then
-  [ "$DRY_RUN" = "1" ] || rm -f -- "$LOG/research-default-$STAMP.json"
+  [ "$DRY_RUN" = "1" ] || clear_daily_freshness
   echo "$(date -Is) skipped: weekend (NSE closed)" >> "$LOG/skipped.log"
   [ "$DRY_RUN" = "1" ] && echo "SKIP weekend"
   exit 0
@@ -212,7 +255,7 @@ fi
 if [ -z "${SWING_DATE_OVERRIDE:-}" ] && {
   [ "$hour" -lt 16 ] || { [ "$hour" -eq 16 ] && [ "$minute" -lt 45 ]; };
 }; then
-  [ "$DRY_RUN" = "1" ] || rm -f -- "$LOG/research-default-$STAMP.json"
+  [ "$DRY_RUN" = "1" ] || clear_daily_freshness
   echo "$(date -Is) skipped: before the 16:45 IST after-close window" >> "$LOG/skipped.log"
   [ "$DRY_RUN" = "1" ] && echo "SKIP before-after-close"
   exit 0
@@ -258,7 +301,7 @@ else:
 PY
 )
 if [ "$holiday" = "CLOSED" ]; then
-  [ "$DRY_RUN" = "1" ] || rm -f -- "$LOG/research-default-$STAMP.json"
+  [ "$DRY_RUN" = "1" ] || clear_daily_freshness
   echo "$(date -Is) skipped: NSE closure ($STAMP)" >> "$LOG/skipped.log"
   [ "$DRY_RUN" = "1" ] && echo "SKIP holiday"
   exit 0
@@ -270,10 +313,10 @@ fi
 PAGE="$LOG/scan-$STAMP.json"
 if [ -f "$PAGE" ] && [ "${SWING_ALLOW_OVERWRITE:-0}" != "1" ]; then
   if [ "$rotation4_review" = "1" ] && [ "$DRY_RUN" != "1" ]; then
-    rm -f -- "$LOG/research-default-$STAMP.json"
+    clear_daily_freshness
     echo "$(date -Is) rotation4_review_unavailable: duplicate_page_requires_overwrite" \
       >> "$LOG/scan-$STAMP.err"
-    exit 75
+    fail_daily duplicate_page_requires_overwrite 75
   fi
   echo "$(date -Is) skipped: duplicate page for $STAMP" >> "$LOG/skipped.log"
   [ "$DRY_RUN" = "1" ] && echo "SKIP duplicate"
@@ -287,9 +330,9 @@ fi
 
 # A failed or interrupted real retry must not leave an earlier same-date
 # research-default output looking current.
-rm -f -- "$LOG/research-default-$STAMP.json"
+clear_daily_freshness
 
-cd "$REPO" || exit 1
+cd "$REPO" || fail_daily daily_environment_failed 1
 
 # A copied or moved .venv keeps absolute shebangs and an editable-install path.
 # Verify (and, by default, rebuild) it before any provider work so a relocation
@@ -298,24 +341,24 @@ if [ "$ENSURE_ENVIRONMENT" != "0" ]; then
   if [ ! -x "$REPO/scripts/ensure_local_environment.sh" ]; then
     echo "$(date -Is) environment_unavailable: $REPO/scripts/ensure_local_environment.sh" \
       >> "$LOG/scan-$STAMP.err"
-    exit 3
+    fail_daily daily_environment_missing 3
   fi
   if ! "$REPO/scripts/ensure_local_environment.sh" --quiet \
       > "$LOG/environment-$STAMP.log" 2>&1; then
     echo "$(date -Is) environment_unavailable: see $LOG/environment-$STAMP.log" \
       >> "$LOG/scan-$STAMP.err"
-    exit 3
+    fail_daily daily_environment_failed 3
   fi
 fi
 if [ ! -x "$DOPPLER" ]; then
   echo "$(date -Is) doppler_unavailable: $DOPPLER" >> "$LOG/scan-$STAMP.err"
-  exit 2
+  fail_daily daily_doppler_unavailable 2
 fi
 
 EXPECTED_NIFTY500_SOURCE=""
 if [ "$SWING_SCAN_UNIVERSE" = nifty500 ] && [ "$SCAN_PROVIDER" != nse-bhavcopy ]; then
   echo "$(date -Is) universe_unavailable: Nifty 500 requires NSE Bhavcopy" >> "$LOG/scan-$STAMP.err"
-  exit 2
+  fail_daily daily_universe_refresh_failed 2
 fi
 # Bind today's official constituent source before the scan.
 if [ "$SCAN_PROVIDER" = "nse-bhavcopy" ]; then
@@ -324,7 +367,7 @@ if [ "$SCAN_PROVIDER" = "nse-bhavcopy" ]; then
       "$REPO/.venv/bin/python" "$UNIVERSE_REFRESH" --storage-root "$STORE" --session "$STAMP" --universe "$SWING_SCAN_UNIVERSE" \
       > "$LOG/universe-refresh-$STAMP.log" 2> "$LOG/universe-refresh-$STAMP.err"; then
     echo "$(date -Is) universe_unavailable: same-session $SWING_SCAN_UNIVERSE evidence missing or changed" >> "$LOG/scan-$STAMP.err"
-    exit 3
+    fail_daily daily_universe_refresh_failed 3
   fi
 fi
 
@@ -342,7 +385,7 @@ if value["same_session_record_sha256"] != Path(refresh_log).read_text().strip():
     raise SystemExit("universe refresh identity differs from current source")
 print(value["nifty500_source_sha256"])
 PYTHON_SOURCE
-  ) || exit 3
+  ) || fail_daily daily_universe_refresh_failed 3
   export SWING_EXPECTED_NIFTY500_SOURCE_SHA256="$EXPECTED_NIFTY500_SOURCE"
 fi
 
@@ -602,7 +645,7 @@ if [ -n "$CAPTURE_BUSY" ] || [ "$CAPTURE_STATE" != "COMPLETE" ]; then
     >> "$CAPTURE_LOG"
   echo "$(date -Is) CAPTURE_INCOMPLETE receipt=$CAPTURE_RECEIPT scan_not_started=$reason" \
     >> "$LOG/scan-$STAMP.err"
-  exit 75
+  fail_daily daily_capture_incomplete 75
 fi
 SCAN_ARGS+=(--reuse-captured-terminal)
 echo "$(date -Is) research_target_ist=$RESEARCH_TARGET_IST provider=$SCAN_PROVIDER" \
@@ -625,7 +668,7 @@ if [ "$code" -ne 0 ]; then
   if [ "$code" -eq 124 ]; then
     echo "$(date -Is) scan exceeded ${SCAN_TIMEOUT}s; page discarded" >> "$LOG/scan-$STAMP.err"
   fi
-  exit "$code"
+  fail_daily "daily_scan_exit_$code" "$code"
 fi
 
 # Deterministic post-scan analysis. These stages never change the scan page and
@@ -805,7 +848,7 @@ if [ -n "${SWING_LEDGER_ROOT:-}" ]; then
   # A real pass that cannot record itself has not satisfied the delivery gate,
   # so the unit must report failure instead of a silent success.
   if [ "$ledger_code" -ne 0 ]; then
-    exit "$ledger_code"
+    fail_daily "daily_ledger_failed_$ledger_code" "$ledger_code"
   fi
 
   # Push the new entry off-device immediately. The hourly timer is a fallback for
@@ -821,7 +864,7 @@ if [ -n "${SWING_LEDGER_ROOT:-}" ]; then
     echo "$(date -Is) ledger_sync_exit=$sync_code" >> "$LOG/scan-$STAMP.err"
     # A ledger that never left the device is still single-copy; report it.
     if [ "$sync_code" -ne 0 ]; then
-      exit "$sync_code"
+      fail_daily "daily_ledger_sync_failed_$sync_code" "$sync_code"
     fi
 
     # A pass with no entry for this session is not delivered. The page's own
@@ -849,16 +892,16 @@ print(value if isinstance(value, str) and len(value) == 64 else "")' "$PAGE"
     if [ "$coverage_code" -ne 0 ]; then
       echo "$(date -Is) coverage gap for $STAMP; see $LOG/coverage-$STAMP.log" \
         >> "$LOG/scan-$STAMP.err"
-      exit "$coverage_code"
+      fail_daily "daily_coverage_failed_$coverage_code" "$coverage_code"
     fi
   else
     echo "$(date -Is) ledger sync failed: rclone not executable (SWING_RCLONE_BIN=${RCLONE:-unset})" \
       >> "$LOG/scan-$STAMP.err"
-    exit 1
+    fail_daily daily_ledger_sync_failed 1
   fi
 else
   echo "$(date -Is) ledger failed: SWING_LEDGER_ROOT is not set" >> "$LOG/scan-$STAMP.err"
-  exit 1
+  fail_daily daily_ledger_failed 1
 fi
 
 # Scheduled quantity source: the verified Rotation-4 private ledger review.
@@ -868,7 +911,7 @@ if [ "$rotation4_review" = "1" ]; then
   rotation4_review_timeout=${SWING_ROTATION4_REVIEW_TIMEOUT:-300}
   umask 077
 
-  seal_tmp=$(mktemp "$LOG/.rotation4-ranking-$STAMP.XXXXXXXX") || exit 75
+  seal_tmp=$(mktemp "$LOG/.rotation4-ranking-$STAMP.XXXXXXXX") || fail_daily rotation4_ranking_failed 75
   timeout "$rotation4_ranking_timeout" "$REPO/.venv/bin/python" -B \
     "$REPO/scripts/seal_rotation4_ranking.py" \
     --storage-root "$STORE" --session "$STAMP" \
@@ -877,13 +920,15 @@ if [ "$rotation4_review" = "1" ]; then
   echo "$(date -Is) rotation4_ranking_exit=$seal_code" >> "$LOG/scan-$STAMP.err"
   if [ "$seal_code" -ne 0 ] || [ ! -s "$seal_tmp" ]; then
     rm -f -- "$seal_tmp"
-    [ "$seal_code" -ne 0 ] && exit "$seal_code"
-    exit 3
+    if [ "$seal_code" -ne 0 ]; then
+      fail_daily "rotation4_seal_exit_$seal_code" "$seal_code"
+    fi
+    fail_daily rotation4_ranking_failed 3
   fi
 
   review_tmp=$(mktemp "$LOG/.rotation4-review-$STAMP.XXXXXXXX") || {
     rm -f -- "$seal_tmp"
-    exit 75
+    fail_daily rotation4_review_failed 75
   }
   review_args=(review --data-root "$STORE" --ledger "$rotation4_ledger" \
     --owner-attestation "$SWING_OWNER_ATTESTATION")
@@ -914,7 +959,7 @@ PY
     )
     [ -n "$review_error" ] && echo "$(date -Is) rotation4_review_error=$review_error" >> "$LOG/scan-$STAMP.err"
     rm -f -- "$seal_tmp" "$review_tmp"
-    exit "$review_code"
+    fail_daily "rotation4_review_exit_$review_code" "$review_code"
   fi
 
   check_out=$(
@@ -937,7 +982,7 @@ print(code if isinstance(code, str) and re.fullmatch(r"[A-Z0-9_]{1,64}", code) e
     echo "$(date -Is) rotation4_review_check_exit=$check_code error=$check_error" \
       >> "$LOG/scan-$STAMP.err"
     rm -f -- "$seal_tmp" "$review_tmp"
-    exit "$check_code"
+    fail_daily "rotation4_check_rejected_$check_code" "$check_code"
   fi
   check_status=$(
     printf '%s' "$check_out" | python3 -c 'import json, sys
@@ -951,17 +996,17 @@ print(payload.get("status", "") if isinstance(payload, dict) else "")'
     echo "$(date -Is) rotation4_review_check_rejected: status_not_verified" \
       >> "$LOG/scan-$STAMP.err"
     rm -f -- "$seal_tmp" "$review_tmp"
-    exit 3
+    fail_daily rotation4_status_not_verified 3
   fi
   echo "$(date -Is) rotation4_review_check_exit=0 status=VERIFIED" \
     >> "$LOG/scan-$STAMP.err"
   mv -fT -- "$seal_tmp" "$LOG/rotation4-ranking-$STAMP.json" || {
     rm -f -- "$seal_tmp" "$review_tmp"
-    exit 75
+    fail_daily rotation4_ranking_failed 75
   }
   mv -fT -- "$review_tmp" "$LOG/rotation4-review-$STAMP.json" || {
     rm -f -- "$LOG/rotation4-ranking-$STAMP.json" "$review_tmp"
-    exit 75
+    fail_daily rotation4_review_rejected 75
   }
 fi
 
@@ -987,6 +1032,7 @@ fi
   shadow_ran=0
   if [ "${#missing_inputs[@]}" -eq 0 ]; then
     shadow_ran=1
+    rm -f -- "$SHADOW_OUT" "$SHADOW_ERR"
     timeout 60 "$REPO/.venv/bin/python" -B \
       "$REPO/research/rotation_challenger/forward_paper_shadow.py" \
       --ledger "$SHADOW_LEDGER" record \
@@ -1005,12 +1051,14 @@ fi
     --storage-root "$STORE"
     --log-dir "$LOG"
     --session "$STAMP"
-    --output "$LOG/research-default-$STAMP.json"
+    --output "$FRESHNESS_OUT"
     --report "$LOG/report-$STAMP.md"
-    --log "$LOG/scan-$STAMP.err"
-    --state "$LOG/freshness-alert-state.json"
+    --log "$FRESHNESS_SCAN_LOG"
+    --state "$FRESHNESS_STATE"
     --canonical-ranking "$CANONICAL_RANKING"
     --shadow-output "$SHADOW_OUT"
+    --shadow-ledger "$SHADOW_LEDGER"
+    --evidence-output "$FRESHNESS_EVIDENCE"
     --shadow-exit "$shadow_code"
   )
   [ "$shadow_ran" -eq 1 ] || helper_args+=(--shadow-not-run)
@@ -1018,8 +1066,17 @@ fi
     helper_args+=(--missing-input "$input")
   done
   python3 "$REPO/scripts/research_default_freshness.py" "${helper_args[@]}"
+  freshness_code=$?
   rm -f -- "$SHADOW_OUT"
+  if [ "$freshness_code" -ne 0 ]; then
+    echo "freshness_error_exit=$freshness_code" >&2
+    exit "$freshness_code"
+  fi
 )
+freshness_block_code=$?
+if [ "$freshness_block_code" -ne 0 ]; then
+  exit "$freshness_block_code"
+fi
 
 if [ "${SWING_BSE_IDENTITY:-0}" = 1 ]; then
   # Supplemental public reference only. No broker login, account, or new ranking.

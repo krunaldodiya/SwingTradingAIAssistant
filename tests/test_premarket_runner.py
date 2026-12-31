@@ -75,7 +75,18 @@ def test_missing_cli_is_reported_without_a_partial_artifact(tmp_path: Path) -> N
     result = _run(repo, tmp_path)
     assert result.returncode == 78
     assert "premarket_unavailable" in result.stderr
-    assert not (tmp_path / "data" / "daily-scan" / "premarket").exists()
+    out = (
+        tmp_path
+        / "data"
+        / "daily-scan"
+        / "premarket"
+        / "research-default-2026-12-01.json"
+    )
+    assert out.exists()
+    payload = json.loads(out.read_text())
+    assert payload["status"] == "NOT_COMPUTED"
+    assert payload["reason"] == "premarket_cli_missing"
+    assert payload["current_eligibility"] is False
 
 
 def test_closed_day_exit_four_is_a_successful_decision(tmp_path: Path) -> None:
@@ -332,6 +343,8 @@ def test_premarket_surfaces_latest_computed_research_default(tmp_path: Path) -> 
         "decision_session": "2026-11-30",
         "default_research_profile": "GATE_RANK_NOVOL_PLUS_RETAIN",
         "default_research_profile_alias": "NOVOL25_RETAIN",
+        "primary_profile": "GATE_RANK_NOVOL_PLUS_RETAIN",
+        "primary_profile_alias": "NOVOL25_RETAIN",
         "comparison_profile": "BASELINE_R4",
         "profile_order": ["GATE_RANK_NOVOL_PLUS_RETAIN", "BASELINE_R4"],
         "research_only": True,
@@ -344,8 +357,14 @@ def test_premarket_surfaces_latest_computed_research_default(tmp_path: Path) -> 
         "breadth_parity": "EXACT_DISCREPANCY_DOCUMENTED",
         "entry_sha256": "a" * 64,
         "profiles": {
-            "GATE_RANK_NOVOL_PLUS_RETAIN": {"symbols": ["AAA", "BBB"]},
-            "BASELINE_R4": {"symbols": ["AAA", "CCC"]},
+            "GATE_RANK_NOVOL_PLUS_RETAIN": {
+                "role": "PRIMARY_DEFAULT_RESEARCH",
+                "symbols": ["AAA", "BBB"],
+            },
+            "BASELINE_R4": {
+                "role": "COMPARISON_BASELINE",
+                "symbols": ["AAA", "CCC"],
+            },
         },
     }
     (scan_dir / "research-default-2026-11-30.json").write_text(

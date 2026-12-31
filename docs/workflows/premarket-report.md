@@ -48,7 +48,11 @@ from `HISTORICAL_ONLY`/`STALE`, `PARTIAL`, `MISMATCHED`, and `NOT_COMPUTED`
 failed or missing runs. Historical/reference profiles have
 `current_eligibility: false`; a missing profile is never filled from another
 profile, session, or legacy artifact. The wrapper removes an earlier
-same-date output on a real retry, and freshness failures are alerted once per
-distinct active failure with recovery clearing recorded in
+same-date output on a real retry, records an actionable failed state when
+preflight or helper execution fails while preserving the original exit code,
+and alerts once per distinct active failure with recovery clearing recorded in
 `daily-scan/premarket/freshness-alert-state.json` and
-`freshness-alerts.log`.
+`freshness-alerts.log`. Damaged alert state is never silently reset. Calendar
+resolution uses only digest-verified retained NSE schedules, honors conflicts
+and the session date cutoff, and never uses an older brief for the expected
+date; the current brief's schema/status/session are validated separately.

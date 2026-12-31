@@ -1522,14 +1522,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(
         json.dumps(
             {
+                "schema": "research-default-profile@v1",
                 "status": "RECORDED" if written else "DUPLICATE_SKIPPED",
                 "decision_session": entry["decision_session"],
                 "entry_sha256": entry["entry_sha256"],
+                "input_identity_sha256": entry.get("input_identity_sha256"),
                 "top20_scored": entry["top20_scored"],
                 "breadth_pct": entry["breadth_pct"],
                 "primary_profile": PRIMARY_PROFILE,
                 "primary_profile_alias": PRIMARY_PROFILE_ALIAS,
+                "default_research_profile": DEFAULT_RESEARCH_PROFILE,
+                "default_research_profile_alias": PRIMARY_PROFILE_ALIAS,
                 "comparison_profile": COMPARISON_PROFILE,
+                "profile_order": list(PROFILE_ORDER),
+                "breadth_policy": "DISPLAY_ONLY_NO_EXPOSURE_CAP",
+                "breadth_parity": dict(BREADTH_PARITY_METADATA),
                 "profiles": {
                     PRIMARY_PROFILE: entry["profiles"][PRIMARY_PROFILE],
                     COMPARISON_PROFILE: entry["profiles"][COMPARISON_PROFILE],

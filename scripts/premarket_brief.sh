@@ -22,10 +22,24 @@ STORE=${SWING_STORAGE_ROOT:-$HOME/SwingTradingAIAssistantData}
 CONFIG=${SWING_RESEARCH_CONFIG_DIR:-${SWING_DESKTOP_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/swing-research}}
 STAMP=${SWING_DATE_OVERRIDE:-$(TZ=Asia/Kolkata date +%F)}
 ENSURE_ENVIRONMENT=${SWING_ENSURE_ENVIRONMENT:-1}
+if ! [[ "$STAMP" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+  echo "invalid SWING_DATE_OVERRIDE" >&2
+  exit 78
+fi
+CANONICAL_STAMP=$(date -d "$STAMP" +%F 2>/dev/null) || {
+  echo "invalid SWING_DATE_OVERRIDE" >&2
+  exit 78
+}
+if [ "$CANONICAL_STAMP" != "$STAMP" ]; then
+  echo "invalid SWING_DATE_OVERRIDE" >&2
+  exit 78
+fi
 umask 077
 WATCHLIST="$CONFIG/watchlist.json"
 MARKET_DATA="$REPO/.venv/bin/market-data"
 LOG="$STORE/daily-scan/premarket/premarket.log"
+FRESHNESS_OUT="$STORE/daily-scan/premarket/research-default-$STAMP.json"
+FRESHNESS_STATE="$STORE/daily-scan/premarket/freshness-alert-state.json"
 LEASE_WAIT_SECONDS=${SWING_PREMARKET_LEASE_WAIT_SECONDS:-1800}
 LEASE_POLL_SECONDS=${SWING_PREMARKET_LEASE_POLL_SECONDS:-30}
 case "$LEASE_WAIT_SECONDS" in
@@ -35,12 +49,33 @@ case "$LEASE_POLL_SECONDS" in
   '' | *[!0-9]*) LEASE_POLL_SECONDS=30 ;;
 esac
 
+record_premarket_failure() {
+  reason=$1
+  if [ "${SWING_DRY_RUN:-0}" = "1" ]; then
+    return 0
+  fi
+  if ! python3 "$REPO/scripts/research_default_freshness.py" failure \
+      --view morning --storage-root "$STORE" --session "$STAMP" \
+      --output "$FRESHNESS_OUT" --log "$LOG" --state "$FRESHNESS_STATE" \
+      --reason "$reason" >/dev/null; then
+    echo "freshness_failure_record_failed" >&2
+  fi
+  return 0
+}
+
+fail_premarket() {
+  reason=$1
+  code=$2
+  record_premarket_failure "$reason"
+  exit "$code"
+}
+
 legacy_paper=${SWING_DAILY_PAPER:-0}
 case "$legacy_paper" in
   0 | "") ;;
   *)
     echo "legacy_daily_paper_removed: SWING_DAILY_PAPER is retired" >&2
-    exit 78
+    fail_premarket legacy_daily_paper_removed 78
     ;;
 esac
 
@@ -52,7 +87,7 @@ fi
 # A failed retry must not leave an earlier same-date research-default output
 # looking current. Dry runs preserve all retained artifacts.
 if [ ! -L "$STORE/daily-scan" ] && [ ! -L "$STORE/daily-scan/premarket" ]; then
-  rm -f -- "$STORE/daily-scan/premarket/research-default-$STAMP.json"
+  rm -f -- "$FRESHNESS_OUT"
 fi
 
 # The pre-market projection is read-only, but it still imports reviewed source.
@@ -62,24 +97,36 @@ fi
 if [ "$ENSURE_ENVIRONMENT" != "0" ]; then
   if [ ! -x "$REPO/scripts/ensure_local_environment.sh" ]; then
     echo "premarket_unavailable: local environment could not be prepared" >&2
-    exit 78
+    fail_premarket premarket_environment_missing 78
   fi
   if ! "$REPO/scripts/ensure_local_environment.sh" --quiet; then
     echo "premarket_unavailable: local environment could not be prepared" >&2
-    exit 78
+    fail_premarket premarket_environment_failed 78
   fi
 fi
 if [ ! -x "$MARKET_DATA" ]; then
   echo "premarket_unavailable: $MARKET_DATA" >&2
-  exit 78
+  fail_premarket premarket_cli_missing 78
 fi
 
+if [ -L "$STORE/daily-scan" ] || [ -L "$STORE/daily-scan/premarket" ]; then
+  echo "premarket_unavailable: premarket directory is a symlink" >&2
+  exit 75
+fi
 mkdir -p "$STORE/daily-scan/premarket"
 if [ -L "$STORE/daily-scan/premarket" ]; then
   echo "premarket_unavailable: premarket directory is a symlink" >&2
   exit 75
 fi
 chmod 700 "$STORE/daily-scan/premarket"
+for freshness_path in "$LOG" "$FRESHNESS_OUT" "$FRESHNESS_STATE" \
+    "$STORE/daily-scan/premarket/freshness-alerts.log" \
+    "$STORE/daily-scan/premarket/premarket-$STAMP.json"; do
+  if [ -L "$freshness_path" ]; then
+    echo "premarket_unavailable: freshness path is a symlink" >&2
+    exit 75
+  fi
+done
 
 # A manual or scheduled scan can hold the storage-root lease at 08:30. The
 # projection is read-only, so wait for the lease instead of losing the brief to
@@ -177,16 +224,22 @@ code=$?
   python3 "$REPO/scripts/research_default_freshness.py" morning \
     --storage-root "$STORE" \
     --for-session "$STAMP" \
-    --output "$STORE/daily-scan/premarket/research-default-$STAMP.json" \
+    --output "$FRESHNESS_OUT" \
     --log "$LOG" \
-    --state "$STORE/daily-scan/premarket/freshness-alert-state.json"
+    --state "$FRESHNESS_STATE" \
+    --brief "$STORE/daily-scan/premarket/premarket-$STAMP.json" \
+    --cli-exit "$code"
 )
+freshness_code=$?
+if [ "$freshness_code" -ne 0 ]; then
+  echo "freshness_error_exit=$freshness_code" >&2
+fi
 
 case "$code" in
-  0) ;;
+  0) [ "$freshness_code" -eq 0 ] || exit "$freshness_code" ;;
   # A closed day is a successful decision, not a unit failure. The artifact
   # already records SKIPPED_NON_TRADING_DAY.
-  4) exit 0 ;;
+  4) [ "$freshness_code" -eq 0 ] || exit "$freshness_code" ;;
   *) exit "$code" ;;
 esac
 

@@ -664,8 +664,13 @@ retired `rank-first-evening` file). It records expected versus actual session,
 independent primary/comparison profile status, `current_eligibility`, and
 deduplicated freshness alerts with recovery clearing; a failed or closed-day
 retry removes an earlier same-date output, while dry runs preserve retained
-files. A valid Rotation-4 ranking or review pointer does not imply
-default-profile success.
+files. The projection validates the sealed ranking envelope and binds it to
+the session, universe, input identity, and exact shadow ledger entry, preserving
+a durable nonprivate `research-default-evidence-YYYY-MM-DD.json` reference
+instead of a deleted temporary summary. Preflight and helper failures record
+failed state, preserve original exit codes, and use the same deduplicated
+alert/recovery discipline; corrupt alert state is never silently reset. A valid
+Rotation-4 ranking or review pointer does not imply default-profile success.
 
 The same installer enables `swing-premarket.timer` at **08:30 IST** for the
 factual retained-evidence premarket brief only. The legacy Rank-First morning
