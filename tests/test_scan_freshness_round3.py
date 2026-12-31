@@ -483,7 +483,12 @@ def test_partial_after_close_evidence_and_hashes_are_consistent(tmp_path: Path) 
         assert payload["entry_sha256"] is None
         assert payload["input_identity_sha256"] is None
         assert payload["expected_session_artifact"]["source_artifact"] is None
-        assert payload["expected_session_artifact"]["decision_session"] is None
+        assert payload["decision_session"] == EXPECTED
+        assert payload["expected_session_artifact"]["decision_session"] == EXPECTED
+        assert all(
+            status["status"] != "CURRENT" and status["current_eligibility"] is False
+            for status in payload["profile_statuses"].values()
+        )
     report_text = report.read_text(encoding="utf-8")
     assert "PARTIAL" in report_text
     assert "`2026-12-01`: " not in report_text

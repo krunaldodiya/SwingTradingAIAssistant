@@ -395,8 +395,8 @@ def test_premarket_partial_profiles_are_independent_without_substitution(
     assert payload["actual_session"] == "2026-11-30"
     assert payload["current_eligibility"] is False
     assert set(payload["profiles"]) == {PRIMARY}
-    assert payload["profile_statuses"][PRIMARY]["status"] == "CURRENT"
-    assert payload["profile_statuses"][PRIMARY]["current_eligibility"] is True
+    assert payload["profile_statuses"][PRIMARY]["status"] == "UNAVAILABLE"
+    assert payload["profile_statuses"][PRIMARY]["current_eligibility"] is False
     assert payload["profile_statuses"][COMPARISON]["status"] == "MISSING"
     assert payload["profile_statuses"][COMPARISON]["current_eligibility"] is False
 
@@ -734,8 +734,11 @@ def test_after_close_helper_reports_partial_mismatched_and_failed_separately(
     assert partial["status"] == "PARTIAL"
     assert partial["freshness_state"] == "PARTIAL"
     assert partial["current_eligibility"] is False
+    assert partial["decision_session"] == "2026-12-01"
+    assert partial["actual_session"] == "2026-12-01"
     assert set(partial["profiles"]) == {PRIMARY}
-    assert partial["profile_statuses"][PRIMARY]["current_eligibility"] is True
+    assert partial["profile_statuses"][PRIMARY]["status"] == "UNAVAILABLE"
+    assert partial["profile_statuses"][PRIMARY]["current_eligibility"] is False
     assert partial["profile_statuses"][COMPARISON]["status"] == "MISSING"
     assert partial["profile_statuses"][COMPARISON]["current_eligibility"] is False
 
@@ -877,8 +880,8 @@ def test_morning_missing_primary_profile_never_substitutes_comparison(
     assert PRIMARY not in payload["profiles"]
     assert payload["profile_statuses"][PRIMARY]["status"] == "MISSING"
     assert payload["profile_statuses"][PRIMARY]["current_eligibility"] is False
-    assert payload["profile_statuses"][COMPARISON]["status"] == "CURRENT"
-    assert payload["profile_statuses"][COMPARISON]["current_eligibility"] is True
+    assert payload["profile_statuses"][COMPARISON]["status"] == "UNAVAILABLE"
+    assert payload["profile_statuses"][COMPARISON]["current_eligibility"] is False
     assert payload["current_eligibility"] is False
 
 

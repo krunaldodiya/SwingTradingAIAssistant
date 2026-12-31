@@ -1408,8 +1408,8 @@ def evaluate_morning(  # noqa: C901 - explicit artifact state projection
             profiles = source_profiles or None
             profile_statuses = _profile_freshness_map(
                 expected_class["profile_statuses"],
-                session_current=True,
-                profile_state="CURRENT",
+                session_current=False,
+                profile_state="UNAVAILABLE",
             )
     else:
         ref_date, _ref_payload, ref_name, ref_class = _find_reference(
@@ -1477,6 +1477,10 @@ def evaluate_morning(  # noqa: C901 - explicit artifact state projection
         actual_session = None
         current_eligibility = False
         historical_only = False
+        profile_statuses = {
+            name: _profile_status(name, "UNAVAILABLE", reason)
+            for name in EXPECTED_PROFILES
+        }
 
     payload = _fixed_payload(legacy_key="legacy_brief_profile")
     payload.update(
@@ -1932,15 +1936,15 @@ def evaluate_after_close(  # noqa: C901 - explicit artifact state projection
             breadth_pct = entry.get("breadth_pct")
             top20_scored = entry.get("top20_scored")
             profiles = entry_profiles
-            profile_statuses = _profile_freshness_map(
-                entry_statuses,
-                session_current=True,
-                profile_state="CURRENT",
-            )
             if len(entry_profiles) == len(EXPECTED_PROFILES):
                 status = "COMPUTED"
                 freshness_state = "CURRENT"
                 reason = None
+                profile_statuses = _profile_freshness_map(
+                    entry_statuses,
+                    session_current=True,
+                    profile_state="CURRENT",
+                )
                 evidence_reference = {
                     "schema": EVIDENCE_SCHEMA,
                     "expected_session": expected,
@@ -1966,6 +1970,11 @@ def evaluate_after_close(  # noqa: C901 - explicit artifact state projection
                 status = "PARTIAL"
                 freshness_state = "PARTIAL"
                 reason = "profile_missing"
+                profile_statuses = _profile_freshness_map(
+                    entry_statuses,
+                    session_current=False,
+                    profile_state="UNAVAILABLE",
+                )
     except FreshnessError as error:
         status = (
             "NOT_COMPUTED"
@@ -2012,6 +2021,11 @@ def evaluate_after_close(  # noqa: C901 - explicit artifact state projection
         and evidence_reference is not None
         and evidence_sha256 is not None
     )
+    verified_partial = (
+        status == "PARTIAL"
+        and freshness_state == "PARTIAL"
+        and actual_session == expected
+    )
     if not is_current:
         if os.path.lexists(evidence_output):
             _remove_file_safe(evidence_output)
@@ -2022,7 +2036,8 @@ def evaluate_after_close(  # noqa: C901 - explicit artifact state projection
         source_artifact = None
         breadth_pct = None
         top20_scored = None
-        actual_session = None
+        if not verified_partial:
+            actual_session = None
     payload = _fixed_payload(legacy_key="legacy_pass_report_profile")
     payload.update(
         {

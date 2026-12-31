@@ -47,7 +47,12 @@ reported independently. `status`/`freshness_state` distinguish current output
 from `HISTORICAL_ONLY`/`STALE`, `PARTIAL`, `MISMATCHED`, and `NOT_COMPUTED`
 failed or missing runs. Historical/reference profiles have
 `current_eligibility: false`; a missing profile is never filled from another
-profile, session, or legacy artifact. The wrapper removes an earlier
+profile, session, or legacy artifact. A `PARTIAL` run keeps only diagnostic
+profile data (and a verified decision session when independently established)
+while every profile remains non-current and `current_eligibility: false`; it is
+never upgraded to current on reread. An invalid current brief overrides any
+artifact with `MISMATCHED` and resets every profile status to `UNAVAILABLE`
+with eligibility false. The wrapper removes an earlier
 same-date output on a real retry, records an actionable failed state when
 preflight or helper execution fails while preserving the original exit code,
 and alerts once per distinct active failure with recovery clearing recorded in
