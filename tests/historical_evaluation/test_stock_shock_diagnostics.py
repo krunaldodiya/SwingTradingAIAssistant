@@ -1,0 +1,828 @@
+"""Synthetic and committed-public tests for #667 Slice 2 preparation."""
+
+from __future__ import annotations
+
+import copy
+import json
+import math
+import sys
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "research" / "rotation_challenger"))
+
+import reference_parity_runner as parity_runner  # noqa: E402
+import stock_shock_diagnostics as diagnostics  # noqa: E402
+
+
+def _bar(
+    session: date,
+    isin: str,
+    *,
+    open_price: float = 100.0,
+    close_price: float | None = None,
+    adjusted_open: float | None = None,
+    adjusted_close: float | None = None,
+    symbol: str | None = None,
+    basis: str = diagnostics.VERIFIED_PRICE_BASIS,
+    action_status: str = diagnostics.RESOLVED_ACTION_STATUS,
+    stale: bool = False,
+    raw_rank: int | None = None,
+    current_eligible: bool | None = True,
+) -> diagnostics.Bar:
+    close_price = open_price if close_price is None else close_price
+    adjusted_open = open_price if adjusted_open is None else adjusted_open
+    adjusted_close = close_price if adjusted_close is None else adjusted_close
+    high = max(open_price, close_price, adjusted_open, adjusted_close)
+    low = min(open_price, close_price, adjusted_open, adjusted_close)
+    return diagnostics.Bar(
+        session=session,
+        isin=isin,
+        symbol=symbol or isin,
+        open=open_price,
+        high=high,
+        low=low,
+        close=close_price,
+        adjusted_open=adjusted_open,
+        adjusted_close=adjusted_close,
+        price_basis=basis,
+        corporate_action_status=action_status,
+        stale=stale,
+        raw_rank=raw_rank,
+        current_eligible=current_eligible,
+    )
+
+
+def _shock_panel(
+    prior_returns: list[float],
+    current_return: float,
+    *,
+    end: date = date(2025, 6, 30),
+    session_dates: tuple[date, ...] | None = None,
+) -> tuple[diagnostics.Panel, date, str]:
+    isin = "INE000000001"
+    sessions = (
+        session_dates
+        if session_dates is not None
+        else tuple(end - timedelta(days=60 - index) for index in range(61))
+    )
+    bars: dict[tuple[date, str], diagnostics.Bar] = {}
+    for index, session in enumerate(sessions):
+        rate = current_return if index == 60 else prior_returns[index]
+        bars[(session, isin)] = _bar(
+            session,
+            isin,
+            open_price=100.0,
+            close_price=100.0 * (1.0 + rate),
+            raw_rank=7,
+        )
+    return diagnostics.Panel(sessions=sessions, bars=bars), sessions[-1], isin
+
+
+def _persistent_panel(
+    *,
+    peer_count: int = 12,
+    target_behavior: str = "decline",
+    drop_peer_count: int = 0,
+) -> tuple[diagnostics.Panel, date, str]:
+    base = date(2025, 1, 1)
+    sessions = tuple(base + timedelta(days=index) for index in range(260))
+    target_index = 250
+    target_isin = "INE000000001"
+    isins = [target_isin, *(f"INE{index:09d}" for index in range(2, peer_count + 1))]
+    bars: dict[tuple[date, str], diagnostics.Bar] = {}
+    closes: dict[str, list[float]] = {isin: [] for isin in isins}
+
+    for peer_index, isin in enumerate(isins):
+        start_price = 100.0 + peer_index
+        close = start_price
+        for index, session in enumerate(sessions):
+            if index == 0:
+                close = start_price
+            else:
+                close = closes[isin][-1] * (1.001 + 0.0001 * peer_index)
+            in_target_window = 240 <= index <= 250
+            if peer_index > 0 and peer_index <= drop_peer_count and in_target_window:
+                previous_close = closes[isin][-1]
+                open_price = previous_close
+                close = previous_close * (0.94 if index > 240 else 1.0)
+            elif isin == target_isin and in_target_window:
+                previous_close = closes[isin][-1]
+                if index == 240:
+                    open_price = previous_close
+                    close = previous_close
+                elif target_behavior == "decline":
+                    open_price = previous_close
+                    close = open_price * 0.99
+                elif target_behavior == "overnight_only":
+                    open_price = previous_close * 0.99
+                    close = open_price
+                elif target_behavior == "few_lower":
+                    pattern = [0.95, 1.01] * 5
+                    open_price = previous_close
+                    close = open_price * pattern[index - 241]
+                else:
+                    open_price = previous_close
+                    close = open_price
+            else:
+                open_price = close if index == 0 else closes[isin][-1] * 0.9998
+            bars[(session, isin)] = _bar(
+                session,
+                isin,
+                open_price=open_price,
+                close_price=close,
+                raw_rank=peer_index + 1,
+                current_eligible=True,
+            )
+            closes[isin].append(close)
+    constituents = tuple(
+        diagnostics.Constituent(isin=isin, raw_rank=index + 1, symbol=isin)
+        for index, isin in enumerate(isins)
+    )
+    panel = diagnostics.Panel(
+        sessions=sessions,
+        bars=bars,
+        eligible_peers={sessions[target_index]: constituents},
+    )
+    return panel, sessions[target_index], target_isin
+
+
+def test_frozen_contract_snapshot_matches_preregistration() -> None:
+    contract = diagnostics.frozen_contract()
+    assert contract["preregistered_on"] == "2026-12-31"
+    assert contract["quarantine_start"] == "2026-12-24"
+    assert contract["quarantine_end"] == "2026-12-30"
+    assert contract["preregistration_buffer"] == "2026-12-31"
+    assert contract["forward_start"] == "2027-01-01"
+    assert contract["forward_end"] == "2027-12-31"
+    assert contract["forward_half_split"] == "2027-07-01"
+    assert contract["shock_lookback_sessions"] == 60
+    assert contract["shock_order_statistic"] == 3
+    assert contract["shock_warning_eligible_sessions"] == 2
+    assert contract["persistent_transitions"] == 10
+    assert contract["persistent_min_lower_closes"] == 6
+    assert contract["persistent_bottom_decile"] == 0.10
+    assert contract["persistent_min_peers"] == 10
+    assert contract["rank_trace_skipped_sessions"] == 20
+    assert contract["sample_floor_total"] == 100
+    assert contract["sample_floor_per_half"] == 30
+    assert contract["sample_floor_distinct_issuers"] == 20
+    assert contract["cost_levels_bps"] == [25, 50]
+    assert contract["control_profile"] == "BASELINE_R4"
+    assert contract["single_change_arms"] == [
+        "warning_only_observation",
+        "new_entry_deferral",
+        "add_restriction",
+        "reduced_sizing",
+        "partial_trims",
+    ]
+    assert contract["outcome_comparison_allowed"] is False
+    assert contract["promotion"] == "none"
+
+
+def test_sudden_shock_threshold_ties_negative_and_no_gap_creation() -> None:
+    prior = [-0.05, -0.04, -0.03] + [-0.001] * 57
+    panel, session, isin = _shock_panel(prior, -0.03)
+    result = diagnostics.evaluate_sudden_shock(panel, session, isin)
+    assert result["status"] == diagnostics.STATUS_WARNING
+    assert result["reason_codes"] == ["INTRADAY_LOSS_AT_OR_BELOW_THIRD_SMALLEST"]
+    assert result["threshold_third_smallest"] == pytest.approx(-0.03)
+    assert result["prior_count"] == 60
+    assert result["prior_smallest_three"] == pytest.approx([-0.05, -0.04, -0.03])
+    assert result["action_at_signal_close"] == "FORBIDDEN"
+    assert result["warning_applies_to_next_eligible_sessions"] == 2
+
+    above_panel, above_session, above_isin = _shock_panel(prior, -0.029)
+    above = diagnostics.evaluate_sudden_shock(above_panel, above_session, above_isin)
+    assert above["status"] == diagnostics.STATUS_NO_WARNING
+    assert above["reason_codes"] == ["ABOVE_THIRD_SMALLEST_THRESHOLD"]
+
+    positive_panel, positive_session, positive_isin = _shock_panel(prior, 0.01)
+    positive = diagnostics.evaluate_sudden_shock(
+        positive_panel, positive_session, positive_isin
+    )
+    assert positive["status"] == diagnostics.STATUS_NO_WARNING
+    assert "NONNEGATIVE_INTRADAY_RETURN" in positive["reason_codes"]
+
+    # Open/close overnight gaps do not create an intraday shock.
+    gap_panel, gap_session, gap_isin = _shock_panel(prior, 0.0)
+    gap_bars = dict(gap_panel.bars)
+    gap_bars[(gap_session, gap_isin)] = _bar(
+        gap_session,
+        gap_isin,
+        open_price=80.0,
+        close_price=80.0,
+        adjusted_open=80.0,
+        adjusted_close=80.0,
+    )
+    gap_result = diagnostics.evaluate_sudden_shock(
+        diagnostics.Panel(sessions=gap_panel.sessions, bars=gap_bars),
+        gap_session,
+        gap_isin,
+    )
+    assert gap_result["status"] == diagnostics.STATUS_NO_WARNING
+
+
+def test_sudden_shock_insufficient_evidence_and_missing_ledger() -> None:
+    prior = [-0.05, -0.04, -0.03] + [-0.001] * 57
+    panel, session, isin = _shock_panel(prior, -0.04)
+
+    fewer = diagnostics.Panel(
+        sessions=panel.sessions[1:], bars=panel.bars, calendar_verified=True
+    )
+    fewer_result = diagnostics.evaluate_sudden_shock(fewer, session, isin)
+    assert fewer_result["status"] == diagnostics.STATUS_INSUFFICIENT
+    assert fewer_result["reason_codes"] == ["INSUFFICIENT_PRIOR_SESSIONS"]
+
+    first_prior = panel.sessions[0]
+    missing_bars = dict(panel.bars)
+    del missing_bars[(first_prior, isin)]
+    missing = diagnostics.evaluate_sudden_shock(
+        diagnostics.Panel(sessions=panel.sessions, bars=missing_bars), session, isin
+    )
+    assert missing["status"] == diagnostics.STATUS_INSUFFICIENT
+    assert missing["reason_codes"] == ["MISSING_BAR"]
+    assert missing["missing_evidence"] == [
+        {"session": first_prior.isoformat(), "reason": "MISSING_BAR"}
+    ]
+
+    stale_bars = dict(panel.bars)
+    stale_bars[(first_prior, isin)] = _bar(
+        first_prior, isin, open_price=100.0, close_price=100.0, stale=True
+    )
+    stale = diagnostics.evaluate_sudden_shock(
+        diagnostics.Panel(sessions=panel.sessions, bars=stale_bars), session, isin
+    )
+    assert stale["status"] == diagnostics.STATUS_INSUFFICIENT
+    assert stale["reason_codes"] == ["STALE_BAR"]
+
+    unresolved_bars = dict(panel.bars)
+    unresolved_bars[(first_prior, isin)] = _bar(
+        first_prior,
+        isin,
+        open_price=100.0,
+        close_price=100.0,
+        action_status="UNRESOLVED",
+    )
+    unresolved = diagnostics.evaluate_sudden_shock(
+        diagnostics.Panel(sessions=panel.sessions, bars=unresolved_bars), session, isin
+    )
+    assert unresolved["status"] == diagnostics.STATUS_INSUFFICIENT
+    assert unresolved["reason_codes"] == ["UNRESOLVED_CORPORATE_ACTION"]
+
+    mixed_bars = dict(panel.bars)
+    mixed_bars[(first_prior, isin)] = _bar(
+        first_prior, isin, open_price=100.0, close_price=100.0, basis="RAW"
+    )
+    mixed = diagnostics.evaluate_sudden_shock(
+        diagnostics.Panel(sessions=panel.sessions, bars=mixed_bars), session, isin
+    )
+    assert mixed["status"] == diagnostics.STATUS_INSUFFICIENT
+    assert mixed["reason_codes"] == ["MIXED_OR_UNVERIFIED_PRICE_BASIS"]
+
+    future = date(2025, 7, 2)
+    future_bars = dict(panel.bars)
+    future_bars[(future, isin)] = _bar(
+        future, isin, open_price=1.0, close_price=100000.0
+    )
+    extended = diagnostics.Panel(sessions=(*panel.sessions, future), bars=future_bars)
+    assert diagnostics.evaluate_sudden_shock(extended, session, isin) == (
+        diagnostics.evaluate_sudden_shock(panel, session, isin)
+    )
+
+
+def test_sudden_shock_quarantine_embargo_and_forward_window() -> None:
+    prior = [-0.05, -0.04, -0.03] + [-0.001] * 57
+    quarantine_panel, quarantine_session, quarantine_isin = _shock_panel(
+        prior, -0.04, end=date(2026, 12, 24)
+    )
+    quarantined = diagnostics.evaluate_sudden_shock(
+        quarantine_panel, quarantine_session, quarantine_isin
+    )
+    assert quarantined["status"] == diagnostics.STATUS_QUARANTINED
+    assert quarantined["quarantine_overlap"] is True
+    assert "DATE_IN_QUARANTINE" in quarantined["reason_codes"]
+
+    buffer_sessions = tuple(
+        date(2026, 1, 1) + timedelta(days=index) for index in range(60)
+    ) + (date(2026, 12, 31),)
+    buffer_panel, buffer_session, buffer_isin = _shock_panel(
+        prior, -0.04, session_dates=buffer_sessions
+    )
+    buffered = diagnostics.evaluate_sudden_shock(
+        buffer_panel, buffer_session, buffer_isin
+    )
+    assert buffered["status"] == diagnostics.STATUS_EXCLUDED_BY_WINDOW
+    assert buffered["reason_codes"] == ["PREREGISTRATION_BUFFER_DATE"]
+
+    overlap_panel, overlap_session, overlap_isin = _shock_panel(
+        prior, -0.04, end=date(2027, 1, 4)
+    )
+    overlap = diagnostics.evaluate_sudden_shock(
+        overlap_panel, overlap_session, overlap_isin
+    )
+    assert overlap["status"] == diagnostics.STATUS_QUARANTINED
+
+    assert diagnostics.forward_window_status(date(2027, 4, 5), [date(2027, 3, 1)]) == {
+        "status": "ELIGIBLE",
+        "reason_codes": [],
+        "session": "2027-04-05",
+        "forward_window_eligible": True,
+        "half": "FIRST_HALF",
+    }
+    assert (
+        diagnostics.forward_window_status(date(2027, 7, 5), [date(2027, 6, 1)])["half"]
+        == "SECOND_HALF"
+    )
+    assert (
+        diagnostics.forward_window_status(date(2027, 1, 5), [date(2026, 12, 30)])[
+            "status"
+        ]
+        == diagnostics.STATUS_QUARANTINED
+    )
+    assert (
+        diagnostics.forward_window_status(date(2027, 1, 5), [date(2026, 12, 23)])[
+            "status"
+        ]
+        == diagnostics.STATUS_EXCLUDED_BY_WINDOW
+    )
+    assert (
+        diagnostics.forward_window_status(date(2026, 12, 30), [date(2026, 11, 1)])[
+            "status"
+        ]
+        == diagnostics.STATUS_QUARANTINED
+    )
+    assert (
+        diagnostics.forward_window_status(date(2027, 12, 31), [date(2027, 12, 1)])[
+            "status"
+        ]
+        == "ELIGIBLE"
+    )
+    assert (
+        diagnostics.forward_window_status(date(2028, 1, 1), [date(2027, 12, 1)])[
+            "status"
+        ]
+        == diagnostics.STATUS_EXCLUDED_BY_WINDOW
+    )
+
+
+def test_persistent_decline_warning_and_complete_trace() -> None:
+    panel, session, isin = _persistent_panel()
+    result = diagnostics.evaluate_persistent_decline(panel, session, isin)
+    assert result["status"] == diagnostics.STATUS_WARNING
+    assert result["reason_codes"] == ["PERSISTENT_DECLINE_WARNING"]
+    assert result["independent_of"] == "sudden_shock"
+    assert result["query_profile_substituted"] is False
+    assert result["current_eligible"] is True
+    assert result["ten_session_return"] < 0
+    assert result["lower_closes"] >= 6
+    assert result["intraday_component_log"] < 0
+    assert result["overnight_gap_component_log"] == pytest.approx(0.0)
+    assert result["in_bottom_decile"] is True
+    assert result["peer_count"] == 12
+    assert result["peer_rank"] >= 1
+    assert result["raw_rank"] == 1
+    assert len(result["adjusted_inputs"]) == 11
+    assert (
+        result["adjusted_inputs"][0]["session"]
+        == (session - timedelta(days=10)).isoformat()
+    )
+    assert result["adjusted_inputs"][-1]["session"] == session.isoformat()
+    trace = result["rank_sensitivity"]
+    assert len(trace["skipped_sessions"]) == 20
+    assert trace["skipped_sessions"][-1] == session.isoformat()
+    assert trace["profile_substituted"] is False
+    assert trace["peer_count"] == 12
+    assert isinstance(trace["slow_rank"], int)
+    assert isinstance(trace["fast_rank"], int)
+
+
+def test_persistent_decline_requires_intraday_and_lower_closes_and_rank() -> None:
+    overnight_panel, overnight_session, overnight_isin = _persistent_panel(
+        target_behavior="overnight_only"
+    )
+    overnight = diagnostics.evaluate_persistent_decline(
+        overnight_panel, overnight_session, overnight_isin
+    )
+    assert overnight["status"] == diagnostics.STATUS_NO_WARNING
+    assert "OVERNIGHT_GAP_ONLY" in overnight["reason_codes"]
+
+    lower_panel, lower_session, lower_isin = _persistent_panel(
+        target_behavior="few_lower"
+    )
+    lower = diagnostics.evaluate_persistent_decline(
+        lower_panel, lower_session, lower_isin
+    )
+    assert lower["status"] == diagnostics.STATUS_NO_WARNING
+    assert "TOO_FEW_LOWER_CLOSES" in lower["reason_codes"]
+
+    not_bottom_panel, not_bottom_session, not_bottom_isin = _persistent_panel(
+        target_behavior="decline", drop_peer_count=2
+    )
+    not_bottom = diagnostics.evaluate_persistent_decline(
+        not_bottom_panel, not_bottom_session, not_bottom_isin
+    )
+    assert not_bottom["status"] == diagnostics.STATUS_NO_WARNING
+    assert "ABOVE_BOTTOM_DECILE" in not_bottom["reason_codes"]
+    assert not_bottom["in_bottom_decile"] is False
+
+
+def test_persistent_decline_missing_evidence_and_eligibility_traces() -> None:
+    panel, session, isin = _persistent_panel()
+
+    missing_eligibility = diagnostics.Panel(sessions=panel.sessions, bars=panel.bars)
+    result = diagnostics.evaluate_persistent_decline(missing_eligibility, session, isin)
+    assert result["status"] == diagnostics.STATUS_INSUFFICIENT
+    assert result["reason_codes"] == ["ELIGIBILITY_EVIDENCE_MISSING"]
+
+    constituents = panel.eligible_peers[session]
+    ineligible_peers = tuple(peer for peer in constituents if peer.isin != isin)
+    ineligible = diagnostics.evaluate_persistent_decline(
+        diagnostics.Panel(
+            sessions=panel.sessions,
+            bars=panel.bars,
+            eligible_peers={session: ineligible_peers},
+        ),
+        session,
+        isin,
+    )
+    assert ineligible["status"] == diagnostics.STATUS_INELIGIBLE
+    assert ineligible["reason_codes"] == ["TARGET_NOT_CURRENTLY_ELIGIBLE"]
+
+    small_peers = tuple(
+        peer
+        for peer in constituents
+        if peer.isin in {isin, *[p.isin for p in constituents[:8]]}
+    )
+    too_small = diagnostics.evaluate_persistent_decline(
+        diagnostics.Panel(
+            sessions=panel.sessions,
+            bars=panel.bars,
+            eligible_peers={session: small_peers},
+        ),
+        session,
+        isin,
+    )
+    assert too_small["status"] == diagnostics.STATUS_INSUFFICIENT
+    assert too_small["reason_codes"] == ["PEER_UNIVERSE_TOO_SMALL"]
+
+    missing_bars = dict(panel.bars)
+    del missing_bars[(session, constituents[1].isin)]
+    peer_missing = diagnostics.evaluate_persistent_decline(
+        diagnostics.Panel(
+            sessions=panel.sessions,
+            bars=missing_bars,
+            eligible_peers={session: constituents},
+        ),
+        session,
+        isin,
+    )
+    assert peer_missing["status"] == diagnostics.STATUS_INSUFFICIENT
+    assert peer_missing["reason_codes"] == ["MISSING_BAR"]
+
+    stale_bars = dict(panel.bars)
+    stale_bars[(panel.sessions[15], constituents[2].isin)] = _bar(
+        panel.sessions[15],
+        constituents[2].isin,
+        open_price=100.0,
+        close_price=100.0,
+        stale=True,
+    )
+    history_missing = diagnostics.evaluate_persistent_decline(
+        diagnostics.Panel(
+            sessions=panel.sessions,
+            bars=stale_bars,
+            eligible_peers={session: constituents},
+        ),
+        session,
+        isin,
+    )
+    assert history_missing["status"] == diagnostics.STATUS_INSUFFICIENT
+    assert history_missing["reason_codes"] == ["RANK_SENSITIVITY_HISTORY_INCOMPLETE"]
+
+    unhealthy_bars = dict(panel.bars)
+    unhealthy_bars[(session, isin)] = _bar(
+        session,
+        isin,
+        open_price=100.0,
+        close_price=100.0,
+        action_status="CONFLICT",
+    )
+    unhealthy = diagnostics.evaluate_persistent_decline(
+        diagnostics.Panel(
+            sessions=panel.sessions,
+            bars=unhealthy_bars,
+            eligible_peers={session: constituents},
+        ),
+        session,
+        isin,
+    )
+    assert unhealthy["status"] == diagnostics.STATUS_INSUFFICIENT
+    assert unhealthy["reason_codes"] == ["UNRESOLVED_CORPORATE_ACTION"]
+
+    conflict_bars = dict(panel.bars)
+    conflict_bars[(session, isin)] = _bar(
+        session,
+        isin,
+        open_price=100.0,
+        close_price=100.0,
+        current_eligible=False,
+    )
+    conflict = diagnostics.evaluate_persistent_decline(
+        diagnostics.Panel(
+            sessions=panel.sessions,
+            bars=conflict_bars,
+            eligible_peers={session: constituents},
+        ),
+        session,
+        isin,
+    )
+    assert conflict["status"] == diagnostics.STATUS_INSUFFICIENT
+    assert conflict["reason_codes"] == ["ELIGIBILITY_EVIDENCE_CONFLICT"]
+
+
+def test_session_evaluation_order_uses_raw_rank_then_isin() -> None:
+    session = date(2027, 2, 1)
+    bars = {
+        (session, "INE000000003"): _bar(
+            session, "INE000000003", raw_rank=2, current_eligible=True
+        ),
+        (session, "INE000000002"): _bar(
+            session, "INE000000002", raw_rank=2, current_eligible=True
+        ),
+        (session, "INE000000001"): _bar(
+            session, "INE000000001", raw_rank=1, current_eligible=True
+        ),
+    }
+    peers = (
+        diagnostics.Constituent("INE000000003", 2),
+        diagnostics.Constituent("INE000000001", 1),
+        diagnostics.Constituent("INE000000002", 2),
+    )
+    panel = diagnostics.Panel(
+        sessions=(session,),
+        bars=bars,
+        eligible_peers={session: peers},
+    )
+    shock_results = diagnostics.evaluate_sudden_shock_session(panel, session)
+    assert [item["isin"] for item in shock_results] == [
+        "INE000000001",
+        "INE000000002",
+        "INE000000003",
+    ]
+    persistent_results = diagnostics.evaluate_persistent_decline_session(panel, session)
+    assert [item["isin"] for item in persistent_results] == [
+        "INE000000001",
+        "INE000000002",
+        "INE000000003",
+    ]
+
+
+def test_warning_lifecycle_causal_refresh_skip_and_no_stacking() -> None:
+    sessions = tuple(date(2027, 1, 1) + timedelta(days=index) for index in range(8))
+    result = diagnostics.simulate_warning_lifecycle(
+        sessions,
+        {"AAA": sessions},
+        {"AAA": {sessions[1], sessions[3]}},
+    )
+    rows = result["records_by_issuer"]["AAA"]
+    assert len(rows) == 8
+    by_index = {sessions[index]: row for index, row in enumerate(rows)}
+    assert by_index[sessions[1]]["signal"] is True
+    assert by_index[sessions[1]]["warning_active"] is False
+    assert by_index[sessions[1]]["refreshed"] is False
+    assert by_index[sessions[2]]["warning_active"] is True
+    assert by_index[sessions[2]]["first_possible_action"] == "OPEN"
+    assert by_index[sessions[3]]["warning_active"] is True
+    assert by_index[sessions[3]]["signal"] is True
+    assert by_index[sessions[3]]["refreshed"] is True
+    assert by_index[sessions[4]]["warning_active"] is True
+    assert by_index[sessions[5]]["warning_active"] is True
+    assert by_index[sessions[6]]["warning_active"] is False
+    assert by_index[sessions[7]]["warning_active"] is False
+    assert result["warning_active_issuer_evenings"] == 4
+    assert result["signal_issuer_evenings"] == 2
+    assert result["no_stacking"] is True
+    assert all(row["action_at_signal_close"] == "FORBIDDEN" for row in rows)
+
+    skipped = diagnostics.simulate_warning_lifecycle(
+        sessions,
+        {"BBB": {sessions[0], sessions[2], sessions[3], sessions[4]}},
+        {"BBB": {sessions[0]}},
+    )
+    skipped_rows = {
+        sessions[i]: row for i, row in enumerate(skipped["records_by_issuer"]["BBB"])
+    }
+    assert skipped_rows[sessions[1]]["skipped_ineligible"] is True
+    assert skipped_rows[sessions[1]]["warning_active"] is False
+    assert skipped_rows[sessions[2]]["warning_active"] is True
+    assert skipped_rows[sessions[3]]["warning_active"] is True
+    assert skipped_rows[sessions[4]]["warning_active"] is False
+
+
+def test_sample_floor_and_outcome_gate_fail_closed() -> None:
+    first = date(2027, 1, 1)
+    second = date(2027, 7, 1)
+    issuers = [f"INE{index:09d}" for index in range(20)]
+    pairs = {
+        *(
+            (first + timedelta(days=index % 100), issuers[index % 20])
+            for index in range(50)
+        ),
+        *(
+            (second + timedelta(days=index % 100), issuers[index % 20])
+            for index in range(50)
+        ),
+    }
+    assert len(pairs) == 100
+    floor = diagnostics.sample_floor_status(pairs)
+    assert floor["status"] == "SAMPLE_FLOOR_MET"
+    assert floor["warning_issuer_evenings"] == 100
+    assert floor["first_half_evenings"] == 50
+    assert floor["second_half_evenings"] == 50
+    assert floor["distinct_issuers"] == 20
+
+    insufficient = diagnostics.sample_floor_status(
+        {
+            (first + timedelta(days=index % 100), issuers[index % 20])
+            for index in range(99)
+        }
+    )
+    assert insufficient["status"] == "INSUFFICIENT_SAMPLE"
+    assert "TOTAL_WARNING_ISSUER_EVENINGS_BELOW_FLOOR" in insufficient["failures"]
+
+    outside = diagnostics.sample_floor_status(
+        {*pairs, (date(2026, 12, 31), "INE999999999")}
+    )
+    assert outside["status"] == "INSUFFICIENT_SAMPLE"
+    assert "OUTSIDE_FROZEN_FORWARD_WINDOW" in outside["failures"]
+
+    blocked = diagnostics.outcome_comparison_gate(
+        parity_result={"passed": True, "unexplained_parity_delta": False},
+        coverage_report={"status": "OUTCOME_COMPARISON_BLOCKED"},
+        sample_floor=floor,
+    )
+    assert blocked["status"] == "BLOCKED_PREREQUISITES_NOT_MET"
+    assert blocked["outcome_comparison_allowed"] is False
+    assert "PUBLIC_COVERAGE_PREREQUISITES_NOT_MET" in blocked["reason_codes"]
+
+    missing_parity = diagnostics.outcome_comparison_gate(
+        parity_result=None,
+        coverage_report={"status": "PREREQUISITES_MET"},
+        sample_floor=floor,
+    )
+    assert "CONTROL_PARITY_NOT_PASSED" in missing_parity["reason_codes"]
+
+    allowed = diagnostics.outcome_comparison_gate(
+        parity_result={"passed": True, "unexplained_parity_delta": False},
+        coverage_report={"status": "PREREQUISITES_MET"},
+        sample_floor=floor,
+    )
+    assert allowed["outcome_comparison_allowed"] is True
+    assert allowed["status"] == "ALLOWED"
+
+
+def _valid_observed_controls() -> dict[str, Any]:
+    observed = {diagnostics.CONTROL_PROFILE: {}}
+    for cost in (25, 50):
+        key = str(cost)
+        expected = parity_runner.DEFAULT_EXPECTED_CONTROLS[diagnostics.CONTROL_PROFILE][
+            key
+        ]
+        observed[diagnostics.CONTROL_PROFILE][key] = {
+            "nav_sha256": expected["nav_sha256"],
+            "fills_sha256": expected["fills_sha256"],
+            "metrics": copy.deepcopy(diagnostics.EXPECTED_BASELINE_METRICS[key]),
+        }
+    return observed
+
+
+def test_control_parity_both_costs_and_fail_closed_deltas() -> None:
+    observed = _valid_observed_controls()
+    passed = diagnostics.verify_control_parity(observed)
+    assert passed["passed"] is True
+    assert passed["unexplained_parity_delta"] is False
+    assert set(passed["costs"]) == {"25", "50"}
+    assert all(passed["costs"][key]["passed"] for key in ("25", "50"))
+
+    changed_hash = copy.deepcopy(observed)
+    changed_hash[diagnostics.CONTROL_PROFILE]["25"]["nav_sha256"] = "0" * 64
+    bad_hash = diagnostics.verify_control_parity(changed_hash)
+    assert bad_hash["passed"] is False
+    assert bad_hash["unexplained_parity_delta"] is True
+    assert "NAV_SHA256_MISMATCH" in bad_hash["reason_codes"]
+
+    changed_metric = copy.deepcopy(observed)
+    changed_metric[diagnostics.CONTROL_PROFILE]["50"]["metrics"]["net_cagr_pct"] += 0.01
+    bad_metric = diagnostics.verify_control_parity(changed_metric)
+    assert bad_metric["passed"] is False
+    assert "METRIC_NET_CAGR_PCT_MISMATCH" in bad_metric["reason_codes"]
+
+    missing_cost = copy.deepcopy(observed)
+    del missing_cost[diagnostics.CONTROL_PROFILE]["50"]
+    missing = diagnostics.verify_control_parity(missing_cost)
+    assert missing["passed"] is False
+    assert "MISSING_COST_50_BPS" in missing["reason_codes"]
+
+    missing_metrics = copy.deepcopy(observed)
+    del missing_metrics[diagnostics.CONTROL_PROFILE]["25"]["metrics"]
+    no_metrics = diagnostics.verify_control_parity(missing_metrics)
+    assert no_metrics["passed"] is False
+    assert "METRICS_MISSING" in no_metrics["reason_codes"]
+
+    none_result = diagnostics.verify_control_parity(None)
+    assert none_result["passed"] is False
+    assert none_result["reason_codes"] == ["CONTROL_PARITY_EVIDENCE_MISSING"]
+
+    with pytest.raises(ValueError, match="unsupported control profile"):
+        diagnostics.verify_control_parity(observed, profile="OTHER")
+
+
+def test_committed_public_coverage_and_retained_control_parity_are_blocked() -> None:
+    report = diagnostics.assess_public_coverage()
+    raw = json.dumps(report, sort_keys=True, allow_nan=False)
+    assert report["schema"] == diagnostics.COVERAGE_SCHEMA
+    assert report["status"] == "OUTCOME_COMPARISON_BLOCKED"
+    assert report["private_data_used"] is False
+    assert report["network_used"] is False
+    assert report["outcome_comparisons_run"] is False
+    assert report["control_parity"]["passed"] is True
+    assert report["control_parity"]["scope"] == (
+        "RETAINED_PUBLIC_BASELINE_SUMMARY_NOT_FRESH_REPLAY"
+    )
+    assert report["quarantine_and_forward"]["max_public_session"] == "2026-12-22"
+    assert (
+        report["quarantine_and_forward"][
+            "quarantine_sessions_available_in_public_evidence"
+        ]
+        is False
+    )
+    assert (
+        report["quarantine_and_forward"][
+            "forward_sessions_available_in_public_evidence"
+        ]
+        is False
+    )
+    assert report["prerequisites"]["verified_point_in_time_eligible_universe"] is False
+    assert report["prerequisites"]["fresh_replay_control_parity_both_costs"] is False
+    assert "POINT_IN_TIME_MEMBERSHIP_INCOMPLETE" in report["reason_codes"]
+    assert (
+        "QUARANTINED_AND_FORWARD_WINDOWS_NOT_AVAILABLE_PUBLICLY"
+        in report["reason_codes"]
+    )
+    assert all(len(value) == 64 for value in report["public_artifacts_sha256"].values())
+    assert len(report["public_artifacts_sha256"]) == 8
+    for marker in (
+        "/home/",
+        "krunaldodiya",
+        "SwingTradingAIAssistantData",
+        ".gemini",
+        "antigravity",
+    ):
+        assert marker not in raw
+
+
+def test_public_coverage_missing_or_malformed_files_fail_closed(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="public coverage input missing"):
+        diagnostics.assess_public_coverage(tmp_path)
+
+    (tmp_path / "historical_data_inventory_2026-12-21.json").write_text(
+        "[]", encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="public coverage input invalid"):
+        diagnostics.assess_public_coverage(tmp_path)
+
+
+def test_panel_validation_and_cli_sanitization(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    session = date(2027, 1, 4)
+    with pytest.raises(ValueError, match="sorted"):
+        diagnostics.Panel(sessions=(date(2027, 1, 5), session), bars={})
+    with pytest.raises(ValueError, match="identity"):
+        diagnostics.Panel(
+            sessions=(session,),
+            bars={(session, "A"): _bar(session, "B")},
+        )
+    with pytest.raises(ValueError, match="duplicate eligible peer"):
+        diagnostics.Panel(
+            sessions=(session,),
+            bars={},
+            eligible_peers={
+                session: (
+                    diagnostics.Constituent("A", 1),
+                    diagnostics.Constituent("A", 2),
+                )
+            },
+        )
+
+    assert diagnostics.main([]) == 0
+    output = capsys.readouterr().out
+    parsed = json.loads(output)
+    assert parsed["status"] == "OUTCOME_COMPARISON_BLOCKED"
+    assert "/home/" not in output
+    assert math.isfinite(1.0)
