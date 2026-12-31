@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
 import subprocess
 import sys
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -19,6 +21,10 @@ def _repo(tmp_path: Path) -> Path:
     (repo / "scripts").mkdir(parents=True)
     (repo / ".venv" / "bin").mkdir(parents=True)
     shutil.copy2(SCRIPT, repo / "scripts" / "premarket_brief.sh")
+    shutil.copy2(
+        SCRIPT.with_name("research_default_freshness.py"),
+        repo / "scripts" / "research_default_freshness.py",
+    )
     ensure = repo / "scripts" / "ensure_local_environment.sh"
     ensure.write_text("#!/usr/bin/env bash\nexit 0\n")
     ensure.chmod(0o755)
@@ -71,7 +77,18 @@ def test_missing_cli_is_reported_without_a_partial_artifact(tmp_path: Path) -> N
     result = _run(repo, tmp_path)
     assert result.returncode == 78
     assert "premarket_unavailable" in result.stderr
-    assert not (tmp_path / "data" / "daily-scan" / "premarket").exists()
+    out = (
+        tmp_path
+        / "data"
+        / "daily-scan"
+        / "premarket"
+        / "research-default-2026-12-01.json"
+    )
+    assert out.exists()
+    payload = json.loads(out.read_text())
+    assert payload["status"] == "NOT_COMPUTED"
+    assert payload["reason"] == "premarket_cli_missing"
+    assert payload["current_eligibility"] is False
 
 
 def test_closed_day_exit_four_is_a_successful_decision(tmp_path: Path) -> None:
@@ -283,6 +300,7 @@ def test_legacy_daily_paper_dry_run_is_rejected(tmp_path: Path) -> None:
 def test_research_default_disclosure_is_written_read_only(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     _market_data(repo, 0)
+    _verified_schedule(tmp_path / "data")
 
     result = _run(repo, tmp_path)
 
@@ -302,6 +320,7 @@ def test_research_default_disclosure_is_written_read_only(tmp_path: Path) -> Non
     assert payload["comparison_profile"] == "BASELINE_R4"
     assert payload["status"] == "NOT_COMPUTED"
     assert payload["reason"] == "no_computed_research_default_found"
+    assert payload["expected_session"] == "2026-11-30"
     assert payload["legacy_brief_profile"] == "swing-growth-v3"
     assert payload["profiles"] is None
     assert payload["research_only"] is True
@@ -316,11 +335,42 @@ def test_research_default_disclosure_is_written_read_only(tmp_path: Path) -> Non
     assert '"status":"NOT_COMPUTED"' in log
 
 
+def _verified_schedule(root: Path) -> None:
+    directory = root / "calendar-schedules" / "sha256"
+    directory.mkdir(parents=True, exist_ok=True)
+    start = date(2026, 11, 20)
+    end = date(2026, 12, 3)
+    sessions = []
+    closures = []
+    cursor = start
+    while cursor <= end:
+        if cursor.weekday() < 5:
+            sessions.append({"trade_date": cursor.isoformat()})
+        else:
+            closures.append({"trade_date": cursor.isoformat(), "reason": "WEEKEND"})
+        cursor += timedelta(days=1)
+    value = {
+        "as_of": "2026-11-20T00:00:00.000000Z",
+        "covered_from": "2026-11-20",
+        "covered_to": "2026-12-03",
+        "closures": closures,
+        "sessions": sessions,
+        "schema_version": 3,
+        "source": "nse-upstox-composed-calendar",
+        "source_release": "composed-calendar@v1=" + "b" * 64,
+        "timezone": "Asia/Kolkata",
+    }
+    raw = json.dumps(value, sort_keys=True).encode()
+    digest = hashlib.sha256(raw).hexdigest()
+    (directory / f"{digest}.json").write_bytes(raw)
+
+
 def test_premarket_surfaces_latest_computed_research_default(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     _market_data(repo, 0)
     scan_dir = tmp_path / "data" / "daily-scan"
     scan_dir.mkdir(parents=True)
+    _verified_schedule(tmp_path / "data")
     computed = {
         "schema": "research-default-profile@v1",
         "status": "COMPUTED",
@@ -328,6 +378,8 @@ def test_premarket_surfaces_latest_computed_research_default(tmp_path: Path) -> 
         "decision_session": "2026-11-30",
         "default_research_profile": "GATE_RANK_NOVOL_PLUS_RETAIN",
         "default_research_profile_alias": "NOVOL25_RETAIN",
+        "primary_profile": "GATE_RANK_NOVOL_PLUS_RETAIN",
+        "primary_profile_alias": "NOVOL25_RETAIN",
         "comparison_profile": "BASELINE_R4",
         "profile_order": ["GATE_RANK_NOVOL_PLUS_RETAIN", "BASELINE_R4"],
         "research_only": True,
@@ -340,8 +392,14 @@ def test_premarket_surfaces_latest_computed_research_default(tmp_path: Path) -> 
         "breadth_parity": "EXACT_DISCREPANCY_DOCUMENTED",
         "entry_sha256": "a" * 64,
         "profiles": {
-            "GATE_RANK_NOVOL_PLUS_RETAIN": {"symbols": ["AAA", "BBB"]},
-            "BASELINE_R4": {"symbols": ["AAA", "CCC"]},
+            "GATE_RANK_NOVOL_PLUS_RETAIN": {
+                "role": "PRIMARY_DEFAULT_RESEARCH",
+                "symbols": ["AAA", "BBB"],
+            },
+            "BASELINE_R4": {
+                "role": "COMPARISON_BASELINE",
+                "symbols": ["AAA", "CCC"],
+            },
         },
     }
     (scan_dir / "research-default-2026-11-30.json").write_text(
@@ -400,6 +458,7 @@ def test_premarket_returns_not_computed_when_only_future_or_same_day_exist(
     _market_data(repo, 0)
     scan_dir = tmp_path / "data" / "daily-scan"
     scan_dir.mkdir(parents=True)
+    _verified_schedule(tmp_path / "data")
     for session in ("2026-12-01", "2026-12-02"):
         (scan_dir / f"research-default-{session}.json").write_text(
             json.dumps(

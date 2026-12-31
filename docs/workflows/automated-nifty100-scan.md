@@ -657,6 +657,26 @@ are retired (the wrapper exits `78` and writes nothing); existing retained
 legacy files remain read-only history, are never treated as current quantities,
 and `broker_now` ignores retired legacy evening placeholders.
 
+The after-close research-default projection (`research-default-YYYY-MM-DD.json`)
+is evaluated separately from the Rotation-4 review and consumes only the
+canonical sealed ranked watchlist produced by the ranking seal (never the
+retired `rank-first-evening` file). It records expected versus actual session,
+independent primary/comparison profile status, `current_eligibility`, and
+deduplicated freshness alerts with recovery clearing; a failed or closed-day
+retry removes an earlier same-date output, while dry runs preserve retained
+files. The projection validates the sealed ranking envelope and binds it to
+the session, universe, input identity, and exact shadow ledger entry, preserving
+a durable nonprivate `research-default-evidence-YYYY-MM-DD.json` reference
+instead of a deleted temporary summary. That evidence reference and all
+current eligibility are reserved for a complete `COMPUTED` run: `PARTIAL`
+outputs clear evidence references and hashes, mark every profile non-current
+(`current_eligibility: false`), retain only diagnostic profile data plus a
+verified session when independently established, and remain `PARTIAL` (never
+upgraded) when read by the next morning pass. Preflight and helper failures record
+failed state, preserve original exit codes, and use the same deduplicated
+alert/recovery discipline; corrupt alert state is never silently reset. A valid
+Rotation-4 ranking or review pointer does not imply default-profile success.
+
 The same installer enables `swing-premarket.timer` at **08:30 IST** for the
 factual retained-evidence premarket brief only. The legacy Rank-First morning
 paper projection and its `rank-first-morning`/simulation outputs are retired
