@@ -144,10 +144,10 @@ bandwidth ONLY. Before merge or publication under this exception, record a
 dated current readback of the official [GitHub Packages billing
 documentation](https://docs.github.com/en/billing/concepts/product-billing/github-packages)
 confirming that container image storage and bandwidth remain free, including
-its applicability and any change notice. On 2026-12-31 that source states:
-"Container image storage and bandwidth for the Container registry is currently
-free. If you use Container registry, you'll be informed at least one month in
-advance of any change to this policy."
+its applicability and any change notice. On 2026-12-31 that source confirms
+container image storage and bandwidth are currently free and that users will
+get at least one month's advance notice before any policy change
+([#670](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/670)).
 
 The exception applies only when all of these hold:
 
