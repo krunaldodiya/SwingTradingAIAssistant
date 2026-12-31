@@ -29,9 +29,11 @@ import fcntl
 import hashlib
 import json
 import math
+import os
+import stat
 import statistics
 from collections.abc import Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -664,15 +666,59 @@ def verify_entry_digest(entry: Mapping[str, Any]) -> str:
     return expected
 
 
-def read_ledger(path: Path) -> list[dict[str, Any]]:
-    if not path.exists():
-        return []
-    entries: list[dict[str, Any]] = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        text = line.strip()
-        if not text:
+def _assert_ledger_path_safe(path: Path) -> None:
+    if not path.is_absolute():
+        raise ValueError("shadow ledger path must be absolute")
+    current = Path(path.anchor)
+    for part in path.parent.parts[1:]:
+        current = current / part
+        try:
+            info = os.lstat(current)
+        except FileNotFoundError:
             continue
-        row = json.loads(text)
+        if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+            raise ValueError("shadow ledger parent must be a real directory")
+    for target in (path, path.with_name(f"{path.name}.lock")):
+        try:
+            info = os.lstat(target)
+        except FileNotFoundError:
+            continue
+        if (
+            stat.S_ISLNK(info.st_mode)
+            or not stat.S_ISREG(info.st_mode)
+            or info.st_uid != os.geteuid()
+        ):
+            raise ValueError("shadow ledger or lock is not a regular owner file")
+
+
+def _open_regular_nofollow(path: Path, flags: int, mode: int = 0o600) -> int:
+    try:
+        descriptor = os.open(path, flags | os.O_NOFOLLOW | os.O_CLOEXEC, mode)
+    except OSError as error:
+        raise ValueError("shadow ledger path is unsafe or unreadable") from error
+    try:
+        info = os.fstat(descriptor)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid():
+            raise ValueError("shadow ledger file must be a regular owner file")
+    except BaseException:
+        os.close(descriptor)
+        raise
+    return descriptor
+
+
+def read_ledger(path: Path) -> list[dict[str, Any]]:
+    _assert_ledger_path_safe(path)
+    if not os.path.lexists(path):
+        return []
+    descriptor = _open_regular_nofollow(path, os.O_RDONLY)
+    with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
+        text = handle.read()
+    entries: list[dict[str, Any]] = []
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        row = json.loads(line)
         verify_entry_digest(row)
         entries.append(row)
     return entries
@@ -708,14 +754,27 @@ def _core_entry_payload(entry: Mapping[str, Any]) -> dict[str, Any]:
 @contextmanager
 def _ledger_exclusive_lock(path: Path) -> Iterator[None]:
     """Hold an exclusive advisory lock on a sibling lock file for one ledger write."""
-    path.parent.mkdir(parents=True, exist_ok=True)
+    _assert_ledger_path_safe(path)
+    current = Path(path.anchor)
+    for part in path.parent.parts[1:]:
+        next_path = current / part
+        with suppress(FileExistsError):
+            os.mkdir(next_path, mode=0o700)
+        info = os.lstat(next_path)
+        if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+            raise ValueError("shadow ledger parent must be a real directory")
+        current = next_path
     lock_path = path.with_name(f"{path.name}.lock")
-    with lock_path.open("a+b") as handle:
-        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+    _assert_ledger_path_safe(path)
+    descriptor = _open_regular_nofollow(lock_path, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
         try:
             yield
         finally:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+            fcntl.flock(descriptor, fcntl.LOCK_UN)
+    finally:
+        os.close(descriptor)
 
 
 def _append_ledger_entry_locked(path: Path, entry: Mapping[str, Any]) -> bool:
@@ -752,9 +811,14 @@ def _append_ledger_entry_locked(path: Path, entry: Mapping[str, Any]) -> bool:
                 f"out-of-order forward-paper backfill rejected: "
                 f"{session} < latest recorded {latest}"
             )
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as fh:
+    _assert_ledger_path_safe(path)
+    descriptor = _open_regular_nofollow(
+        path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600
+    )
+    with os.fdopen(descriptor, "w", encoding="utf-8") as fh:
         fh.write(json.dumps(entry, sort_keys=True) + "\n")
+        fh.flush()
+        os.fsync(fh.fileno())
     return True
 
 

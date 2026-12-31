@@ -183,15 +183,64 @@ else
     exit 75
   fi
 fi
+SHADOW_LEDGER=${SWING_SHADOW_LEDGER:-$LOG/forward-paper-shadow.jsonl}
 for freshness_path in "$LOG" "$FRESHNESS_OUT" "$FRESHNESS_EVIDENCE" \
     "$FRESHNESS_STATE" "$LOG/freshness-alerts.log" \
-    "$LOG/scan-$STAMP.err" "$LOG/research-default-$STAMP.err" \
-    "$LOG/research-default-shadow-$STAMP.json" "$LOG/report-$STAMP.md"; do
+    "$LOG/skipped.log" "$LOG/scan-$STAMP.json" "$LOG/scan-$STAMP.err" \
+    "$LOG/research-default-$STAMP.err" "$LOG/research-default-shadow-$STAMP.json" \
+    "$LOG/report-$STAMP.md" "$LOG/report-$STAMP.err" \
+    "$LOG/environment-$STAMP.log" \
+    "$LOG/universe-refresh-$STAMP.log" "$LOG/universe-refresh-$STAMP.err" \
+    "$LOG/capture-preflight-$STAMP.log" "$LOG/capture-$STAMP.json" \
+    "$LOG/breadth-$STAMP.json" "$LOG/breadth-$STAMP.err" \
+    "$LOG/benchmark-freshness-$STAMP.json" "$LOG/benchmark-freshness-$STAMP.err" \
+    "$LOG/paper-tracking-$STAMP.json" "$LOG/paper-tracking-$STAMP.err" \
+    "$LOG/analysis-$STAMP.json" "$LOG/analysis-$STAMP.err" \
+    "$LOG/lifecycle-$STAMP.json" "$LOG/lifecycle-$STAMP.err" \
+    "$LOG/strategy-$STAMP.err" "$LOG/research-$STAMP.json" "$LOG/research-$STAMP.err" \
+    "$LOG/staged-paper-$STAMP.json" "$LOG/staged-paper-$STAMP.err" \
+    "$LOG/ledger-$STAMP.log" "$LOG/ledger-sync-$STAMP.log" "$LOG/coverage-$STAMP.log" \
+    "$LOG/rotation4-ranking-$STAMP.err" "$LOG/rotation4-review-$STAMP.err" \
+    "$LOG/rotation4-ranking-$STAMP.json" "$LOG/rotation4-review-$STAMP.json" \
+    "$SHADOW_LEDGER" "$SHADOW_LEDGER.lock"; do
   if [ -L "$freshness_path" ]; then
     echo "daily_freshness_unsafe_path" >&2
     exit 75
   fi
 done
+if ! python3 - "$SHADOW_LEDGER" <<'PY'
+import os
+import stat
+import sys
+
+raw = sys.argv[1]
+if not raw.startswith("/") or raw.endswith("/") or "//" in raw:
+    raise SystemExit(1)
+parts = raw.split("/")[1:]
+if not parts or any(part in {"", ".", ".."} for part in parts):
+    raise SystemExit(1)
+current = ""
+for part in parts[:-1]:
+    current += "/" + part
+    try:
+        info = os.lstat(current)
+    except FileNotFoundError:
+        break
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+        raise SystemExit(1)
+for target in (raw, raw + ".lock"):
+    try:
+        info = os.lstat(target)
+    except FileNotFoundError:
+        continue
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+        raise SystemExit(1)
+raise SystemExit(0)
+PY
+then
+  echo "daily_shadow_ledger_unsafe_path" >&2
+  exit 75
+fi
 
 legacy_paper=${SWING_DAILY_PAPER:-0}
 case "$legacy_paper" in
@@ -239,7 +288,11 @@ if [ "$rotation4_review" = "1" ]; then
 else
   case "$SWING_SCAN_UNIVERSE" in
     nifty500 | nifty200) ;;
-    *) echo "unknown scan universe" >&2; exit 2 ;;
+    *)
+      echo "unknown scan universe" >&2
+      [ "$DRY_RUN" = "1" ] || clear_daily_freshness
+      fail_daily daily_unknown_scan_universe 2
+      ;;
   esac
 fi
 
@@ -261,52 +314,15 @@ if [ -z "${SWING_DATE_OVERRIDE:-}" ] && {
   exit 0
 fi
 
-holiday=$(
-  python3 - "$STORE" "$STAMP" <<'PY'
-import glob
-import json
-import os
-import sys
-from datetime import date
-
-root, target = sys.argv[1], date.fromisoformat(sys.argv[2])
-best = None
-for path in sorted(glob.glob(os.path.join(root, "**", "calendar-schedules", "**", "*.json"), recursive=True)):
-    try:
-        if os.path.islink(path) or not os.path.isfile(path):
-            continue
-        with open(path) as handle:
-            value = json.load(handle)
-        if not isinstance(value, dict):
-            continue
-        if not (date.fromisoformat(value["covered_from"]) <= target <= date.fromisoformat(value["covered_to"])):
-            continue
-        as_of = str(value.get("as_of", ""))
-        if best is None or as_of > best[0]:
-            best = (as_of, value)
-    except (OSError, ValueError, KeyError, TypeError):
-        continue
-if best is None:
-    print("NO_COVERAGE")
-    raise SystemExit(0)
-value = best[1]
-closures = {str(item.get("trade_date")) for item in value.get("closures", []) if isinstance(item, dict)}
-sessions = {str(item.get("trade_date")) for item in value.get("sessions", []) if isinstance(item, dict)}
-if str(target) in closures:
-    print("CLOSED")
-elif sessions and str(target) not in sessions:
-    print("CLOSED")
-else:
-    print("TRADING")
-PY
-)
+holiday=$(python3 "$REPO/scripts/research_default_freshness.py" calendar-status \
+  --storage-root "$STORE" --date "$STAMP") || holiday=UNKNOWN
 if [ "$holiday" = "CLOSED" ]; then
   [ "$DRY_RUN" = "1" ] || clear_daily_freshness
   echo "$(date -Is) skipped: NSE closure ($STAMP)" >> "$LOG/skipped.log"
   [ "$DRY_RUN" = "1" ] && echo "SKIP holiday"
   exit 0
 fi
-if [ "$holiday" = "NO_COVERAGE" ]; then
+if [ "$holiday" != "TRADING" ]; then
   echo "$(date -Is) warning: no schedule coverage for $STAMP; proceeding" >> "$LOG/skipped.log"
 fi
 
@@ -798,6 +814,10 @@ if [ -n "$SYMBOLS" ]; then
     done
     dossier="$RESEARCH"
     if ((offset)); then dossier="$LOG/research-$STAMP-batch-$offset.json"; fi
+    if [ -L "$dossier" ]; then
+      echo "$(date -Is) dossier path is a symlink" >> "$LOG/research-$STAMP.err"
+      fail_daily freshness_failure_unclassified 75
+    fi
     run_with_secrets "$REPO/.venv/bin/market-data" research-run-current \
       --contract-version v2 --provider "$SCAN_PROVIDER" "${symbol_args[@]}" \
       --storage-root "$STORE" --output json \
@@ -1017,7 +1037,6 @@ fi
 # freshness alerts without substituting another profile or legacy input.
 (
   umask 077
-  SHADOW_LEDGER=${SWING_SHADOW_LEDGER:-$LOG/forward-paper-shadow.jsonl}
   SHADOW_OUT="$LOG/research-default-shadow-$STAMP.json"
   SHADOW_ERR="$LOG/research-default-$STAMP.err"
   CANONICAL_RANKING="$STORE/paper-observations-v1/rank-first-daily/ranked-watchlists/paper-rank-first-$STAMP.json"

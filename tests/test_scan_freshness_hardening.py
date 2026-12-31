@@ -562,7 +562,7 @@ def test_morning_expected_date_is_independent_of_older_brief_but_brief_is_checke
         json.dumps(
             {
                 "schema": "premarket-brief@v1",
-                "status": "BLOCKED",
+                "status": "BROKEN_STATUS",
                 "for_session": SESSION,
                 "latest_completed_session": EXPECTED,
                 "as_of_session": EXPECTED,

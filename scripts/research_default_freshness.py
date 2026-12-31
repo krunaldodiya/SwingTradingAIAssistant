@@ -23,7 +23,7 @@ import sys
 import tempfile
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 SCHEMA = "research-default-profile@v1"
 STATE_SCHEMA = "scan-freshness-alert-state@v1"
@@ -121,10 +121,30 @@ _ALLOWED_REASONS = frozenset(
         "rotation4_review_failed",
         "rotation4_review_rejected",
         "rotation4_status_not_verified",
+        "daily_unknown_scan_universe",
+        "expected_calendar_missing",
+        "expected_calendar_stale",
+        "brief_blocked_unspecified",
         "freshness_failure_unclassified",
         "state_corrupt",
     }
 )
+_BRIEF_REASON_PREFIXES = (
+    "DAILY_SCAN_",
+    "NO_PRIOR_",
+    "STORAGE_LEASE_",
+    "SCAN_",
+    "ANALYSIS_",
+    "LIFECYCLE_",
+    "BREADTH_",
+    "BENCHMARK_",
+)
+_BRIEF_REASON_RE = re.compile(r"[A-Z][A-Z0-9_]{2,79}\Z")
+_ADJUSTED_STATUS_VALUES = frozenset({"PRESENT", "NO_FILES"})
+_INPUT_SCHEMA_NAMES = frozenset(
+    {"market-breadth-trend@v1", SHADOW_INPUT_SCHEMA, CANONICAL_WATCHLIST_SCHEMA}
+)
+_SAFE_FILE_RE = re.compile(r"[A-Za-z0-9._-]{1,128}\Z")
 _REASON_PATTERN = re.compile(
     r"(?:shadow_exit|premarket_brief_exit|daily_scan_exit|daily_ledger_failed|"
     r"daily_ledger_sync_failed|daily_coverage_failed|rotation4_seal_exit|"
@@ -149,6 +169,14 @@ _IDENTITY_REASONS = frozenset(
 )
 
 
+def _as_dict(value: object) -> dict[str, Any] | None:
+    return cast("dict[str, Any]", value) if isinstance(value, dict) else None
+
+
+def _as_list(value: object) -> list[Any] | None:
+    return cast("list[Any]", value) if isinstance(value, list) else None
+
+
 class FreshnessError(RuntimeError):
     """Typed, sanitized failure raised by the freshness boundary."""
 
@@ -169,6 +197,16 @@ def _closed_reason(
     ):
         return value
     return default
+
+
+def _brief_safe_reason(value: object) -> str:
+    if (
+        isinstance(value, str)
+        and _BRIEF_REASON_RE.fullmatch(value) is not None
+        and value.startswith(_BRIEF_REASON_PREFIXES)
+    ):
+        return value
+    return "brief_blocked_unspecified"
 
 
 def _parse_date(value: object) -> date | None:
@@ -331,9 +369,9 @@ def _read_json_safe(
         payload = _parse_json(raw)
     except (UnicodeDecodeError, ValueError):
         return None, "unreadable_artifact", None
-    if not isinstance(payload, dict):
+    if _as_dict(payload) is None:
         return None, "invalid_artifact", None
-    return payload, None, raw
+    return cast("dict[str, Any]", payload), None, raw
 
 
 def _write_json_safe(path: Path, payload: dict[str, Any]) -> None:
@@ -427,20 +465,20 @@ def _load_state(state_path: Path | None) -> dict[str, Any]:
         raise StateCorrupt("state_corrupt")
     if (
         payload.get("schema") != STATE_SCHEMA
-        or not isinstance(payload.get("active"), dict)
-        or not isinstance(payload.get("events"), list)
+        or _as_dict(payload.get("active")) is None
+        or _as_list(payload.get("events")) is None
     ):
         raise StateCorrupt("state_corrupt")
     for key, item in payload["active"].items():
         if (
             not isinstance(key, str)
-            or not isinstance(item, dict)
+            or _as_dict(item) is None
             or not isinstance(item.get("key"), str)
             or type(item.get("seen_count")) is not int
             or item["seen_count"] < 1
         ):
             raise StateCorrupt("state_corrupt")
-    if any(not isinstance(item, dict) for item in payload["events"]):
+    if any(_as_dict(item) is None for item in cast("list[Any]", payload["events"])):
         raise StateCorrupt("state_corrupt")
     return {
         "schema": STATE_SCHEMA,
@@ -465,8 +503,8 @@ def _update_alerts(
     now = datetime.now(_IST).isoformat(timespec="seconds")
     persistent_log = _persistent_alert_log(state_path)
     state = _load_state(state_path)
-    active: dict[str, Any] = state["active"]
-    events: list[Any] = state["events"]
+    active = cast("dict[str, Any]", state["active"])
+    events = cast("list[Any]", state["events"])
     failure = freshness_state != "CURRENT"
     summary: dict[str, Any] = {
         "alert_emitted": False,
@@ -500,9 +538,9 @@ def _update_alerts(
             summary["suppressed"] = True
         else:
             current = active.get(view)
-            if isinstance(current, dict) and current.get("key") == key:
-                current["seen_count"] = int(current.get("seen_count", 1)) + 1
-                current["last_seen_at"] = now
+            if (curr := _as_dict(current)) is not None and curr.get("key") == key:
+                curr["seen_count"] = int(curr.get("seen_count", 1)) + 1
+                curr["last_seen_at"] = now
                 summary["deduped"] = True
             else:
                 active[view] = {
@@ -587,22 +625,20 @@ def _calendar_day_status(schedules: tuple[Any, ...], day: date, cutoff: date) ->
     return state or "UNKNOWN"
 
 
-def _prior_weekday(target: date) -> date:
-    cursor = target - timedelta(days=1)
-    while cursor.weekday() >= 5:
-        cursor -= timedelta(days=1)
-    return cursor
-
-
 def _resolve_expected_session(
     schedules: tuple[Any, ...], target: date
 ) -> tuple[date | None, str, str]:
     if not schedules:
-        return _prior_weekday(target), "PRIOR_WEEKDAY_FALLBACK", "UNKNOWN"
+        return None, "CALENDAR_MISSING", "UNKNOWN"
+    cutoff_valid = [
+        item for item in schedules if item[0].astimezone(_IST).date() <= target
+    ]
     target_state = _calendar_day_status(schedules, target, target)
     if target_state == "CONFLICT":
         return None, "CALENDAR_CONFLICT", "UNKNOWN"
     if target_state == "UNKNOWN":
+        if not cutoff_valid or max(item[3] for item in cutoff_valid) < target:
+            return None, "CALENDAR_STALE", "UNKNOWN"
         return None, "CALENDAR_GAP", "UNKNOWN"
     cursor = target - timedelta(days=1)
     for _ in range(60):
@@ -657,67 +693,72 @@ def _profile_status(name: str, status: str, reason: str | None) -> dict[str, Any
 def _project_profile(  # noqa: C901 - closed profile projection
     name: str, raw: object
 ) -> tuple[dict[str, Any] | None, str | None]:
-    if not isinstance(raw, dict):
+    row = _as_dict(raw)
+    if row is None:
         return None, "profile_invalid"
-    profile_name = raw.get("profile")
+    profile_name = row.get("profile")
     if profile_name is not None and profile_name != name:
         return None, "profile_name_mismatch"
-    role = raw.get("role")
+    role = row.get("role")
     if role is None:
         return None, "profile_role_missing"
     if role != EXPECTED_ROLES[name]:
         return None, "profile_role_mismatch"
-    symbols = raw.get("symbols")
+    symbols = row.get("symbols")
+    symbol_list = _as_list(symbols)
     if (
-        not isinstance(symbols, list)
-        or len(symbols) > _MAX_PROFILE_SYMBOLS
-        or len(set(symbols)) != len(symbols)
+        symbol_list is None
+        or len(symbol_list) > _MAX_PROFILE_SYMBOLS
+        or len(set(symbol_list)) != len(symbol_list)
         or any(
             not isinstance(symbol, str) or _SYMBOL.fullmatch(symbol) is None
-            for symbol in symbols
+            for symbol in symbol_list
         )
     ):
         return None, "profile_symbols_invalid"
-    projected: dict[str, Any] = {"role": role, "symbols": list(symbols)}
+    projected: dict[str, Any] = {
+        "role": role,
+        "symbols": [str(symbol) for symbol in symbol_list],
+    }
     for key in ("target_exposure", "idle_cash_fraction"):
-        if key in raw:
-            if not _is_number(raw[key]):
+        if key in row:
+            if not _is_number(row[key]):
                 return None, "profile_number_invalid"
-            projected[key] = raw[key]
-    if "turnover_vs_prior" in raw:
-        value = raw["turnover_vs_prior"]
+            projected[key] = row[key]
+    if "turnover_vs_prior" in row:
+        value = row["turnover_vs_prior"]
         if value is not None and not _is_number(value):
             return None, "profile_number_invalid"
         projected["turnover_vs_prior"] = value
     for key in ("capped", "rebalanced"):
-        if key in raw:
-            if type(raw[key]) is not bool:
+        if key in row:
+            if type(row[key]) is not bool:
                 return None, "profile_flag_invalid"
-            projected[key] = raw[key]
-    if "target_weights" in raw:
-        weights = raw["target_weights"]
+            projected[key] = row[key]
+    if "target_weights" in row:
+        weights = row["target_weights"]
         if (
-            not isinstance(weights, dict)
+            _as_dict(weights) is None
             or len(weights) > _MAX_PROFILE_SYMBOLS
             or any(
                 not isinstance(symbol, str)
                 or _SYMBOL.fullmatch(symbol) is None
                 or not _is_number(weight)
-                for symbol, weight in weights.items()
+                for symbol, weight in cast("dict[Any, Any]", weights).items()
             )
         ):
             return None, "profile_weights_invalid"
-        projected["target_weights"] = dict(weights)
+        projected["target_weights"] = dict(cast("dict[str, Any]", weights))
     return projected, None
 
 
 def _validate_profiles(
     payload: dict[str, Any],
 ) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
-    raw_profiles = payload.get("profiles")
+    raw_profiles = _as_dict(payload.get("profiles"))
     statuses: dict[str, dict[str, Any]] = {}
     valid: dict[str, dict[str, Any]] = {}
-    if not isinstance(raw_profiles, dict):
+    if raw_profiles is None:
         for name in EXPECTED_PROFILES:
             statuses[name] = _profile_status(name, "MISSING", "profiles_missing")
         return valid, statuses
@@ -757,9 +798,9 @@ def _validate_identity(  # noqa: C901 - closed metadata identity matrix
         reasons.append("primary_profile_mismatch")
     if payload.get("comparison_profile") != COMPARISON_PROFILE:
         reasons.append("default_profile_mismatch")
-    profile_order = payload.get("profile_order")
+    profile_order = _as_list(payload.get("profile_order"))
     if (
-        not isinstance(profile_order, list)
+        profile_order is None
         or len(profile_order) < 2
         or profile_order[:2] != [PRIMARY_PROFILE, COMPARISON_PROFILE]
         or any(not isinstance(item, str) for item in profile_order)
@@ -781,40 +822,41 @@ def _validate_identity(  # noqa: C901 - closed metadata identity matrix
     if not flags_ok:
         reasons.append("research_flag_invalid")
     parity = payload.get("breadth_parity")
+    parity_map = _as_dict(parity)
     if not (
         parity == BREADTH_PARITY
-        or (isinstance(parity, dict) and parity.get("status") == BREADTH_PARITY)
+        or (parity_map is not None and parity_map.get("status") == BREADTH_PARITY)
     ):
         reasons.append("breadth_parity_mismatch")
-    nested = payload.get("research_default")
+    nested = _as_dict(payload.get("research_default"))
     if nested is not None:
-        if not isinstance(nested, dict):
+        nested_ok = (
+            nested.get("primary_profile") == PRIMARY_PROFILE
+            and nested.get("primary_profile_alias") == PRIMARY_ALIAS
+            and nested.get("default_research_profile") == PRIMARY_PROFILE
+            and nested.get("comparison_profile") == COMPARISON_PROFILE
+            and nested.get("research_only") is True
+            and nested.get("promotion") == PROMOTION
+            and nested.get("no_auto_execution") is True
+            and nested.get("historical_max_dd_25bps_pct") == 26.07
+            and nested.get("historical_max_dd_25bps_excess_pp") == 1.07
+            and nested.get("historical_max_dd_ceiling_pct") == 25.0
+        )
+        if (
+            "breadth_policy" in nested
+            and nested.get("breadth_policy") != BREADTH_POLICY
+        ):
+            nested_ok = False
+        nested_parity_map = _as_dict(nested.get("breadth_parity"))
+        nested_parity = nested.get("breadth_parity")
+        if nested_parity_map is not None:
+            nested_ok = nested_ok and nested_parity_map.get("status") == BREADTH_PARITY
+        elif nested_parity is not None and nested_parity != BREADTH_PARITY:
+            nested_ok = False
+        if not nested_ok:
             reasons.append("research_default_contradiction")
-        else:
-            nested_ok = (
-                nested.get("primary_profile") == PRIMARY_PROFILE
-                and nested.get("primary_profile_alias") == PRIMARY_ALIAS
-                and nested.get("default_research_profile") == PRIMARY_PROFILE
-                and nested.get("comparison_profile") == COMPARISON_PROFILE
-                and nested.get("research_only") is True
-                and nested.get("promotion") == PROMOTION
-                and nested.get("no_auto_execution") is True
-                and nested.get("historical_max_dd_25bps_pct") == 26.07
-                and nested.get("historical_max_dd_25bps_excess_pp") == 1.07
-                and nested.get("historical_max_dd_ceiling_pct") == 25.0
-            )
-            if (
-                "breadth_policy" in nested
-                and nested.get("breadth_policy") != BREADTH_POLICY
-            ):
-                nested_ok = False
-            nested_parity = nested.get("breadth_parity")
-            if isinstance(nested_parity, dict):
-                nested_ok = nested_ok and nested_parity.get("status") == BREADTH_PARITY
-            elif nested_parity is not None and nested_parity != BREADTH_PARITY:
-                nested_ok = False
-            if not nested_ok:
-                reasons.append("research_default_contradiction")
+    elif payload.get("research_default") is not None:
+        reasons.append("research_default_contradiction")
     return sorted(set(reasons))
 
 
@@ -849,7 +891,8 @@ def _classify_artifact(  # noqa: C901 - explicit state precedence matrix
             payload.get("reason"), "source_reason_unavailable"
         )
         missing = payload.get("missing_inputs")
-        if isinstance(missing, list):
+        if _as_list(missing) is not None:
+            missing = cast("list[Any]", missing)
             result["missing_inputs"] = sorted(
                 {
                     item
@@ -956,7 +999,19 @@ def _load_schedules(storage_root: Path) -> tuple[Any, ...]:  # noqa: C901 - clos
     boundary while remaining standard-library-only for early preflight runs.
     """
     _require_absolute(storage_root)
-    directory = storage_root / "calendar-schedules" / "sha256"
+    calendar_dir = storage_root / "calendar-schedules"
+    directory = calendar_dir / "sha256"
+    for parent in (calendar_dir, directory):
+        try:
+            info = os.lstat(parent)
+        except OSError:
+            return ()
+        if (
+            stat.S_ISLNK(info.st_mode)
+            or not stat.S_ISDIR(info.st_mode)
+            or info.st_uid != os.geteuid()
+        ):
+            return ()
     schedules: list[tuple[datetime, str, date, date, frozenset[date]]] = []
     try:
         paths = sorted(directory.glob("*.json"))
@@ -981,24 +1036,25 @@ def _load_schedules(storage_root: Path) -> tuple[Any, ...]:  # noqa: C901 - clos
             value = _parse_json(raw)
         except (OSError, ValueError, FreshnessError):
             continue
-        if not isinstance(value, dict):
+        schedule_doc = _as_dict(value)
+        if schedule_doc is None:
             continue
-        release = value.get("source_release")
+        release = schedule_doc.get("source_release")
         if (
-            type(value.get("schema_version")) is not int
-            or value.get("schema_version") not in {1, 2, 3}
-            or value.get("source") != "nse-upstox-composed-calendar"
+            type(schedule_doc.get("schema_version")) is not int
+            or schedule_doc.get("schema_version") not in {1, 2, 3}
+            or schedule_doc.get("source") != "nse-upstox-composed-calendar"
             or not isinstance(release, str)
             or re.fullmatch(r"composed-calendar@v1=[0-9a-f]{64}", release) is None
-            or value.get("timezone") != "Asia/Kolkata"
+            or schedule_doc.get("timezone") != "Asia/Kolkata"
         ):
             continue
-        covered_from = _parse_date(value.get("covered_from"))
-        covered_to = _parse_date(value.get("covered_to"))
+        covered_from = _parse_date(schedule_doc.get("covered_from"))
+        covered_to = _parse_date(schedule_doc.get("covered_to"))
         if covered_from is None or covered_to is None or covered_from > covered_to:
             continue
         try:
-            as_of_text = value.get("as_of")
+            as_of_text = schedule_doc.get("as_of")
             if not isinstance(as_of_text, str):
                 continue
             as_of = datetime.fromisoformat(as_of_text.replace("Z", "+00:00"))
@@ -1006,9 +1062,9 @@ def _load_schedules(storage_root: Path) -> tuple[Any, ...]:  # noqa: C901 - clos
             continue
         if as_of.tzinfo is None or as_of.utcoffset() != timedelta(0):
             continue
-        sessions = value.get("sessions")
-        closures = value.get("closures")
-        if not isinstance(sessions, list) or not isinstance(closures, list):
+        sessions = _as_list(schedule_doc.get("sessions"))
+        closures = _as_list(schedule_doc.get("closures"))
+        if sessions is None or closures is None:
             continue
         trade_dates: set[date] = set()
         closed_dates: set[date] = set()
@@ -1018,15 +1074,16 @@ def _load_schedules(storage_root: Path) -> tuple[Any, ...]:  # noqa: C901 - clos
             (closures, closed_dates),
         ):
             for item in raw_items:
-                if not isinstance(item, dict):
+                item_map = _as_dict(item)
+                if item_map is None:
                     invalid = True
                     break
-                classified = _parse_date(item.get("trade_date"))
+                classified = _parse_date(item_map.get("trade_date"))
                 if classified is None or not covered_from <= classified <= covered_to:
                     invalid = True
                     break
                 if destination is closed_dates:
-                    reason = item.get("reason")
+                    reason = item_map.get("reason")
                     if (
                         not isinstance(reason, str)
                         or not reason
@@ -1092,10 +1149,21 @@ def _validate_brief(  # noqa: C901 - closed brief status matrix
             "reason": "brief_status_invalid",
         }
     if status == "BLOCKED":
+        as_of = _parse_date(
+            payload.get("as_of_session") or payload.get("latest_completed_session")
+        )
+        if as_of is not None and (
+            as_of >= target or (expected is not None and as_of != expected)
+        ):
+            return {
+                "present": True,
+                "state": "INVALID",
+                "reason": "brief_as_of_mismatch",
+            }
         return {
             "present": True,
-            "state": "INVALID",
-            "reason": "brief_status_invalid",
+            "state": "BLOCKED",
+            "reason": _brief_safe_reason(payload.get("reason")),
         }
     if status == "SKIPPED_NON_TRADING_DAY":
         if market_state not in {"CLOSED", "UNKNOWN"}:
@@ -1208,7 +1276,9 @@ def evaluate_morning(  # noqa: C901 - explicit artifact state projection
     forced_reason = None
     if forced_failure is not None:
         forced_reason = _closed_reason(forced_failure, "freshness_failure_unclassified")
-    elif cli_exit not in (0, 4):
+    elif cli_exit == 3 and brief["state"] != "BLOCKED":
+        forced_reason = "premarket_brief_exit_3"
+    elif cli_exit not in (0, 3, 4):
         forced_reason = _closed_reason(
             f"premarket_brief_exit_{cli_exit}", "premarket_brief_exit_1"
         )
@@ -1234,7 +1304,7 @@ def evaluate_morning(  # noqa: C901 - explicit artifact state projection
                 expected=expected or for_session,
                 filename_date=expected,
             )
-    expected_artifact = (
+    expected_artifact: dict[str, Any] = (
         {
             "status": "NOT_EVALUATED",
             "source_artifact": expected_name,
@@ -1266,6 +1336,39 @@ def evaluate_morning(  # noqa: C901 - explicit artifact state projection
             {}, session_current=False, profile_state="UNAVAILABLE"
         )
         alert_suppressed = alert_suppressed or market_state == "CLOSED"
+    elif brief["state"] == "BLOCKED":
+        status = "BLOCKED"
+        freshness_state = "BLOCKED"
+        reason = brief["reason"]
+        reference_source: dict[str, Any] | None = None
+        reference_statuses: dict[str, dict[str, Any]] = {}
+        if (
+            expected is not None
+            and expected_name is not None
+            and expected_class is not None
+            and expected_class["state"] in {"CURRENT", "PARTIAL"}
+        ):
+            actual_session = expected.isoformat()
+            source_artifact = expected_name
+            reference_source = expected_class["valid_profiles"]
+            reference_statuses = expected_class["profile_statuses"]
+        else:
+            ref_date, _ref_payload, ref_name, ref_class = _find_reference(
+                storage_root / "daily-scan", expected or for_session
+            )
+            if ref_name is not None and ref_date is not None and ref_class is not None:
+                actual_session = ref_date.isoformat()
+                source_artifact = ref_name
+                reference_source = ref_class["valid_profiles"]
+                reference_statuses = ref_class["profile_statuses"]
+        if reference_source:
+            profiles = reference_source
+            historical_only = True
+        profile_statuses = _profile_freshness_map(
+            reference_statuses,
+            session_current=False,
+            profile_state="HISTORICAL_ONLY",
+        )
     elif expected is None:
         status = "NOT_COMPUTED"
         freshness_state = (
@@ -1274,7 +1377,9 @@ def evaluate_morning(  # noqa: C901 - explicit artifact state projection
         reason = (
             "expected_session_conflict"
             if expected_basis == "CALENDAR_CONFLICT"
-            else "expected_session_unavailable"
+            else "expected_calendar_missing"
+            if expected_basis == "CALENDAR_MISSING"
+            else "expected_calendar_stale"
         )
         profile_statuses = _profile_freshness_map(
             {}, session_current=False, profile_state="UNAVAILABLE"
@@ -1324,7 +1429,11 @@ def evaluate_morning(  # noqa: C901 - explicit artifact state projection
                 freshness_state = "STALE"
             else:
                 freshness_state = "MISMATCHED"
-            expected_reason = expected_artifact.get("reason")
+            expected_reason = (
+                expected_artifact.get("reason")
+                if isinstance(expected_artifact.get("reason"), str)
+                else None
+            )
             reason = (
                 expected_reason
                 if isinstance(expected_reason, str)
@@ -1359,7 +1468,7 @@ def evaluate_morning(  # noqa: C901 - explicit artifact state projection
                 {}, session_current=False, profile_state="UNAVAILABLE"
             )
 
-    if forced_reason is None and expected is not None and brief["state"] == "INVALID":
+    if forced_reason is None and brief["state"] == "INVALID":
         status = "MISMATCHED"
         freshness_state = "MISMATCHED"
         reason = _closed_reason(brief["reason"], "brief_status_invalid")
@@ -1382,7 +1491,13 @@ def evaluate_morning(  # noqa: C901 - explicit artifact state projection
             "brief_reason": brief["reason"],
             "status": status,
             "reason": reason,
-            "missing_inputs": list(expected_artifact.get("missing_inputs") or []),
+            "missing_inputs": [
+                str(x)
+                for x in cast(
+                    "list[Any]", expected_artifact.get("missing_inputs") or []
+                )
+                if isinstance(x, str)
+            ],
             "freshness_state": freshness_state,
             "historical_only": historical_only,
             "current_eligibility": current_eligibility,
@@ -1442,16 +1557,16 @@ def _validate_canonical_ranking(  # noqa: C901 - closed sealed-ranking checks
             raise FreshnessError("canonical_ranking_unsafe") from None
         raise FreshnessError("canonical_ranking_invalid") from None
     try:
-        envelope = _parse_json(raw)
+        envelope = _as_dict(_parse_json(raw))
     except (UnicodeDecodeError, ValueError):
         raise FreshnessError("canonical_ranking_invalid") from None
-    if not isinstance(envelope, dict):
+    if envelope is None:
         raise FreshnessError("canonical_ranking_invalid")
-    decision = envelope.get("decision")
+    decision = _as_dict(envelope.get("decision"))
     recorded_at = envelope.get("recorded_at")
     receipt_digest = envelope.get("receipt_digest")
     if (
-        not isinstance(decision, dict)
+        decision is None
         or not isinstance(recorded_at, str)
         or not _is_hex64(receipt_digest)
     ):
@@ -1472,13 +1587,14 @@ def _validate_canonical_ranking(  # noqa: C901 - closed sealed-ranking checks
         or decision.get("session") != expected.isoformat()
     ):
         raise FreshnessError("canonical_ranking_invalid")
-    rows = decision.get("ranked_pool")
-    if not isinstance(rows, list) or not rows:
+    rows = _as_list(decision.get("ranked_pool"))
+    if not rows:
         raise FreshnessError("canonical_ranking_invalid")
     normalized: list[dict[str, Any]] = []
     seen: set[str] = set()
-    for rank, row in enumerate(rows, 1):
-        if not isinstance(row, dict):
+    for rank, raw_row in enumerate(rows, 1):
+        row = _as_dict(raw_row)
+        if row is None:
             raise FreshnessError("canonical_ranking_invalid")
         symbol = row.get("symbol")
         if (
@@ -1525,9 +1641,9 @@ def _verify_shadow_entry(entry: dict[str, Any], *, target: bool) -> None:
         raise FreshnessError(
             "shadow_entry_invalid" if target else "shadow_ledger_corrupt"
         )
-    identity = entry.get("input_identity")
+    identity = _as_dict(entry.get("input_identity"))
     identity_sha = entry.get("input_identity_sha256")
-    if not isinstance(identity, dict) or not _is_hex64(identity_sha):
+    if identity is None or not _is_hex64(identity_sha):
         raise FreshnessError("shadow_entry_invalid")
     if identity_sha != _canonical_sha256(identity):
         raise FreshnessError("shadow_ledger_corrupt")
@@ -1553,10 +1669,10 @@ def _load_shadow_entry(  # noqa: C901 - closed ledger validation
         if not line.strip():
             continue
         try:
-            row = _parse_json(line.encode("utf-8"))
+            row = _as_dict(_parse_json(line.encode("utf-8")))
         except (UnicodeDecodeError, ValueError):
             raise FreshnessError("shadow_ledger_corrupt") from None
-        if not isinstance(row, dict):
+        if row is None:
             raise FreshnessError("shadow_ledger_corrupt")
         is_target = row.get("decision_session") == expected.isoformat()
         _verify_shadow_entry(row, target=is_target)
@@ -1595,19 +1711,19 @@ def _validate_summary(
             raise FreshnessError("shadow_summary_mismatch")
 
 
-def _bind_shadow_identity(
+def _bind_shadow_identity(  # noqa: C901 - closed input identity checks
     entry: dict[str, Any], canonical: dict[str, Any], expected: date
 ) -> dict[str, Any]:
-    identity = entry.get("input_identity")
+    identity = _as_dict(entry.get("input_identity"))
     if (
-        not isinstance(identity, dict)
+        identity is None
         or identity.get("schema") != SHADOW_INPUT_SCHEMA
         or identity.get("decision_session") != expected.isoformat()
     ):
         raise FreshnessError("input_identity_mismatch")
-    ranked = identity.get("ranked_pool")
+    ranked = _as_dict(identity.get("ranked_pool"))
     if (
-        not isinstance(ranked, dict)
+        ranked is None
         or ranked.get("source") != "canonical_sealed_ranked_watchlist"
         or ranked.get("session") != expected.isoformat()
         or ranked.get("file") != canonical["file"]
@@ -1616,26 +1732,54 @@ def _bind_shadow_identity(
         or ranked.get("ranked_pool_sha256") != canonical["ranked_pool_sha256"]
     ):
         raise FreshnessError("input_identity_mismatch")
-    adjusted = identity.get("adjusted_daily")
-    if not isinstance(adjusted, dict) or not _is_hex64(adjusted.get("revision_id")):
+    adjusted = _as_dict(identity.get("adjusted_daily"))
+    if (
+        adjusted is None
+        or adjusted.get("status") not in _ADJUSTED_STATUS_VALUES
+        or not all(
+            _is_hex64(adjusted.get(key))
+            for key in ("files_sha256", "bars_sha256", "revision_id")
+        )
+        or not all(
+            type(adjusted.get(key)) is int and 0 <= adjusted[key] <= 10_000_000
+            for key in ("file_count", "bar_count")
+        )
+    ):
         raise FreshnessError("input_identity_mismatch")
 
     def safe_identity_part(value: object) -> dict[str, Any] | None:
-        if not isinstance(value, dict):
+        if value is None:
             return None
+        value_map = _as_dict(value)
+        if value_map is None:
+            raise FreshnessError("input_identity_mismatch")
         result: dict[str, Any] = {}
+        for key in ("file", "session", "schema"):
+            item = value_map.get(key)
+            if item is None:
+                continue
+            valid = (
+                isinstance(item, str) and _SAFE_FILE_RE.fullmatch(item) is not None
+                if key == "file"
+                else _parse_date(item) is not None
+                if key == "session"
+                else item in _INPUT_SCHEMA_NAMES
+            )
+            if not valid:
+                raise FreshnessError("input_identity_mismatch")
+            result[key] = str(item)
         for key in (
-            "file",
-            "session",
-            "schema",
             "raw_sha256",
             "receipt_digest",
             "ranked_pool_sha256",
             "revision_id",
         ):
-            item = value.get(key)
-            if isinstance(item, str) and len(item) <= 128:
-                result[key] = item
+            item = value_map.get(key)
+            if item is None:
+                continue
+            if not _is_hex64(item):
+                raise FreshnessError("input_identity_mismatch")
+            result[key] = str(item)
         return result or None
 
     return {
@@ -1644,17 +1788,12 @@ def _bind_shadow_identity(
         "ranked_pool": safe_identity_part(ranked),
         "breadth": safe_identity_part(identity.get("breadth")),
         "adjusted_daily": {
-            key: adjusted[key]
-            for key in (
-                "status",
-                "file_count",
-                "bar_count",
-                "files_sha256",
-                "bars_sha256",
-                "revision_id",
-            )
-            if key in adjusted
-            and (isinstance(adjusted[key], str) or type(adjusted[key]) is int)
+            "status": str(adjusted["status"]),
+            "file_count": int(adjusted["file_count"]),
+            "bar_count": int(adjusted["bar_count"]),
+            "files_sha256": str(adjusted["files_sha256"]),
+            "bars_sha256": str(adjusted["bars_sha256"]),
+            "revision_id": str(adjusted["revision_id"]),
         },
     }
 
@@ -1674,13 +1813,22 @@ def _append_report(report_path: Path | None, payload: dict[str, Any]) -> None:
         "- Breadth is display-only for uncapped `NOVOL25_RETAIN` (no exposure cap); CLI `pct_positive_60d` and backtest `context.features[1][4]` are not identical metrics (documented in `docs/prd/2026-12-27-forward-paper-shadow-tracker.md`).",
         f"- Freshness: expected `{payload['expected_session']}`; actual `{payload['actual_session']}`; state `{payload['freshness_state']}`; current eligibility `{payload['current_eligibility']}`; historical-only `{payload['historical_only']}`; age sessions `{payload['age_sessions']}`.",
     ]
-    if payload["status"] in {"COMPUTED", "HISTORICAL_ONLY", "PARTIAL"} and isinstance(
-        payload.get("profiles"), dict
-    ):
+    if payload["status"] == "COMPUTED" and payload.get("current_eligibility"):
+        profiles_map = cast("dict[str, Any]", payload["profiles"])
         for name in (PRIMARY_PROFILE, COMPARISON_PROFILE):
-            pdata = payload["profiles"].get(name) or {}
-            syms = ", ".join(pdata.get("symbols") or []) or "(none)"
+            pdata = _as_dict(profiles_map.get(name)) or {}
+            raw_symbols = _as_list(pdata.get("symbols")) or []
+            syms = ", ".join(str(s) for s in raw_symbols) or "(none)"
             lines.append(f"- `{name}` (`{payload.get('decision_session')}`): {syms}")
+    elif _as_dict(payload.get("profile_statuses")) is not None:
+        statuses = cast("dict[str, Any]", payload["profile_statuses"])
+        summary = ", ".join(
+            f"{name}={(_as_dict(statuses.get(name)) or {}).get('status', 'UNKNOWN')}"
+            for name in EXPECTED_PROFILES
+        )
+        lines.append(
+            f"- Non-current profile statuses (no current candidates): {summary}."
+        )
     _append_line_safe(report_path, "\n".join(lines) + "\n")
 
 
@@ -1783,48 +1931,41 @@ def evaluate_after_close(  # noqa: C901 - explicit artifact state projection
             input_identity_sha256 = str(entry["input_identity_sha256"])
             breadth_pct = entry.get("breadth_pct")
             top20_scored = entry.get("top20_scored")
-            if isinstance(entry.get("promotion"), str):
-                pass
             profiles = entry_profiles
+            profile_statuses = _profile_freshness_map(
+                entry_statuses,
+                session_current=True,
+                profile_state="CURRENT",
+            )
             if len(entry_profiles) == len(EXPECTED_PROFILES):
                 status = "COMPUTED"
                 freshness_state = "CURRENT"
                 reason = None
-                profile_statuses = _profile_freshness_map(
-                    entry_statuses,
-                    session_current=True,
-                    profile_state="CURRENT",
-                )
+                evidence_reference = {
+                    "schema": EVIDENCE_SCHEMA,
+                    "expected_session": expected,
+                    "actual_session": expected,
+                    "canonical_ranking": canonical,
+                    "shadow_ledger_entry": {
+                        "schema": SHADOW_ENTRY_SCHEMA,
+                        "decision_session": expected,
+                        "file": shadow_ledger.name,
+                        "entry_sha256": entry_sha256,
+                        "input_identity_sha256": input_identity_sha256,
+                        "input_identity": bound_identity,
+                        "primary_profile": PRIMARY_PROFILE,
+                        "primary_profile_alias": PRIMARY_ALIAS,
+                        "comparison_profile": COMPARISON_PROFILE,
+                    },
+                    "recorded_at": datetime.now(_IST).isoformat(timespec="seconds"),
+                }
+                evidence_sha256 = _canonical_sha256(evidence_reference)
+                _write_json_safe(evidence_output, evidence_reference)
+                source_artifact = evidence_output.name
             else:
                 status = "PARTIAL"
                 freshness_state = "PARTIAL"
                 reason = "profile_missing"
-                profile_statuses = _profile_freshness_map(
-                    entry_statuses,
-                    session_current=True,
-                    profile_state="CURRENT",
-                )
-            evidence_reference = {
-                "schema": EVIDENCE_SCHEMA,
-                "expected_session": expected,
-                "actual_session": expected,
-                "canonical_ranking": canonical,
-                "shadow_ledger_entry": {
-                    "schema": SHADOW_ENTRY_SCHEMA,
-                    "decision_session": expected,
-                    "file": shadow_ledger.name,
-                    "entry_sha256": entry_sha256,
-                    "input_identity_sha256": input_identity_sha256,
-                    "input_identity": bound_identity,
-                    "primary_profile": PRIMARY_PROFILE,
-                    "primary_profile_alias": PRIMARY_ALIAS,
-                    "comparison_profile": COMPARISON_PROFILE,
-                },
-                "recorded_at": datetime.now(_IST).isoformat(timespec="seconds"),
-            }
-            evidence_sha256 = _canonical_sha256(evidence_reference)
-            _write_json_safe(evidence_output, evidence_reference)
-            source_artifact = evidence_output.name
     except FreshnessError as error:
         status = (
             "NOT_COMPUTED"
@@ -1861,10 +2002,27 @@ def evaluate_after_close(  # noqa: C901 - explicit artifact state projection
         entry_sha256 = None
         input_identity_sha256 = None
         source_artifact = None
+        breadth_pct = None
+        top20_scored = None
 
-    if status != "COMPUTED" or source_artifact is None:
-        with contextlib.suppress(FileNotFoundError):
+    is_current = (
+        status == "COMPUTED"
+        and freshness_state == "CURRENT"
+        and source_artifact is not None
+        and evidence_reference is not None
+        and evidence_sha256 is not None
+    )
+    if not is_current:
+        if os.path.lexists(evidence_output):
             _remove_file_safe(evidence_output)
+        evidence_reference = None
+        evidence_sha256 = None
+        entry_sha256 = None
+        input_identity_sha256 = None
+        source_artifact = None
+        breadth_pct = None
+        top20_scored = None
+        actual_session = None
     payload = _fixed_payload(legacy_key="legacy_pass_report_profile")
     payload.update(
         {
@@ -1878,14 +2036,12 @@ def evaluate_after_close(  # noqa: C901 - explicit artifact state projection
             "missing_inputs": missing,
             "freshness_state": freshness_state,
             "historical_only": False,
-            "current_eligibility": freshness_state == "CURRENT",
+            "current_eligibility": is_current,
             "source_artifact": source_artifact,
             "evidence_reference": evidence_reference,
             "evidence_sha256": evidence_sha256,
             "expected_session_artifact": {
-                "status": "COMPUTED"
-                if freshness_state == "CURRENT"
-                else freshness_state,
+                "status": "COMPUTED" if is_current else freshness_state,
                 "source_artifact": source_artifact,
                 "decision_session": actual_session,
                 "reason": reason,
@@ -1893,11 +2049,9 @@ def evaluate_after_close(  # noqa: C901 - explicit artifact state projection
             },
             "profiles": profiles,
             "profile_statuses": profile_statuses,
-            "age_sessions": 0 if freshness_state == "CURRENT" else None,
-            "age_sessions_basis": (
-                "SESSION_MATCH" if freshness_state == "CURRENT" else "UNAVAILABLE"
-            ),
-            "age_calendar_days": 0 if freshness_state == "CURRENT" else None,
+            "age_sessions": 0 if is_current else None,
+            "age_sessions_basis": "SESSION_MATCH" if is_current else "UNAVAILABLE",
+            "age_calendar_days": 0 if is_current else None,
             "expected_profile": PRIMARY_PROFILE,
             "expected_profiles": list(EXPECTED_PROFILES),
             "entry_sha256": entry_sha256,
@@ -1996,6 +2150,9 @@ def main(argv: list[str] | None = None) -> int:
     after.add_argument("--shadow-exit", type=int, default=0)
     after.add_argument("--shadow-not-run", action="store_true")
     after.add_argument("--missing-input", action="append", default=[])
+    calendar_status = sub.add_parser("calendar-status")
+    calendar_status.add_argument("--storage-root", type=Path, required=True)
+    calendar_status.add_argument("--date", type=_date_arg, required=True)
     failure = sub.add_parser("failure")
     failure.add_argument("--view", choices=("morning", "after-close"), required=True)
     failure.add_argument("--storage-root", type=Path, required=True)
@@ -2010,6 +2167,15 @@ def main(argv: list[str] | None = None) -> int:
     failure.add_argument("--reason", required=True)
     args = parser.parse_args(argv)
     try:
+        if args.command == "calendar-status":
+            schedules = _load_schedules(args.storage_root)
+            state = (
+                _calendar_day_status(schedules, args.date, args.date)
+                if schedules
+                else "UNKNOWN"
+            )
+            print(state if state in {"TRADING", "CLOSED"} else "UNKNOWN")
+            return 0
         if args.command == "morning":
             evaluate_morning(
                 storage_root=args.storage_root,
