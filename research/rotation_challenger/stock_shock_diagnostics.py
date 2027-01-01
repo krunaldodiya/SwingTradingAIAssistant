@@ -151,11 +151,18 @@ class Panel:
             raise ValueError("panel sessions must be unique")
         if list(self.sessions) != sorted(self.sessions):
             raise ValueError("panel sessions must be sorted")
+        seen_symbols: dict[tuple[date, str], str] = {}
         for (session, isin), bar in self.bars.items():
             if bar.session != session or bar.isin != isin:
                 raise ValueError("bar identity does not match panel key")
             if not isinstance(session, date) or not isinstance(isin, str) or not isin:
                 raise ValueError("invalid panel bar identity")
+            if bar.symbol:
+                symbol_key = (session, bar.symbol)
+                prior_isin = seen_symbols.get(symbol_key)
+                if prior_isin is not None and prior_isin != isin:
+                    raise ValueError("symbol/ISIN conflict on session")
+                seen_symbols[symbol_key] = isin
         for session, peers in self.eligible_peers.items():
             if session not in self.sessions:
                 raise ValueError("eligible peer session not in panel sessions")
@@ -226,10 +233,11 @@ def _window_gate(sessions: Sequence[date]) -> tuple[str, list[str]] | None:
 def forward_window_status(
     session: date,
     required_sessions: Sequence[date] = (),
+    horizon_sessions: Sequence[date] = (),
 ) -> dict[str, Any]:
-    """Classify a session/lookback against the frozen 2027 forward window."""
+    """Classify a session/lookback/horizon against the frozen 2027 forward window."""
 
-    required = [*required_sessions, session]
+    required = [*required_sessions, *horizon_sessions, session]
     gate = _window_gate(required)
     if gate is not None:
         status, reasons = gate
@@ -298,6 +306,7 @@ def evaluate_sudden_shock(  # noqa: C901 - frozen shock contract
         "reason_codes": [],
         "missing_evidence": [],
         "quarantine_overlap": False,
+        "current_eligible": None,
         "action_at_signal_close": "FORBIDDEN",
         "first_possible_action": "NEXT_ELIGIBLE_OPEN",
         "warning_applies_to_next_eligible_sessions": SHOCK_WARNING_ELIGIBLE_SESSIONS,
@@ -332,6 +341,20 @@ def evaluate_sudden_shock(  # noqa: C901 - frozen shock contract
         base["reason_codes"] = reasons
         base["quarantine_overlap"] = status == STATUS_QUARANTINED
         return base
+    horizon_sessions = panel.sessions[
+        index + 1 : index + 1 + SHOCK_WARNING_ELIGIBLE_SESSIONS
+    ]
+    if horizon_sessions:
+        horizon_gate = _window_gate(horizon_sessions)
+        if horizon_gate is not None:
+            status, reasons = horizon_gate
+            base["status"] = status
+            base["reason_codes"] = sorted(
+                {*reasons, "WARNING_HORIZON_OVERLAPS_EXCLUDED_WINDOW"}
+            )
+            base["quarantine_overlap"] = status == STATUS_QUARANTINED
+            base["horizon_sessions"] = [item.isoformat() for item in horizon_sessions]
+            return base
 
     current_bar = _get_bar(panel, session, isin)
     if current_bar is None:
@@ -348,6 +371,28 @@ def evaluate_sudden_shock(  # noqa: C901 - frozen shock contract
             for reason in current_issues
         ]
         return base
+    base["current_eligible"] = current_bar.current_eligible
+    if current_bar.current_eligible is None:
+        base["reason_codes"] = ["ELIGIBILITY_EVIDENCE_MISSING"]
+        base["missing_evidence"] = [
+            {"session": session.isoformat(), "reason": "ELIGIBILITY_EVIDENCE_MISSING"}
+        ]
+        return base
+    if current_bar.current_eligible is False:
+        base["status"] = STATUS_INELIGIBLE
+        base["reason_codes"] = ["TARGET_NOT_CURRENTLY_ELIGIBLE"]
+        return base
+    if session in panel.eligible_peers:
+        eligible_peer_isins = {peer.isin for peer in panel.eligible_peers[session]}
+        if isin not in eligible_peer_isins:
+            base["reason_codes"] = ["ELIGIBILITY_EVIDENCE_CONFLICT"]
+            base["missing_evidence"] = [
+                {
+                    "session": session.isoformat(),
+                    "reason": "ELIGIBILITY_EVIDENCE_CONFLICT",
+                }
+            ]
+            return base
 
     prior_returns: list[float] = []
     prior_sessions: list[str] = []
@@ -395,7 +440,6 @@ def evaluate_sudden_shock(  # noqa: C901 - frozen shock contract
         if current_bar.raw_rank is not None
         else _raw_rank_for(panel, session, isin)
     )
-    base["current_eligible"] = current_bar.current_eligible
     is_shock = current_return < 0.0 and current_return <= threshold
     if is_shock:
         base["status"] = STATUS_WARNING
@@ -631,7 +675,9 @@ def evaluate_persistent_decline(  # noqa: C901 - frozen persistent-decline contr
         "reason_codes": [],
         "missing_evidence": [],
         "quarantine_overlap": False,
+        "current_eligible": None,
         "query_profile_substituted": False,
+        "profile_substituted": False,
         "return_transitions": PERSISTENT_TRANSITIONS,
         "min_lower_closes": PERSISTENT_MIN_LOWER_CLOSES,
         "bottom_decile": PERSISTENT_BOTTOM_DECILE,
@@ -672,6 +718,7 @@ def evaluate_persistent_decline(  # noqa: C901 - frozen persistent-decline contr
     if eligibility_problem is not None:
         if eligibility_problem == "TARGET_NOT_CURRENTLY_ELIGIBLE":
             base["status"] = STATUS_INELIGIBLE
+            base["current_eligible"] = False
         base["reason_codes"] = [eligibility_problem]
         base["eligible_peer_count"] = len(peers)
         return base
@@ -679,7 +726,11 @@ def evaluate_persistent_decline(  # noqa: C901 - frozen persistent-decline contr
         raise RuntimeError("eligibility resolution invariant failed")
     target_bar = _get_bar(panel, session, isin)
     if target_bar is not None and target_bar.current_eligible is False:
+        base["current_eligible"] = False
         base["reason_codes"] = ["ELIGIBILITY_EVIDENCE_CONFLICT"]
+        return base
+    if target_bar is not None and target_bar.current_eligible is None:
+        base["reason_codes"] = ["ELIGIBILITY_EVIDENCE_MISSING"]
         return base
     base["eligible_profile"] = "CURRENT_ELIGIBLE_PEER_UNIVERSE"
     base["raw_rank"] = (
@@ -711,12 +762,33 @@ def evaluate_persistent_decline(  # noqa: C901 - frozen persistent-decline contr
     base["lower_closes"] = lower_closes
     base["overnight_gap_component_log"] = overnight
     base["intraday_component_log"] = intraday
+    base["overnight_gap_component"] = overnight
+    base["intraday_component"] = intraday
 
     peer_returns: dict[str, float] = {}
     peer_missing: list[dict[str, str]] = []
     for peer in peers:
         if peer.isin == isin:
             peer_returns[peer.isin] = ten_return
+            continue
+        peer_bar = _get_bar(panel, session, peer.isin)
+        if peer_bar is not None and peer_bar.current_eligible is False:
+            peer_missing.append(
+                {
+                    "session": session.isoformat(),
+                    "reason": "ELIGIBILITY_EVIDENCE_CONFLICT",
+                    "isin": peer.isin,
+                }
+            )
+            continue
+        if peer_bar is not None and peer_bar.current_eligible is None:
+            peer_missing.append(
+                {
+                    "session": session.isoformat(),
+                    "reason": "ELIGIBILITY_EVIDENCE_MISSING",
+                    "isin": peer.isin,
+                }
+            )
             continue
         peer_path, missing = _ten_session_path(panel, index, peer.isin)
         if missing:
@@ -876,7 +948,7 @@ def sample_floor_status(
 
     unique = set(warning_signal_evenings)
     if any(
-        not isinstance(day, date) or not isinstance(issuer, str)
+        not isinstance(day, date) or not isinstance(issuer, str) or not issuer
         for day, issuer in unique
     ):
         raise ValueError("warning issuer-evenings must be (date, issuer) pairs")
@@ -1087,6 +1159,8 @@ def assess_public_coverage(research_dir: Path | None = None) -> dict[str, Any]:
         raise ValueError(
             "public coverage input missing: historical_data_coverage_matrix"
         )
+    if not (root / names[7]).is_file():
+        raise ValueError(f"public coverage input missing: {names[7]}")
     parity = public_control_parity(root)
 
     raw = inventory["raw_nse_bhavcopy"]
@@ -1247,6 +1321,17 @@ def assess_public_coverage(research_dir: Path | None = None) -> dict[str, Any]:
                 quarantine_rows_available
             ),
             "forward_sessions_available_in_public_evidence": forward_rows_available,
+            "retrospective_example_and_motivating_cohort_quarantined": True,
+            "quarantine_applies_to": [
+                "SIGNAL",
+                "LOOKBACK",
+                "WARNING_HORIZON",
+                "OUTCOME_WINDOW",
+            ],
+            "forward_lookback_and_horizon_strictly_after": (
+                PREREGISTRATION_EXCLUDED.isoformat()
+            ),
+            "standalone_fno_launch_knowledge_used": False,
         },
         "control_parity": parity,
         "public_artifacts_sha256": artifacts,
@@ -1289,6 +1374,7 @@ def frozen_contract() -> dict[str, Any]:
         "persistent_bottom_decile": PERSISTENT_BOTTOM_DECILE,
         "persistent_min_peers": PERSISTENT_MIN_PEERS,
         "rank_trace_skipped_sessions": RANK_TRACE_SKIPPED_SESSIONS,
+        "rank_trace_min_prior_sessions": RANK_TRACE_MIN_PRIOR_SESSIONS,
         "sample_floor_total": SAMPLE_FLOOR_TOTAL,
         "sample_floor_per_half": SAMPLE_FLOOR_PER_HALF,
         "sample_floor_distinct_issuers": SAMPLE_FLOOR_ISSUERS,
@@ -1314,6 +1400,8 @@ def outcome_comparison_gate(
         reasons.append("CONTROL_PARITY_NOT_PASSED")
     if parity_result and parity_result.get("unexplained_parity_delta") is not False:
         reasons.append("UNEXPLAINED_CONTROL_PARITY_DELTA")
+    if parity_result and parity_result.get("reason_codes"):
+        reasons.append("CONTROL_PARITY_REASON_CODES_PRESENT")
     if not coverage_report or coverage_report.get("status") != "PREREQUISITES_MET":
         reasons.append("PUBLIC_COVERAGE_PREREQUISITES_NOT_MET")
     if not sample_floor or sample_floor.get("status") != "SAMPLE_FLOOR_MET":
