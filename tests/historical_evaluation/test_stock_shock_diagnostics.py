@@ -6,6 +6,7 @@ import copy
 import json
 import math
 import sys
+from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -458,6 +459,78 @@ def test_persistent_decline_requires_intraday_and_lower_closes_and_rank() -> Non
     assert not_bottom["in_bottom_decile"] is False
 
 
+def test_persistent_decline_intraday_sign_excludes_base_day_bar() -> None:
+    overnight_panel, overnight_session, overnight_isin = _persistent_panel(
+        target_behavior="overnight_only"
+    )
+    base_session = overnight_panel.sessions[
+        overnight_panel.sessions.index(overnight_session) - 10
+    ]
+    base_bar = overnight_panel.bars[(base_session, overnight_isin)]
+    loss_on_base = dict(overnight_panel.bars)
+    loss_on_base[(base_session, overnight_isin)] = replace(
+        base_bar, adjusted_open=base_bar.adjusted_close * 1.10
+    )
+    overnight = diagnostics.evaluate_persistent_decline(
+        diagnostics.Panel(
+            sessions=overnight_panel.sessions,
+            bars=loss_on_base,
+            eligible_peers=overnight_panel.eligible_peers,
+        ),
+        overnight_session,
+        overnight_isin,
+    )
+    assert overnight["status"] == diagnostics.STATUS_NO_WARNING
+    assert "OVERNIGHT_GAP_ONLY" in overnight["reason_codes"]
+    assert overnight["intraday_component_log"] == pytest.approx(0.0)
+    assert overnight["intraday_component"] == pytest.approx(0.0)
+
+    decline_panel, decline_session, decline_isin = _persistent_panel(
+        target_behavior="decline"
+    )
+    decline_base_session = decline_panel.sessions[
+        decline_panel.sessions.index(decline_session) - 10
+    ]
+    decline_base_bar = decline_panel.bars[(decline_base_session, decline_isin)]
+    gain_on_base = dict(decline_panel.bars)
+    gain_on_base[(decline_base_session, decline_isin)] = replace(
+        decline_base_bar, adjusted_open=decline_base_bar.adjusted_close / 2
+    )
+    decline = diagnostics.evaluate_persistent_decline(
+        diagnostics.Panel(
+            sessions=decline_panel.sessions,
+            bars=gain_on_base,
+            eligible_peers=decline_panel.eligible_peers,
+        ),
+        decline_session,
+        decline_isin,
+    )
+    assert decline["status"] == diagnostics.STATUS_WARNING
+    assert decline["reason_codes"] == ["PERSISTENT_DECLINE_WARNING"]
+    assert decline["intraday_component_log"] < 0
+    assert decline["intraday_component"] == decline["intraday_component_log"]
+
+    first_transition = overnight_panel.sessions[
+        overnight_panel.sessions.index(overnight_session) - 9
+    ]
+    first_bar = overnight_panel.bars[(first_transition, overnight_isin)]
+    loss_on_first_transition = dict(overnight_panel.bars)
+    loss_on_first_transition[(first_transition, overnight_isin)] = replace(
+        first_bar, adjusted_close=first_bar.adjusted_open * 0.999
+    )
+    first_transition_result = diagnostics.evaluate_persistent_decline(
+        diagnostics.Panel(
+            sessions=overnight_panel.sessions,
+            bars=loss_on_first_transition,
+            eligible_peers=overnight_panel.eligible_peers,
+        ),
+        overnight_session,
+        overnight_isin,
+    )
+    assert first_transition_result["status"] == diagnostics.STATUS_WARNING
+    assert first_transition_result["intraday_component_log"] < 0
+
+
 def test_persistent_decline_missing_evidence_and_eligibility_traces() -> None:
     panel, session, isin = _persistent_panel()
 
@@ -649,6 +722,109 @@ def test_warning_lifecycle_causal_refresh_skip_and_no_stacking() -> None:
     assert skipped_rows[sessions[2]]["warning_active"] is True
     assert skipped_rows[sessions[3]]["warning_active"] is True
     assert skipped_rows[sessions[4]]["warning_active"] is False
+
+
+def test_warning_lifecycle_counts_ineligible_supplied_signals_once() -> None:
+    sessions = tuple(date(2027, 1, 1) + timedelta(days=index) for index in range(5))
+    result = diagnostics.simulate_warning_lifecycle(
+        sessions,
+        {"AAA": {sessions[0], sessions[2], sessions[4]}},
+        {"AAA": {sessions[0], sessions[1], sessions[3]}},
+    )
+    rows = result["records_by_issuer"]["AAA"]
+    by_index = {sessions[index]: row for index, row in enumerate(rows)}
+    assert by_index[sessions[0]]["signal"] is True
+    assert by_index[sessions[0]]["signal_suppressed"] is False
+    assert by_index[sessions[1]]["signal"] is False
+    assert by_index[sessions[1]]["signal_suppressed"] is True
+    assert by_index[sessions[1]]["skipped_ineligible"] is True
+    assert by_index[sessions[2]]["warning_active"] is True
+    assert by_index[sessions[3]]["signal"] is False
+    assert by_index[sessions[3]]["signal_suppressed"] is True
+    assert by_index[sessions[3]]["skipped_ineligible"] is True
+    assert result["signal_issuer_evenings"] == 1
+    assert result["suppressed_signal_issuer_evenings"] == 2
+    assert result["suppressed_signal_issuer_evenings"] == sum(
+        bool(row["signal_suppressed"]) for row in rows
+    )
+
+
+def test_warning_lifecycle_suppressed_total_reconciles_boundary_and_gap_overlaps() -> (
+    None
+):
+    boundary_sessions = (
+        date(2026, 12, 23),
+        date(2026, 12, 24),
+        date(2026, 12, 25),
+    )
+    boundary_result = diagnostics.simulate_warning_lifecycle(
+        boundary_sessions,
+        {"BBB": {boundary_sessions[0]}},
+        {"BBB": set(boundary_sessions)},
+    )
+    boundary_rows = boundary_result["records_by_issuer"]["BBB"]
+    boundary_by_session = {row["session"]: row for row in boundary_rows}
+    quarantined = boundary_by_session["2026-12-24"]
+    assert quarantined["signal_suppressed"] is True
+    assert quarantined["skipped_ineligible"] is True
+    assert quarantined["boundary_blocked"] is True
+    assert quarantined["window_status"] == diagnostics.STATUS_QUARANTINED
+    assert quarantined["boundary_reason_codes"] == ["DATE_IN_QUARANTINE"]
+    assert boundary_by_session["2026-12-25"]["signal_suppressed"] is True
+    assert boundary_result["suppressed_signal_issuer_evenings"] == 2
+    assert boundary_result["suppressed_signal_issuer_evenings"] == sum(
+        bool(row["signal_suppressed"]) for row in boundary_rows
+    )
+
+    gap_sessions = (
+        date(2026, 12, 23),
+        date(2027, 1, 3),
+        date(2027, 1, 4),
+    )
+    gap_result = diagnostics.simulate_warning_lifecycle(
+        gap_sessions,
+        {"CCC": {gap_sessions[0], gap_sessions[2]}},
+        {"CCC": {gap_sessions[0], gap_sessions[1]}},
+    )
+    gap_rows = gap_result["records_by_issuer"]["CCC"]
+    gap_by_session = {row["session"]: row for row in gap_rows}
+    gap_row = gap_by_session["2027-01-03"]
+    assert gap_row["signal_suppressed"] is True
+    assert gap_row["skipped_ineligible"] is True
+    assert gap_row["boundary_blocked"] is True
+    assert gap_row["window_status"] == diagnostics.STATUS_QUARANTINED
+    assert "DATE_IN_QUARANTINE" in gap_row["boundary_reason_codes"]
+    assert "PREREGISTRATION_BUFFER_DATE" in gap_row["boundary_reason_codes"]
+    assert "WARNING_NOT_BACKFILLED_ACROSS_GAP" in gap_row["boundary_reason_codes"]
+    assert gap_result["suppressed_signal_issuer_evenings"] == 1
+    assert gap_result["suppressed_signal_issuer_evenings"] == sum(
+        bool(row["signal_suppressed"]) for row in gap_rows
+    )
+
+    edge_sessions = (date(2026, 12, 31), date(2028, 1, 3))
+    edge_result = diagnostics.simulate_warning_lifecycle(
+        edge_sessions,
+        {"DDD": set()},
+        {"DDD": set(edge_sessions)},
+    )
+    edge_rows = edge_result["records_by_issuer"]["DDD"]
+    edge_by_session = {row["session"]: row for row in edge_rows}
+    assert edge_by_session["2026-12-31"]["window_status"] == (
+        diagnostics.STATUS_EXCLUDED_BY_WINDOW
+    )
+    assert edge_by_session["2026-12-31"]["boundary_reason_codes"] == [
+        "PREREGISTRATION_BUFFER_DATE"
+    ]
+    assert edge_by_session["2028-01-03"]["window_status"] == (
+        diagnostics.STATUS_EXCLUDED_BY_WINDOW
+    )
+    assert edge_by_session["2028-01-03"]["boundary_reason_codes"] == [
+        "OUTSIDE_FROZEN_FORWARD_WINDOW"
+    ]
+    assert edge_result["suppressed_signal_issuer_evenings"] == 2
+    assert edge_result["suppressed_signal_issuer_evenings"] == sum(
+        bool(row["signal_suppressed"]) for row in edge_rows
+    )
 
 
 def test_sample_floor_and_outcome_gate_fail_closed() -> None:

@@ -878,7 +878,8 @@ def _persistent_components(bars: Sequence[Bar]) -> tuple[float, int, float, floa
 
 def _intraday_component_is_negative_exact(bars: Sequence[Bar]) -> bool:
     product = Fraction(1)
-    for bar in bars:
+    # bars[0] is the t-10 base day; use the same ten transitions as reporting.
+    for bar in bars[1:]:
         product *= _exact_decimal(bar.adjusted_close) / _exact_decimal(
             bar.adjusted_open
         )
@@ -1305,7 +1306,6 @@ def simulate_warning_lifecycle(  # noqa: C901 - boundary lifecycle contract
     session_set = set(ordered)
     issuers = sorted(set(eligible_sessions_by_issuer) | set(signal_sessions_by_issuer))
     records: dict[str, list[dict[str, Any]]] = {}
-    suppressed_signals: list[tuple[date, str]] = []
     for issuer in issuers:
         eligible = set(eligible_sessions_by_issuer.get(issuer, ()))
         signals = set(signal_sessions_by_issuer.get(issuer, ()))
@@ -1329,8 +1329,6 @@ def simulate_warning_lifecycle(  # noqa: C901 - boundary lifecycle contract
             if boundary is not None:
                 status, reasons = boundary
                 remaining_before = remaining
-                if is_signal:
-                    suppressed_signals.append((session, issuer))
                 remaining = 0
                 source_signals = []
                 issuer_rows.append(
@@ -1358,8 +1356,6 @@ def simulate_warning_lifecycle(  # noqa: C901 - boundary lifecycle contract
                 continue
             if gap_gate is not None and remaining > 0:
                 status, reasons = gap_gate
-                if is_signal:
-                    suppressed_signals.append((session, issuer))
                 remaining = 0
                 source_signals = []
                 issuer_rows.append(
@@ -1438,7 +1434,10 @@ def simulate_warning_lifecycle(  # noqa: C901 - boundary lifecycle contract
         "issuers": len(records),
         "warning_active_issuer_evenings": active_evenings,
         "signal_issuer_evenings": signal_evenings,
-        "suppressed_signal_issuer_evenings": len(suppressed_signals),
+        # Reconcile with emitted row flags so overlapping reasons count once.
+        "suppressed_signal_issuer_evenings": sum(
+            bool(row["signal_suppressed"]) for row in flat
+        ),
         "boundary_blocked_issuer_evenings": sum(
             bool(row["boundary_blocked"]) for row in flat
         ),
