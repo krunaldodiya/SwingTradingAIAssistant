@@ -1,0 +1,330 @@
+{
+  "derived_depth": {
+    "brent-crude": {
+      "boundary": null,
+      "caution": "SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF",
+      "earliest_available_sample": "2015-01-01..2015-01-16",
+      "latest_available_sample": "2026-12-20..2026-12-31",
+      "outcome_counts": {
+        "AVAILABLE_PARSED": 2,
+        "BLOCKED_UPSTREAM": 0,
+        "MALFORMED": 0,
+        "NOT_FOUND": 0,
+        "TRANSPORT_ERROR": 0,
+        "UNAVAILABLE": 0
+      },
+      "sample_count": 2,
+      "source_id": "brent-crude"
+    },
+    "nse-india-vix": {
+      "boundary": null,
+      "caution": "SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF",
+      "earliest_available_sample": "2015-07-01",
+      "latest_available_sample": "2026-12-29",
+      "outcome_counts": {
+        "AVAILABLE_PARSED": 3,
+        "BLOCKED_UPSTREAM": 0,
+        "MALFORMED": 0,
+        "NOT_FOUND": 0,
+        "TRANSPORT_ERROR": 0,
+        "UNAVAILABLE": 0
+      },
+      "sample_count": 3,
+      "source_id": "nse-india-vix"
+    },
+    "nse-mto-delivery": {
+      "boundary": null,
+      "caution": "SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF",
+      "earliest_available_sample": "2015-01-05",
+      "latest_available_sample": "2026-12-29",
+      "outcome_counts": {
+        "AVAILABLE_PARSED": 5,
+        "BLOCKED_UPSTREAM": 0,
+        "MALFORMED": 0,
+        "NOT_FOUND": 0,
+        "TRANSPORT_ERROR": 0,
+        "UNAVAILABLE": 0
+      },
+      "sample_count": 5,
+      "source_id": "nse-mto-delivery"
+    },
+    "nse-sec-bhavdata-full": {
+      "boundary": {
+        "first_available_sample": "2019-10-01",
+        "kind": "between_last_404_sample_and_first_200_sample",
+        "last_not_found_sample": "2019-09-02"
+      },
+      "caution": "SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF",
+      "earliest_available_sample": "2019-10-01",
+      "latest_available_sample": "2026-12-29",
+      "outcome_counts": {
+        "AVAILABLE_PARSED": 5,
+        "BLOCKED_UPSTREAM": 0,
+        "MALFORMED": 0,
+        "NOT_FOUND": 4,
+        "TRANSPORT_ERROR": 0,
+        "UNAVAILABLE": 0
+      },
+      "sample_count": 9,
+      "source_id": "nse-sec-bhavdata-full"
+    },
+    "usd-inr-reference": {
+      "boundary": null,
+      "caution": "SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF",
+      "earliest_available_sample": "2015-01-01..2015-01-16",
+      "latest_available_sample": "2026-12-20..2026-12-31",
+      "outcome_counts": {
+        "AVAILABLE_PARSED": 2,
+        "BLOCKED_UPSTREAM": 0,
+        "MALFORMED": 0,
+        "NOT_FOUND": 0,
+        "TRANSPORT_ERROR": 0,
+        "UNAVAILABLE": 0
+      },
+      "sample_count": 2,
+      "source_id": "usd-inr-reference"
+    }
+  },
+  "max_requests": 24,
+  "network_requests_made": 21,
+  "probed_at_ist": "2027-01-01T16:19:01.450267+05:30",
+  "samples": [
+    {
+      "byte_count": 217,
+      "http_status": 200,
+      "outcome": "AVAILABLE_PARSED",
+      "reason_code": "PARSED",
+      "response_sha256": "da10d40d2e1925da91c0f636bf554cbbdd41b874e44cefad9a4d11d321ac902f",
+      "row_count": 11,
+      "source_id": "brent-crude",
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILBRENTEU&cosd=2015-01-01&coed=2015-01-16",
+      "window_end": "2015-01-16",
+      "window_start": "2015-01-01"
+    },
+    {
+      "byte_count": 139,
+      "http_status": 200,
+      "outcome": "AVAILABLE_PARSED",
+      "reason_code": "PARSED",
+      "response_sha256": "e5a8f71a5030dc0a1b62894bd4d212c642458fd53de3232689d15c025aa289dd",
+      "row_count": 5,
+      "source_id": "brent-crude",
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILBRENTEU&cosd=2026-12-20&coed=2026-12-31",
+      "window_end": "2026-12-31",
+      "window_start": "2026-12-20"
+    },
+    {
+      "byte_count": 4469,
+      "http_status": 200,
+      "outcome": "AVAILABLE_PARSED",
+      "reason_code": "PARSED",
+      "response_sha256": "beefec203e9341d7264574a7ebb200f27aed7861db8ce27953639452f8a95672",
+      "row_count": 1,
+      "session": "2015-07-01",
+      "source_id": "nse-india-vix",
+      "url": "https://nsearchives.nseindia.com/content/indices/ind_close_all_01072015.csv"
+    },
+    {
+      "byte_count": 7932,
+      "http_status": 200,
+      "outcome": "AVAILABLE_PARSED",
+      "reason_code": "PARSED",
+      "response_sha256": "9705bd2cb9d934312b6513b729d4cd7cf860ec1c0acd760f37a2e1e91104407c",
+      "row_count": 1,
+      "session": "2020-03-02",
+      "source_id": "nse-india-vix",
+      "url": "https://nsearchives.nseindia.com/content/indices/ind_close_all_02032020.csv"
+    },
+    {
+      "byte_count": 17851,
+      "http_status": 200,
+      "outcome": "AVAILABLE_PARSED",
+      "reason_code": "PARSED",
+      "response_sha256": "a22040fc155071405524c20bb4ee76f743d9113716d2f267bf763c7d77c1c696",
+      "row_count": 1,
+      "session": "2026-12-29",
+      "source_id": "nse-india-vix",
+      "url": "https://nsearchives.nseindia.com/content/indices/ind_close_all_29122026.csv"
+    },
+    {
+      "byte_count": 56187,
+      "http_status": 200,
+      "outcome": "AVAILABLE_PARSED",
+      "reason_code": "PARSED",
+      "response_sha256": "f6501fe206829ed4d486d64c46fd750fd8e8f7339cebf18c1e9b0457a06a5262",
+      "row_count": 1524,
+      "session": "2015-01-05",
+      "source_id": "nse-mto-delivery",
+      "url": "https://nsearchives.nseindia.com/archives/equities/mto/MTO_05012015.DAT"
+    },
+    {
+      "byte_count": 56466,
+      "http_status": 200,
+      "outcome": "AVAILABLE_PARSED",
+      "reason_code": "PARSED",
+      "response_sha256": "7e73a866bac1be2e0358a177f0f8158c1b690b71d537b12bc359392c8ab5b574",
+      "row_count": 1535,
+      "session": "2015-07-01",
+      "source_id": "nse-mto-delivery",
+      "url": "https://nsearchives.nseindia.com/archives/equities/mto/MTO_01072015.DAT"
+    },
+    {
+      "byte_count": 61222,
+      "http_status": 200,
+      "outcome": "AVAILABLE_PARSED",
+      "reason_code": "PARSED",
+      "response_sha256": "f0c582364ea2bd5df87421a17e36694871815e2fe0da3dfc7618c82e64a3da68",
+      "row_count": 1641,
+      "session": "2018-01-02",
+      "source_id": "nse-mto-delivery",
+      "url": "https://nsearchives.nseindia.com/archives/equities/mto/MTO_02012018.DAT"
+    },
+    {
+      "byte_count": 65118,
+      "http_status": 200,
+      "outcome": "AVAILABLE_PARSED",
+      "reason_code": "PARSED",
+      "response_sha256": "5e8eed42dc5d78b2320807332f78e14500a3eff0717ce34ffbae758bac837194",
+      "row_count": 1774,
+      "session": "2020-03-02",
+      "source_id": "nse-mto-delivery",
+      "url": "https://nsearchives.nseindia.com/archives/equities/mto/MTO_02032020.DAT"
+    },
+    {
+      "byte_count": 133215,
+      "http_status": 200,
+      "outcome": "AVAILABLE_PARSED",
+      "reason_code": "PARSED",
+      "response_sha256": "3d9e4a48667231b69bc66342b82cd52e48b5a8229322365c357f31a1e83567d5",
+      "row_count": 3593,
+      "session": "2026-12-29",
+      "source_id": "nse-mto-delivery",
+      "url": "https://nsearchives.nseindia.com/archives/equities/mto/MTO_29122026.DAT"
+    },
+    {
+      "byte_count": 3931,
+      "http_status": 404,
+      "outcome": "NOT_FOUND",
+      "reason_code": "HTTP_404",
+      "response_sha256": "e3a0a80ac0995097eb3672997d6510f1b27268b2deb974c291fa10c861cde5fa",
+      "row_count": 0,
+      "session": "2015-07-01",
+      "source_id": "nse-sec-bhavdata-full",
+      "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_01072015.csv"
+    },
+    {
+      "byte_count": 3931,
+      "http_status": 404,
+      "outcome": "NOT_FOUND",
+      "reason_code": "HTTP_404",
+      "response_sha256": "e3a0a80ac0995097eb3672997d6510f1b27268b2deb974c291fa10c861cde5fa",
+      "row_count": 0,
+      "session": "2018-01-02",
+      "source_id": "nse-sec-bhavdata-full",
+      "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_02012018.csv"
+    },
+    {
+      "byte_count": 3931,
+      "http_status": 404,
+      "outcome": "NOT_FOUND",
+      "reason_code": "HTTP_404",
+      "response_sha256": "e3a0a80ac0995097eb3672997d6510f1b27268b2deb974c291fa10c861cde5fa",
+      "row_count": 0,
+      "session": "2019-06-03",
+      "source_id": "nse-sec-bhavdata-full",
+      "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_03062019.csv"
+    },
+    {
+      "byte_count": 3931,
+      "http_status": 404,
+      "outcome": "NOT_FOUND",
+      "reason_code": "HTTP_404",
+      "response_sha256": "e3a0a80ac0995097eb3672997d6510f1b27268b2deb974c291fa10c861cde5fa",
+      "row_count": 0,
+      "session": "2019-09-02",
+      "source_id": "nse-sec-bhavdata-full",
+      "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_02092019.csv"
+    },
+    {
+      "byte_count": 213174,
+      "http_status": 200,
+      "outcome": "AVAILABLE_PARSED",
+      "reason_code": "PARSED",
+      "response_sha256": "73f863cb07408a49d8c063e75ef9a81700673519f121ebd5d312501c6e6ab242",
+      "row_count": 1484,
+      "session": "2019-10-01",
+      "source_id": "nse-sec-bhavdata-full",
+      "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_01102019.csv"
+    },
+    {
+      "byte_count": 215018,
+      "http_status": 200,
+      "outcome": "AVAILABLE_PARSED",
+      "reason_code": "PARSED",
+      "response_sha256": "b56e629be0aed4abdc0b27b4f3c60c11525db9d99f9471431eb61a3f7ee7c23e",
+      "row_count": 1486,
+      "session": "2019-11-01",
+      "source_id": "nse-sec-bhavdata-full",
+      "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_01112019.csv"
+    },
+    {
+      "byte_count": 214443,
+      "http_status": 200,
+      "outcome": "AVAILABLE_PARSED",
+      "reason_code": "PARSED",
+      "response_sha256": "9e57afc6f28d1db0ff100f94d3d50c76b1f6af65aed086651d121039a8fc43eb",
+      "row_count": 1460,
+      "session": "2019-12-02",
+      "source_id": "nse-sec-bhavdata-full",
+      "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_02122019.csv"
+    },
+    {
+      "byte_count": 218489,
+      "http_status": 200,
+      "outcome": "AVAILABLE_PARSED",
+      "reason_code": "PARSED",
+      "response_sha256": "a8c13e62c5fd3be62506561bb750ac45ce9d2b6fe7e6d17386d7f722c20bd35c",
+      "row_count": 1467,
+      "session": "2020-03-02",
+      "source_id": "nse-sec-bhavdata-full",
+      "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_02032020.csv"
+    },
+    {
+      "byte_count": 406397,
+      "http_status": 200,
+      "outcome": "AVAILABLE_PARSED",
+      "reason_code": "PARSED",
+      "response_sha256": "28d974684140e1195b051dbd6312b5dd120b9c2809364403c19519ef3a141b13",
+      "row_count": 2833,
+      "session": "2026-12-29",
+      "source_id": "nse-sec-bhavdata-full",
+      "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_29122026.csv"
+    },
+    {
+      "byte_count": 234,
+      "http_status": 200,
+      "outcome": "AVAILABLE_PARSED",
+      "reason_code": "PARSED",
+      "response_sha256": "b64404a91142e699e121af8b99c4f0415997a9409f063532e01af5c7ff8c9f01",
+      "row_count": 11,
+      "source_id": "usd-inr-reference",
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXINUS&cosd=2015-01-01&coed=2015-01-16",
+      "window_end": "2015-01-16",
+      "window_start": "2015-01-01"
+    },
+    {
+      "byte_count": 101,
+      "http_status": 200,
+      "outcome": "AVAILABLE_PARSED",
+      "reason_code": "PARSED",
+      "response_sha256": "645cc379da8e1c5033221d92864cb07b48854d1889401bf5d6fc34b42590a741",
+      "row_count": 4,
+      "source_id": "usd-inr-reference",
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXINUS&cosd=2026-12-20&coed=2026-12-31",
+      "window_end": "2026-12-31",
+      "window_start": "2026-12-20"
+    }
+  ],
+  "samples_skipped_due_to_request_budget": 0,
+  "schema": "orthogonal-archive-depth-probe@v1"
+}
