@@ -51,6 +51,7 @@ from .statement_common import (
     parse_paise_exact,
     parse_quantity_exact,
     read_json_object,
+    sanitize_text,
     to_ist,
     tokenize_label,
     validate_account_label,
@@ -643,25 +644,43 @@ def _require_fee_int(value: object) -> int:
 
 
 def _normalize_trades_product(row: Mapping[str, object]) -> str:
-    values: list[str] = []
-    for key in ("product", "product_type"):
-        if key not in row or row[key] is None:
-            continue
-        value = row[key]
-        if not isinstance(value, str):
+    if "product" not in row:
+        raise PortfolioError("MALFORMED_RESPONSE", "trades report product is invalid")
+    raw_product = row["product"]
+    if type(raw_product) is not str:
+        raise PortfolioError("MALFORMED_RESPONSE", "trades report product is invalid")
+    product = sanitize_text(raw_product)
+    if "product_type" in row:
+        raw_product_type = row["product_type"]
+        if type(raw_product_type) is not str or (
+            sanitize_text(raw_product_type) != product
+        ):
             raise PortfolioError(
                 "MALFORMED_RESPONSE", "trades report product is invalid"
             )
-        stripped = value.strip()
-        if stripped:
-            values.append(
-                _require_text_field(
-                    stripped, "trades report product is invalid", max_length=64
-                )
-            )
-    if len(set(values)) > 1:
-        raise PortfolioError("MALFORMED_RESPONSE", "trades report product is invalid")
-    return values[0] if values else ""
+    return product
+
+
+def _normalize_trades_order_type(row: Mapping[str, object]) -> str:
+    if "order_type" not in row:
+        raise PortfolioError(
+            "MALFORMED_RESPONSE", "trades report order type is invalid"
+        )
+    raw_order_type = row["order_type"]
+    if type(raw_order_type) is not str:
+        raise PortfolioError(
+            "MALFORMED_RESPONSE", "trades report order type is invalid"
+        )
+    stripped = raw_order_type.strip()
+    return (
+        _require_text_field(
+            stripped,
+            "trades report order type is invalid",
+            max_length=64,
+        )
+        if stripped
+        else ""
+    )
 
 
 def _normalize_trades_row(row: Mapping[str, object]) -> NormalizedFill:
@@ -695,20 +714,7 @@ def _normalize_trades_row(row: Mapping[str, object]) -> NormalizedFill:
         raise PortfolioError(
             "MALFORMED_RESPONSE", "trades report classification is invalid"
         )
-    raw_order_type = row.get("order_type", "")
-    if not isinstance(raw_order_type, str):
-        raise PortfolioError(
-            "MALFORMED_RESPONSE", "trades report order type is invalid"
-        )
-    order_type = (
-        _require_text_field(
-            raw_order_type.strip(),
-            "trades report order type is invalid",
-            max_length=64,
-        )
-        if raw_order_type.strip()
-        else ""
-    )
+    order_type = _normalize_trades_order_type(row)
     expected_classification = classify_trade_row(
         segment=segment,
         exchange=exchange,

@@ -150,6 +150,7 @@ class _ParsedFields:
     scrip: str
     side: str
     order_type: str
+    product: str
     segment: str
     exchange: str
     classification: str
@@ -206,6 +207,7 @@ def _parse_row_fields(
         scrip=scrip,
         side=side,
         order_type=order_type,
+        product=product,
         segment=segment,
         exchange=exchange,
         classification=classification,
@@ -252,6 +254,7 @@ def _append_brought_forward(
             "scrip": fields.scrip,
             "side": fields.side,
             "order_type": fields.order_type,
+            "product": fields.product,
             "segment": fields.segment,
             "exchange": fields.exchange,
             **_ownership_fields(fields.classification),
@@ -292,6 +295,7 @@ def _append_split_row(
             "scrip": fields.scrip,
             "side": fields.side,
             "order_type": fields.order_type,
+            "product": fields.product,
             "segment": fields.segment,
             "exchange": fields.exchange,
             **_ownership_fields(fields.classification),
@@ -327,6 +331,7 @@ def _append_executed_trade(
             "scrip": fields.scrip,
             "side": fields.side,
             "order_type": fields.order_type,
+            "product": fields.product,
             "segment": fields.segment,
             "exchange": fields.exchange,
             **_ownership_fields(fields.classification),
@@ -483,6 +488,7 @@ def _register_orders(
                 "scrip": trade["scrip"],
                 "side": trade["side"],
                 "order_type": trade["order_type"],
+                "product": trade["product"],
                 "segment": trade["segment"],
                 "exchange": trade["exchange"],
                 "classification": trade["classification"],
@@ -631,6 +637,7 @@ def _normalize_orders(
                 "scrip": order["scrip"],
                 "side": order["side"],
                 "order_type": order["order_type"],
+                "product": order["product"],
                 "segment": order["segment"],
                 "exchange": order["exchange"],
                 **{
@@ -691,6 +698,7 @@ def _normalize_trade_rows(
                 "scrip": trade["scrip"],
                 "side": trade["side"],
                 "order_type": trade["order_type"],
+                "product": trade["product"],
                 "segment": trade["segment"],
                 "exchange": trade["exchange"],
                 **{
@@ -815,6 +823,7 @@ def parse_trades_report(payload: bytes, *, source_format: str) -> dict[str, Any]
             "scrip": row["scrip"],
             "side": row["side"],
             "order_type": row["order_type"],
+            "product": row["product"],
             "segment": row["segment"],
             "exchange": row["exchange"],
             **{

@@ -214,13 +214,14 @@ def contract_note_document(
     return doc
 
 
-def trades_report_row(**overrides: Any) -> dict[str, Any]:
+def trades_report_row(*, product: str = "", **overrides: Any) -> dict[str, Any]:
     row: dict[str, Any] = {
         "trade_id": "TRD1",
         "order_id": "ORD1",
         "scrip": "SYNTH1",
         "side": "BUY",
         "order_type": "LIMIT",
+        "product": product,
         "segment": "CAPITAL",
         "exchange": "NSE",
         "classification": "EQUITY_CASH_DELIVERY",
