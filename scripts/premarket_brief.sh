@@ -22,10 +22,24 @@ STORE=${SWING_STORAGE_ROOT:-$HOME/SwingTradingAIAssistantData}
 CONFIG=${SWING_RESEARCH_CONFIG_DIR:-${SWING_DESKTOP_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/swing-research}}
 STAMP=${SWING_DATE_OVERRIDE:-$(TZ=Asia/Kolkata date +%F)}
 ENSURE_ENVIRONMENT=${SWING_ENSURE_ENVIRONMENT:-1}
+if ! [[ "$STAMP" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+  echo "invalid SWING_DATE_OVERRIDE" >&2
+  exit 78
+fi
+CANONICAL_STAMP=$(date -d "$STAMP" +%F 2>/dev/null) || {
+  echo "invalid SWING_DATE_OVERRIDE" >&2
+  exit 78
+}
+if [ "$CANONICAL_STAMP" != "$STAMP" ]; then
+  echo "invalid SWING_DATE_OVERRIDE" >&2
+  exit 78
+fi
 umask 077
 WATCHLIST="$CONFIG/watchlist.json"
 MARKET_DATA="$REPO/.venv/bin/market-data"
 LOG="$STORE/daily-scan/premarket/premarket.log"
+FRESHNESS_OUT="$STORE/daily-scan/premarket/research-default-$STAMP.json"
+FRESHNESS_STATE="$STORE/daily-scan/premarket/freshness-alert-state.json"
 LEASE_WAIT_SECONDS=${SWING_PREMARKET_LEASE_WAIT_SECONDS:-1800}
 LEASE_POLL_SECONDS=${SWING_PREMARKET_LEASE_POLL_SECONDS:-30}
 case "$LEASE_WAIT_SECONDS" in
@@ -35,18 +49,45 @@ case "$LEASE_POLL_SECONDS" in
   '' | *[!0-9]*) LEASE_POLL_SECONDS=30 ;;
 esac
 
+record_premarket_failure() {
+  reason=$1
+  if [ "${SWING_DRY_RUN:-0}" = "1" ]; then
+    return 0
+  fi
+  if ! python3 "$REPO/scripts/research_default_freshness.py" failure \
+      --view morning --storage-root "$STORE" --session "$STAMP" \
+      --output "$FRESHNESS_OUT" --log "$LOG" --state "$FRESHNESS_STATE" \
+      --reason "$reason" >/dev/null; then
+    echo "freshness_failure_record_failed" >&2
+  fi
+  return 0
+}
+
+fail_premarket() {
+  reason=$1
+  code=$2
+  record_premarket_failure "$reason"
+  exit "$code"
+}
+
 legacy_paper=${SWING_DAILY_PAPER:-0}
 case "$legacy_paper" in
   0 | "") ;;
   *)
     echo "legacy_daily_paper_removed: SWING_DAILY_PAPER is retired" >&2
-    exit 78
+    fail_premarket legacy_daily_paper_removed 78
     ;;
 esac
 
 if [ "${SWING_DRY_RUN:-0}" = "1" ]; then
   echo "WOULD_PROJECT $STAMP"
   exit 0
+fi
+
+# A failed retry must not leave an earlier same-date research-default output
+# looking current. Dry runs preserve all retained artifacts.
+if [ ! -L "$STORE/daily-scan" ] && [ ! -L "$STORE/daily-scan/premarket" ]; then
+  rm -f -- "$FRESHNESS_OUT"
 fi
 
 # The pre-market projection is read-only, but it still imports reviewed source.
@@ -56,24 +97,36 @@ fi
 if [ "$ENSURE_ENVIRONMENT" != "0" ]; then
   if [ ! -x "$REPO/scripts/ensure_local_environment.sh" ]; then
     echo "premarket_unavailable: local environment could not be prepared" >&2
-    exit 78
+    fail_premarket premarket_environment_missing 78
   fi
   if ! "$REPO/scripts/ensure_local_environment.sh" --quiet; then
     echo "premarket_unavailable: local environment could not be prepared" >&2
-    exit 78
+    fail_premarket premarket_environment_failed 78
   fi
 fi
 if [ ! -x "$MARKET_DATA" ]; then
   echo "premarket_unavailable: $MARKET_DATA" >&2
-  exit 78
+  fail_premarket premarket_cli_missing 78
 fi
 
+if [ -L "$STORE/daily-scan" ] || [ -L "$STORE/daily-scan/premarket" ]; then
+  echo "premarket_unavailable: premarket directory is a symlink" >&2
+  exit 75
+fi
 mkdir -p "$STORE/daily-scan/premarket"
 if [ -L "$STORE/daily-scan/premarket" ]; then
   echo "premarket_unavailable: premarket directory is a symlink" >&2
   exit 75
 fi
 chmod 700 "$STORE/daily-scan/premarket"
+for freshness_path in "$LOG" "$FRESHNESS_OUT" "$FRESHNESS_STATE" \
+    "$STORE/daily-scan/premarket/freshness-alerts.log" \
+    "$STORE/daily-scan/premarket/premarket-$STAMP.json"; do
+  if [ -L "$freshness_path" ]; then
+    echo "premarket_unavailable: freshness path is a symlink" >&2
+    exit 75
+  fi
+done
 
 # A manual or scheduled scan can hold the storage-root lease at 08:30. The
 # projection is read-only, so wait for the lease instead of losing the brief to
@@ -162,100 +215,31 @@ fi
 SWING_REQUIRE_STRATEGY=1 "$MARKET_DATA" "${ARGS[@]}" >> "$LOG" 2>&1
 code=$?
 
-# Issue #644: surface the latest *computed* forward-paper research-default
-# ranking (NOVOL25_RETAIN vs BASELINE_R4) separately from the legacy
-# premarket-brief (swing-growth-v3) watch without touching live/broker/GTT/order state.
+# Issue #644/#667: surface the research-default ranking with explicit expected
+# vs actual completed-session freshness and per-profile status. Missing or
+# stale evidence is marked historical-only/unavailable and never replaced by a
+# different profile, session, or legacy artifact.
 (
   umask 077
-  python3 - "$STORE/daily-scan" "$STORE/daily-scan/premarket/research-default-$STAMP.json" \
-    "$LOG" "$STAMP" <<'PY'
-import json
-import sys
-from datetime import date
-from pathlib import Path
-
-scan_dir = Path(sys.argv[1])
-out_path = Path(sys.argv[2])
-log_path = Path(sys.argv[3])
-stamp = sys.argv[4]
-target_date = date.fromisoformat(stamp)
-
-latest_computed = None
-latest_source = None
-latest_session = None
-for candidate in sorted(scan_dir.glob("research-default-*.json")):
-    try:
-        data = json.loads(candidate.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        continue
-    if not (
-        isinstance(data, dict)
-        and data.get("status") == "COMPUTED"
-        and isinstance(data.get("profiles"), dict)
-    ):
-        continue
-    decision_session = data.get("decision_session")
-    if not isinstance(decision_session, str):
-        continue
-    try:
-        decision_date = date.fromisoformat(decision_session)
-    except ValueError:
-        continue
-    if decision_date >= target_date:
-        continue
-    if latest_session is None or (decision_date, candidate.name) > (
-        latest_session,
-        latest_source or "",
-    ):
-        latest_computed = data
-        latest_source = candidate.name
-        latest_session = decision_date
-
-if latest_computed is not None:
-    payload = {
-        **latest_computed,
-        "for_session": stamp,
-        "source_artifact": latest_source,
-        "legacy_brief_profile": "swing-growth-v3",
-    }
-else:
-    payload = {
-        "schema": "research-default-profile@v1",
-        "status": "NOT_COMPUTED",
-        "reason": "no_computed_research_default_found",
-        "for_session": stamp,
-        "decision_session": None,
-        "source_artifact": None,
-        "default_research_profile": "GATE_RANK_NOVOL_PLUS_RETAIN",
-        "default_research_profile_alias": "NOVOL25_RETAIN",
-        "comparison_profile": "BASELINE_R4",
-        "profile_order": ["GATE_RANK_NOVOL_PLUS_RETAIN", "BASELINE_R4"],
-        "legacy_brief_profile": "swing-growth-v3",
-        "research_only": True,
-        "promotion": "owner_approved_research_default_2026_12_29",
-        "historical_max_dd_25bps_pct": 26.07,
-        "historical_max_dd_25bps_excess_pp": 1.07,
-        "historical_max_dd_ceiling_pct": 25.0,
-        "no_auto_execution": True,
-        "breadth_policy": "DISPLAY_ONLY_NO_EXPOSURE_CAP",
-        "breadth_parity": "EXACT_DISCREPANCY_DOCUMENTED",
-        "entry_sha256": None,
-        "profiles": None,
-    }
-
-out_path.write_text(
-    json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+  python3 "$REPO/scripts/research_default_freshness.py" morning \
+    --storage-root "$STORE" \
+    --for-session "$STAMP" \
+    --output "$FRESHNESS_OUT" \
+    --log "$LOG" \
+    --state "$FRESHNESS_STATE" \
+    --brief "$STORE/daily-scan/premarket/premarket-$STAMP.json" \
+    --cli-exit "$code"
 )
-with log_path.open("a", encoding="utf-8") as fh:
-    fh.write(json.dumps(payload, sort_keys=True, separators=(",", ":")) + "\n")
-PY
-)
+freshness_code=$?
+if [ "$freshness_code" -ne 0 ]; then
+  echo "freshness_error_exit=$freshness_code" >&2
+fi
 
 case "$code" in
-  0) ;;
+  0) [ "$freshness_code" -eq 0 ] || exit "$freshness_code" ;;
   # A closed day is a successful decision, not a unit failure. The artifact
   # already records SKIPPED_NON_TRADING_DAY.
-  4) exit 0 ;;
+  4) [ "$freshness_code" -eq 0 ] || exit "$freshness_code" ;;
   *) exit "$code" ;;
 esac
 

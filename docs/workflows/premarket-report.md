@@ -35,3 +35,29 @@ The wrapper validates the local environment and waits for the storage lease
 within its configured budget. Inspect the private log for blocked or skipped
 results. Do not substitute a previous report for a failed refresh. Keep files
 owner-only and outside Git. No broker access or orders are needed.
+
+## Research-default freshness (#667)
+
+`research-default-YYYY-MM-DD.json` is evaluated separately from the factual
+brief. The expected session is the last completed trading session from the
+retained NSE calendar (weekends and exchange holidays do not create a missing
+session); the actual session and both required profiles
+(`GATE_RANK_NOVOL_PLUS_RETAIN` / `NOVOL25_RETAIN` and `BASELINE_R4`) are
+reported independently. `status`/`freshness_state` distinguish current output
+from `HISTORICAL_ONLY`/`STALE`, `PARTIAL`, `MISMATCHED`, and `NOT_COMPUTED`
+failed or missing runs. Historical/reference profiles have
+`current_eligibility: false`; a missing profile is never filled from another
+profile, session, or legacy artifact. A `PARTIAL` run keeps only diagnostic
+profile data (and a verified decision session when independently established)
+while every profile remains non-current and `current_eligibility: false`; it is
+never upgraded to current on reread. An invalid current brief overrides any
+artifact with `MISMATCHED` and resets every profile status to `UNAVAILABLE`
+with eligibility false. The wrapper removes an earlier
+same-date output on a real retry, records an actionable failed state when
+preflight or helper execution fails while preserving the original exit code,
+and alerts once per distinct active failure with recovery clearing recorded in
+`daily-scan/premarket/freshness-alert-state.json` and
+`freshness-alerts.log`. Damaged alert state is never silently reset. Calendar
+resolution uses only digest-verified retained NSE schedules, honors conflicts
+and the session date cutoff, and never uses an older brief for the expected
+date; the current brief's schema/status/session are validated separately.

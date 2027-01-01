@@ -29,9 +29,11 @@ import fcntl
 import hashlib
 import json
 import math
+import os
+import stat
 import statistics
 from collections.abc import Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -664,15 +666,59 @@ def verify_entry_digest(entry: Mapping[str, Any]) -> str:
     return expected
 
 
-def read_ledger(path: Path) -> list[dict[str, Any]]:
-    if not path.exists():
-        return []
-    entries: list[dict[str, Any]] = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        text = line.strip()
-        if not text:
+def _assert_ledger_path_safe(path: Path) -> None:
+    if not path.is_absolute():
+        raise ValueError("shadow ledger path must be absolute")
+    current = Path(path.anchor)
+    for part in path.parent.parts[1:]:
+        current = current / part
+        try:
+            info = os.lstat(current)
+        except FileNotFoundError:
             continue
-        row = json.loads(text)
+        if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+            raise ValueError("shadow ledger parent must be a real directory")
+    for target in (path, path.with_name(f"{path.name}.lock")):
+        try:
+            info = os.lstat(target)
+        except FileNotFoundError:
+            continue
+        if (
+            stat.S_ISLNK(info.st_mode)
+            or not stat.S_ISREG(info.st_mode)
+            or info.st_uid != os.geteuid()
+        ):
+            raise ValueError("shadow ledger or lock is not a regular owner file")
+
+
+def _open_regular_nofollow(path: Path, flags: int, mode: int = 0o600) -> int:
+    try:
+        descriptor = os.open(path, flags | os.O_NOFOLLOW | os.O_CLOEXEC, mode)
+    except OSError as error:
+        raise ValueError("shadow ledger path is unsafe or unreadable") from error
+    try:
+        info = os.fstat(descriptor)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid():
+            raise ValueError("shadow ledger file must be a regular owner file")
+    except BaseException:
+        os.close(descriptor)
+        raise
+    return descriptor
+
+
+def read_ledger(path: Path) -> list[dict[str, Any]]:
+    _assert_ledger_path_safe(path)
+    if not os.path.lexists(path):
+        return []
+    descriptor = _open_regular_nofollow(path, os.O_RDONLY)
+    with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
+        text = handle.read()
+    entries: list[dict[str, Any]] = []
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        row = json.loads(line)
         verify_entry_digest(row)
         entries.append(row)
     return entries
@@ -708,14 +754,27 @@ def _core_entry_payload(entry: Mapping[str, Any]) -> dict[str, Any]:
 @contextmanager
 def _ledger_exclusive_lock(path: Path) -> Iterator[None]:
     """Hold an exclusive advisory lock on a sibling lock file for one ledger write."""
-    path.parent.mkdir(parents=True, exist_ok=True)
+    _assert_ledger_path_safe(path)
+    current = Path(path.anchor)
+    for part in path.parent.parts[1:]:
+        next_path = current / part
+        with suppress(FileExistsError):
+            os.mkdir(next_path, mode=0o700)
+        info = os.lstat(next_path)
+        if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+            raise ValueError("shadow ledger parent must be a real directory")
+        current = next_path
     lock_path = path.with_name(f"{path.name}.lock")
-    with lock_path.open("a+b") as handle:
-        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+    _assert_ledger_path_safe(path)
+    descriptor = _open_regular_nofollow(lock_path, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
         try:
             yield
         finally:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+            fcntl.flock(descriptor, fcntl.LOCK_UN)
+    finally:
+        os.close(descriptor)
 
 
 def _append_ledger_entry_locked(path: Path, entry: Mapping[str, Any]) -> bool:
@@ -752,9 +811,14 @@ def _append_ledger_entry_locked(path: Path, entry: Mapping[str, Any]) -> bool:
                 f"out-of-order forward-paper backfill rejected: "
                 f"{session} < latest recorded {latest}"
             )
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as fh:
+    _assert_ledger_path_safe(path)
+    descriptor = _open_regular_nofollow(
+        path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600
+    )
+    with os.fdopen(descriptor, "w", encoding="utf-8") as fh:
         fh.write(json.dumps(entry, sort_keys=True) + "\n")
+        fh.flush()
+        os.fsync(fh.fileno())
     return True
 
 
@@ -952,6 +1016,100 @@ def _load_ranked_pool_input(  # noqa: C901 - closed ranked pool validation
         "raw_sha256": _sha256_bytes(raw_bytes),
         "ranked_pool_sha256": _canonical_digest(rows),
         "revision_id": _sha256_bytes(raw_bytes),
+    }
+    return symbols, industries, identity, target_isins
+
+
+def _paper_digest(value: Mapping[str, Any]) -> str:
+    """Match the canonical sealed-watchlist digest serialization."""
+    body = json.dumps(value, sort_keys=True, allow_nan=False).encode("utf-8")
+    return _sha256_bytes(body)
+
+
+def _canonical_pool_rows(document: Mapping[str, Any]) -> list[dict[str, Any]]:
+    raw_pool = document.get("ranked_pool")
+    if not isinstance(raw_pool, list) or not raw_pool:
+        raise ValueError("canonical ranked pool missing or empty")
+    rows: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for expected_rank, raw_row in enumerate(raw_pool, 1):
+        if not isinstance(raw_row, Mapping):
+            raise ValueError("canonical ranked pool row must be an object")
+        symbol = raw_row.get("symbol")
+        if not isinstance(symbol, str) or not symbol.strip():
+            raise ValueError("canonical ranked pool row missing symbol")
+        symbol = symbol.strip()
+        if symbol in seen:
+            raise ValueError(f"duplicate canonical ranked pool symbol: {symbol}")
+        seen.add(symbol)
+        if raw_row.get("rank") != expected_rank:
+            raise ValueError("canonical ranked pool rank is not sequential")
+        score = raw_row.get("score")
+        if type(score) not in {int, float} or not math.isfinite(float(score)):
+            raise ValueError("canonical ranked pool score is invalid")
+        rows.append(dict(raw_row))
+    return rows
+
+
+def _load_canonical_ranked_pool_input(  # noqa: C901 - closed canonical checks
+    canonical_path: Path, decision_session: date
+) -> tuple[list[str], dict[str, str], dict[str, Any], dict[str, str]]:
+    if canonical_path.is_symlink() or not canonical_path.is_file():
+        raise ValueError("canonical ranked watchlist unavailable or unsafe")
+    if canonical_path.stat().st_size > 512_000:
+        raise ValueError("canonical ranked watchlist too large")
+    raw_bytes = canonical_path.read_bytes()
+    try:
+        envelope = json.loads(raw_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise ValueError("invalid canonical ranked watchlist JSON") from None
+    if not isinstance(envelope, Mapping):
+        raise ValueError("canonical ranked watchlist must be an object")
+    decision = envelope.get("decision")
+    recorded_at = envelope.get("recorded_at")
+    receipt_digest = envelope.get("receipt_digest")
+    if (
+        not isinstance(decision, Mapping)
+        or not isinstance(recorded_at, str)
+        or not isinstance(receipt_digest, str)
+    ):
+        raise ValueError("canonical ranked watchlist envelope is invalid")
+    expected_receipt = _paper_digest({"recorded_at": recorded_at, "decision": decision})
+    if receipt_digest != expected_receipt:
+        raise ValueError("canonical ranked watchlist receipt digest mismatch")
+    decision_raw = dict(decision)
+    digest = decision_raw.pop("digest", None)
+    if not isinstance(digest, str) or digest != _paper_digest(decision_raw):
+        raise ValueError("canonical ranked watchlist digest mismatch")
+    iso = decision_session.isoformat()
+    if (
+        decision.get("schema") != "isolated-swing-paper-close@v1"
+        or decision.get("profile") != "nifty500-industry-buffered-breadth-rank-first"
+        or decision.get("status") != "WATCHLIST_ONLY"
+        or decision.get("universe") != "NIFTY_500"
+        or decision.get("session") != iso
+    ):
+        raise ValueError("canonical ranked watchlist identity mismatch")
+    rows = _canonical_pool_rows(decision)
+    symbols = [str(row["symbol"]).strip() for row in rows]
+    industries = {
+        str(row["symbol"]).strip(): str(row.get("industry") or "UNKNOWN")
+        for row in rows
+    }
+    target_isins: dict[str, str] = {}
+    for row in rows[:20]:
+        symbol = str(row["symbol"]).strip()
+        raw_isin = row.get("isin")
+        if isinstance(raw_isin, str) and raw_isin.strip():
+            target_isins[symbol] = raw_isin.strip()
+    identity = {
+        "file": canonical_path.name,
+        "source": "canonical_sealed_ranked_watchlist",
+        "session": iso,
+        "raw_sha256": _sha256_bytes(raw_bytes),
+        "ranked_pool_sha256": _canonical_digest(rows),
+        "revision_id": _sha256_bytes(raw_bytes),
+        "receipt_digest": receipt_digest,
     }
     return symbols, industries, identity, target_isins
 
@@ -1298,6 +1456,8 @@ def _load_daily_scan_inputs(
     daily_scan_dir: Path,
     adjusted_daily_root: Path,
     decision_session: date,
+    *,
+    canonical_ranked_watchlist: Path | None = None,
 ) -> tuple[
     list[str],
     dict[str, str],
@@ -1306,12 +1466,19 @@ def _load_daily_scan_inputs(
     dict[str, Any],
 ]:
     iso = decision_session.isoformat()
-    rf_path = daily_scan_dir / f"rank-first-evening-{iso}.json"
-    if not rf_path.exists():
-        raise FileNotFoundError(f"missing ranked pool: {rf_path}")
-    base_ranking, industries, ranked_identity, target_isins = _load_ranked_pool_input(
-        rf_path, decision_session
-    )
+    if canonical_ranked_watchlist is not None:
+        base_ranking, industries, ranked_identity, target_isins = (
+            _load_canonical_ranked_pool_input(
+                canonical_ranked_watchlist, decision_session
+            )
+        )
+    else:
+        rf_path = daily_scan_dir / f"rank-first-evening-{iso}.json"
+        if not rf_path.exists():
+            raise FileNotFoundError(f"missing ranked pool: {rf_path}")
+        base_ranking, industries, ranked_identity, target_isins = (
+            _load_ranked_pool_input(rf_path, decision_session)
+        )
     target_syms = set(base_ranking[:20])
     br_path = daily_scan_dir / f"breadth-{iso}.json"
     breadth_pct, breadth_identity = _load_breadth_input(br_path, decision_session)
@@ -1339,6 +1506,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     rec.add_argument("--session", required=True, help="ISO decision session YYYY-MM-DD")
     rec.add_argument("--daily-scan-dir", type=Path, required=True)
     rec.add_argument("--adjusted-daily-root", type=Path, required=True)
+    rec.add_argument(
+        "--ranked-watchlist",
+        type=Path,
+        default=None,
+        help="canonical sealed ranked watchlist JSON (required for scheduled runs)",
+    )
     rec.add_argument(
         "--retention-cap-policy",
         choices=tuple(RETENTION_CAP_POLICY_VERSIONS),
@@ -1372,7 +1545,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     session_date = date.fromisoformat(args.session)
     base_ranking, industries, bars_by_sym, breadth_pct, input_identity = (
         _load_daily_scan_inputs(
-            args.daily_scan_dir, args.adjusted_daily_root, session_date
+            args.daily_scan_dir,
+            args.adjusted_daily_root,
+            session_date,
+            canonical_ranked_watchlist=args.ranked_watchlist,
         )
     )
     with _ledger_exclusive_lock(args.ledger):
@@ -1410,14 +1586,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(
         json.dumps(
             {
+                "schema": "research-default-profile@v1",
                 "status": "RECORDED" if written else "DUPLICATE_SKIPPED",
                 "decision_session": entry["decision_session"],
                 "entry_sha256": entry["entry_sha256"],
+                "input_identity_sha256": entry.get("input_identity_sha256"),
                 "top20_scored": entry["top20_scored"],
                 "breadth_pct": entry["breadth_pct"],
                 "primary_profile": PRIMARY_PROFILE,
                 "primary_profile_alias": PRIMARY_PROFILE_ALIAS,
+                "default_research_profile": DEFAULT_RESEARCH_PROFILE,
+                "default_research_profile_alias": PRIMARY_PROFILE_ALIAS,
                 "comparison_profile": COMPARISON_PROFILE,
+                "profile_order": list(PROFILE_ORDER),
+                "breadth_policy": "DISPLAY_ONLY_NO_EXPOSURE_CAP",
+                "breadth_parity": dict(BREADTH_PARITY_METADATA),
                 "profiles": {
                     PRIMARY_PROFILE: entry["profiles"][PRIMARY_PROFILE],
                     COMPARISON_PROFILE: entry["profiles"][COMPARISON_PROFILE],

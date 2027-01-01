@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -18,50 +21,42 @@ from swing_trading_ai_assistant.market_data.storage_root_lease import (
 
 def _schedule(root: Path, *, closed: str | None) -> None:
     directory = root / "calendar-schedules" / "sha256"
-    directory.mkdir(parents=True)
+    directory.mkdir(parents=True, exist_ok=True)
+    start = date(2026, 10, 1)
+    end = date(2026, 10, 31)
+    closed_day = date.fromisoformat(closed) if closed else None
+    sessions = []
+    closures = []
+    cursor = start
+    while cursor <= end:
+        if cursor == closed_day:
+            closures.append({"trade_date": cursor.isoformat(), "reason": "TEST"})
+        elif cursor.weekday() < 5:
+            sessions.append(
+                {
+                    "trade_date": cursor.isoformat(),
+                    "kind": "REGULAR",
+                    "open_at": "2026-10-01T03:45:00.000000Z",
+                    "close_at": "2026-10-01T10:00:00.000000Z",
+                }
+            )
+        else:
+            closures.append({"trade_date": cursor.isoformat(), "reason": "WEEKEND"})
+        cursor += timedelta(days=1)
     value = {
         "as_of": "2026-10-01T00:00:00.000000Z",
         "covered_from": "2026-10-01",
         "covered_to": "2026-10-31",
-        "closures": ([{"trade_date": closed, "reason": "TEST"}] if closed else []),
-        "sessions": [
-            {
-                "trade_date": day,
-                "kind": "REGULAR",
-                "open_at": "2026-10-01T03:45:00.000000Z",
-                "close_at": "2026-10-01T10:00:00.000000Z",
-            }
-            for day in (
-                "2026-10-01",
-                "2026-10-02",
-                "2026-10-05",
-                "2026-10-06",
-                "2026-10-07",
-                "2026-10-08",
-                "2026-10-09",
-                "2026-10-12",
-                "2026-10-13",
-                "2026-10-14",
-                "2026-10-15",
-                "2026-10-16",
-                "2026-10-19",
-                "2026-10-20",
-                "2026-10-21",
-                "2026-10-22",
-                "2026-10-23",
-                "2026-10-26",
-                "2026-10-27",
-                "2026-10-28",
-                "2026-10-29",
-                "2026-10-30",
-            )
-        ],
-        "schema_version": "3",
-        "source": "test",
-        "source_release": "test",
+        "closures": closures,
+        "sessions": sessions,
+        "schema_version": 3,
+        "source": "nse-upstox-composed-calendar",
+        "source_release": "composed-calendar@v1=" + "b" * 64,
         "timezone": "Asia/Kolkata",
     }
-    (directory / f"{'a' * 64}.json").write_text(json.dumps(value))
+    raw = json.dumps(value, sort_keys=True).encode()
+    digest = hashlib.sha256(raw).hexdigest()
+    (directory / f"{digest}.json").write_bytes(raw)
 
 
 def _run(
@@ -111,6 +106,52 @@ def _page(path: Path, candidates: list[str]) -> None:
                 },
             }
         )
+    )
+
+
+def _canonical_watchlist(
+    root: Path, session: str, symbols: tuple[str, ...] = ("AAA", "BBB", "CCC")
+) -> None:
+    directory = (
+        root / "paper-observations-v1" / "rank-first-daily" / "ranked-watchlists"
+    )
+    directory.mkdir(parents=True, exist_ok=True)
+    pool = [
+        {
+            "rank": index,
+            "symbol": symbol,
+            "isin": f"INE{index:09d}",
+            "industry": f"IND{index}",
+            "score": float(len(symbols) - index + 1),
+        }
+        for index, symbol in enumerate(symbols, 1)
+    ]
+    decision = {
+        "schema": "isolated-swing-paper-close@v1",
+        "profile": "nifty500-industry-buffered-breadth-rank-first",
+        "status": "WATCHLIST_ONLY",
+        "universe": "NIFTY_500",
+        "session": session,
+        "next_session": None,
+        "review": None,
+        "shortlist": list(symbols[:2]),
+        "ranked_pool": pool,
+        "sources": {},
+        "inception_digest": None,
+        "policy_exposure": None,
+    }
+    decision["digest"] = hashlib.sha256(
+        json.dumps(decision, sort_keys=True, allow_nan=False).encode()
+    ).hexdigest()
+    envelope = {
+        "recorded_at": "2026-10-23T11:00:00+00:00",
+        "decision": decision,
+    }
+    envelope["receipt_digest"] = hashlib.sha256(
+        json.dumps(envelope, sort_keys=True, allow_nan=False).encode()
+    ).hexdigest()
+    (directory / f"paper-rank-first-{session}.json").write_text(
+        json.dumps(envelope), encoding="utf-8"
     )
 
 
@@ -277,18 +318,7 @@ def test_runner_computes_research_default_from_shadow_inputs(tmp_path: Path) -> 
     log = tmp_path / "log"
     log.mkdir()
     (tmp_path / "adjusted_daily").mkdir()
-    (log / "rank-first-evening-2026-10-23.json").write_text(
-        json.dumps(
-            {
-                "ranked_pool": [
-                    {"symbol": "AAA", "industry": "I1"},
-                    {"symbol": "BBB", "industry": "I2"},
-                    {"symbol": "CCC", "industry": "I3"},
-                ]
-            }
-        ),
-        encoding="utf-8",
-    )
+    _canonical_watchlist(tmp_path, "2026-10-23")
     source = tmp_path / "scan-source.json"
     _page(source, ["AAA"])
     _page(log / "scan-2026-10-23.json", ["AAA"])
@@ -464,6 +494,10 @@ def _ledger_stub_repo(tmp_path: Path) -> tuple[Path, Path]:
     real_script = Path(__file__).parents[1] / "scripts" / "daily_after_close_scan.sh"
     (scripts / "daily_after_close_scan.sh").write_text(real_script.read_text())
     (scripts / "daily_after_close_scan.sh").chmod(0o755)
+    shutil.copy2(
+        real_script.with_name("research_default_freshness.py"),
+        scripts / "research_default_freshness.py",
+    )
     venv_bin = repo / ".venv" / "bin"
     venv_bin.mkdir(parents=True)
     (venv_bin / "python").symlink_to(sys.executable)
@@ -1542,7 +1576,8 @@ def _rotation4_stub_repo(tmp_path: Path) -> Path:
     research.mkdir(parents=True, exist_ok=True)
     (repo / "scripts" / "seal_rotation4_ranking.py").write_text(
         "#!/usr/bin/env python3\n"
-        "import json, os, sys\n"
+        "import hashlib, json, os, sys\n"
+        "from pathlib import Path\n"
         "log = os.environ.get('ROTATION4_CALL_LOG')\n"
         "if log:\n"
         "    with open(log, 'a') as handle:\n"
@@ -1550,10 +1585,35 @@ def _rotation4_stub_repo(tmp_path: Path) -> Path:
         "if int(os.environ.get('SEAL_EXIT', '0')):\n"
         "    print(json.dumps({'status': 'REJECTED', 'error': 'RANKING_SEAL_FAILED'}))\n"
         "    raise SystemExit(int(os.environ['SEAL_EXIT']))\n"
+        "root = Path(sys.argv[sys.argv.index('--storage-root') + 1])\n"
         "session = sys.argv[sys.argv.index('--session') + 1]\n"
+        "target = root / 'paper-observations-v1/rank-first-daily/ranked-watchlists' / f'paper-rank-first-{session}.json'\n"
+        "target.parent.mkdir(parents=True, exist_ok=True)\n"
+        "template = os.environ.get('CANONICAL_TEMPLATE')\n"
+        "if template:\n"
+        "    target.write_bytes(Path(template).read_bytes())\n"
+        "else:\n"
+        "    decision = {\n"
+        "        'schema': 'isolated-swing-paper-close@v1',\n"
+        "        'profile': 'nifty500-industry-buffered-breadth-rank-first',\n"
+        "        'status': 'WATCHLIST_ONLY', 'universe': 'NIFTY_500',\n"
+        "        'session': session,\n"
+        "        'ranked_pool': [{'rank': 1, 'symbol': 'AAA', 'score': 1.0}],\n"
+        "        'shortlist': ['AAA'],\n"
+        "    }\n"
+        "    decision['digest'] = hashlib.sha256(json.dumps(\n"
+        "        decision, sort_keys=True, allow_nan=False).encode()).hexdigest()\n"
+        "    envelope = {\n"
+        "        'recorded_at': '2026-10-23T11:00:00+00:00', 'decision': decision,\n"
+        "    }\n"
+        "    envelope['receipt_digest'] = hashlib.sha256(json.dumps(\n"
+        "        envelope, sort_keys=True, allow_nan=False).encode()).hexdigest()\n"
+        "    target.write_text(json.dumps(envelope), encoding='utf-8')\n"
+        "envelope = json.loads(target.read_text(encoding='utf-8'))\n"
         "print(json.dumps({\n"
         "    'status': 'RANKING_SEALED', 'session': session,\n"
-        "    'watchlist_digest': 'a' * 64, 'watchlist_receipt_digest': 'c' * 64,\n"
+        "    'watchlist_digest': envelope['decision']['digest'],\n"
+        "    'watchlist_receipt_digest': envelope['receipt_digest'],\n"
         "}, sort_keys=True))\n"
     )
     (research / "rotation4_readiness.py").write_text(
@@ -1716,7 +1776,6 @@ def test_legacy_daily_paper_modes_are_rejected_before_capture(
 @pytest.mark.parametrize(
     ("overrides", "reason"),
     [
-        ({"SWING_OWNER_ATTESTATION": ""}, "owner_attestation_missing"),
         (
             {
                 "SWING_OWNER_ATTESTATION": "/private/a",
@@ -2046,12 +2105,11 @@ def test_rotation4_config_validated_before_weekend_exit(tmp_path: Path) -> None:
 def test_rotation4_rejects_private_paths_inside_checkout(
     tmp_path: Path, kind: str
 ) -> None:
-    script = Path(__file__).parents[1] / "scripts" / "daily_after_close_scan.sh"
+    script, root, log, doppler, calls, source, capture = _nifty500_review_fixture(
+        tmp_path
+    )
     repo = script.parents[1]
-    _schedule(tmp_path, closed=None)
-    log = tmp_path / "log"
-    log.mkdir()
-    log.chmod(0o700)
+    call_log = tmp_path / "rotation4-calls.log"
     owner = tmp_path / "private" / "owner-attestation.json"
     ledger = tmp_path / "data" / "rotation4-readiness" / "ledger.json"
     overrides: dict[str, str] = {
@@ -2062,21 +2120,19 @@ def test_rotation4_rejects_private_paths_inside_checkout(
         overrides["SWING_OWNER_ATTESTATION"] = str(repo / "owner-attestation.json")
     else:
         overrides["SWING_ROTATION4_LEDGER"] = str(repo / "ledger.json")
-    env = os.environ | {
-        "SWING_STORAGE_ROOT": str(tmp_path),
-        "SWING_LOG_DIR": str(log),
-        "SWING_DATE_OVERRIDE": "2026-10-23",
-        "SWING_REPO": str(repo),
-        "SWING_ENSURE_ENVIRONMENT": "0",
+    extra = {
         "SWING_ROTATION4_REVIEW": "1",
-        "DOPPLER_BIN": str(tmp_path / "absent-doppler"),
+        "ROTATION4_CALL_LOG": str(call_log),
         **overrides,
     }
-    result = subprocess.run(  # noqa: S603 - trusted repository test script
-        [str(script)], env=env, capture_output=True, text=True, check=False
+    result = _run_full(
+        script, root, log, doppler, calls, source, capture=capture, extra=extra
     )
     assert result.returncode == 78
     assert "unsafe_private_path" in (log / "scan-2026-10-23.err").read_text()
+    assert [line.split()[0] for line in call_log.read_text().splitlines()] == ["seal"]
+    assert not (log / "rotation4-ranking-2026-10-23.json").exists()
+    assert not (log / "rotation4-review-2026-10-23.json").exists()
 
 
 def test_scheduled_review_duplicate_page_requires_overwrite_and_clears_pointer(
@@ -2147,31 +2203,27 @@ def test_rotation4_dry_run_preserves_existing_pointers(tmp_path: Path) -> None:
 
 
 def test_rotation4_invalid_config_removes_stale_pointers(tmp_path: Path) -> None:
-    script = Path(__file__).parents[1] / "scripts" / "daily_after_close_scan.sh"
-    _schedule(tmp_path, closed=None)
-    log = tmp_path / "log"
-    log.mkdir()
-    log.chmod(0o700)
+    script, root, log, doppler, calls, source, capture = _nifty500_review_fixture(
+        tmp_path
+    )
+    call_log = tmp_path / "rotation4-calls.log"
     review = log / "rotation4-review-2026-10-23.json"
     review.write_text('{"status":"OWNER_ATTESTED_REVIEW"}\n')
     ranking = log / "rotation4-ranking-2026-10-23.json"
     ranking.write_text('{"status":"RANKING_SEALED"}\n')
-    env = os.environ | {
-        "SWING_STORAGE_ROOT": str(tmp_path),
-        "SWING_LOG_DIR": str(log),
-        "SWING_DATE_OVERRIDE": "2026-10-23",
-        "SWING_REPO": str(script.parents[1]),
-        "SWING_ENSURE_ENVIRONMENT": "0",
+    extra = {
         "SWING_ROTATION4_REVIEW": "1",
-        "DOPPLER_BIN": str(tmp_path / "absent-doppler"),
+        "SWING_OWNER_ATTESTATION": "",
+        "ROTATION4_CALL_LOG": str(call_log),
     }
-    result = subprocess.run(  # noqa: S603 - trusted repository test script
-        [str(script)], env=env, capture_output=True, text=True, check=False
+    result = _run_full(
+        script, root, log, doppler, calls, source, capture=capture, extra=extra
     )
     assert result.returncode == 78
     assert not review.exists()
     assert not ranking.exists()
     assert "owner_attestation_missing" in (log / "scan-2026-10-23.err").read_text()
+    assert [line.split()[0] for line in call_log.read_text().splitlines()] == ["seal"]
 
 
 def test_scheduled_review_requires_checker_verified_status(tmp_path: Path) -> None:
