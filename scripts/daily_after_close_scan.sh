@@ -157,6 +157,7 @@ record_daily_freshness_failure() {
       --view after-close --storage-root "$STORE" --session "$STAMP" \
       --output "$FRESHNESS_OUT" --log-dir "$LOG" --log "$FRESHNESS_SCAN_LOG" \
       --state "$FRESHNESS_STATE" --evidence-output "$FRESHNESS_EVIDENCE" \
+      --report "$LOG/report-$STAMP.md" \
       --reason "$reason" >/dev/null; then
     echo "freshness_failure_record_failed" >&2
   fi
@@ -168,6 +169,20 @@ fail_daily() {
   code=$2
   record_daily_freshness_failure "$reason"
   exit "$code"
+}
+
+rotation4_config_error=""
+rotation4_private_error=""
+rotation4_deferred_reason=""
+rotation4_deferred_code=0
+rotation4_seal_watchlist_digest=""
+rotation4_seal_receipt_digest=""
+defer_rotation4_failure() {
+  if [ -z "$rotation4_deferred_reason" ]; then
+    rotation4_deferred_reason=$1
+    rotation4_deferred_code=$2
+  fi
+  return 0
 }
 
 rotation4_review=${SWING_ROTATION4_REVIEW:-0}
@@ -184,6 +199,7 @@ else
   fi
 fi
 SHADOW_LEDGER=${SWING_SHADOW_LEDGER:-$LOG/forward-paper-shadow.jsonl}
+CANONICAL_RANKING="$STORE/paper-observations-v1/rank-first-daily/ranked-watchlists/paper-rank-first-$STAMP.json"
 for freshness_path in "$LOG" "$FRESHNESS_OUT" "$FRESHNESS_EVIDENCE" \
     "$FRESHNESS_STATE" "$LOG/freshness-alerts.log" \
     "$LOG/skipped.log" "$LOG/scan-$STAMP.json" "$LOG/scan-$STAMP.err" \
@@ -263,12 +279,13 @@ esac
 
 if [ "$rotation4_review" = "1" ]; then
   rotation4_config_error=""
+  rotation4_private_error=""
   if [ "$SWING_SCAN_UNIVERSE" != nifty500 ] || [ "$SCAN_PROVIDER" != nse-bhavcopy ]; then
     rotation4_config_error=universe_provider
   elif [ -z "${SWING_OWNER_ATTESTATION:-}" ]; then
-    rotation4_config_error=owner_attestation_missing
+    rotation4_private_error=owner_attestation_missing
   elif ! private_review_paths "$REPO" "$SWING_OWNER_ATTESTATION" "$rotation4_ledger"; then
-    rotation4_config_error=unsafe_private_path
+    rotation4_private_error=unsafe_private_path
   fi
   if [ -n "$rotation4_config_error" ]; then
     if [ "$DRY_RUN" = "1" ]; then
@@ -280,6 +297,14 @@ if [ "$rotation4_review" = "1" ]; then
     clear_daily_freshness
     echo "$(date -Is) rotation4_review_unavailable: $rotation4_config_error" >> "$LOG/scan-$STAMP.err"
     fail_daily rotation4_config_invalid 78
+  fi
+  if [ -n "$rotation4_private_error" ]; then
+    if [ "$DRY_RUN" = "1" ]; then
+      echo "rotation4_review_unavailable: $rotation4_private_error" >&2
+      exit 78
+    fi
+    echo "$(date -Is) rotation4_review_unavailable: $rotation4_private_error" >> "$LOG/scan-$STAMP.err"
+    defer_rotation4_failure rotation4_config_invalid 78
   fi
   if [ "$DRY_RUN" != "1" ]; then
     rm -f -- "$LOG/rotation4-ranking-$STAMP.json" "$LOG/rotation4-review-$STAMP.json"
@@ -300,6 +325,9 @@ dow=$(date -d "$STAMP" +%u)
 hour=$(TZ=Asia/Kolkata date +%-H)
 minute=$(TZ=Asia/Kolkata date +%-M)
 if [ "$dow" -ge 6 ]; then
+  if [ "$DRY_RUN" != "1" ] && [ -n "$rotation4_private_error" ]; then
+    fail_daily rotation4_config_invalid 78
+  fi
   [ "$DRY_RUN" = "1" ] || clear_daily_freshness
   echo "$(date -Is) skipped: weekend (NSE closed)" >> "$LOG/skipped.log"
   [ "$DRY_RUN" = "1" ] && echo "SKIP weekend"
@@ -308,6 +336,9 @@ fi
 if [ -z "${SWING_DATE_OVERRIDE:-}" ] && {
   [ "$hour" -lt 16 ] || { [ "$hour" -eq 16 ] && [ "$minute" -lt 45 ]; };
 }; then
+  if [ "$DRY_RUN" != "1" ] && [ -n "$rotation4_private_error" ]; then
+    fail_daily rotation4_config_invalid 78
+  fi
   [ "$DRY_RUN" = "1" ] || clear_daily_freshness
   echo "$(date -Is) skipped: before the 16:45 IST after-close window" >> "$LOG/skipped.log"
   [ "$DRY_RUN" = "1" ] && echo "SKIP before-after-close"
@@ -317,6 +348,9 @@ fi
 holiday=$(python3 "$REPO/scripts/research_default_freshness.py" calendar-status \
   --storage-root "$STORE" --date "$STAMP") || holiday=UNKNOWN
 if [ "$holiday" = "CLOSED" ]; then
+  if [ "$DRY_RUN" != "1" ] && [ -n "$rotation4_private_error" ]; then
+    fail_daily rotation4_config_invalid 78
+  fi
   [ "$DRY_RUN" = "1" ] || clear_daily_freshness
   echo "$(date -Is) skipped: NSE closure ($STAMP)" >> "$LOG/skipped.log"
   [ "$DRY_RUN" = "1" ] && echo "SKIP holiday"
@@ -329,6 +363,9 @@ fi
 PAGE="$LOG/scan-$STAMP.json"
 if [ -f "$PAGE" ] && [ "${SWING_ALLOW_OVERWRITE:-0}" != "1" ]; then
   if [ "$rotation4_review" = "1" ] && [ "$DRY_RUN" != "1" ]; then
+    if [ -n "$rotation4_private_error" ]; then
+      fail_daily rotation4_config_invalid 78
+    fi
     clear_daily_freshness
     echo "$(date -Is) rotation4_review_unavailable: duplicate_page_requires_overwrite" \
       >> "$LOG/scan-$STAMP.err"
@@ -930,6 +967,9 @@ if [ "$rotation4_review" = "1" ]; then
   rotation4_ranking_timeout=${SWING_ROTATION4_RANKING_TIMEOUT:-300}
   rotation4_review_timeout=${SWING_ROTATION4_REVIEW_TIMEOUT:-300}
   umask 077
+  if [ -n "$rotation4_private_error" ]; then
+    echo "$(date -Is) rotation4_review_unavailable: $rotation4_private_error" >> "$LOG/scan-$STAMP.err"
+  fi
 
   seal_tmp=$(mktemp "$LOG/.rotation4-ranking-$STAMP.XXXXXXXX") || fail_daily rotation4_ranking_failed 75
   timeout "$rotation4_ranking_timeout" "$REPO/.venv/bin/python" -B \
@@ -945,25 +985,48 @@ if [ "$rotation4_review" = "1" ]; then
     fi
     fail_daily rotation4_ranking_failed 3
   fi
-
-  review_tmp=$(mktemp "$LOG/.rotation4-review-$STAMP.XXXXXXXX") || {
+  if ! seal_meta=$(
+      "$REPO/.venv/bin/python" -B "$REPO/scripts/research_default_freshness.py" \
+        validate-seal --seal-summary "$seal_tmp" \
+        --canonical-ranking "$CANONICAL_RANKING" --session "$STAMP" \
+        2>> "$LOG/rotation4-ranking-$STAMP.err"
+    ); then
     rm -f -- "$seal_tmp"
-    fail_daily rotation4_review_failed 75
-  }
-  review_args=(review --data-root "$STORE" --ledger "$rotation4_ledger" \
-    --owner-attestation "$SWING_OWNER_ATTESTATION")
-  if [ "${SWING_ROTATION4_ADMIT_RECOVERED_REFERENCE:-0}" = "1" ]; then
-    review_args+=(--admit-recovered-reference)
+    fail_daily rotation4_ranking_failed 3
   fi
-  run_with_secrets timeout "$rotation4_review_timeout" env \
-    PYTHONPATH="$REPO:$REPO/research/rotation_challenger:$REPO/src" \
-    "$REPO/.venv/bin/python" -B -m research.rotation_challenger.rotation4_readiness \
-    "${review_args[@]}" > "$review_tmp" 2> "$LOG/rotation4-review-$STAMP.err"
-  review_code=$?
-  echo "$(date -Is) rotation4_review_exit=$review_code" >> "$LOG/scan-$STAMP.err"
-  if [ "$review_code" -ne 0 ]; then
-    review_error=$(
-      python3 - "$review_tmp" <<'PY'
+  read -r rotation4_seal_watchlist_digest rotation4_seal_receipt_digest <<< "$seal_meta" || {
+    rm -f -- "$seal_tmp"
+    fail_daily rotation4_ranking_failed 3
+  }
+  if ! [[ "$rotation4_seal_watchlist_digest" =~ ^[0-9a-f]{64}$ &&
+          "$rotation4_seal_receipt_digest" =~ ^[0-9a-f]{64}$ ]]; then
+    rm -f -- "$seal_tmp"
+    fail_daily rotation4_ranking_failed 3
+  fi
+
+  if [ -n "$rotation4_private_error" ]; then
+    # Private account evidence is unavailable: keep market ranking independent
+    # and skip all private review/check/publication actions.
+    rm -f -- "$seal_tmp"
+  else
+    if ! review_tmp=$(mktemp "$LOG/.rotation4-review-$STAMP.XXXXXXXX"); then
+      rm -f -- "$seal_tmp"
+      defer_rotation4_failure rotation4_review_failed 75
+    else
+      review_args=(review --data-root "$STORE" --ledger "$rotation4_ledger" \
+        --owner-attestation "$SWING_OWNER_ATTESTATION")
+      if [ "${SWING_ROTATION4_ADMIT_RECOVERED_REFERENCE:-0}" = "1" ]; then
+        review_args+=(--admit-recovered-reference)
+      fi
+      run_with_secrets timeout "$rotation4_review_timeout" env \
+        PYTHONPATH="$REPO:$REPO/research/rotation_challenger:$REPO/src" \
+        "$REPO/.venv/bin/python" -B -m research.rotation_challenger.rotation4_readiness \
+        "${review_args[@]}" > "$review_tmp" 2> "$LOG/rotation4-review-$STAMP.err"
+      review_code=$?
+      echo "$(date -Is) rotation4_review_exit=$review_code" >> "$LOG/scan-$STAMP.err"
+      if [ "$review_code" -ne 0 ]; then
+        review_error=$(
+          python3 - "$review_tmp" <<'PY'
 import json
 import re
 import sys
@@ -976,58 +1039,70 @@ except (OSError, ValueError):
     code = None
 print(code if isinstance(code, str) and re.fullmatch(r"[A-Z0-9_]{1,64}", code) else "")
 PY
-    )
-    [ -n "$review_error" ] && echo "$(date -Is) rotation4_review_error=$review_error" >> "$LOG/scan-$STAMP.err"
-    rm -f -- "$seal_tmp" "$review_tmp"
-    fail_daily "rotation4_review_exit_$review_code" "$review_code"
+        )
+        [ -n "$review_error" ] && echo "$(date -Is) rotation4_review_error=$review_error" >> "$LOG/scan-$STAMP.err"
+        rm -f -- "$seal_tmp" "$review_tmp"
+        defer_rotation4_failure "rotation4_review_exit_$review_code" "$review_code"
+      fi
+    fi
   fi
 
-  check_out=$(
-    "$REPO/.venv/bin/python" -B "$REPO/scripts/check_rotation4_daily_review.py" \
-      --summary "$review_tmp" --expected-session "$STAMP" \
-      --seal-summary "$seal_tmp" \
-      2>> "$LOG/rotation4-review-$STAMP.err"
-  )
-  check_code=$?
-  if [ "$check_code" -ne 0 ]; then
-    check_error=$(
-      printf '%s' "$check_out" | python3 -c 'import json, re, sys
+  if [ -z "$rotation4_deferred_reason" ]; then
+    check_out=$(
+      "$REPO/.venv/bin/python" -B "$REPO/scripts/check_rotation4_daily_review.py" \
+        --summary "$review_tmp" --expected-session "$STAMP" \
+        --seal-summary "$seal_tmp" \
+        2>> "$LOG/rotation4-review-$STAMP.err"
+    )
+    check_code=$?
+    if [ "$check_code" -ne 0 ]; then
+      check_error=$(
+        printf '%s' "$check_out" | python3 -c 'import json, re, sys
 try:
     payload = json.load(sys.stdin)
     code = payload.get("error") if isinstance(payload, dict) else None
 except ValueError:
     code = None
 print(code if isinstance(code, str) and re.fullmatch(r"[A-Z0-9_]{1,64}", code) else "UNKNOWN")'
-    )
-    echo "$(date -Is) rotation4_review_check_exit=$check_code error=$check_error" \
-      >> "$LOG/scan-$STAMP.err"
-    rm -f -- "$seal_tmp" "$review_tmp"
-    fail_daily "rotation4_check_rejected_$check_code" "$check_code"
+      )
+      echo "$(date -Is) rotation4_review_check_exit=$check_code error=$check_error" \
+        >> "$LOG/scan-$STAMP.err"
+      rm -f -- "$seal_tmp" "$review_tmp"
+      defer_rotation4_failure "rotation4_check_rejected_$check_code" "$check_code"
+    fi
   fi
-  check_status=$(
-    printf '%s' "$check_out" | python3 -c 'import json, sys
+
+  if [ -z "$rotation4_deferred_reason" ]; then
+    check_status=$(
+      printf '%s' "$check_out" | python3 -c 'import json, sys
 try:
     payload = json.load(sys.stdin)
 except ValueError:
     payload = {}
 print(payload.get("status", "") if isinstance(payload, dict) else "")'
-  )
-  if [ "$check_status" != "VERIFIED" ]; then
-    echo "$(date -Is) rotation4_review_check_rejected: status_not_verified" \
-      >> "$LOG/scan-$STAMP.err"
-    rm -f -- "$seal_tmp" "$review_tmp"
-    fail_daily rotation4_status_not_verified 3
+    )
+    if [ "$check_status" != "VERIFIED" ]; then
+      echo "$(date -Is) rotation4_review_check_rejected: status_not_verified" \
+        >> "$LOG/scan-$STAMP.err"
+      rm -f -- "$seal_tmp" "$review_tmp"
+      defer_rotation4_failure rotation4_status_not_verified 3
+    fi
   fi
-  echo "$(date -Is) rotation4_review_check_exit=0 status=VERIFIED" \
-    >> "$LOG/scan-$STAMP.err"
-  mv -fT -- "$seal_tmp" "$LOG/rotation4-ranking-$STAMP.json" || {
-    rm -f -- "$seal_tmp" "$review_tmp"
-    fail_daily rotation4_ranking_failed 75
-  }
-  mv -fT -- "$review_tmp" "$LOG/rotation4-review-$STAMP.json" || {
-    rm -f -- "$LOG/rotation4-ranking-$STAMP.json" "$review_tmp"
-    fail_daily rotation4_review_rejected 75
-  }
+
+  if [ -z "$rotation4_deferred_reason" ]; then
+    if ! mv -fT -- "$seal_tmp" "$LOG/rotation4-ranking-$STAMP.json"; then
+      rm -f -- "$seal_tmp" "$review_tmp"
+      echo "$(date -Is) rotation4_ranking_publication_failed" >> "$LOG/scan-$STAMP.err"
+      defer_rotation4_failure rotation4_ranking_failed 75
+    elif ! mv -fT -- "$review_tmp" "$LOG/rotation4-review-$STAMP.json"; then
+      rm -f -- "$LOG/rotation4-ranking-$STAMP.json" "$review_tmp" "$seal_tmp"
+      echo "$(date -Is) rotation4_review_publication_failed" >> "$LOG/scan-$STAMP.err"
+      defer_rotation4_failure rotation4_review_rejected 75
+    else
+      echo "$(date -Is) rotation4_review_check_exit=0 status=VERIFIED" \
+        >> "$LOG/scan-$STAMP.err"
+    fi
+  fi
 fi
 
 # Issue #644/#667: compute the owner-approved primary research profile alongside
@@ -1039,7 +1114,6 @@ fi
   umask 077
   SHADOW_OUT="$LOG/research-default-shadow-$STAMP.json"
   SHADOW_ERR="$LOG/research-default-$STAMP.err"
-  CANONICAL_RANKING="$STORE/paper-observations-v1/rank-first-daily/ranked-watchlists/paper-rank-first-$STAMP.json"
   missing_inputs=()
   if [ ! -f "$CANONICAL_RANKING" ]; then
     missing_inputs+=(canonical_ranked_watchlist)
@@ -1084,6 +1158,11 @@ fi
   for input in "${missing_inputs[@]}"; do
     helper_args+=(--missing-input "$input")
   done
+  if [ -n "$rotation4_seal_watchlist_digest" ] &&
+      [ -n "$rotation4_seal_receipt_digest" ]; then
+    helper_args+=(--seal-watchlist-digest "$rotation4_seal_watchlist_digest" \
+      --seal-receipt-digest "$rotation4_seal_receipt_digest")
+  fi
   python3 "$REPO/scripts/research_default_freshness.py" "${helper_args[@]}"
   freshness_code=$?
   rm -f -- "$SHADOW_OUT"
@@ -1095,6 +1174,10 @@ fi
 freshness_block_code=$?
 if [ "$freshness_block_code" -ne 0 ]; then
   exit "$freshness_block_code"
+fi
+
+if [ -n "$rotation4_deferred_reason" ]; then
+  exit "$rotation4_deferred_code"
 fi
 
 if [ "${SWING_BSE_IDENTITY:-0}" = 1 ]; then

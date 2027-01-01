@@ -459,7 +459,7 @@ def _write_canonical_watchlist(
         root / "paper-observations-v1" / "rank-first-daily" / "ranked-watchlists"
     )
     directory.mkdir(parents=True, exist_ok=True)
-    names = symbols or ["AAA", "BBB", "CCC"]
+    names = ["AAA", "BBB", "CCC"] if symbols is None else symbols
     pool = [
         {
             "rank": index,
@@ -912,8 +912,10 @@ def test_rotation4_ranking_producer_precedes_research_default_consumer(
         "target.parent.mkdir(parents=True, exist_ok=True)\n"
         "target.write_bytes(Path(os.environ['CANONICAL_TEMPLATE']).read_bytes())\n"
         "Path(os.environ['ROTATION4_ORDER_LOG']).open('a').write('seal\\n')\n"
+        "envelope = json.loads(target.read_text(encoding='utf-8'))\n"
         "print(json.dumps({'status': 'RANKING_SEALED', 'session': session, "
-        "'watchlist_digest': 'a'*64, 'watchlist_receipt_digest': 'c'*64}))\n"
+        "'watchlist_digest': envelope['decision']['digest'], "
+        "'watchlist_receipt_digest': envelope['receipt_digest']}))\n"
     )
     (repo / "research" / "rotation_challenger" / "forward_paper_shadow.py").write_text(
         "#!/usr/bin/env python3\n"
@@ -999,6 +1001,6 @@ def test_valid_rotation4_review_does_not_mask_missing_research_default(
     )
     assert payload["status"] == "NOT_COMPUTED"
     assert payload["reason"] == "missing_inputs"
-    assert payload["missing_inputs"] == ["adjusted_daily", "canonical_ranked_watchlist"]
+    assert payload["missing_inputs"] == ["adjusted_daily"]
     assert payload["current_eligibility"] is False
     assert payload["profiles"] is None

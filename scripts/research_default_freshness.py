@@ -53,6 +53,7 @@ _HEX64 = re.compile(r"[0-9a-f]{64}\Z")
 _SYMBOL = re.compile(r"[A-Z0-9][A-Z0-9&-]{0,19}\Z")
 _ARTIFACT_NAME = re.compile(r"research-default-(\d{4}-\d{2}-\d{2})\.json\Z")
 _MAX_BYTES = 4 * 1024 * 1024
+_MAX_REPORT_BYTES = 8 * 1024 * 1024
 _MAX_LEDGER_BYTES = 64 * 1024 * 1024
 _MAX_CANONICAL_BYTES = 512 * 1024
 _MAX_PROFILE_SYMBOLS = 500
@@ -400,6 +401,29 @@ def _write_json_safe(path: Path, payload: dict[str, Any]) -> None:
             descriptor = -1
             json.dump(payload, handle, indent=2, sort_keys=True, allow_nan=False)
             handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        _check_replaceable(path)
+        os.replace(temporary, path)
+    except BaseException:
+        if descriptor >= 0:
+            os.close(descriptor)
+        with contextlib.suppress(OSError):
+            temporary.unlink()
+        raise
+
+
+def _write_text_safe(path: Path, text: str) -> None:
+    _prepare_output_path(path)
+    descriptor, temporary_name = tempfile.mkstemp(
+        dir=path.parent, prefix=f".{path.name}.tmp-"
+    )
+    temporary = Path(temporary_name)
+    try:
+        os.fchmod(descriptor, 0o600)
+        with os.fdopen(descriptor, "wb") as handle:
+            descriptor = -1
+            handle.write(text.encode("utf-8"))
             handle.flush()
             os.fsync(handle.fileno())
         _check_replaceable(path)
@@ -1566,7 +1590,7 @@ def evaluate_morning(  # noqa: C901 - explicit artifact state projection
 
 
 def _validate_canonical_ranking(  # noqa: C901 - closed sealed-ranking checks
-    path: Path, expected: date
+    path: Path, expected: date, *, allow_empty_ranked_pool: bool = False
 ) -> dict[str, Any]:
     try:
         raw = _read_bytes_safe(path, _MAX_CANONICAL_BYTES)
@@ -1608,7 +1632,10 @@ def _validate_canonical_ranking(  # noqa: C901 - closed sealed-ranking checks
     ):
         raise FreshnessError("canonical_ranking_invalid")
     rows = _as_list(decision.get("ranked_pool"))
-    if not rows:
+    shortlist = _as_list(decision.get("shortlist"))
+    if rows is None or shortlist is None:
+        raise FreshnessError("canonical_ranking_invalid")
+    if not rows and (not allow_empty_ranked_pool or shortlist):
         raise FreshnessError("canonical_ranking_invalid")
     normalized: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -1627,6 +1654,18 @@ def _validate_canonical_ranking(  # noqa: C901 - closed sealed-ranking checks
             raise FreshnessError("canonical_ranking_invalid")
         seen.add(symbol)
         normalized.append(dict(row))
+    if (rows and not shortlist) or len(shortlist) > 10:
+        raise FreshnessError("canonical_ranking_invalid")
+    shortlist_seen: set[str] = set()
+    for symbol in shortlist:
+        if (
+            not isinstance(symbol, str)
+            or _SYMBOL.fullmatch(symbol) is None
+            or symbol in shortlist_seen
+            or symbol not in seen
+        ):
+            raise FreshnessError("canonical_ranking_invalid")
+        shortlist_seen.add(symbol)
     return {
         "schema": CANONICAL_WATCHLIST_SCHEMA,
         "profile": CANONICAL_WATCHLIST_PROFILE,
@@ -1635,9 +1674,48 @@ def _validate_canonical_ranking(  # noqa: C901 - closed sealed-ranking checks
         "session": expected.isoformat(),
         "file": path.name,
         "raw_sha256": hashlib.sha256(raw).hexdigest(),
+        "decision_digest": digest,
         "receipt_digest": receipt_digest,
         "ranked_pool_sha256": _canonical_sha256(normalized),
     }
+
+
+def _validate_seal_summary(
+    path: Path, canonical: dict[str, Any], expected: date
+) -> dict[str, Any]:
+    payload, error, _raw = _read_json_safe(path, _MAX_CANONICAL_BYTES)
+    if error is not None or payload is None:
+        raise FreshnessError("rotation4_ranking_failed")
+    watchlist_digest = payload.get("watchlist_digest")
+    receipt_digest = payload.get("watchlist_receipt_digest")
+    if (
+        payload.get("status") != "RANKING_SEALED"
+        or payload.get("session") != expected.isoformat()
+        or not _is_hex64(watchlist_digest)
+        or not _is_hex64(receipt_digest)
+        or watchlist_digest != canonical.get("decision_digest")
+        or receipt_digest != canonical.get("receipt_digest")
+    ):
+        raise FreshnessError("rotation4_ranking_failed")
+    return {
+        "watchlist_digest": str(watchlist_digest),
+        "watchlist_receipt_digest": str(receipt_digest),
+    }
+
+
+def _check_seal_fingerprints(
+    canonical: dict[str, Any],
+    watchlist_digest: str | None,
+    receipt_digest: str | None,
+) -> None:
+    if watchlist_digest is None and receipt_digest is None:
+        return
+    if not _is_hex64(watchlist_digest) or not _is_hex64(receipt_digest):
+        raise FreshnessError("rotation4_ranking_failed")
+    if watchlist_digest != canonical.get(
+        "decision_digest"
+    ) or receipt_digest != canonical.get("receipt_digest"):
+        raise FreshnessError("rotation4_ranking_failed")
 
 
 def _verify_shadow_entry(entry: dict[str, Any], *, target: bool) -> None:
@@ -1818,12 +1896,12 @@ def _bind_shadow_identity(  # noqa: C901 - closed input identity checks
     }
 
 
-def _append_report(report_path: Path | None, payload: dict[str, Any]) -> None:
-    if report_path is None:
-        return
+_REPORT_HEADING = "## Default research profile (`#644`)"
+
+
+def _report_section(payload: dict[str, Any]) -> str:
     lines = [
-        "",
-        "## Default research profile (`#644`)",
+        _REPORT_HEADING,
         "",
         f"- Status: `{payload['status']}`"
         + (f" (`{payload['reason']}`)" if payload.get("reason") else ""),
@@ -1849,7 +1927,53 @@ def _append_report(report_path: Path | None, payload: dict[str, Any]) -> None:
         lines.append(
             f"- Non-current profile statuses (no current candidates): {summary}."
         )
-    _append_line_safe(report_path, "\n".join(lines) + "\n")
+    return "\n".join(lines) + "\n"
+
+
+def _replace_report_section(existing: str, section: str) -> str:
+    lines = existing.splitlines(keepends=True)
+    starts = [
+        index
+        for index, line in enumerate(lines)
+        if line.rstrip("\r\n") == _REPORT_HEADING
+    ]
+    if not starts:
+        return existing + ("\n" if existing else "") + section
+    ranges: list[tuple[int, int]] = []
+    for start in starts:
+        if ranges and start < ranges[-1][1]:
+            continue
+        end = start + 1
+        if end < len(lines) and lines[end].strip() == "":
+            end += 1
+        while end < len(lines) and lines[end].startswith("- "):
+            end += 1
+        ranges.append((start, end))
+    parts: list[str] = []
+    position = 0
+    for number, (start, end) in enumerate(ranges):
+        parts.append("".join(lines[position:start]))
+        if number == 0:
+            parts.append(section)
+        position = end
+    parts.append("".join(lines[position:]))
+    return "".join(parts)
+
+
+def _append_report(report_path: Path | None, payload: dict[str, Any]) -> None:
+    if report_path is None:
+        return
+    section = _report_section(payload)
+    try:
+        raw = _read_bytes_safe(report_path, _MAX_REPORT_BYTES)
+    except FileNotFoundError:
+        existing = ""
+    else:
+        try:
+            existing = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            raise FreshnessError("unsafe_artifact") from None
+    _write_text_safe(report_path, _replace_report_section(existing, section))
 
 
 def evaluate_after_close(  # noqa: C901 - explicit artifact state projection
@@ -1869,6 +1993,8 @@ def evaluate_after_close(  # noqa: C901 - explicit artifact state projection
     shadow_not_run: bool,
     missing_inputs: list[str],
     forced_failure: str | None = None,
+    seal_watchlist_digest: str | None = None,
+    seal_receipt_digest: str | None = None,
 ) -> dict[str, Any]:
     del storage_root  # only explicit paths below are read; no root walk
     expected = session.isoformat()
@@ -1924,6 +2050,9 @@ def evaluate_after_close(  # noqa: C901 - explicit artifact state projection
             if shadow_output is None:
                 raise FreshnessError("missing_shadow_output")
             canonical = _validate_canonical_ranking(canonical_ranking, session)
+            _check_seal_fingerprints(
+                canonical, seal_watchlist_digest, seal_receipt_digest
+            )
             entry = _load_shadow_entry(shadow_ledger, session)
             entry_identity_reasons = _validate_identity(
                 entry, schema=SHADOW_ENTRY_SCHEMA
@@ -1997,6 +2126,7 @@ def evaluate_after_close(  # noqa: C901 - explicit artifact state projection
                 "shadow_entry_missing",
                 "canonical_ranking_missing",
                 "missing_shadow_output",
+                "rotation4_ranking_failed",
             }
             else "MISMATCHED"
         )
@@ -2178,6 +2308,12 @@ def main(argv: list[str] | None = None) -> int:
     after.add_argument("--shadow-exit", type=int, default=0)
     after.add_argument("--shadow-not-run", action="store_true")
     after.add_argument("--missing-input", action="append", default=[])
+    after.add_argument("--seal-watchlist-digest")
+    after.add_argument("--seal-receipt-digest")
+    validate_seal = sub.add_parser("validate-seal")
+    validate_seal.add_argument("--seal-summary", type=Path, required=True)
+    validate_seal.add_argument("--canonical-ranking", type=Path, required=True)
+    validate_seal.add_argument("--session", type=_date_arg, required=True)
     calendar_status = sub.add_parser("calendar-status")
     calendar_status.add_argument("--storage-root", type=Path, required=True)
     calendar_status.add_argument("--date", type=_date_arg, required=True)
@@ -2215,6 +2351,15 @@ def main(argv: list[str] | None = None) -> int:
                 cli_exit=args.cli_exit,
             )
             return 0
+        if args.command == "validate-seal":
+            canonical = _validate_canonical_ranking(
+                args.canonical_ranking,
+                args.session,
+                allow_empty_ranked_pool=True,
+            )
+            seal = _validate_seal_summary(args.seal_summary, canonical, args.session)
+            print(seal["watchlist_digest"], seal["watchlist_receipt_digest"])
+            return 0
         if args.command == "failure":
             return _run_failure(args)
         evaluate_after_close(
@@ -2232,6 +2377,8 @@ def main(argv: list[str] | None = None) -> int:
             shadow_exit=args.shadow_exit,
             shadow_not_run=args.shadow_not_run,
             missing_inputs=list(args.missing_input),
+            seal_watchlist_digest=args.seal_watchlist_digest,
+            seal_receipt_digest=args.seal_receipt_digest,
         )
         return 0
     except StateCorrupt as error:
