@@ -1,0 +1,3845 @@
+{
+  "archive_depth_probe": {
+    "derived_depth": {
+      "brent-crude": {
+        "boundary": null,
+        "caution": "SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF",
+        "earliest_available_sample": "2015-01-01..2015-01-16",
+        "latest_available_sample": "2026-12-20..2026-12-31",
+        "outcome_counts": {
+          "AVAILABLE_PARSED": 2,
+          "BLOCKED_UPSTREAM": 0,
+          "MALFORMED": 0,
+          "NOT_FOUND": 0,
+          "TRANSPORT_ERROR": 0,
+          "UNAVAILABLE": 0
+        },
+        "sample_count": 2,
+        "source_id": "brent-crude"
+      },
+      "nse-india-vix": {
+        "boundary": null,
+        "caution": "SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF",
+        "earliest_available_sample": "2015-07-01",
+        "latest_available_sample": "2026-12-29",
+        "outcome_counts": {
+          "AVAILABLE_PARSED": 3,
+          "BLOCKED_UPSTREAM": 0,
+          "MALFORMED": 0,
+          "NOT_FOUND": 0,
+          "TRANSPORT_ERROR": 0,
+          "UNAVAILABLE": 0
+        },
+        "sample_count": 3,
+        "source_id": "nse-india-vix"
+      },
+      "nse-mto-delivery": {
+        "boundary": null,
+        "caution": "SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF",
+        "earliest_available_sample": "2015-01-05",
+        "latest_available_sample": "2026-12-29",
+        "outcome_counts": {
+          "AVAILABLE_PARSED": 5,
+          "BLOCKED_UPSTREAM": 0,
+          "MALFORMED": 0,
+          "NOT_FOUND": 0,
+          "TRANSPORT_ERROR": 0,
+          "UNAVAILABLE": 0
+        },
+        "sample_count": 5,
+        "source_id": "nse-mto-delivery"
+      },
+      "nse-sec-bhavdata-full": {
+        "boundary": {
+          "first_available_sample": "2019-10-01",
+          "kind": "between_last_404_sample_and_first_200_sample",
+          "last_not_found_sample": "2019-09-02"
+        },
+        "caution": "SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF",
+        "earliest_available_sample": "2019-10-01",
+        "latest_available_sample": "2026-12-29",
+        "outcome_counts": {
+          "AVAILABLE_PARSED": 5,
+          "BLOCKED_UPSTREAM": 0,
+          "MALFORMED": 0,
+          "NOT_FOUND": 4,
+          "TRANSPORT_ERROR": 0,
+          "UNAVAILABLE": 0
+        },
+        "sample_count": 9,
+        "source_id": "nse-sec-bhavdata-full"
+      },
+      "usd-inr-reference": {
+        "boundary": null,
+        "caution": "SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF",
+        "earliest_available_sample": "2015-01-01..2015-01-16",
+        "latest_available_sample": "2026-12-20..2026-12-31",
+        "outcome_counts": {
+          "AVAILABLE_PARSED": 2,
+          "BLOCKED_UPSTREAM": 0,
+          "MALFORMED": 0,
+          "NOT_FOUND": 0,
+          "TRANSPORT_ERROR": 0,
+          "UNAVAILABLE": 0
+        },
+        "sample_count": 2,
+        "source_id": "usd-inr-reference"
+      }
+    },
+    "input_sha256": "9f96ba3f98bfc64b99c78c79f0ef5e4b0624295a991d38c792962d9163655de9",
+    "max_requests": 24,
+    "network_requests_made": 21,
+    "present": true,
+    "probed_at_ist": "2027-01-01T16:19:01.450267+05:30",
+    "samples": [
+      {
+        "byte_count": 217,
+        "http_status": 200,
+        "outcome": "AVAILABLE_PARSED",
+        "reason_code": "PARSED",
+        "response_sha256": "da10d40d2e1925da91c0f636bf554cbbdd41b874e44cefad9a4d11d321ac902f",
+        "row_count": 11,
+        "source_id": "brent-crude",
+        "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILBRENTEU&cosd=2015-01-01&coed=2015-01-16",
+        "window_end": "2015-01-16",
+        "window_start": "2015-01-01"
+      },
+      {
+        "byte_count": 139,
+        "http_status": 200,
+        "outcome": "AVAILABLE_PARSED",
+        "reason_code": "PARSED",
+        "response_sha256": "e5a8f71a5030dc0a1b62894bd4d212c642458fd53de3232689d15c025aa289dd",
+        "row_count": 5,
+        "source_id": "brent-crude",
+        "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILBRENTEU&cosd=2026-12-20&coed=2026-12-31",
+        "window_end": "2026-12-31",
+        "window_start": "2026-12-20"
+      },
+      {
+        "byte_count": 4469,
+        "http_status": 200,
+        "outcome": "AVAILABLE_PARSED",
+        "reason_code": "PARSED",
+        "response_sha256": "beefec203e9341d7264574a7ebb200f27aed7861db8ce27953639452f8a95672",
+        "row_count": 1,
+        "session": "2015-07-01",
+        "source_id": "nse-india-vix",
+        "url": "https://nsearchives.nseindia.com/content/indices/ind_close_all_01072015.csv"
+      },
+      {
+        "byte_count": 7932,
+        "http_status": 200,
+        "outcome": "AVAILABLE_PARSED",
+        "reason_code": "PARSED",
+        "response_sha256": "9705bd2cb9d934312b6513b729d4cd7cf860ec1c0acd760f37a2e1e91104407c",
+        "row_count": 1,
+        "session": "2020-03-02",
+        "source_id": "nse-india-vix",
+        "url": "https://nsearchives.nseindia.com/content/indices/ind_close_all_02032020.csv"
+      },
+      {
+        "byte_count": 17851,
+        "http_status": 200,
+        "outcome": "AVAILABLE_PARSED",
+        "reason_code": "PARSED",
+        "response_sha256": "a22040fc155071405524c20bb4ee76f743d9113716d2f267bf763c7d77c1c696",
+        "row_count": 1,
+        "session": "2026-12-29",
+        "source_id": "nse-india-vix",
+        "url": "https://nsearchives.nseindia.com/content/indices/ind_close_all_29122026.csv"
+      },
+      {
+        "byte_count": 56187,
+        "http_status": 200,
+        "outcome": "AVAILABLE_PARSED",
+        "reason_code": "PARSED",
+        "response_sha256": "f6501fe206829ed4d486d64c46fd750fd8e8f7339cebf18c1e9b0457a06a5262",
+        "row_count": 1524,
+        "session": "2015-01-05",
+        "source_id": "nse-mto-delivery",
+        "url": "https://nsearchives.nseindia.com/archives/equities/mto/MTO_05012015.DAT"
+      },
+      {
+        "byte_count": 56466,
+        "http_status": 200,
+        "outcome": "AVAILABLE_PARSED",
+        "reason_code": "PARSED",
+        "response_sha256": "7e73a866bac1be2e0358a177f0f8158c1b690b71d537b12bc359392c8ab5b574",
+        "row_count": 1535,
+        "session": "2015-07-01",
+        "source_id": "nse-mto-delivery",
+        "url": "https://nsearchives.nseindia.com/archives/equities/mto/MTO_01072015.DAT"
+      },
+      {
+        "byte_count": 61222,
+        "http_status": 200,
+        "outcome": "AVAILABLE_PARSED",
+        "reason_code": "PARSED",
+        "response_sha256": "f0c582364ea2bd5df87421a17e36694871815e2fe0da3dfc7618c82e64a3da68",
+        "row_count": 1641,
+        "session": "2018-01-02",
+        "source_id": "nse-mto-delivery",
+        "url": "https://nsearchives.nseindia.com/archives/equities/mto/MTO_02012018.DAT"
+      },
+      {
+        "byte_count": 65118,
+        "http_status": 200,
+        "outcome": "AVAILABLE_PARSED",
+        "reason_code": "PARSED",
+        "response_sha256": "5e8eed42dc5d78b2320807332f78e14500a3eff0717ce34ffbae758bac837194",
+        "row_count": 1774,
+        "session": "2020-03-02",
+        "source_id": "nse-mto-delivery",
+        "url": "https://nsearchives.nseindia.com/archives/equities/mto/MTO_02032020.DAT"
+      },
+      {
+        "byte_count": 133215,
+        "http_status": 200,
+        "outcome": "AVAILABLE_PARSED",
+        "reason_code": "PARSED",
+        "response_sha256": "3d9e4a48667231b69bc66342b82cd52e48b5a8229322365c357f31a1e83567d5",
+        "row_count": 3593,
+        "session": "2026-12-29",
+        "source_id": "nse-mto-delivery",
+        "url": "https://nsearchives.nseindia.com/archives/equities/mto/MTO_29122026.DAT"
+      },
+      {
+        "byte_count": 3931,
+        "http_status": 404,
+        "outcome": "NOT_FOUND",
+        "reason_code": "HTTP_404",
+        "response_sha256": "e3a0a80ac0995097eb3672997d6510f1b27268b2deb974c291fa10c861cde5fa",
+        "row_count": 0,
+        "session": "2015-07-01",
+        "source_id": "nse-sec-bhavdata-full",
+        "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_01072015.csv"
+      },
+      {
+        "byte_count": 3931,
+        "http_status": 404,
+        "outcome": "NOT_FOUND",
+        "reason_code": "HTTP_404",
+        "response_sha256": "e3a0a80ac0995097eb3672997d6510f1b27268b2deb974c291fa10c861cde5fa",
+        "row_count": 0,
+        "session": "2018-01-02",
+        "source_id": "nse-sec-bhavdata-full",
+        "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_02012018.csv"
+      },
+      {
+        "byte_count": 3931,
+        "http_status": 404,
+        "outcome": "NOT_FOUND",
+        "reason_code": "HTTP_404",
+        "response_sha256": "e3a0a80ac0995097eb3672997d6510f1b27268b2deb974c291fa10c861cde5fa",
+        "row_count": 0,
+        "session": "2019-06-03",
+        "source_id": "nse-sec-bhavdata-full",
+        "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_03062019.csv"
+      },
+      {
+        "byte_count": 3931,
+        "http_status": 404,
+        "outcome": "NOT_FOUND",
+        "reason_code": "HTTP_404",
+        "response_sha256": "e3a0a80ac0995097eb3672997d6510f1b27268b2deb974c291fa10c861cde5fa",
+        "row_count": 0,
+        "session": "2019-09-02",
+        "source_id": "nse-sec-bhavdata-full",
+        "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_02092019.csv"
+      },
+      {
+        "byte_count": 213174,
+        "http_status": 200,
+        "outcome": "AVAILABLE_PARSED",
+        "reason_code": "PARSED",
+        "response_sha256": "73f863cb07408a49d8c063e75ef9a81700673519f121ebd5d312501c6e6ab242",
+        "row_count": 1484,
+        "session": "2019-10-01",
+        "source_id": "nse-sec-bhavdata-full",
+        "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_01102019.csv"
+      },
+      {
+        "byte_count": 215018,
+        "http_status": 200,
+        "outcome": "AVAILABLE_PARSED",
+        "reason_code": "PARSED",
+        "response_sha256": "b56e629be0aed4abdc0b27b4f3c60c11525db9d99f9471431eb61a3f7ee7c23e",
+        "row_count": 1486,
+        "session": "2019-11-01",
+        "source_id": "nse-sec-bhavdata-full",
+        "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_01112019.csv"
+      },
+      {
+        "byte_count": 214443,
+        "http_status": 200,
+        "outcome": "AVAILABLE_PARSED",
+        "reason_code": "PARSED",
+        "response_sha256": "9e57afc6f28d1db0ff100f94d3d50c76b1f6af65aed086651d121039a8fc43eb",
+        "row_count": 1460,
+        "session": "2019-12-02",
+        "source_id": "nse-sec-bhavdata-full",
+        "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_02122019.csv"
+      },
+      {
+        "byte_count": 218489,
+        "http_status": 200,
+        "outcome": "AVAILABLE_PARSED",
+        "reason_code": "PARSED",
+        "response_sha256": "a8c13e62c5fd3be62506561bb750ac45ce9d2b6fe7e6d17386d7f722c20bd35c",
+        "row_count": 1467,
+        "session": "2020-03-02",
+        "source_id": "nse-sec-bhavdata-full",
+        "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_02032020.csv"
+      },
+      {
+        "byte_count": 406397,
+        "http_status": 200,
+        "outcome": "AVAILABLE_PARSED",
+        "reason_code": "PARSED",
+        "response_sha256": "28d974684140e1195b051dbd6312b5dd120b9c2809364403c19519ef3a141b13",
+        "row_count": 2833,
+        "session": "2026-12-29",
+        "source_id": "nse-sec-bhavdata-full",
+        "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_29122026.csv"
+      },
+      {
+        "byte_count": 234,
+        "http_status": 200,
+        "outcome": "AVAILABLE_PARSED",
+        "reason_code": "PARSED",
+        "response_sha256": "b64404a91142e699e121af8b99c4f0415997a9409f063532e01af5c7ff8c9f01",
+        "row_count": 11,
+        "source_id": "usd-inr-reference",
+        "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXINUS&cosd=2015-01-01&coed=2015-01-16",
+        "window_end": "2015-01-16",
+        "window_start": "2015-01-01"
+      },
+      {
+        "byte_count": 101,
+        "http_status": 200,
+        "outcome": "AVAILABLE_PARSED",
+        "reason_code": "PARSED",
+        "response_sha256": "645cc379da8e1c5033221d92864cb07b48854d1889401bf5d6fc34b42590a741",
+        "row_count": 4,
+        "source_id": "usd-inr-reference",
+        "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXINUS&cosd=2026-12-20&coed=2026-12-31",
+        "window_end": "2026-12-31",
+        "window_start": "2026-12-20"
+      }
+    ],
+    "samples_skipped_due_to_request_budget": 0,
+    "verification": "PROBE_RECEIPT_SCHEMA_VALIDATED_NO_RAW_BODIES"
+  },
+  "as_of_report_time_ist": "2027-01-01T18:00:00+05:30",
+  "data_readiness": {
+    "data_ready": false,
+    "delivery_01_tracked_on_open_issues": [
+      "#654",
+      "#638"
+    ],
+    "engineering_ready": true,
+    "historical_delivery_backtest_allowed": false,
+    "issue_636_close_on_pr_merge": true,
+    "issue_636_disposition": "CLOSE_ON_PR_MERGE_ENGINEERING_AND_COVERAGE_REPORT_COMPLETE_DELIVERY_01_TRACKED_IN_654",
+    "issue_636_open": true,
+    "persisted_verified_session_count": 0,
+    "prospective_only": true,
+    "published_public_receipt_session_count": 1,
+    "status": "INSUFFICIENT_PROSPECTIVE_HISTORY",
+    "strategy_pre_registration_allowed": false,
+    "usable_delivery_pair_session_count": 0
+  },
+  "delivery_01_readiness": {
+    "gate": "DELIVERY-01",
+    "gate_reason": "INSUFFICIENT_PERSISTED_PROSPECTIVE_HISTORY",
+    "gate_status": "NOT_MET",
+    "historical_archive_depth": "sec_bhavdata_full=PARTIAL_ARCHIVE_DEPTH_DEFERRED_DATA_GAP_PRE_BOUNDARY; nse-mto-delivery=ARCHIVE_AVAILABLE_SAMPLED_PROSPECTIVE_CUTOFF_CAVEATS",
+    "historical_archive_depth_statuses": {
+      "nse-mto-delivery": "ARCHIVE_AVAILABLE_SAMPLED_PROSPECTIVE_CUTOFF_CAVEATS",
+      "nse-sec-bhavdata-full": "PARTIAL_ARCHIVE_DEPTH_DEFERRED_DATA_GAP_PRE_BOUNDARY"
+    },
+    "historical_backtest_block_reason": "PARTIAL_ARCHIVE_DEPTH_AND_PROSPECTIVE_CUTOFF_CAVEATS",
+    "historical_backtest_claim_allowed": false,
+    "matched_evenings_per_half": null,
+    "matched_evenings_reason": "NO_PREREGISTERED_DELIVERY_STUDY_OR_MATCHED_CANDIDATE_PANEL",
+    "minimum_eligible_sessions_for_sample_floor": 200,
+    "persisted_verified": {
+      "required_sources": [
+        "nse-sec-bhavdata-full",
+        "nse-mto-delivery"
+      ],
+      "sessions_both_collected": [],
+      "sessions_both_collected_count": 0,
+      "sessions_both_first_usable_after_session_1530_ist": [],
+      "sessions_both_timing_eligible_at_report_cutoff": null,
+      "sessions_both_usable_as_of_report_time": [],
+      "sessions_both_usable_as_of_report_time_count": 0,
+      "sessions_both_usable_for_stored_decision": [],
+      "sessions_both_usable_for_stored_decision_count": 0
+    },
+    "prospective_only": true,
+    "published_public_receipt_context": {
+      "can_satisfy_persisted_gate": false,
+      "hash_verified_persisted": false,
+      "sessions_both_collected": [
+        "2026-12-29"
+      ],
+      "sessions_both_collected_count": 1,
+      "sessions_both_first_usable_after_session_1530_ist": [
+        "2026-12-29"
+      ],
+      "sessions_both_usable_for_stored_decision_count": 0
+    },
+    "required_matched_evenings_per_half": 100,
+    "required_usable_coverage_pct": 95,
+    "usable_candidate_day_coverage_pct": null,
+    "usable_candidate_day_coverage_reason": "OFFICIAL_SESSION_CALENDAR_AND_CANDIDATE_DAY_DENOMINATOR_NOT_PROVIDED"
+  },
+  "engineering_status": {
+    "collector_cli_decision_cutoff_option_present": false,
+    "collector_module_available": true,
+    "engineering_status": "IMPLEMENTED_OFFLINE_VERIFIED",
+    "manual_collector_cli_available": true,
+    "persisted_manifests_found": 0,
+    "persistence_supported_when_dry_run_false": true,
+    "report_tool_offline_only": true,
+    "report_tool_verifies_immutable_hashes": true,
+    "scheduled_daily_capture_note": "No scheduler/service/script in the repository invokes the orthogonal collector; the collector CLI is manual and no scheduler change was made.",
+    "scheduled_daily_capture_present": false
+  },
+  "generated_at_ist": "2027-01-01T18:00:00+05:30",
+  "limitations": [
+    "No persisted hash-verified orthogonal capture session is present.",
+    "Public issue-comment receipt summaries are not hash-verified raw artifacts and cannot satisfy a persisted coverage gate.",
+    "FRED CSV exports are latest-revision series without ALFRED real-time vintage history; public 2026-12-29 macro receipts show only missing observation dates and do not establish when or whether those values were published afterward.",
+    "Non-collected failure payload bytes are represented by receipt counts/digests/reasons only; raw failure bodies are not persisted by the collector, so their digests are never counted as verified raw blobs (ordinary missing failure blobs are recorded as explicit unverified digests, while a present blob is hash-verified and ARTIFACT_CONFLICT references fail closed unless their raw blob matches).",
+    "Missing-day calendar gap analysis requires an official session calendar; no weekday-based gap is inferred.",
+    "The manual collector CLI does not accept a decision-cutoff argument; stored captures can record receipt-level cutoff eligibility as unevaluated unless called programmatically with a cutoff. The report-requested cutoff is recorded explicitly and evaluated against the as-of vintage at that cutoff.",
+    "Bounded official archive-depth probe present (probed_at_ist=2027-01-01T16:19:01.450267+05:30, input_sha256=9f96ba3f98bfc64b99c78c79f0ef5e4b0624295a991d38c792962d9163655de9, network_requests_made=21/max_requests=24, samples=21); sparse samples are SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF and do not prove continuous coverage between sampled dates or exact archive boundaries.",
+    "Measured archive availability is distinct from causal point-in-time usability: sec_bhavdata_full full 2015-2026 historical backtest remains blocked when pre-boundary samples are NOT_FOUND; MTO archive depth has prospective cutoff/publication caveats and uses the t-1 late-feed rule; India VIX archive samples require session/calendar alignment; FRED rows are latest-vintage only without ALFRED real-time vintages and remain DEFERRED_DATA_GAP/prospective-only for causal historical backtests.",
+    "usd-inr-reference recent FRED probe window 2026-12-20..2026-12-31 at probe time: outcome=AVAILABLE_PARSED, row_count=4, available_at_probe_time=true; missing observation dates are recorded only as missing observation dates and never infer when or whether publication occurred.",
+    "brent-crude recent FRED probe window 2026-12-20..2026-12-31 at probe time: outcome=AVAILABLE_PARSED, row_count=5, available_at_probe_time=true; missing observation dates are recorded only as missing observation dates and never infer when or whether publication occurred."
+  ],
+  "persisted_store": {
+    "as_of_report_time_ist": "2027-01-01T18:00:00+05:30",
+    "as_of_requested_cutoff": null,
+    "coverage_manifest_sha256": {},
+    "coverage_snapshot_count": 0,
+    "distinct_session_count": 0,
+    "duplicate_session_snapshot_count": 0,
+    "first_session": null,
+    "last_session": null,
+    "latest_inventory": {
+      "distinct_session_count": 0,
+      "sources": {
+        "brent-crude": {
+          "byte_length_total": 0,
+          "collected_sessions": [],
+          "collection_latency_seconds": {
+            "count": 0,
+            "max": null,
+            "median": null,
+            "min": null
+          },
+          "error_code_counts": {},
+          "evidence_basis": "PERSISTED_VERIFIED_MANIFESTS_LATEST_INVENTORY",
+          "first_collected_session": null,
+          "first_usable_after_session_1530_ist_count": 0,
+          "flag_counts": {},
+          "last_collected_session": null,
+          "latest_receipt": null,
+          "latest_receipt_session": null,
+          "missing_day_count": 0,
+          "missing_day_sessions": [],
+          "missing_receipt_sessions": [],
+          "receipt_sessions_count": 0,
+          "report_cutoff_eligible_count": null,
+          "row_count_total": 0,
+          "source": "brent-crude",
+          "status_counts": {
+            "BLOCKED_UPSTREAM": 0,
+            "COLLECTED": 0,
+            "MALFORMED": 0,
+            "UNAVAILABLE": 0
+          },
+          "stored_cutoff_eligibility_counts": {
+            "eligible_false": 0,
+            "eligible_true": 0,
+            "unevaluated": 0
+          },
+          "usable_as_of_report_time_count": 0,
+          "usable_as_of_report_time_sessions": [],
+          "usable_for_stored_decision_count": 0,
+          "vintage_counts": {
+            "FINAL": 0,
+            "PROVISIONAL": 0,
+            "SNAPSHOT": 0,
+            "UNKNOWN": 0
+          }
+        },
+        "nse-announcements": {
+          "byte_length_total": 0,
+          "collected_sessions": [],
+          "collection_latency_seconds": {
+            "count": 0,
+            "max": null,
+            "median": null,
+            "min": null
+          },
+          "error_code_counts": {},
+          "evidence_basis": "PERSISTED_VERIFIED_MANIFESTS_LATEST_INVENTORY",
+          "first_collected_session": null,
+          "first_usable_after_session_1530_ist_count": 0,
+          "flag_counts": {},
+          "last_collected_session": null,
+          "latest_receipt": null,
+          "latest_receipt_session": null,
+          "missing_day_count": 0,
+          "missing_day_sessions": [],
+          "missing_receipt_sessions": [],
+          "receipt_sessions_count": 0,
+          "report_cutoff_eligible_count": null,
+          "row_count_total": 0,
+          "source": "nse-announcements",
+          "status_counts": {
+            "BLOCKED_UPSTREAM": 0,
+            "COLLECTED": 0,
+            "MALFORMED": 0,
+            "UNAVAILABLE": 0
+          },
+          "stored_cutoff_eligibility_counts": {
+            "eligible_false": 0,
+            "eligible_true": 0,
+            "unevaluated": 0
+          },
+          "usable_as_of_report_time_count": 0,
+          "usable_as_of_report_time_sessions": [],
+          "usable_for_stored_decision_count": 0,
+          "vintage_counts": {
+            "FINAL": 0,
+            "PROVISIONAL": 0,
+            "SNAPSHOT": 0,
+            "UNKNOWN": 0
+          }
+        },
+        "nse-board-meetings": {
+          "byte_length_total": 0,
+          "collected_sessions": [],
+          "collection_latency_seconds": {
+            "count": 0,
+            "max": null,
+            "median": null,
+            "min": null
+          },
+          "error_code_counts": {},
+          "evidence_basis": "PERSISTED_VERIFIED_MANIFESTS_LATEST_INVENTORY",
+          "first_collected_session": null,
+          "first_usable_after_session_1530_ist_count": 0,
+          "flag_counts": {},
+          "last_collected_session": null,
+          "latest_receipt": null,
+          "latest_receipt_session": null,
+          "missing_day_count": 0,
+          "missing_day_sessions": [],
+          "missing_receipt_sessions": [],
+          "receipt_sessions_count": 0,
+          "report_cutoff_eligible_count": null,
+          "row_count_total": 0,
+          "source": "nse-board-meetings",
+          "status_counts": {
+            "BLOCKED_UPSTREAM": 0,
+            "COLLECTED": 0,
+            "MALFORMED": 0,
+            "UNAVAILABLE": 0
+          },
+          "stored_cutoff_eligibility_counts": {
+            "eligible_false": 0,
+            "eligible_true": 0,
+            "unevaluated": 0
+          },
+          "usable_as_of_report_time_count": 0,
+          "usable_as_of_report_time_sessions": [],
+          "usable_for_stored_decision_count": 0,
+          "vintage_counts": {
+            "FINAL": 0,
+            "PROVISIONAL": 0,
+            "SNAPSHOT": 0,
+            "UNKNOWN": 0
+          }
+        },
+        "nse-fii-dii-flows": {
+          "byte_length_total": 0,
+          "collected_sessions": [],
+          "collection_latency_seconds": {
+            "count": 0,
+            "max": null,
+            "median": null,
+            "min": null
+          },
+          "error_code_counts": {},
+          "evidence_basis": "PERSISTED_VERIFIED_MANIFESTS_LATEST_INVENTORY",
+          "first_collected_session": null,
+          "first_usable_after_session_1530_ist_count": 0,
+          "flag_counts": {},
+          "last_collected_session": null,
+          "latest_receipt": null,
+          "latest_receipt_session": null,
+          "missing_day_count": 0,
+          "missing_day_sessions": [],
+          "missing_receipt_sessions": [],
+          "receipt_sessions_count": 0,
+          "report_cutoff_eligible_count": null,
+          "row_count_total": 0,
+          "source": "nse-fii-dii-flows",
+          "status_counts": {
+            "BLOCKED_UPSTREAM": 0,
+            "COLLECTED": 0,
+            "MALFORMED": 0,
+            "UNAVAILABLE": 0
+          },
+          "stored_cutoff_eligibility_counts": {
+            "eligible_false": 0,
+            "eligible_true": 0,
+            "unevaluated": 0
+          },
+          "usable_as_of_report_time_count": 0,
+          "usable_as_of_report_time_sessions": [],
+          "usable_for_stored_decision_count": 0,
+          "vintage_counts": {
+            "FINAL": 0,
+            "PROVISIONAL": 0,
+            "SNAPSHOT": 0,
+            "UNKNOWN": 0
+          }
+        },
+        "nse-india-vix": {
+          "byte_length_total": 0,
+          "collected_sessions": [],
+          "collection_latency_seconds": {
+            "count": 0,
+            "max": null,
+            "median": null,
+            "min": null
+          },
+          "error_code_counts": {},
+          "evidence_basis": "PERSISTED_VERIFIED_MANIFESTS_LATEST_INVENTORY",
+          "first_collected_session": null,
+          "first_usable_after_session_1530_ist_count": 0,
+          "flag_counts": {},
+          "last_collected_session": null,
+          "latest_receipt": null,
+          "latest_receipt_session": null,
+          "missing_day_count": 0,
+          "missing_day_sessions": [],
+          "missing_receipt_sessions": [],
+          "receipt_sessions_count": 0,
+          "report_cutoff_eligible_count": null,
+          "row_count_total": 0,
+          "source": "nse-india-vix",
+          "status_counts": {
+            "BLOCKED_UPSTREAM": 0,
+            "COLLECTED": 0,
+            "MALFORMED": 0,
+            "UNAVAILABLE": 0
+          },
+          "stored_cutoff_eligibility_counts": {
+            "eligible_false": 0,
+            "eligible_true": 0,
+            "unevaluated": 0
+          },
+          "usable_as_of_report_time_count": 0,
+          "usable_as_of_report_time_sessions": [],
+          "usable_for_stored_decision_count": 0,
+          "vintage_counts": {
+            "FINAL": 0,
+            "PROVISIONAL": 0,
+            "SNAPSHOT": 0,
+            "UNKNOWN": 0
+          }
+        },
+        "nse-mto-delivery": {
+          "byte_length_total": 0,
+          "collected_sessions": [],
+          "collection_latency_seconds": {
+            "count": 0,
+            "max": null,
+            "median": null,
+            "min": null
+          },
+          "error_code_counts": {},
+          "evidence_basis": "PERSISTED_VERIFIED_MANIFESTS_LATEST_INVENTORY",
+          "first_collected_session": null,
+          "first_usable_after_session_1530_ist_count": 0,
+          "flag_counts": {},
+          "last_collected_session": null,
+          "latest_receipt": null,
+          "latest_receipt_session": null,
+          "missing_day_count": 0,
+          "missing_day_sessions": [],
+          "missing_receipt_sessions": [],
+          "receipt_sessions_count": 0,
+          "report_cutoff_eligible_count": null,
+          "row_count_total": 0,
+          "source": "nse-mto-delivery",
+          "status_counts": {
+            "BLOCKED_UPSTREAM": 0,
+            "COLLECTED": 0,
+            "MALFORMED": 0,
+            "UNAVAILABLE": 0
+          },
+          "stored_cutoff_eligibility_counts": {
+            "eligible_false": 0,
+            "eligible_true": 0,
+            "unevaluated": 0
+          },
+          "usable_as_of_report_time_count": 0,
+          "usable_as_of_report_time_sessions": [],
+          "usable_for_stored_decision_count": 0,
+          "vintage_counts": {
+            "FINAL": 0,
+            "PROVISIONAL": 0,
+            "SNAPSHOT": 0,
+            "UNKNOWN": 0
+          }
+        },
+        "nse-sec-bhavdata-full": {
+          "byte_length_total": 0,
+          "collected_sessions": [],
+          "collection_latency_seconds": {
+            "count": 0,
+            "max": null,
+            "median": null,
+            "min": null
+          },
+          "error_code_counts": {},
+          "evidence_basis": "PERSISTED_VERIFIED_MANIFESTS_LATEST_INVENTORY",
+          "first_collected_session": null,
+          "first_usable_after_session_1530_ist_count": 0,
+          "flag_counts": {},
+          "last_collected_session": null,
+          "latest_receipt": null,
+          "latest_receipt_session": null,
+          "missing_day_count": 0,
+          "missing_day_sessions": [],
+          "missing_receipt_sessions": [],
+          "receipt_sessions_count": 0,
+          "report_cutoff_eligible_count": null,
+          "row_count_total": 0,
+          "source": "nse-sec-bhavdata-full",
+          "status_counts": {
+            "BLOCKED_UPSTREAM": 0,
+            "COLLECTED": 0,
+            "MALFORMED": 0,
+            "UNAVAILABLE": 0
+          },
+          "stored_cutoff_eligibility_counts": {
+            "eligible_false": 0,
+            "eligible_true": 0,
+            "unevaluated": 0
+          },
+          "usable_as_of_report_time_count": 0,
+          "usable_as_of_report_time_sessions": [],
+          "usable_for_stored_decision_count": 0,
+          "vintage_counts": {
+            "FINAL": 0,
+            "PROVISIONAL": 0,
+            "SNAPSHOT": 0,
+            "UNKNOWN": 0
+          }
+        },
+        "usd-inr-reference": {
+          "byte_length_total": 0,
+          "collected_sessions": [],
+          "collection_latency_seconds": {
+            "count": 0,
+            "max": null,
+            "median": null,
+            "min": null
+          },
+          "error_code_counts": {},
+          "evidence_basis": "PERSISTED_VERIFIED_MANIFESTS_LATEST_INVENTORY",
+          "first_collected_session": null,
+          "first_usable_after_session_1530_ist_count": 0,
+          "flag_counts": {},
+          "last_collected_session": null,
+          "latest_receipt": null,
+          "latest_receipt_session": null,
+          "missing_day_count": 0,
+          "missing_day_sessions": [],
+          "missing_receipt_sessions": [],
+          "receipt_sessions_count": 0,
+          "report_cutoff_eligible_count": null,
+          "row_count_total": 0,
+          "source": "usd-inr-reference",
+          "status_counts": {
+            "BLOCKED_UPSTREAM": 0,
+            "COLLECTED": 0,
+            "MALFORMED": 0,
+            "UNAVAILABLE": 0
+          },
+          "stored_cutoff_eligibility_counts": {
+            "eligible_false": 0,
+            "eligible_true": 0,
+            "unevaluated": 0
+          },
+          "usable_as_of_report_time_count": 0,
+          "usable_as_of_report_time_sessions": [],
+          "usable_for_stored_decision_count": 0,
+          "vintage_counts": {
+            "FINAL": 0,
+            "PROVISIONAL": 0,
+            "SNAPSHOT": 0,
+            "UNKNOWN": 0
+          }
+        }
+      }
+    },
+    "manifest_pattern": "manifests/orthogonal-daily-coverage*/*/SNAPSHOT.json",
+    "requested_decision_cutoff_ist": null,
+    "session_gap_analysis": "OBSERVED_SESSION_RANGE_ONLY_OFFICIAL_CALENDAR_NOT_SUPPLIED",
+    "sessions": [],
+    "sources": {
+      "brent-crude": {
+        "byte_length_total": 0,
+        "collected_sessions": [],
+        "collection_latency_seconds": {
+          "count": 0,
+          "max": null,
+          "median": null,
+          "min": null
+        },
+        "error_code_counts": {},
+        "evidence_basis": "PERSISTED_VERIFIED_MANIFESTS",
+        "first_collected_session": null,
+        "first_usable_after_session_1530_ist_count": 0,
+        "flag_counts": {},
+        "last_collected_session": null,
+        "latest_receipt": null,
+        "latest_receipt_session": null,
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 0,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 0,
+        "source": "brent-crude",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 0,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 0
+        },
+        "usable_as_of_report_time_count": 0,
+        "usable_as_of_report_time_sessions": [],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 0
+        }
+      },
+      "nse-announcements": {
+        "byte_length_total": 0,
+        "collected_sessions": [],
+        "collection_latency_seconds": {
+          "count": 0,
+          "max": null,
+          "median": null,
+          "min": null
+        },
+        "error_code_counts": {},
+        "evidence_basis": "PERSISTED_VERIFIED_MANIFESTS",
+        "first_collected_session": null,
+        "first_usable_after_session_1530_ist_count": 0,
+        "flag_counts": {},
+        "last_collected_session": null,
+        "latest_receipt": null,
+        "latest_receipt_session": null,
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 0,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 0,
+        "source": "nse-announcements",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 0,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 0
+        },
+        "usable_as_of_report_time_count": 0,
+        "usable_as_of_report_time_sessions": [],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 0
+        }
+      },
+      "nse-board-meetings": {
+        "byte_length_total": 0,
+        "collected_sessions": [],
+        "collection_latency_seconds": {
+          "count": 0,
+          "max": null,
+          "median": null,
+          "min": null
+        },
+        "error_code_counts": {},
+        "evidence_basis": "PERSISTED_VERIFIED_MANIFESTS",
+        "first_collected_session": null,
+        "first_usable_after_session_1530_ist_count": 0,
+        "flag_counts": {},
+        "last_collected_session": null,
+        "latest_receipt": null,
+        "latest_receipt_session": null,
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 0,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 0,
+        "source": "nse-board-meetings",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 0,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 0
+        },
+        "usable_as_of_report_time_count": 0,
+        "usable_as_of_report_time_sessions": [],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 0
+        }
+      },
+      "nse-fii-dii-flows": {
+        "byte_length_total": 0,
+        "collected_sessions": [],
+        "collection_latency_seconds": {
+          "count": 0,
+          "max": null,
+          "median": null,
+          "min": null
+        },
+        "error_code_counts": {},
+        "evidence_basis": "PERSISTED_VERIFIED_MANIFESTS",
+        "first_collected_session": null,
+        "first_usable_after_session_1530_ist_count": 0,
+        "flag_counts": {},
+        "last_collected_session": null,
+        "latest_receipt": null,
+        "latest_receipt_session": null,
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 0,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 0,
+        "source": "nse-fii-dii-flows",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 0,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 0
+        },
+        "usable_as_of_report_time_count": 0,
+        "usable_as_of_report_time_sessions": [],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 0
+        }
+      },
+      "nse-india-vix": {
+        "byte_length_total": 0,
+        "collected_sessions": [],
+        "collection_latency_seconds": {
+          "count": 0,
+          "max": null,
+          "median": null,
+          "min": null
+        },
+        "error_code_counts": {},
+        "evidence_basis": "PERSISTED_VERIFIED_MANIFESTS",
+        "first_collected_session": null,
+        "first_usable_after_session_1530_ist_count": 0,
+        "flag_counts": {},
+        "last_collected_session": null,
+        "latest_receipt": null,
+        "latest_receipt_session": null,
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 0,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 0,
+        "source": "nse-india-vix",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 0,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 0
+        },
+        "usable_as_of_report_time_count": 0,
+        "usable_as_of_report_time_sessions": [],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 0
+        }
+      },
+      "nse-mto-delivery": {
+        "byte_length_total": 0,
+        "collected_sessions": [],
+        "collection_latency_seconds": {
+          "count": 0,
+          "max": null,
+          "median": null,
+          "min": null
+        },
+        "error_code_counts": {},
+        "evidence_basis": "PERSISTED_VERIFIED_MANIFESTS",
+        "first_collected_session": null,
+        "first_usable_after_session_1530_ist_count": 0,
+        "flag_counts": {},
+        "last_collected_session": null,
+        "latest_receipt": null,
+        "latest_receipt_session": null,
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 0,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 0,
+        "source": "nse-mto-delivery",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 0,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 0
+        },
+        "usable_as_of_report_time_count": 0,
+        "usable_as_of_report_time_sessions": [],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 0
+        }
+      },
+      "nse-sec-bhavdata-full": {
+        "byte_length_total": 0,
+        "collected_sessions": [],
+        "collection_latency_seconds": {
+          "count": 0,
+          "max": null,
+          "median": null,
+          "min": null
+        },
+        "error_code_counts": {},
+        "evidence_basis": "PERSISTED_VERIFIED_MANIFESTS",
+        "first_collected_session": null,
+        "first_usable_after_session_1530_ist_count": 0,
+        "flag_counts": {},
+        "last_collected_session": null,
+        "latest_receipt": null,
+        "latest_receipt_session": null,
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 0,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 0,
+        "source": "nse-sec-bhavdata-full",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 0,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 0
+        },
+        "usable_as_of_report_time_count": 0,
+        "usable_as_of_report_time_sessions": [],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 0
+        }
+      },
+      "usd-inr-reference": {
+        "byte_length_total": 0,
+        "collected_sessions": [],
+        "collection_latency_seconds": {
+          "count": 0,
+          "max": null,
+          "median": null,
+          "min": null
+        },
+        "error_code_counts": {},
+        "evidence_basis": "PERSISTED_VERIFIED_MANIFESTS",
+        "first_collected_session": null,
+        "first_usable_after_session_1530_ist_count": 0,
+        "flag_counts": {},
+        "last_collected_session": null,
+        "latest_receipt": null,
+        "latest_receipt_session": null,
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 0,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 0,
+        "source": "usd-inr-reference",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 0,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 0
+        },
+        "usable_as_of_report_time_count": 0,
+        "usable_as_of_report_time_sessions": [],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 0
+        }
+      }
+    },
+    "storage_root_exists": false,
+    "storage_root_label": "APPROVED_DATA_ROOT_NO_ORTHOGONAL_STORE",
+    "verified_coverage_snapshot_count": 0,
+    "verified_source_artifact_count": 0,
+    "verified_source_artifact_paths": []
+  },
+  "published_receipts": {
+    "evidence": [
+      {
+        "evidence_id": "public-issue-652-comment-8206078771",
+        "evidence_kind": "PUBLIC_ISSUE_COMMENT",
+        "note": "Bounded prospective capture receipt posted 2026-12-30 06:56 IST (run at 06:55 IST) for session 2026-12-29; summary counts were also posted on issue #636 comment 8206079790.",
+        "provenance_url": "https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/652#issuecomment-8206078771",
+        "recorded_at_utc": "2026-12-30T06:56:47+05:30",
+        "session": "2026-12-29",
+        "sources": {
+          "brent-crude": {
+            "artifact_manifest_path": null,
+            "byte_length": 170960,
+            "collection_latency_seconds": 0.132,
+            "decision_cutoff_ist": null,
+            "error_code": "BRENT_SESSION_MISSING",
+            "first_usable_after_session_1530_ist": null,
+            "first_usable_at_ist": null,
+            "flags": [],
+            "missing_day": true,
+            "missing_reason": "UNAVAILABLE:BRENT_SESSION_MISSING",
+            "observed_at_ist": "2026-12-30T06:55:32.683000+05:30",
+            "payload_sha256": null,
+            "request_started_at_ist": "2026-12-30T06:55:32.551000+05:30",
+            "response_completed_at_ist": "2026-12-30T06:55:32.683000+05:30",
+            "row_count": 0,
+            "session": "2026-12-29",
+            "source": "brent-crude",
+            "source_url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILBRENTEU",
+            "status": "UNAVAILABLE",
+            "stored_decision_cutoff_ist": null,
+            "stored_eligible_for_decision_cutoff": null,
+            "timing_eligible_at_report_cutoff": null,
+            "usable_as_of_report_time": false,
+            "usable_for_stored_decision": false,
+            "vintage_type": "UNKNOWN"
+          },
+          "nse-announcements": {
+            "artifact_manifest_path": null,
+            "byte_length": 32344,
+            "collection_latency_seconds": 0.548,
+            "decision_cutoff_ist": null,
+            "error_code": null,
+            "first_usable_after_session_1530_ist": true,
+            "first_usable_at_ist": "2026-12-30T06:55:29.906000+05:30",
+            "flags": [],
+            "missing_day": false,
+            "missing_reason": null,
+            "observed_at_ist": "2026-12-30T06:55:29.906000+05:30",
+            "payload_sha256": null,
+            "request_started_at_ist": "2026-12-30T06:55:29.358000+05:30",
+            "response_completed_at_ist": "2026-12-30T06:55:29.906000+05:30",
+            "row_count": 20,
+            "session": "2026-12-29",
+            "source": "nse-announcements",
+            "source_url": "https://www.nseindia.com/api/corporate-announcements?index=equities",
+            "status": "COLLECTED",
+            "stored_decision_cutoff_ist": null,
+            "stored_eligible_for_decision_cutoff": null,
+            "timing_eligible_at_report_cutoff": null,
+            "usable_as_of_report_time": true,
+            "usable_for_stored_decision": false,
+            "vintage_type": "UNKNOWN"
+          },
+          "nse-board-meetings": {
+            "artifact_manifest_path": null,
+            "byte_length": 15598,
+            "collection_latency_seconds": 0.203,
+            "decision_cutoff_ist": null,
+            "error_code": "MISSING_FIELD",
+            "first_usable_after_session_1530_ist": null,
+            "first_usable_at_ist": null,
+            "flags": [],
+            "missing_day": false,
+            "missing_reason": "MALFORMED:MISSING_FIELD",
+            "observed_at_ist": "2026-12-30T06:55:30.622000+05:30",
+            "payload_sha256": null,
+            "request_started_at_ist": "2026-12-30T06:55:30.419000+05:30",
+            "response_completed_at_ist": "2026-12-30T06:55:30.622000+05:30",
+            "row_count": 0,
+            "session": "2026-12-29",
+            "source": "nse-board-meetings",
+            "source_url": "https://www.nseindia.com/api/corporate-board-meetings?index=equities",
+            "status": "MALFORMED",
+            "stored_decision_cutoff_ist": null,
+            "stored_eligible_for_decision_cutoff": null,
+            "timing_eligible_at_report_cutoff": null,
+            "usable_as_of_report_time": false,
+            "usable_for_stored_decision": false,
+            "vintage_type": "UNKNOWN"
+          },
+          "nse-fii-dii-flows": {
+            "artifact_manifest_path": null,
+            "byte_length": 217,
+            "collection_latency_seconds": 0.2,
+            "decision_cutoff_ist": null,
+            "error_code": "VINTAGE_INDICATOR_MISSING",
+            "first_usable_after_session_1530_ist": null,
+            "first_usable_at_ist": null,
+            "flags": [],
+            "missing_day": false,
+            "missing_reason": "MALFORMED:VINTAGE_INDICATOR_MISSING",
+            "observed_at_ist": "2026-12-30T06:55:33.447000+05:30",
+            "payload_sha256": null,
+            "request_started_at_ist": "2026-12-30T06:55:33.247000+05:30",
+            "response_completed_at_ist": "2026-12-30T06:55:33.447000+05:30",
+            "row_count": 0,
+            "session": "2026-12-29",
+            "source": "nse-fii-dii-flows",
+            "source_url": "https://www.nseindia.com/api/fiidiiTradeReact",
+            "status": "MALFORMED",
+            "stored_decision_cutoff_ist": null,
+            "stored_eligible_for_decision_cutoff": null,
+            "timing_eligible_at_report_cutoff": null,
+            "usable_as_of_report_time": false,
+            "usable_for_stored_decision": false,
+            "vintage_type": "UNKNOWN"
+          },
+          "nse-india-vix": {
+            "artifact_manifest_path": null,
+            "byte_length": 17851,
+            "collection_latency_seconds": 0.125,
+            "decision_cutoff_ist": null,
+            "error_code": null,
+            "first_usable_after_session_1530_ist": true,
+            "first_usable_at_ist": "2026-12-30T06:55:31.248000+05:30",
+            "flags": [],
+            "missing_day": false,
+            "missing_reason": null,
+            "observed_at_ist": "2026-12-30T06:55:31.248000+05:30",
+            "payload_sha256": null,
+            "request_started_at_ist": "2026-12-30T06:55:31.123000+05:30",
+            "response_completed_at_ist": "2026-12-30T06:55:31.248000+05:30",
+            "row_count": 1,
+            "session": "2026-12-29",
+            "source": "nse-india-vix",
+            "source_url": "https://nsearchives.nseindia.com/content/indices/ind_close_all_29122026.csv",
+            "status": "COLLECTED",
+            "stored_decision_cutoff_ist": null,
+            "stored_eligible_for_decision_cutoff": null,
+            "timing_eligible_at_report_cutoff": null,
+            "usable_as_of_report_time": true,
+            "usable_for_stored_decision": false,
+            "vintage_type": "UNKNOWN"
+          },
+          "nse-mto-delivery": {
+            "artifact_manifest_path": null,
+            "byte_length": 133215,
+            "collection_latency_seconds": 0.26,
+            "decision_cutoff_ist": null,
+            "error_code": null,
+            "first_usable_after_session_1530_ist": true,
+            "first_usable_at_ist": "2026-12-30T06:55:28.801000+05:30",
+            "flags": [],
+            "missing_day": false,
+            "missing_reason": null,
+            "observed_at_ist": "2026-12-30T06:55:28.801000+05:30",
+            "payload_sha256": null,
+            "request_started_at_ist": "2026-12-30T06:55:28.541000+05:30",
+            "response_completed_at_ist": "2026-12-30T06:55:28.801000+05:30",
+            "row_count": 3593,
+            "session": "2026-12-29",
+            "source": "nse-mto-delivery",
+            "source_url": "https://nsearchives.nseindia.com/archives/equities/mto/MTO_29122026.DAT",
+            "status": "COLLECTED",
+            "stored_decision_cutoff_ist": null,
+            "stored_eligible_for_decision_cutoff": null,
+            "timing_eligible_at_report_cutoff": null,
+            "usable_as_of_report_time": true,
+            "usable_for_stored_decision": false,
+            "vintage_type": "UNKNOWN"
+          },
+          "nse-sec-bhavdata-full": {
+            "artifact_manifest_path": null,
+            "byte_length": 406397,
+            "collection_latency_seconds": 0.419,
+            "decision_cutoff_ist": null,
+            "error_code": null,
+            "first_usable_after_session_1530_ist": true,
+            "first_usable_at_ist": "2026-12-30T06:55:27.981000+05:30",
+            "flags": [],
+            "missing_day": false,
+            "missing_reason": null,
+            "observed_at_ist": "2026-12-30T06:55:27.981000+05:30",
+            "payload_sha256": null,
+            "request_started_at_ist": "2026-12-30T06:55:27.562000+05:30",
+            "response_completed_at_ist": "2026-12-30T06:55:27.981000+05:30",
+            "row_count": 2833,
+            "session": "2026-12-29",
+            "source": "nse-sec-bhavdata-full",
+            "source_url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_29122026.csv",
+            "status": "COLLECTED",
+            "stored_decision_cutoff_ist": null,
+            "stored_eligible_for_decision_cutoff": null,
+            "timing_eligible_at_report_cutoff": null,
+            "usable_as_of_report_time": true,
+            "usable_for_stored_decision": false,
+            "vintage_type": "UNKNOWN"
+          },
+          "usd-inr-reference": {
+            "artifact_manifest_path": null,
+            "byte_length": 261137,
+            "collection_latency_seconds": 0.224,
+            "decision_cutoff_ist": null,
+            "error_code": "FX_SESSION_MISSING",
+            "first_usable_after_session_1530_ist": null,
+            "first_usable_at_ist": null,
+            "flags": [],
+            "missing_day": true,
+            "missing_reason": "UNAVAILABLE:FX_SESSION_MISSING",
+            "observed_at_ist": "2026-12-30T06:55:31.974000+05:30",
+            "payload_sha256": null,
+            "request_started_at_ist": "2026-12-30T06:55:31.750000+05:30",
+            "response_completed_at_ist": "2026-12-30T06:55:31.974000+05:30",
+            "row_count": 0,
+            "session": "2026-12-29",
+            "source": "usd-inr-reference",
+            "source_url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXINUS",
+            "status": "UNAVAILABLE",
+            "stored_decision_cutoff_ist": null,
+            "stored_eligible_for_decision_cutoff": null,
+            "timing_eligible_at_report_cutoff": null,
+            "usable_as_of_report_time": false,
+            "usable_for_stored_decision": false,
+            "vintage_type": "UNKNOWN"
+          }
+        },
+        "verification": "PUBLIC_ISSUE_COMMENT_SUMMARY_NOT_HASH_VERIFIED"
+      }
+    ],
+    "input_sha256": "2d32a8d48e4ca49d1196b71c2ecd2ffc4201619e09dcd0b164f96a0e488ffa75",
+    "note": "Sanitized transcription of already-public GitHub issue comment receipts for the 2026-12-29 session. Not raw capture artifacts, not hash-verified, and contains no private paths, account data, credentials, or raw payloads. The public comment table did not publish per-source vintage_type, flags, payload digests, or artifact paths; those fields are recorded UNKNOWN, null, or empty rather than invented.",
+    "present": true,
+    "readonly_verifications": [
+      {
+        "description": "Post-#663 read-only dry-run reported nse-board-meetings COLLECTED 20 rows and nse-fii-dii-flows COLLECTED 2 rows with first_usable_at_ist populated; all six NSE free sources live-verified COLLECTED; two FRED macro series had missing 2026-12-29 observation dates with no evidence of publication afterward; no persisted artifacts, hash digests, or timing values were published.",
+        "evidence_id": "public-issue-636-comment-8210212798",
+        "provenance_url": "https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/636#issuecomment-8210212798",
+        "recorded_at_utc": "2026-12-30T10:15:09+05:30",
+        "session": "2026-12-29",
+        "source_statuses": [
+          {
+            "row_count": 20,
+            "source": "nse-board-meetings",
+            "status": "COLLECTED"
+          },
+          {
+            "row_count": 2,
+            "source": "nse-fii-dii-flows",
+            "status": "COLLECTED"
+          }
+        ]
+      }
+    ],
+    "sessions": [
+      {
+        "evidence_ids": [
+          "public-issue-652-comment-8206078771"
+        ],
+        "missing_receipt_sources": [],
+        "session": "2026-12-29",
+        "sources": {
+          "brent-crude": {
+            "artifact_manifest_path": null,
+            "byte_length": 170960,
+            "collection_latency_seconds": 0.132,
+            "decision_cutoff_ist": null,
+            "error_code": "BRENT_SESSION_MISSING",
+            "first_usable_after_session_1530_ist": null,
+            "first_usable_at_ist": null,
+            "flags": [],
+            "missing_day": true,
+            "missing_reason": "UNAVAILABLE:BRENT_SESSION_MISSING",
+            "observed_at_ist": "2026-12-30T06:55:32.683000+05:30",
+            "payload_sha256": null,
+            "request_started_at_ist": "2026-12-30T06:55:32.551000+05:30",
+            "response_completed_at_ist": "2026-12-30T06:55:32.683000+05:30",
+            "row_count": 0,
+            "session": "2026-12-29",
+            "source": "brent-crude",
+            "source_url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILBRENTEU",
+            "status": "UNAVAILABLE",
+            "stored_decision_cutoff_ist": null,
+            "stored_eligible_for_decision_cutoff": null,
+            "timing_eligible_at_report_cutoff": null,
+            "usable_as_of_report_time": false,
+            "usable_for_stored_decision": false,
+            "vintage_type": "UNKNOWN"
+          },
+          "nse-announcements": {
+            "artifact_manifest_path": null,
+            "byte_length": 32344,
+            "collection_latency_seconds": 0.548,
+            "decision_cutoff_ist": null,
+            "error_code": null,
+            "first_usable_after_session_1530_ist": true,
+            "first_usable_at_ist": "2026-12-30T06:55:29.906000+05:30",
+            "flags": [],
+            "missing_day": false,
+            "missing_reason": null,
+            "observed_at_ist": "2026-12-30T06:55:29.906000+05:30",
+            "payload_sha256": null,
+            "request_started_at_ist": "2026-12-30T06:55:29.358000+05:30",
+            "response_completed_at_ist": "2026-12-30T06:55:29.906000+05:30",
+            "row_count": 20,
+            "session": "2026-12-29",
+            "source": "nse-announcements",
+            "source_url": "https://www.nseindia.com/api/corporate-announcements?index=equities",
+            "status": "COLLECTED",
+            "stored_decision_cutoff_ist": null,
+            "stored_eligible_for_decision_cutoff": null,
+            "timing_eligible_at_report_cutoff": null,
+            "usable_as_of_report_time": true,
+            "usable_for_stored_decision": false,
+            "vintage_type": "UNKNOWN"
+          },
+          "nse-board-meetings": {
+            "artifact_manifest_path": null,
+            "byte_length": 15598,
+            "collection_latency_seconds": 0.203,
+            "decision_cutoff_ist": null,
+            "error_code": "MISSING_FIELD",
+            "first_usable_after_session_1530_ist": null,
+            "first_usable_at_ist": null,
+            "flags": [],
+            "missing_day": false,
+            "missing_reason": "MALFORMED:MISSING_FIELD",
+            "observed_at_ist": "2026-12-30T06:55:30.622000+05:30",
+            "payload_sha256": null,
+            "request_started_at_ist": "2026-12-30T06:55:30.419000+05:30",
+            "response_completed_at_ist": "2026-12-30T06:55:30.622000+05:30",
+            "row_count": 0,
+            "session": "2026-12-29",
+            "source": "nse-board-meetings",
+            "source_url": "https://www.nseindia.com/api/corporate-board-meetings?index=equities",
+            "status": "MALFORMED",
+            "stored_decision_cutoff_ist": null,
+            "stored_eligible_for_decision_cutoff": null,
+            "timing_eligible_at_report_cutoff": null,
+            "usable_as_of_report_time": false,
+            "usable_for_stored_decision": false,
+            "vintage_type": "UNKNOWN"
+          },
+          "nse-fii-dii-flows": {
+            "artifact_manifest_path": null,
+            "byte_length": 217,
+            "collection_latency_seconds": 0.2,
+            "decision_cutoff_ist": null,
+            "error_code": "VINTAGE_INDICATOR_MISSING",
+            "first_usable_after_session_1530_ist": null,
+            "first_usable_at_ist": null,
+            "flags": [],
+            "missing_day": false,
+            "missing_reason": "MALFORMED:VINTAGE_INDICATOR_MISSING",
+            "observed_at_ist": "2026-12-30T06:55:33.447000+05:30",
+            "payload_sha256": null,
+            "request_started_at_ist": "2026-12-30T06:55:33.247000+05:30",
+            "response_completed_at_ist": "2026-12-30T06:55:33.447000+05:30",
+            "row_count": 0,
+            "session": "2026-12-29",
+            "source": "nse-fii-dii-flows",
+            "source_url": "https://www.nseindia.com/api/fiidiiTradeReact",
+            "status": "MALFORMED",
+            "stored_decision_cutoff_ist": null,
+            "stored_eligible_for_decision_cutoff": null,
+            "timing_eligible_at_report_cutoff": null,
+            "usable_as_of_report_time": false,
+            "usable_for_stored_decision": false,
+            "vintage_type": "UNKNOWN"
+          },
+          "nse-india-vix": {
+            "artifact_manifest_path": null,
+            "byte_length": 17851,
+            "collection_latency_seconds": 0.125,
+            "decision_cutoff_ist": null,
+            "error_code": null,
+            "first_usable_after_session_1530_ist": true,
+            "first_usable_at_ist": "2026-12-30T06:55:31.248000+05:30",
+            "flags": [],
+            "missing_day": false,
+            "missing_reason": null,
+            "observed_at_ist": "2026-12-30T06:55:31.248000+05:30",
+            "payload_sha256": null,
+            "request_started_at_ist": "2026-12-30T06:55:31.123000+05:30",
+            "response_completed_at_ist": "2026-12-30T06:55:31.248000+05:30",
+            "row_count": 1,
+            "session": "2026-12-29",
+            "source": "nse-india-vix",
+            "source_url": "https://nsearchives.nseindia.com/content/indices/ind_close_all_29122026.csv",
+            "status": "COLLECTED",
+            "stored_decision_cutoff_ist": null,
+            "stored_eligible_for_decision_cutoff": null,
+            "timing_eligible_at_report_cutoff": null,
+            "usable_as_of_report_time": true,
+            "usable_for_stored_decision": false,
+            "vintage_type": "UNKNOWN"
+          },
+          "nse-mto-delivery": {
+            "artifact_manifest_path": null,
+            "byte_length": 133215,
+            "collection_latency_seconds": 0.26,
+            "decision_cutoff_ist": null,
+            "error_code": null,
+            "first_usable_after_session_1530_ist": true,
+            "first_usable_at_ist": "2026-12-30T06:55:28.801000+05:30",
+            "flags": [],
+            "missing_day": false,
+            "missing_reason": null,
+            "observed_at_ist": "2026-12-30T06:55:28.801000+05:30",
+            "payload_sha256": null,
+            "request_started_at_ist": "2026-12-30T06:55:28.541000+05:30",
+            "response_completed_at_ist": "2026-12-30T06:55:28.801000+05:30",
+            "row_count": 3593,
+            "session": "2026-12-29",
+            "source": "nse-mto-delivery",
+            "source_url": "https://nsearchives.nseindia.com/archives/equities/mto/MTO_29122026.DAT",
+            "status": "COLLECTED",
+            "stored_decision_cutoff_ist": null,
+            "stored_eligible_for_decision_cutoff": null,
+            "timing_eligible_at_report_cutoff": null,
+            "usable_as_of_report_time": true,
+            "usable_for_stored_decision": false,
+            "vintage_type": "UNKNOWN"
+          },
+          "nse-sec-bhavdata-full": {
+            "artifact_manifest_path": null,
+            "byte_length": 406397,
+            "collection_latency_seconds": 0.419,
+            "decision_cutoff_ist": null,
+            "error_code": null,
+            "first_usable_after_session_1530_ist": true,
+            "first_usable_at_ist": "2026-12-30T06:55:27.981000+05:30",
+            "flags": [],
+            "missing_day": false,
+            "missing_reason": null,
+            "observed_at_ist": "2026-12-30T06:55:27.981000+05:30",
+            "payload_sha256": null,
+            "request_started_at_ist": "2026-12-30T06:55:27.562000+05:30",
+            "response_completed_at_ist": "2026-12-30T06:55:27.981000+05:30",
+            "row_count": 2833,
+            "session": "2026-12-29",
+            "source": "nse-sec-bhavdata-full",
+            "source_url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_29122026.csv",
+            "status": "COLLECTED",
+            "stored_decision_cutoff_ist": null,
+            "stored_eligible_for_decision_cutoff": null,
+            "timing_eligible_at_report_cutoff": null,
+            "usable_as_of_report_time": true,
+            "usable_for_stored_decision": false,
+            "vintage_type": "UNKNOWN"
+          },
+          "usd-inr-reference": {
+            "artifact_manifest_path": null,
+            "byte_length": 261137,
+            "collection_latency_seconds": 0.224,
+            "decision_cutoff_ist": null,
+            "error_code": "FX_SESSION_MISSING",
+            "first_usable_after_session_1530_ist": null,
+            "first_usable_at_ist": null,
+            "flags": [],
+            "missing_day": true,
+            "missing_reason": "UNAVAILABLE:FX_SESSION_MISSING",
+            "observed_at_ist": "2026-12-30T06:55:31.974000+05:30",
+            "payload_sha256": null,
+            "request_started_at_ist": "2026-12-30T06:55:31.750000+05:30",
+            "response_completed_at_ist": "2026-12-30T06:55:31.974000+05:30",
+            "row_count": 0,
+            "session": "2026-12-29",
+            "source": "usd-inr-reference",
+            "source_url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXINUS",
+            "status": "UNAVAILABLE",
+            "stored_decision_cutoff_ist": null,
+            "stored_eligible_for_decision_cutoff": null,
+            "timing_eligible_at_report_cutoff": null,
+            "usable_as_of_report_time": false,
+            "usable_for_stored_decision": false,
+            "vintage_type": "UNKNOWN"
+          }
+        }
+      }
+    ],
+    "sources": {
+      "brent-crude": {
+        "byte_length_total": 170960,
+        "collected_sessions": [],
+        "collection_latency_seconds": {
+          "count": 1,
+          "max": 0.132,
+          "median": 0.132,
+          "min": 0.132
+        },
+        "error_code_counts": {
+          "BRENT_SESSION_MISSING": 1
+        },
+        "evidence_basis": "PUBLISHED_PUBLIC_ISSUE_COMMENT_SUMMARY_NOT_HASH_VERIFIED",
+        "first_collected_session": null,
+        "first_usable_after_session_1530_ist_count": 0,
+        "flag_counts": {},
+        "last_collected_session": null,
+        "latest_receipt": {
+          "artifact_manifest_path": null,
+          "byte_length": 170960,
+          "collection_latency_seconds": 0.132,
+          "decision_cutoff_ist": null,
+          "error_code": "BRENT_SESSION_MISSING",
+          "first_usable_after_session_1530_ist": null,
+          "first_usable_at_ist": null,
+          "flags": [],
+          "missing_day": true,
+          "missing_reason": "UNAVAILABLE:BRENT_SESSION_MISSING",
+          "observed_at_ist": "2026-12-30T06:55:32.683000+05:30",
+          "payload_sha256": null,
+          "request_started_at_ist": "2026-12-30T06:55:32.551000+05:30",
+          "response_completed_at_ist": "2026-12-30T06:55:32.683000+05:30",
+          "row_count": 0,
+          "session": "2026-12-29",
+          "source": "brent-crude",
+          "source_url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILBRENTEU",
+          "status": "UNAVAILABLE",
+          "stored_decision_cutoff_ist": null,
+          "stored_eligible_for_decision_cutoff": null,
+          "timing_eligible_at_report_cutoff": null,
+          "usable_as_of_report_time": false,
+          "usable_for_stored_decision": false,
+          "vintage_type": "UNKNOWN"
+        },
+        "latest_receipt_session": "2026-12-29",
+        "missing_day_count": 1,
+        "missing_day_sessions": [
+          "2026-12-29"
+        ],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 1,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 0,
+        "source": "brent-crude",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 0,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 1
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 1
+        },
+        "usable_as_of_report_time_count": 0,
+        "usable_as_of_report_time_sessions": [],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 1
+        }
+      },
+      "nse-announcements": {
+        "byte_length_total": 32344,
+        "collected_sessions": [
+          "2026-12-29"
+        ],
+        "collection_latency_seconds": {
+          "count": 1,
+          "max": 0.548,
+          "median": 0.548,
+          "min": 0.548
+        },
+        "error_code_counts": {},
+        "evidence_basis": "PUBLISHED_PUBLIC_ISSUE_COMMENT_SUMMARY_NOT_HASH_VERIFIED",
+        "first_collected_session": "2026-12-29",
+        "first_usable_after_session_1530_ist_count": 1,
+        "flag_counts": {},
+        "last_collected_session": "2026-12-29",
+        "latest_receipt": {
+          "artifact_manifest_path": null,
+          "byte_length": 32344,
+          "collection_latency_seconds": 0.548,
+          "decision_cutoff_ist": null,
+          "error_code": null,
+          "first_usable_after_session_1530_ist": true,
+          "first_usable_at_ist": "2026-12-30T06:55:29.906000+05:30",
+          "flags": [],
+          "missing_day": false,
+          "missing_reason": null,
+          "observed_at_ist": "2026-12-30T06:55:29.906000+05:30",
+          "payload_sha256": null,
+          "request_started_at_ist": "2026-12-30T06:55:29.358000+05:30",
+          "response_completed_at_ist": "2026-12-30T06:55:29.906000+05:30",
+          "row_count": 20,
+          "session": "2026-12-29",
+          "source": "nse-announcements",
+          "source_url": "https://www.nseindia.com/api/corporate-announcements?index=equities",
+          "status": "COLLECTED",
+          "stored_decision_cutoff_ist": null,
+          "stored_eligible_for_decision_cutoff": null,
+          "timing_eligible_at_report_cutoff": null,
+          "usable_as_of_report_time": true,
+          "usable_for_stored_decision": false,
+          "vintage_type": "UNKNOWN"
+        },
+        "latest_receipt_session": "2026-12-29",
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 1,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 20,
+        "source": "nse-announcements",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 1,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 1
+        },
+        "usable_as_of_report_time_count": 1,
+        "usable_as_of_report_time_sessions": [
+          "2026-12-29"
+        ],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 1
+        }
+      },
+      "nse-board-meetings": {
+        "byte_length_total": 15598,
+        "collected_sessions": [],
+        "collection_latency_seconds": {
+          "count": 1,
+          "max": 0.203,
+          "median": 0.203,
+          "min": 0.203
+        },
+        "error_code_counts": {
+          "MISSING_FIELD": 1
+        },
+        "evidence_basis": "PUBLISHED_PUBLIC_ISSUE_COMMENT_SUMMARY_NOT_HASH_VERIFIED",
+        "first_collected_session": null,
+        "first_usable_after_session_1530_ist_count": 0,
+        "flag_counts": {},
+        "last_collected_session": null,
+        "latest_receipt": {
+          "artifact_manifest_path": null,
+          "byte_length": 15598,
+          "collection_latency_seconds": 0.203,
+          "decision_cutoff_ist": null,
+          "error_code": "MISSING_FIELD",
+          "first_usable_after_session_1530_ist": null,
+          "first_usable_at_ist": null,
+          "flags": [],
+          "missing_day": false,
+          "missing_reason": "MALFORMED:MISSING_FIELD",
+          "observed_at_ist": "2026-12-30T06:55:30.622000+05:30",
+          "payload_sha256": null,
+          "request_started_at_ist": "2026-12-30T06:55:30.419000+05:30",
+          "response_completed_at_ist": "2026-12-30T06:55:30.622000+05:30",
+          "row_count": 0,
+          "session": "2026-12-29",
+          "source": "nse-board-meetings",
+          "source_url": "https://www.nseindia.com/api/corporate-board-meetings?index=equities",
+          "status": "MALFORMED",
+          "stored_decision_cutoff_ist": null,
+          "stored_eligible_for_decision_cutoff": null,
+          "timing_eligible_at_report_cutoff": null,
+          "usable_as_of_report_time": false,
+          "usable_for_stored_decision": false,
+          "vintage_type": "UNKNOWN"
+        },
+        "latest_receipt_session": "2026-12-29",
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 1,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 0,
+        "source": "nse-board-meetings",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 0,
+          "MALFORMED": 1,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 1
+        },
+        "usable_as_of_report_time_count": 0,
+        "usable_as_of_report_time_sessions": [],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 1
+        }
+      },
+      "nse-fii-dii-flows": {
+        "byte_length_total": 217,
+        "collected_sessions": [],
+        "collection_latency_seconds": {
+          "count": 1,
+          "max": 0.2,
+          "median": 0.2,
+          "min": 0.2
+        },
+        "error_code_counts": {
+          "VINTAGE_INDICATOR_MISSING": 1
+        },
+        "evidence_basis": "PUBLISHED_PUBLIC_ISSUE_COMMENT_SUMMARY_NOT_HASH_VERIFIED",
+        "first_collected_session": null,
+        "first_usable_after_session_1530_ist_count": 0,
+        "flag_counts": {},
+        "last_collected_session": null,
+        "latest_receipt": {
+          "artifact_manifest_path": null,
+          "byte_length": 217,
+          "collection_latency_seconds": 0.2,
+          "decision_cutoff_ist": null,
+          "error_code": "VINTAGE_INDICATOR_MISSING",
+          "first_usable_after_session_1530_ist": null,
+          "first_usable_at_ist": null,
+          "flags": [],
+          "missing_day": false,
+          "missing_reason": "MALFORMED:VINTAGE_INDICATOR_MISSING",
+          "observed_at_ist": "2026-12-30T06:55:33.447000+05:30",
+          "payload_sha256": null,
+          "request_started_at_ist": "2026-12-30T06:55:33.247000+05:30",
+          "response_completed_at_ist": "2026-12-30T06:55:33.447000+05:30",
+          "row_count": 0,
+          "session": "2026-12-29",
+          "source": "nse-fii-dii-flows",
+          "source_url": "https://www.nseindia.com/api/fiidiiTradeReact",
+          "status": "MALFORMED",
+          "stored_decision_cutoff_ist": null,
+          "stored_eligible_for_decision_cutoff": null,
+          "timing_eligible_at_report_cutoff": null,
+          "usable_as_of_report_time": false,
+          "usable_for_stored_decision": false,
+          "vintage_type": "UNKNOWN"
+        },
+        "latest_receipt_session": "2026-12-29",
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 1,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 0,
+        "source": "nse-fii-dii-flows",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 0,
+          "MALFORMED": 1,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 1
+        },
+        "usable_as_of_report_time_count": 0,
+        "usable_as_of_report_time_sessions": [],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 1
+        }
+      },
+      "nse-india-vix": {
+        "byte_length_total": 17851,
+        "collected_sessions": [
+          "2026-12-29"
+        ],
+        "collection_latency_seconds": {
+          "count": 1,
+          "max": 0.125,
+          "median": 0.125,
+          "min": 0.125
+        },
+        "error_code_counts": {},
+        "evidence_basis": "PUBLISHED_PUBLIC_ISSUE_COMMENT_SUMMARY_NOT_HASH_VERIFIED",
+        "first_collected_session": "2026-12-29",
+        "first_usable_after_session_1530_ist_count": 1,
+        "flag_counts": {},
+        "last_collected_session": "2026-12-29",
+        "latest_receipt": {
+          "artifact_manifest_path": null,
+          "byte_length": 17851,
+          "collection_latency_seconds": 0.125,
+          "decision_cutoff_ist": null,
+          "error_code": null,
+          "first_usable_after_session_1530_ist": true,
+          "first_usable_at_ist": "2026-12-30T06:55:31.248000+05:30",
+          "flags": [],
+          "missing_day": false,
+          "missing_reason": null,
+          "observed_at_ist": "2026-12-30T06:55:31.248000+05:30",
+          "payload_sha256": null,
+          "request_started_at_ist": "2026-12-30T06:55:31.123000+05:30",
+          "response_completed_at_ist": "2026-12-30T06:55:31.248000+05:30",
+          "row_count": 1,
+          "session": "2026-12-29",
+          "source": "nse-india-vix",
+          "source_url": "https://nsearchives.nseindia.com/content/indices/ind_close_all_29122026.csv",
+          "status": "COLLECTED",
+          "stored_decision_cutoff_ist": null,
+          "stored_eligible_for_decision_cutoff": null,
+          "timing_eligible_at_report_cutoff": null,
+          "usable_as_of_report_time": true,
+          "usable_for_stored_decision": false,
+          "vintage_type": "UNKNOWN"
+        },
+        "latest_receipt_session": "2026-12-29",
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 1,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 1,
+        "source": "nse-india-vix",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 1,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 1
+        },
+        "usable_as_of_report_time_count": 1,
+        "usable_as_of_report_time_sessions": [
+          "2026-12-29"
+        ],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 1
+        }
+      },
+      "nse-mto-delivery": {
+        "byte_length_total": 133215,
+        "collected_sessions": [
+          "2026-12-29"
+        ],
+        "collection_latency_seconds": {
+          "count": 1,
+          "max": 0.26,
+          "median": 0.26,
+          "min": 0.26
+        },
+        "error_code_counts": {},
+        "evidence_basis": "PUBLISHED_PUBLIC_ISSUE_COMMENT_SUMMARY_NOT_HASH_VERIFIED",
+        "first_collected_session": "2026-12-29",
+        "first_usable_after_session_1530_ist_count": 1,
+        "flag_counts": {},
+        "last_collected_session": "2026-12-29",
+        "latest_receipt": {
+          "artifact_manifest_path": null,
+          "byte_length": 133215,
+          "collection_latency_seconds": 0.26,
+          "decision_cutoff_ist": null,
+          "error_code": null,
+          "first_usable_after_session_1530_ist": true,
+          "first_usable_at_ist": "2026-12-30T06:55:28.801000+05:30",
+          "flags": [],
+          "missing_day": false,
+          "missing_reason": null,
+          "observed_at_ist": "2026-12-30T06:55:28.801000+05:30",
+          "payload_sha256": null,
+          "request_started_at_ist": "2026-12-30T06:55:28.541000+05:30",
+          "response_completed_at_ist": "2026-12-30T06:55:28.801000+05:30",
+          "row_count": 3593,
+          "session": "2026-12-29",
+          "source": "nse-mto-delivery",
+          "source_url": "https://nsearchives.nseindia.com/archives/equities/mto/MTO_29122026.DAT",
+          "status": "COLLECTED",
+          "stored_decision_cutoff_ist": null,
+          "stored_eligible_for_decision_cutoff": null,
+          "timing_eligible_at_report_cutoff": null,
+          "usable_as_of_report_time": true,
+          "usable_for_stored_decision": false,
+          "vintage_type": "UNKNOWN"
+        },
+        "latest_receipt_session": "2026-12-29",
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 1,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 3593,
+        "source": "nse-mto-delivery",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 1,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 1
+        },
+        "usable_as_of_report_time_count": 1,
+        "usable_as_of_report_time_sessions": [
+          "2026-12-29"
+        ],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 1
+        }
+      },
+      "nse-sec-bhavdata-full": {
+        "byte_length_total": 406397,
+        "collected_sessions": [
+          "2026-12-29"
+        ],
+        "collection_latency_seconds": {
+          "count": 1,
+          "max": 0.419,
+          "median": 0.419,
+          "min": 0.419
+        },
+        "error_code_counts": {},
+        "evidence_basis": "PUBLISHED_PUBLIC_ISSUE_COMMENT_SUMMARY_NOT_HASH_VERIFIED",
+        "first_collected_session": "2026-12-29",
+        "first_usable_after_session_1530_ist_count": 1,
+        "flag_counts": {},
+        "last_collected_session": "2026-12-29",
+        "latest_receipt": {
+          "artifact_manifest_path": null,
+          "byte_length": 406397,
+          "collection_latency_seconds": 0.419,
+          "decision_cutoff_ist": null,
+          "error_code": null,
+          "first_usable_after_session_1530_ist": true,
+          "first_usable_at_ist": "2026-12-30T06:55:27.981000+05:30",
+          "flags": [],
+          "missing_day": false,
+          "missing_reason": null,
+          "observed_at_ist": "2026-12-30T06:55:27.981000+05:30",
+          "payload_sha256": null,
+          "request_started_at_ist": "2026-12-30T06:55:27.562000+05:30",
+          "response_completed_at_ist": "2026-12-30T06:55:27.981000+05:30",
+          "row_count": 2833,
+          "session": "2026-12-29",
+          "source": "nse-sec-bhavdata-full",
+          "source_url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_29122026.csv",
+          "status": "COLLECTED",
+          "stored_decision_cutoff_ist": null,
+          "stored_eligible_for_decision_cutoff": null,
+          "timing_eligible_at_report_cutoff": null,
+          "usable_as_of_report_time": true,
+          "usable_for_stored_decision": false,
+          "vintage_type": "UNKNOWN"
+        },
+        "latest_receipt_session": "2026-12-29",
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 1,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 2833,
+        "source": "nse-sec-bhavdata-full",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 1,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 1
+        },
+        "usable_as_of_report_time_count": 1,
+        "usable_as_of_report_time_sessions": [
+          "2026-12-29"
+        ],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 1
+        }
+      },
+      "usd-inr-reference": {
+        "byte_length_total": 261137,
+        "collected_sessions": [],
+        "collection_latency_seconds": {
+          "count": 1,
+          "max": 0.224,
+          "median": 0.224,
+          "min": 0.224
+        },
+        "error_code_counts": {
+          "FX_SESSION_MISSING": 1
+        },
+        "evidence_basis": "PUBLISHED_PUBLIC_ISSUE_COMMENT_SUMMARY_NOT_HASH_VERIFIED",
+        "first_collected_session": null,
+        "first_usable_after_session_1530_ist_count": 0,
+        "flag_counts": {},
+        "last_collected_session": null,
+        "latest_receipt": {
+          "artifact_manifest_path": null,
+          "byte_length": 261137,
+          "collection_latency_seconds": 0.224,
+          "decision_cutoff_ist": null,
+          "error_code": "FX_SESSION_MISSING",
+          "first_usable_after_session_1530_ist": null,
+          "first_usable_at_ist": null,
+          "flags": [],
+          "missing_day": true,
+          "missing_reason": "UNAVAILABLE:FX_SESSION_MISSING",
+          "observed_at_ist": "2026-12-30T06:55:31.974000+05:30",
+          "payload_sha256": null,
+          "request_started_at_ist": "2026-12-30T06:55:31.750000+05:30",
+          "response_completed_at_ist": "2026-12-30T06:55:31.974000+05:30",
+          "row_count": 0,
+          "session": "2026-12-29",
+          "source": "usd-inr-reference",
+          "source_url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXINUS",
+          "status": "UNAVAILABLE",
+          "stored_decision_cutoff_ist": null,
+          "stored_eligible_for_decision_cutoff": null,
+          "timing_eligible_at_report_cutoff": null,
+          "usable_as_of_report_time": false,
+          "usable_for_stored_decision": false,
+          "vintage_type": "UNKNOWN"
+        },
+        "latest_receipt_session": "2026-12-29",
+        "missing_day_count": 1,
+        "missing_day_sessions": [
+          "2026-12-29"
+        ],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 1,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 0,
+        "source": "usd-inr-reference",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 0,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 1
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 1
+        },
+        "usable_as_of_report_time_count": 0,
+        "usable_as_of_report_time_sessions": [],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 1
+        }
+      }
+    },
+    "verification": "PUBLIC_ISSUE_COMMENT_SUMMARY_NOT_HASH_VERIFIED"
+  },
+  "report_date_ist": "2027-01-01",
+  "requested_decision_cutoff_ist": null,
+  "schema": "orthogonal-coverage-feasibility@v1",
+  "scope": {
+    "delivery_01_tracked_on_open_issues": [
+      "#654",
+      "#638"
+    ],
+    "issue": "636",
+    "issue_636_closure_condition": "PR_MERGE_AFTER_HOSTED_CI_AND_INDEPENDENT_FUNCTIONAL_AND_SECURITY_PRIVACY_PROVENANCE_REVIEWS",
+    "issue_636_disposition": "CLOSE_ON_PR_MERGE_ENGINEERING_AND_COVERAGE_REPORT_COMPLETE_DELIVERY_01_TRACKED_IN_654",
+    "milestone": "A",
+    "no_strategy_or_backtest_authorized": true,
+    "purpose": "prospective free-source coverage and feasibility closeout",
+    "strategy_test_gate_reason": "DELIVERY_01_COVERAGE_NOT_MET",
+    "strategy_test_preregistration_allowed": false,
+    "usable_delivery_pair_session_count": 0
+  },
+  "sources": {
+    "brent-crude": {
+      "delivery_01_source": false,
+      "display_name": "Brent crude (FRED DCOILBRENTEU)",
+      "historical_depth": {
+        "causal_historical_backtest_status": "DEFERRED_DATA_GAP_LATEST_VINTAGE_ONLY_NO_ALFRED",
+        "cautions": [
+          "SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF",
+          "FRED CSV is latest-vintage only; no ALFRED real-time vintage history and source_published_at is absent.",
+          "Causal historical backtests remain DEFERRED_DATA_GAP/prospective_only.",
+          "Missing observation dates are recorded only as missing observation dates and never infer when or whether publication occurred."
+        ],
+        "deferred_data_gap": true,
+        "evidence": "Bounded official probe at 2027-01-01T16:19:01.450267+05:30 sampled 2 item(s): AVAILABLE_PARSED=2, NOT_FOUND=0, UNAVAILABLE=0, BLOCKED_UPSTREAM=0, MALFORMED=0, TRANSPORT_ERROR=0; samples [2015-01-01..2015-01-16:AVAILABLE_PARSED(rows=11), 2026-12-20..2026-12-31:AVAILABLE_PARSED(rows=5)]. Caution: SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF. Historical window 2015-01-01..2015-01-16 outcome AVAILABLE_PARSED rows=11; recent window 2026-12-20..2026-12-31 outcome AVAILABLE_PARSED rows=5 (available_at_probe_time=true). FRED CSV is latest-vintage only with no ALFRED real-time vintages and source_published_at is absent; causal historical backtests remain DEFERRED_DATA_GAP/prospective-only.",
+        "historical_backtest_claim_allowed": false,
+        "historical_window": {
+          "available_at_probe_time": true,
+          "http_status": 200,
+          "note": "Historical-window rows parsed at probe time; FRED CSV is latest-vintage only with no ALFRED real-time vintages and source_published_at is absent, so causal historical backtests remain DEFERRED_DATA_GAP/prospective-only.",
+          "outcome": "AVAILABLE_PARSED",
+          "reason_code": "PARSED",
+          "role": "historical",
+          "row_count": 11,
+          "status": "AVAILABLE_PARSED_ROWS_AT_PROBE_TIME",
+          "window_end": "2015-01-16",
+          "window_start": "2015-01-01"
+        },
+        "latest_vintage_only_no_alfred": true,
+        "probe_evidence": {
+          "boundary": null,
+          "caution": "SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF",
+          "earliest_available_sample": "2015-01-01..2015-01-16",
+          "input_sha256": "9f96ba3f98bfc64b99c78c79f0ef5e4b0624295a991d38c792962d9163655de9",
+          "latest_available_sample": "2026-12-20..2026-12-31",
+          "outcome_counts": {
+            "AVAILABLE_PARSED": 2,
+            "BLOCKED_UPSTREAM": 0,
+            "MALFORMED": 0,
+            "NOT_FOUND": 0,
+            "TRANSPORT_ERROR": 0,
+            "UNAVAILABLE": 0
+          },
+          "present": true,
+          "probed_at_ist": "2027-01-01T16:19:01.450267+05:30",
+          "sample_count": 2,
+          "samples": [
+            {
+              "byte_count": 217,
+              "http_status": 200,
+              "outcome": "AVAILABLE_PARSED",
+              "reason_code": "PARSED",
+              "response_sha256": "da10d40d2e1925da91c0f636bf554cbbdd41b874e44cefad9a4d11d321ac902f",
+              "row_count": 11,
+              "source_id": "brent-crude",
+              "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILBRENTEU&cosd=2015-01-01&coed=2015-01-16",
+              "window_end": "2015-01-16",
+              "window_start": "2015-01-01"
+            },
+            {
+              "byte_count": 139,
+              "http_status": 200,
+              "outcome": "AVAILABLE_PARSED",
+              "reason_code": "PARSED",
+              "response_sha256": "e5a8f71a5030dc0a1b62894bd4d212c642458fd53de3232689d15c025aa289dd",
+              "row_count": 5,
+              "source_id": "brent-crude",
+              "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILBRENTEU&cosd=2026-12-20&coed=2026-12-31",
+              "window_end": "2026-12-31",
+              "window_start": "2026-12-20"
+            }
+          ],
+          "skipped_samples_count": 0
+        },
+        "prospective_only": true,
+        "recent_window": {
+          "available_at_probe_time": true,
+          "http_status": 200,
+          "note": "Parsed rows were returned for the recent window at probe time; this records probe-time archive availability only and never establishes publication timing.",
+          "outcome": "AVAILABLE_PARSED",
+          "reason_code": "PARSED",
+          "role": "recent",
+          "row_count": 5,
+          "status": "AVAILABLE_PARSED_ROWS_AT_PROBE_TIME",
+          "window_end": "2026-12-31",
+          "window_start": "2026-12-20"
+        },
+        "status": "ARCHIVE_ROWS_AVAILABLE_LATEST_VINTAGE_ONLY_NO_ALFRED"
+      },
+      "known_limitations": [
+        "Public FRED CSV receipt for session 2026-12-29 shows only that the observation date was missing; it does not establish when or whether that value was published afterward.",
+        "FRED CSV exports expose the latest revised series without ALFRED real-time vintage history; source_published_at is absent unless the CSV explicitly provides it.",
+        "Spot benchmark identity is not a continuous futures roll series.",
+        "Bounded official FRED probe parsed historical-window rows (2015-01-01..2015-01-16); latest vintage only, no ALFRED real-time vintages, source_published_at absent, and causal historical backtests remain DEFERRED_DATA_GAP/prospective-only.",
+        "Bounded official FRED probe recent window 2026-12-20..2026-12-31 at probe time returned AVAILABLE_PARSED with 5 parsed row(s) (available_at_probe_time=true); missing observation dates are recorded only as missing observation dates and never infer when or whether a later publication occurred."
+      ],
+      "official_scope": "FRED DCOILBRENTEU spot benchmark price CSV series in USD per barrel.",
+      "persisted_store": {
+        "byte_length_total": 0,
+        "collected_sessions": [],
+        "collection_latency_seconds": {
+          "count": 0,
+          "max": null,
+          "median": null,
+          "min": null
+        },
+        "error_code_counts": {},
+        "evidence_basis": "PERSISTED_VERIFIED_MANIFESTS",
+        "first_collected_session": null,
+        "first_usable_after_session_1530_ist_count": 0,
+        "flag_counts": {},
+        "last_collected_session": null,
+        "latest_receipt": null,
+        "latest_receipt_session": null,
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 0,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 0,
+        "source": "brent-crude",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 0,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 0
+        },
+        "usable_as_of_report_time_count": 0,
+        "usable_as_of_report_time_sessions": [],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 0
+        }
+      },
+      "published_public_receipts": {
+        "byte_length_total": 170960,
+        "collected_sessions": [],
+        "collection_latency_seconds": {
+          "count": 1,
+          "max": 0.132,
+          "median": 0.132,
+          "min": 0.132
+        },
+        "error_code_counts": {
+          "BRENT_SESSION_MISSING": 1
+        },
+        "evidence_basis": "PUBLISHED_PUBLIC_ISSUE_COMMENT_SUMMARY_NOT_HASH_VERIFIED",
+        "first_collected_session": null,
+        "first_usable_after_session_1530_ist_count": 0,
+        "flag_counts": {},
+        "last_collected_session": null,
+        "latest_receipt": {
+          "artifact_manifest_path": null,
+          "byte_length": 170960,
+          "collection_latency_seconds": 0.132,
+          "decision_cutoff_ist": null,
+          "error_code": "BRENT_SESSION_MISSING",
+          "first_usable_after_session_1530_ist": null,
+          "first_usable_at_ist": null,
+          "flags": [],
+          "missing_day": true,
+          "missing_reason": "UNAVAILABLE:BRENT_SESSION_MISSING",
+          "observed_at_ist": "2026-12-30T06:55:32.683000+05:30",
+          "payload_sha256": null,
+          "request_started_at_ist": "2026-12-30T06:55:32.551000+05:30",
+          "response_completed_at_ist": "2026-12-30T06:55:32.683000+05:30",
+          "row_count": 0,
+          "session": "2026-12-29",
+          "source": "brent-crude",
+          "source_url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILBRENTEU",
+          "status": "UNAVAILABLE",
+          "stored_decision_cutoff_ist": null,
+          "stored_eligible_for_decision_cutoff": null,
+          "timing_eligible_at_report_cutoff": null,
+          "usable_as_of_report_time": false,
+          "usable_for_stored_decision": false,
+          "vintage_type": "UNKNOWN"
+        },
+        "latest_receipt_session": "2026-12-29",
+        "missing_day_count": 1,
+        "missing_day_sessions": [
+          "2026-12-29"
+        ],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 1,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 0,
+        "source": "brent-crude",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 0,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 1
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 1
+        },
+        "usable_as_of_report_time_count": 0,
+        "usable_as_of_report_time_sessions": [],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 1
+        }
+      },
+      "source": "brent-crude",
+      "source_rule": "Public FRED CSV export; no credentials, paid APIs or futures-roll substitution.",
+      "source_terms_note": "Official free FRED graph CSV export for DCOILBRENTEU; FRED/St. Louis Fed terms apply; latest-vintage series only with no ALFRED real-time vintages and no credentials or paid API.",
+      "terms_url": "https://fred.stlouisfed.org/docs/api/terms_of_use.html"
+    },
+    "nse-announcements": {
+      "delivery_01_source": false,
+      "display_name": "NSE corporate announcements",
+      "historical_depth": {
+        "causal_historical_backtest_status": "DEFERRED_DATA_GAP",
+        "cautions": [
+          "Historical as-published depth is prospective-snapshot-only and DEFERRED_DATA_GAP; no historical archive probe applies.",
+          "Sparse/archive caution: SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF."
+        ],
+        "deferred_data_gap": true,
+        "evidence": "Current endpoint snapshot only; historical as-published announcement depth is DEFERRED_DATA_GAP and prospective-only.",
+        "historical_backtest_claim_allowed": false,
+        "probe_evidence": null,
+        "prospective_only": true,
+        "status": "PROSPECTIVE_SNAPSHOT_ONLY_DEFERRED_DATA_GAP"
+      },
+      "known_limitations": [
+        "Missing or date-only broadcast timestamps remain explicit unavailable records.",
+        "Snapshots are first-observed evidence and cannot provide historical as-published coverage."
+      ],
+      "official_scope": "Timestamped corporate announcements from the current NSE JSON endpoint.",
+      "persisted_store": {
+        "byte_length_total": 0,
+        "collected_sessions": [],
+        "collection_latency_seconds": {
+          "count": 0,
+          "max": null,
+          "median": null,
+          "min": null
+        },
+        "error_code_counts": {},
+        "evidence_basis": "PERSISTED_VERIFIED_MANIFESTS",
+        "first_collected_session": null,
+        "first_usable_after_session_1530_ist_count": 0,
+        "flag_counts": {},
+        "last_collected_session": null,
+        "latest_receipt": null,
+        "latest_receipt_session": null,
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 0,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 0,
+        "source": "nse-announcements",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 0,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 0
+        },
+        "usable_as_of_report_time_count": 0,
+        "usable_as_of_report_time_sessions": [],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 0
+        }
+      },
+      "published_public_receipts": {
+        "byte_length_total": 32344,
+        "collected_sessions": [
+          "2026-12-29"
+        ],
+        "collection_latency_seconds": {
+          "count": 1,
+          "max": 0.548,
+          "median": 0.548,
+          "min": 0.548
+        },
+        "error_code_counts": {},
+        "evidence_basis": "PUBLISHED_PUBLIC_ISSUE_COMMENT_SUMMARY_NOT_HASH_VERIFIED",
+        "first_collected_session": "2026-12-29",
+        "first_usable_after_session_1530_ist_count": 1,
+        "flag_counts": {},
+        "last_collected_session": "2026-12-29",
+        "latest_receipt": {
+          "artifact_manifest_path": null,
+          "byte_length": 32344,
+          "collection_latency_seconds": 0.548,
+          "decision_cutoff_ist": null,
+          "error_code": null,
+          "first_usable_after_session_1530_ist": true,
+          "first_usable_at_ist": "2026-12-30T06:55:29.906000+05:30",
+          "flags": [],
+          "missing_day": false,
+          "missing_reason": null,
+          "observed_at_ist": "2026-12-30T06:55:29.906000+05:30",
+          "payload_sha256": null,
+          "request_started_at_ist": "2026-12-30T06:55:29.358000+05:30",
+          "response_completed_at_ist": "2026-12-30T06:55:29.906000+05:30",
+          "row_count": 20,
+          "session": "2026-12-29",
+          "source": "nse-announcements",
+          "source_url": "https://www.nseindia.com/api/corporate-announcements?index=equities",
+          "status": "COLLECTED",
+          "stored_decision_cutoff_ist": null,
+          "stored_eligible_for_decision_cutoff": null,
+          "timing_eligible_at_report_cutoff": null,
+          "usable_as_of_report_time": true,
+          "usable_for_stored_decision": false,
+          "vintage_type": "UNKNOWN"
+        },
+        "latest_receipt_session": "2026-12-29",
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 1,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 20,
+        "source": "nse-announcements",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 1,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 1
+        },
+        "usable_as_of_report_time_count": 1,
+        "usable_as_of_report_time_sessions": [
+          "2026-12-29"
+        ],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 1
+        }
+      },
+      "source": "nse-announcements",
+      "source_rule": "Official free public NSE endpoint snapshot; no historical backfill, credentials or bypass.",
+      "source_terms_note": "Official free NSE current corporate-announcements JSON endpoint; public NSE website terms apply; prospective snapshot only and no credentials, paid API or bypass.",
+      "terms_url": "https://www.nseindia.com/terms-of-use"
+    },
+    "nse-board-meetings": {
+      "delivery_01_source": false,
+      "display_name": "NSE board meetings",
+      "historical_depth": {
+        "causal_historical_backtest_status": "DEFERRED_DATA_GAP",
+        "cautions": [
+          "Historical as-published depth is prospective-snapshot-only and DEFERRED_DATA_GAP; no historical archive probe applies.",
+          "Sparse/archive caution: SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF."
+        ],
+        "deferred_data_gap": true,
+        "evidence": "Current endpoint snapshot only; historical as-published board-meeting depth is DEFERRED_DATA_GAP and prospective-only.",
+        "historical_backtest_claim_allowed": false,
+        "probe_evidence": null,
+        "prospective_only": true,
+        "status": "PROSPECTIVE_SNAPSHOT_ONLY_DEFERRED_DATA_GAP"
+      },
+      "known_limitations": [
+        "Scheduled meeting notices are separate from outcomes; missing broadcast timestamps stay explicit.",
+        "Snapshots are first-observed evidence and cannot provide historical as-published coverage."
+      ],
+      "official_scope": "Scheduled board-meeting dates and purposes from the current NSE JSON endpoint.",
+      "persisted_store": {
+        "byte_length_total": 0,
+        "collected_sessions": [],
+        "collection_latency_seconds": {
+          "count": 0,
+          "max": null,
+          "median": null,
+          "min": null
+        },
+        "error_code_counts": {},
+        "evidence_basis": "PERSISTED_VERIFIED_MANIFESTS",
+        "first_collected_session": null,
+        "first_usable_after_session_1530_ist_count": 0,
+        "flag_counts": {},
+        "last_collected_session": null,
+        "latest_receipt": null,
+        "latest_receipt_session": null,
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 0,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 0,
+        "source": "nse-board-meetings",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 0,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 0
+        },
+        "usable_as_of_report_time_count": 0,
+        "usable_as_of_report_time_sessions": [],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 0
+        }
+      },
+      "published_public_receipts": {
+        "byte_length_total": 15598,
+        "collected_sessions": [],
+        "collection_latency_seconds": {
+          "count": 1,
+          "max": 0.203,
+          "median": 0.203,
+          "min": 0.203
+        },
+        "error_code_counts": {
+          "MISSING_FIELD": 1
+        },
+        "evidence_basis": "PUBLISHED_PUBLIC_ISSUE_COMMENT_SUMMARY_NOT_HASH_VERIFIED",
+        "first_collected_session": null,
+        "first_usable_after_session_1530_ist_count": 0,
+        "flag_counts": {},
+        "last_collected_session": null,
+        "latest_receipt": {
+          "artifact_manifest_path": null,
+          "byte_length": 15598,
+          "collection_latency_seconds": 0.203,
+          "decision_cutoff_ist": null,
+          "error_code": "MISSING_FIELD",
+          "first_usable_after_session_1530_ist": null,
+          "first_usable_at_ist": null,
+          "flags": [],
+          "missing_day": false,
+          "missing_reason": "MALFORMED:MISSING_FIELD",
+          "observed_at_ist": "2026-12-30T06:55:30.622000+05:30",
+          "payload_sha256": null,
+          "request_started_at_ist": "2026-12-30T06:55:30.419000+05:30",
+          "response_completed_at_ist": "2026-12-30T06:55:30.622000+05:30",
+          "row_count": 0,
+          "session": "2026-12-29",
+          "source": "nse-board-meetings",
+          "source_url": "https://www.nseindia.com/api/corporate-board-meetings?index=equities",
+          "status": "MALFORMED",
+          "stored_decision_cutoff_ist": null,
+          "stored_eligible_for_decision_cutoff": null,
+          "timing_eligible_at_report_cutoff": null,
+          "usable_as_of_report_time": false,
+          "usable_for_stored_decision": false,
+          "vintage_type": "UNKNOWN"
+        },
+        "latest_receipt_session": "2026-12-29",
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 1,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 0,
+        "source": "nse-board-meetings",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 0,
+          "MALFORMED": 1,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 1
+        },
+        "usable_as_of_report_time_count": 0,
+        "usable_as_of_report_time_sessions": [],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 1
+        }
+      },
+      "source": "nse-board-meetings",
+      "source_rule": "Official free public NSE endpoint snapshot; no historical backfill, credentials or bypass.",
+      "source_terms_note": "Official free NSE current corporate-board-meetings JSON endpoint; public NSE website terms apply; prospective snapshot only and no credentials, paid API or bypass.",
+      "terms_url": "https://www.nseindia.com/terms-of-use"
+    },
+    "nse-fii-dii-flows": {
+      "delivery_01_source": false,
+      "display_name": "NSE FII/FPI and DII daily flows",
+      "historical_depth": {
+        "causal_historical_backtest_status": "DEFERRED_DATA_GAP",
+        "cautions": [
+          "Historical as-published depth is prospective-snapshot-only and DEFERRED_DATA_GAP; no historical archive probe applies.",
+          "Sparse/archive caution: SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF."
+        ],
+        "deferred_data_gap": true,
+        "evidence": "Current endpoint snapshot only; historical as-published flow-vintage depth is DEFERRED_DATA_GAP and prospective-only.",
+        "historical_backtest_claim_allowed": false,
+        "probe_evidence": null,
+        "prospective_only": true,
+        "status": "PROSPECTIVE_SNAPSHOT_ONLY_DEFERRED_DATA_GAP"
+      },
+      "known_limitations": [
+        "Untagged upstream rows preserve explicit UNKNOWN vintage; PROVISIONAL versus FINAL must not be guessed.",
+        "Snapshots are first-observed evidence; historical revision chains remain unavailable."
+      ],
+      "official_scope": "Daily cash-market buy/sell/net flow snapshot values by FII/FPI and DII category.",
+      "persisted_store": {
+        "byte_length_total": 0,
+        "collected_sessions": [],
+        "collection_latency_seconds": {
+          "count": 0,
+          "max": null,
+          "median": null,
+          "min": null
+        },
+        "error_code_counts": {},
+        "evidence_basis": "PERSISTED_VERIFIED_MANIFESTS",
+        "first_collected_session": null,
+        "first_usable_after_session_1530_ist_count": 0,
+        "flag_counts": {},
+        "last_collected_session": null,
+        "latest_receipt": null,
+        "latest_receipt_session": null,
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 0,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 0,
+        "source": "nse-fii-dii-flows",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 0,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 0
+        },
+        "usable_as_of_report_time_count": 0,
+        "usable_as_of_report_time_sessions": [],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 0
+        }
+      },
+      "published_public_receipts": {
+        "byte_length_total": 217,
+        "collected_sessions": [],
+        "collection_latency_seconds": {
+          "count": 1,
+          "max": 0.2,
+          "median": 0.2,
+          "min": 0.2
+        },
+        "error_code_counts": {
+          "VINTAGE_INDICATOR_MISSING": 1
+        },
+        "evidence_basis": "PUBLISHED_PUBLIC_ISSUE_COMMENT_SUMMARY_NOT_HASH_VERIFIED",
+        "first_collected_session": null,
+        "first_usable_after_session_1530_ist_count": 0,
+        "flag_counts": {},
+        "last_collected_session": null,
+        "latest_receipt": {
+          "artifact_manifest_path": null,
+          "byte_length": 217,
+          "collection_latency_seconds": 0.2,
+          "decision_cutoff_ist": null,
+          "error_code": "VINTAGE_INDICATOR_MISSING",
+          "first_usable_after_session_1530_ist": null,
+          "first_usable_at_ist": null,
+          "flags": [],
+          "missing_day": false,
+          "missing_reason": "MALFORMED:VINTAGE_INDICATOR_MISSING",
+          "observed_at_ist": "2026-12-30T06:55:33.447000+05:30",
+          "payload_sha256": null,
+          "request_started_at_ist": "2026-12-30T06:55:33.247000+05:30",
+          "response_completed_at_ist": "2026-12-30T06:55:33.447000+05:30",
+          "row_count": 0,
+          "session": "2026-12-29",
+          "source": "nse-fii-dii-flows",
+          "source_url": "https://www.nseindia.com/api/fiidiiTradeReact",
+          "status": "MALFORMED",
+          "stored_decision_cutoff_ist": null,
+          "stored_eligible_for_decision_cutoff": null,
+          "timing_eligible_at_report_cutoff": null,
+          "usable_as_of_report_time": false,
+          "usable_for_stored_decision": false,
+          "vintage_type": "UNKNOWN"
+        },
+        "latest_receipt_session": "2026-12-29",
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 1,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 0,
+        "source": "nse-fii-dii-flows",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 0,
+          "MALFORMED": 1,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 1
+        },
+        "usable_as_of_report_time_count": 0,
+        "usable_as_of_report_time_sessions": [],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 1
+        }
+      },
+      "source": "nse-fii-dii-flows",
+      "source_rule": "Official free public NSE JSON endpoint snapshot; no historical backfill, credentials or bypass.",
+      "source_terms_note": "Official free NSE current FII/FPI and DII flows JSON endpoint; public NSE website terms apply; prospective snapshot only and no credentials, paid API or bypass.",
+      "terms_url": "https://www.nseindia.com/terms-of-use"
+    },
+    "nse-india-vix": {
+      "delivery_01_source": false,
+      "display_name": "NSE India VIX",
+      "historical_depth": {
+        "causal_historical_backtest_status": "RETROSPECTIVE_ARCHIVE_SESSION_ALIGNMENT_REQUIRED",
+        "cautions": [
+          "SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF",
+          "Verify India VIX index row presence via the collector parser and session/calendar alignment before causal use.",
+          "Retrospective archive rows are not contemporaneous capture evidence."
+        ],
+        "deferred_data_gap": false,
+        "evidence": "Bounded official probe at 2027-01-01T16:19:01.450267+05:30 sampled 3 item(s): AVAILABLE_PARSED=3, NOT_FOUND=0, UNAVAILABLE=0, BLOCKED_UPSTREAM=0, MALFORMED=0, TRANSPORT_ERROR=0; samples [2015-07-01:AVAILABLE_PARSED(rows=1), 2020-03-02:AVAILABLE_PARSED(rows=1), 2026-12-29:AVAILABLE_PARSED(rows=1)]. Caution: SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF.",
+        "historical_backtest_claim_allowed": false,
+        "probe_evidence": {
+          "boundary": null,
+          "caution": "SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF",
+          "earliest_available_sample": "2015-07-01",
+          "input_sha256": "9f96ba3f98bfc64b99c78c79f0ef5e4b0624295a991d38c792962d9163655de9",
+          "latest_available_sample": "2026-12-29",
+          "outcome_counts": {
+            "AVAILABLE_PARSED": 3,
+            "BLOCKED_UPSTREAM": 0,
+            "MALFORMED": 0,
+            "NOT_FOUND": 0,
+            "TRANSPORT_ERROR": 0,
+            "UNAVAILABLE": 0
+          },
+          "present": true,
+          "probed_at_ist": "2027-01-01T16:19:01.450267+05:30",
+          "sample_count": 3,
+          "samples": [
+            {
+              "byte_count": 4469,
+              "http_status": 200,
+              "outcome": "AVAILABLE_PARSED",
+              "reason_code": "PARSED",
+              "response_sha256": "beefec203e9341d7264574a7ebb200f27aed7861db8ce27953639452f8a95672",
+              "row_count": 1,
+              "session": "2015-07-01",
+              "source_id": "nse-india-vix",
+              "url": "https://nsearchives.nseindia.com/content/indices/ind_close_all_01072015.csv"
+            },
+            {
+              "byte_count": 7932,
+              "http_status": 200,
+              "outcome": "AVAILABLE_PARSED",
+              "reason_code": "PARSED",
+              "response_sha256": "9705bd2cb9d934312b6513b729d4cd7cf860ec1c0acd760f37a2e1e91104407c",
+              "row_count": 1,
+              "session": "2020-03-02",
+              "source_id": "nse-india-vix",
+              "url": "https://nsearchives.nseindia.com/content/indices/ind_close_all_02032020.csv"
+            },
+            {
+              "byte_count": 17851,
+              "http_status": 200,
+              "outcome": "AVAILABLE_PARSED",
+              "reason_code": "PARSED",
+              "response_sha256": "a22040fc155071405524c20bb4ee76f743d9113716d2f267bf763c7d77c1c696",
+              "row_count": 1,
+              "session": "2026-12-29",
+              "source_id": "nse-india-vix",
+              "url": "https://nsearchives.nseindia.com/content/indices/ind_close_all_29122026.csv"
+            }
+          ],
+          "skipped_samples_count": 0
+        },
+        "prospective_only": false,
+        "status": "ARCHIVE_AVAILABLE_SAMPLED_SESSION_ALIGNMENT_REQUIRED"
+      },
+      "known_limitations": [
+        "Session and holiday alignment must be verified before any causal use.",
+        "Historical archive depth and revision policy require bounded official probe evidence and session alignment.",
+        "India VIX archive availability was sampled with the collector parser; index-row presence, session/holiday calendar alignment and retrospective archive caveats must be verified before any causal use.",
+        "Bounded official India VIX probe outcomes: AVAILABLE_PARSED=3, NOT_FOUND=0, UNAVAILABLE=0, BLOCKED_UPSTREAM=0, MALFORMED=0, TRANSPORT_ERROR=0; sparse samples are SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF."
+      ],
+      "official_scope": "Daily India VIX OHLC/close from the NSE dated index-close archive.",
+      "persisted_store": {
+        "byte_length_total": 0,
+        "collected_sessions": [],
+        "collection_latency_seconds": {
+          "count": 0,
+          "max": null,
+          "median": null,
+          "min": null
+        },
+        "error_code_counts": {},
+        "evidence_basis": "PERSISTED_VERIFIED_MANIFESTS",
+        "first_collected_session": null,
+        "first_usable_after_session_1530_ist_count": 0,
+        "flag_counts": {},
+        "last_collected_session": null,
+        "latest_receipt": null,
+        "latest_receipt_session": null,
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 0,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 0,
+        "source": "nse-india-vix",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 0,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 0
+        },
+        "usable_as_of_report_time_count": 0,
+        "usable_as_of_report_time_sessions": [],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 0
+        }
+      },
+      "published_public_receipts": {
+        "byte_length_total": 17851,
+        "collected_sessions": [
+          "2026-12-29"
+        ],
+        "collection_latency_seconds": {
+          "count": 1,
+          "max": 0.125,
+          "median": 0.125,
+          "min": 0.125
+        },
+        "error_code_counts": {},
+        "evidence_basis": "PUBLISHED_PUBLIC_ISSUE_COMMENT_SUMMARY_NOT_HASH_VERIFIED",
+        "first_collected_session": "2026-12-29",
+        "first_usable_after_session_1530_ist_count": 1,
+        "flag_counts": {},
+        "last_collected_session": "2026-12-29",
+        "latest_receipt": {
+          "artifact_manifest_path": null,
+          "byte_length": 17851,
+          "collection_latency_seconds": 0.125,
+          "decision_cutoff_ist": null,
+          "error_code": null,
+          "first_usable_after_session_1530_ist": true,
+          "first_usable_at_ist": "2026-12-30T06:55:31.248000+05:30",
+          "flags": [],
+          "missing_day": false,
+          "missing_reason": null,
+          "observed_at_ist": "2026-12-30T06:55:31.248000+05:30",
+          "payload_sha256": null,
+          "request_started_at_ist": "2026-12-30T06:55:31.123000+05:30",
+          "response_completed_at_ist": "2026-12-30T06:55:31.248000+05:30",
+          "row_count": 1,
+          "session": "2026-12-29",
+          "source": "nse-india-vix",
+          "source_url": "https://nsearchives.nseindia.com/content/indices/ind_close_all_29122026.csv",
+          "status": "COLLECTED",
+          "stored_decision_cutoff_ist": null,
+          "stored_eligible_for_decision_cutoff": null,
+          "timing_eligible_at_report_cutoff": null,
+          "usable_as_of_report_time": true,
+          "usable_for_stored_decision": false,
+          "vintage_type": "UNKNOWN"
+        },
+        "latest_receipt_session": "2026-12-29",
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 1,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 1,
+        "source": "nse-india-vix",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 1,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 1
+        },
+        "usable_as_of_report_time_count": 1,
+        "usable_as_of_report_time_sessions": [
+          "2026-12-29"
+        ],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 1
+        }
+      },
+      "source": "nse-india-vix",
+      "source_rule": "Official free NSE dated archive CSV; no credentials, paid APIs or anti-bot bypass.",
+      "source_terms_note": "Official free NSE ind_close_all dated archive CSV; public NSE website terms apply; no credentials, paid API, CAPTCHA/proxy/anti-bot bypass, or retry of blocked/rate-limited responses.",
+      "terms_url": "https://www.nseindia.com/terms-of-use"
+    },
+    "nse-mto-delivery": {
+      "delivery_01_source": true,
+      "display_name": "NSE MTO delivery",
+      "historical_depth": {
+        "causal_historical_backtest_status": "ARCHIVE_AVAILABILITY_ONLY_NOT_CONTEMPORANEOUS_PROSPECTIVE_CUTOFF_CAVEATS",
+        "cautions": [
+          "SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF",
+          "Cross-check against sec_bhavdata_full required on overlapping layout; common exchange origin noted.",
+          "MTO publication time after close means an intraday-close t signal cannot use day t MTO; the late-feed rule uses t-1 uniformly, and no publication proof exists, so this is descriptive only.",
+          "Historical depth is archive availability, NOT contemporaneous capture receipts."
+        ],
+        "deferred_data_gap": false,
+        "evidence": "Bounded official probe at 2027-01-01T16:19:01.450267+05:30 sampled 5 item(s): AVAILABLE_PARSED=5, NOT_FOUND=0, UNAVAILABLE=0, BLOCKED_UPSTREAM=0, MALFORMED=0, TRANSPORT_ERROR=0; samples [2015-01-05:AVAILABLE_PARSED(rows=1524), 2015-07-01:AVAILABLE_PARSED(rows=1535), 2018-01-02:AVAILABLE_PARSED(rows=1641), 2020-03-02:AVAILABLE_PARSED(rows=1774), 2026-12-29:AVAILABLE_PARSED(rows=3593)]. Caution: SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF.",
+        "historical_backtest_claim_allowed": false,
+        "probe_evidence": {
+          "boundary": null,
+          "caution": "SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF",
+          "earliest_available_sample": "2015-01-05",
+          "input_sha256": "9f96ba3f98bfc64b99c78c79f0ef5e4b0624295a991d38c792962d9163655de9",
+          "latest_available_sample": "2026-12-29",
+          "outcome_counts": {
+            "AVAILABLE_PARSED": 5,
+            "BLOCKED_UPSTREAM": 0,
+            "MALFORMED": 0,
+            "NOT_FOUND": 0,
+            "TRANSPORT_ERROR": 0,
+            "UNAVAILABLE": 0
+          },
+          "present": true,
+          "probed_at_ist": "2027-01-01T16:19:01.450267+05:30",
+          "sample_count": 5,
+          "samples": [
+            {
+              "byte_count": 56187,
+              "http_status": 200,
+              "outcome": "AVAILABLE_PARSED",
+              "reason_code": "PARSED",
+              "response_sha256": "f6501fe206829ed4d486d64c46fd750fd8e8f7339cebf18c1e9b0457a06a5262",
+              "row_count": 1524,
+              "session": "2015-01-05",
+              "source_id": "nse-mto-delivery",
+              "url": "https://nsearchives.nseindia.com/archives/equities/mto/MTO_05012015.DAT"
+            },
+            {
+              "byte_count": 56466,
+              "http_status": 200,
+              "outcome": "AVAILABLE_PARSED",
+              "reason_code": "PARSED",
+              "response_sha256": "7e73a866bac1be2e0358a177f0f8158c1b690b71d537b12bc359392c8ab5b574",
+              "row_count": 1535,
+              "session": "2015-07-01",
+              "source_id": "nse-mto-delivery",
+              "url": "https://nsearchives.nseindia.com/archives/equities/mto/MTO_01072015.DAT"
+            },
+            {
+              "byte_count": 61222,
+              "http_status": 200,
+              "outcome": "AVAILABLE_PARSED",
+              "reason_code": "PARSED",
+              "response_sha256": "f0c582364ea2bd5df87421a17e36694871815e2fe0da3dfc7618c82e64a3da68",
+              "row_count": 1641,
+              "session": "2018-01-02",
+              "source_id": "nse-mto-delivery",
+              "url": "https://nsearchives.nseindia.com/archives/equities/mto/MTO_02012018.DAT"
+            },
+            {
+              "byte_count": 65118,
+              "http_status": 200,
+              "outcome": "AVAILABLE_PARSED",
+              "reason_code": "PARSED",
+              "response_sha256": "5e8eed42dc5d78b2320807332f78e14500a3eff0717ce34ffbae758bac837194",
+              "row_count": 1774,
+              "session": "2020-03-02",
+              "source_id": "nse-mto-delivery",
+              "url": "https://nsearchives.nseindia.com/archives/equities/mto/MTO_02032020.DAT"
+            },
+            {
+              "byte_count": 133215,
+              "http_status": 200,
+              "outcome": "AVAILABLE_PARSED",
+              "reason_code": "PARSED",
+              "response_sha256": "3d9e4a48667231b69bc66342b82cd52e48b5a8229322365c357f31a1e83567d5",
+              "row_count": 3593,
+              "session": "2026-12-29",
+              "source_id": "nse-mto-delivery",
+              "url": "https://nsearchives.nseindia.com/archives/equities/mto/MTO_29122026.DAT"
+            }
+          ],
+          "skipped_samples_count": 0
+        },
+        "prospective_only": true,
+        "status": "ARCHIVE_AVAILABLE_SAMPLED_PROSPECTIVE_CUTOFF_CAVEATS"
+      },
+      "known_limitations": [
+        "Cross-check EQ delivery quantity and traded quantity against sec_bhavdata_full while noting the common exchange origin.",
+        "Historical archive depth must be checked against a bounded official probe and is not contemporaneous prospective capture.",
+        "Historical depth is archive availability, NOT contemporaneous capture receipts.",
+        "Required cross-check against sec_bhavdata_full on the overlapping layout; the common exchange origin is noted.",
+        "MTO publication time after close means an intraday-close t signal cannot use day t MTO; the late-feed rule uses t-1 uniformly and no publication proof exists (descriptive only).",
+        "Bounded official MTO probe outcomes: AVAILABLE_PARSED=5, NOT_FOUND=0, UNAVAILABLE=0, BLOCKED_UPSTREAM=0, MALFORMED=0, TRANSPORT_ERROR=0; sparse samples are SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF."
+      ],
+      "official_scope": "Daily MTO traded/deliverable quantity and delivery percentage by symbol/series.",
+      "persisted_store": {
+        "byte_length_total": 0,
+        "collected_sessions": [],
+        "collection_latency_seconds": {
+          "count": 0,
+          "max": null,
+          "median": null,
+          "min": null
+        },
+        "error_code_counts": {},
+        "evidence_basis": "PERSISTED_VERIFIED_MANIFESTS",
+        "first_collected_session": null,
+        "first_usable_after_session_1530_ist_count": 0,
+        "flag_counts": {},
+        "last_collected_session": null,
+        "latest_receipt": null,
+        "latest_receipt_session": null,
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 0,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 0,
+        "source": "nse-mto-delivery",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 0,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 0
+        },
+        "usable_as_of_report_time_count": 0,
+        "usable_as_of_report_time_sessions": [],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 0
+        }
+      },
+      "published_public_receipts": {
+        "byte_length_total": 133215,
+        "collected_sessions": [
+          "2026-12-29"
+        ],
+        "collection_latency_seconds": {
+          "count": 1,
+          "max": 0.26,
+          "median": 0.26,
+          "min": 0.26
+        },
+        "error_code_counts": {},
+        "evidence_basis": "PUBLISHED_PUBLIC_ISSUE_COMMENT_SUMMARY_NOT_HASH_VERIFIED",
+        "first_collected_session": "2026-12-29",
+        "first_usable_after_session_1530_ist_count": 1,
+        "flag_counts": {},
+        "last_collected_session": "2026-12-29",
+        "latest_receipt": {
+          "artifact_manifest_path": null,
+          "byte_length": 133215,
+          "collection_latency_seconds": 0.26,
+          "decision_cutoff_ist": null,
+          "error_code": null,
+          "first_usable_after_session_1530_ist": true,
+          "first_usable_at_ist": "2026-12-30T06:55:28.801000+05:30",
+          "flags": [],
+          "missing_day": false,
+          "missing_reason": null,
+          "observed_at_ist": "2026-12-30T06:55:28.801000+05:30",
+          "payload_sha256": null,
+          "request_started_at_ist": "2026-12-30T06:55:28.541000+05:30",
+          "response_completed_at_ist": "2026-12-30T06:55:28.801000+05:30",
+          "row_count": 3593,
+          "session": "2026-12-29",
+          "source": "nse-mto-delivery",
+          "source_url": "https://nsearchives.nseindia.com/archives/equities/mto/MTO_29122026.DAT",
+          "status": "COLLECTED",
+          "stored_decision_cutoff_ist": null,
+          "stored_eligible_for_decision_cutoff": null,
+          "timing_eligible_at_report_cutoff": null,
+          "usable_as_of_report_time": true,
+          "usable_for_stored_decision": false,
+          "vintage_type": "UNKNOWN"
+        },
+        "latest_receipt_session": "2026-12-29",
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 1,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 3593,
+        "source": "nse-mto-delivery",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 1,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 1
+        },
+        "usable_as_of_report_time_count": 1,
+        "usable_as_of_report_time_sessions": [
+          "2026-12-29"
+        ],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 1
+        }
+      },
+      "source": "nse-mto-delivery",
+      "source_rule": "Official free NSE dated archive DAT file; no credentials, paid APIs or anti-bot bypass.",
+      "source_terms_note": "Official free NSE MTO dated archive DAT file; public NSE website terms apply; no credentials, paid API, CAPTCHA/proxy/anti-bot bypass, or retry of blocked/rate-limited responses.",
+      "terms_url": "https://www.nseindia.com/terms-of-use"
+    },
+    "nse-sec-bhavdata-full": {
+      "delivery_01_source": true,
+      "display_name": "NSE security-wise delivery (sec_bhavdata_full)",
+      "historical_depth": {
+        "causal_historical_backtest_status": "DEFERRED_DATA_GAP_PRE_BOUNDARY_HISTORICAL_BACKTEST_BLOCKED",
+        "cautions": [
+          "SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF",
+          "Full 2015-2026 sec_bhavdata_full historical backtest is blocked when pre-boundary samples are NOT_FOUND; cross-check only where both layouts exist.",
+          "Archive boundary is between_last_404_sample_and_first_200_sample(last_not_found=2019-09-02, first_available=2019-10-01), not an exact date."
+        ],
+        "deferred_data_gap": true,
+        "evidence": "Bounded official probe at 2027-01-01T16:19:01.450267+05:30 sampled 9 item(s): AVAILABLE_PARSED=5, NOT_FOUND=4, UNAVAILABLE=0, BLOCKED_UPSTREAM=0, MALFORMED=0, TRANSPORT_ERROR=0; samples [2015-07-01:NOT_FOUND(rows=0), 2018-01-02:NOT_FOUND(rows=0), 2019-06-03:NOT_FOUND(rows=0), 2019-09-02:NOT_FOUND(rows=0), 2019-10-01:AVAILABLE_PARSED(rows=1484), 2019-11-01:AVAILABLE_PARSED(rows=1486), 2019-12-02:AVAILABLE_PARSED(rows=1460), 2020-03-02:AVAILABLE_PARSED(rows=1467), 2026-12-29:AVAILABLE_PARSED(rows=2833)]. Caution: SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF. Boundary is between_last_404_sample_and_first_200_sample(last_not_found=2019-09-02, first_available=2019-10-01), not an inferred exact boundary date.",
+        "historical_backtest_claim_allowed": false,
+        "probe_evidence": {
+          "boundary": {
+            "first_available_sample": "2019-10-01",
+            "kind": "between_last_404_sample_and_first_200_sample",
+            "last_not_found_sample": "2019-09-02"
+          },
+          "caution": "SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF",
+          "earliest_available_sample": "2019-10-01",
+          "input_sha256": "9f96ba3f98bfc64b99c78c79f0ef5e4b0624295a991d38c792962d9163655de9",
+          "latest_available_sample": "2026-12-29",
+          "outcome_counts": {
+            "AVAILABLE_PARSED": 5,
+            "BLOCKED_UPSTREAM": 0,
+            "MALFORMED": 0,
+            "NOT_FOUND": 4,
+            "TRANSPORT_ERROR": 0,
+            "UNAVAILABLE": 0
+          },
+          "present": true,
+          "probed_at_ist": "2027-01-01T16:19:01.450267+05:30",
+          "sample_count": 9,
+          "samples": [
+            {
+              "byte_count": 3931,
+              "http_status": 404,
+              "outcome": "NOT_FOUND",
+              "reason_code": "HTTP_404",
+              "response_sha256": "e3a0a80ac0995097eb3672997d6510f1b27268b2deb974c291fa10c861cde5fa",
+              "row_count": 0,
+              "session": "2015-07-01",
+              "source_id": "nse-sec-bhavdata-full",
+              "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_01072015.csv"
+            },
+            {
+              "byte_count": 3931,
+              "http_status": 404,
+              "outcome": "NOT_FOUND",
+              "reason_code": "HTTP_404",
+              "response_sha256": "e3a0a80ac0995097eb3672997d6510f1b27268b2deb974c291fa10c861cde5fa",
+              "row_count": 0,
+              "session": "2018-01-02",
+              "source_id": "nse-sec-bhavdata-full",
+              "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_02012018.csv"
+            },
+            {
+              "byte_count": 3931,
+              "http_status": 404,
+              "outcome": "NOT_FOUND",
+              "reason_code": "HTTP_404",
+              "response_sha256": "e3a0a80ac0995097eb3672997d6510f1b27268b2deb974c291fa10c861cde5fa",
+              "row_count": 0,
+              "session": "2019-06-03",
+              "source_id": "nse-sec-bhavdata-full",
+              "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_03062019.csv"
+            },
+            {
+              "byte_count": 3931,
+              "http_status": 404,
+              "outcome": "NOT_FOUND",
+              "reason_code": "HTTP_404",
+              "response_sha256": "e3a0a80ac0995097eb3672997d6510f1b27268b2deb974c291fa10c861cde5fa",
+              "row_count": 0,
+              "session": "2019-09-02",
+              "source_id": "nse-sec-bhavdata-full",
+              "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_02092019.csv"
+            },
+            {
+              "byte_count": 213174,
+              "http_status": 200,
+              "outcome": "AVAILABLE_PARSED",
+              "reason_code": "PARSED",
+              "response_sha256": "73f863cb07408a49d8c063e75ef9a81700673519f121ebd5d312501c6e6ab242",
+              "row_count": 1484,
+              "session": "2019-10-01",
+              "source_id": "nse-sec-bhavdata-full",
+              "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_01102019.csv"
+            },
+            {
+              "byte_count": 215018,
+              "http_status": 200,
+              "outcome": "AVAILABLE_PARSED",
+              "reason_code": "PARSED",
+              "response_sha256": "b56e629be0aed4abdc0b27b4f3c60c11525db9d99f9471431eb61a3f7ee7c23e",
+              "row_count": 1486,
+              "session": "2019-11-01",
+              "source_id": "nse-sec-bhavdata-full",
+              "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_01112019.csv"
+            },
+            {
+              "byte_count": 214443,
+              "http_status": 200,
+              "outcome": "AVAILABLE_PARSED",
+              "reason_code": "PARSED",
+              "response_sha256": "9e57afc6f28d1db0ff100f94d3d50c76b1f6af65aed086651d121039a8fc43eb",
+              "row_count": 1460,
+              "session": "2019-12-02",
+              "source_id": "nse-sec-bhavdata-full",
+              "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_02122019.csv"
+            },
+            {
+              "byte_count": 218489,
+              "http_status": 200,
+              "outcome": "AVAILABLE_PARSED",
+              "reason_code": "PARSED",
+              "response_sha256": "a8c13e62c5fd3be62506561bb750ac45ce9d2b6fe7e6d17386d7f722c20bd35c",
+              "row_count": 1467,
+              "session": "2020-03-02",
+              "source_id": "nse-sec-bhavdata-full",
+              "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_02032020.csv"
+            },
+            {
+              "byte_count": 406397,
+              "http_status": 200,
+              "outcome": "AVAILABLE_PARSED",
+              "reason_code": "PARSED",
+              "response_sha256": "28d974684140e1195b051dbd6312b5dd120b9c2809364403c19519ef3a141b13",
+              "row_count": 2833,
+              "session": "2026-12-29",
+              "source_id": "nse-sec-bhavdata-full",
+              "url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_29122026.csv"
+            }
+          ],
+          "skipped_samples_count": 0
+        },
+        "prospective_only": false,
+        "status": "PARTIAL_ARCHIVE_DEPTH_DEFERRED_DATA_GAP_PRE_BOUNDARY"
+      },
+      "known_limitations": [
+        "Delivery % is distinct from raw volume and must not be inferred from OHLCV or Bhavcopy.",
+        "Historical 2015-2026 archive depth and layout changes must be checked against a bounded official probe before any backtest claim.",
+        "Bounded official archive probe sampled NOT_FOUND before first AVAILABLE_PARSED sec_bhavdata_full sample; full 2015-2026 historical backtest is blocked (PARTIAL_ARCHIVE_DEPTH_DEFERRED_DATA_GAP_PRE_BOUNDARY); boundary is between_last_404_sample_and_first_200_sample(last_not_found=2019-09-02, first_available=2019-10-01) rather than an exact date; cross-check only where both layouts exist; sparse samples are SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF."
+      ],
+      "official_scope": "Daily deliverable quantity and delivery percentage by EQ symbol/session.",
+      "persisted_store": {
+        "byte_length_total": 0,
+        "collected_sessions": [],
+        "collection_latency_seconds": {
+          "count": 0,
+          "max": null,
+          "median": null,
+          "min": null
+        },
+        "error_code_counts": {},
+        "evidence_basis": "PERSISTED_VERIFIED_MANIFESTS",
+        "first_collected_session": null,
+        "first_usable_after_session_1530_ist_count": 0,
+        "flag_counts": {},
+        "last_collected_session": null,
+        "latest_receipt": null,
+        "latest_receipt_session": null,
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 0,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 0,
+        "source": "nse-sec-bhavdata-full",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 0,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 0
+        },
+        "usable_as_of_report_time_count": 0,
+        "usable_as_of_report_time_sessions": [],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 0
+        }
+      },
+      "published_public_receipts": {
+        "byte_length_total": 406397,
+        "collected_sessions": [
+          "2026-12-29"
+        ],
+        "collection_latency_seconds": {
+          "count": 1,
+          "max": 0.419,
+          "median": 0.419,
+          "min": 0.419
+        },
+        "error_code_counts": {},
+        "evidence_basis": "PUBLISHED_PUBLIC_ISSUE_COMMENT_SUMMARY_NOT_HASH_VERIFIED",
+        "first_collected_session": "2026-12-29",
+        "first_usable_after_session_1530_ist_count": 1,
+        "flag_counts": {},
+        "last_collected_session": "2026-12-29",
+        "latest_receipt": {
+          "artifact_manifest_path": null,
+          "byte_length": 406397,
+          "collection_latency_seconds": 0.419,
+          "decision_cutoff_ist": null,
+          "error_code": null,
+          "first_usable_after_session_1530_ist": true,
+          "first_usable_at_ist": "2026-12-30T06:55:27.981000+05:30",
+          "flags": [],
+          "missing_day": false,
+          "missing_reason": null,
+          "observed_at_ist": "2026-12-30T06:55:27.981000+05:30",
+          "payload_sha256": null,
+          "request_started_at_ist": "2026-12-30T06:55:27.562000+05:30",
+          "response_completed_at_ist": "2026-12-30T06:55:27.981000+05:30",
+          "row_count": 2833,
+          "session": "2026-12-29",
+          "source": "nse-sec-bhavdata-full",
+          "source_url": "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_29122026.csv",
+          "status": "COLLECTED",
+          "stored_decision_cutoff_ist": null,
+          "stored_eligible_for_decision_cutoff": null,
+          "timing_eligible_at_report_cutoff": null,
+          "usable_as_of_report_time": true,
+          "usable_for_stored_decision": false,
+          "vintage_type": "UNKNOWN"
+        },
+        "latest_receipt_session": "2026-12-29",
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 1,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 2833,
+        "source": "nse-sec-bhavdata-full",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 1,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 1
+        },
+        "usable_as_of_report_time_count": 1,
+        "usable_as_of_report_time_sessions": [
+          "2026-12-29"
+        ],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 1
+        }
+      },
+      "source": "nse-sec-bhavdata-full",
+      "source_rule": "Official free NSE dated archive CSV; no credentials, paid APIs or anti-bot bypass.",
+      "source_terms_note": "Official free NSE sec_bhavdata_full dated archive CSV; public NSE website terms apply; no credentials, paid API, CAPTCHA/proxy/anti-bot bypass, or retry of blocked/rate-limited responses.",
+      "terms_url": "https://www.nseindia.com/terms-of-use"
+    },
+    "usd-inr-reference": {
+      "delivery_01_source": false,
+      "display_name": "USD/INR reference (FRED DEXINUS)",
+      "historical_depth": {
+        "causal_historical_backtest_status": "DEFERRED_DATA_GAP_LATEST_VINTAGE_ONLY_NO_ALFRED",
+        "cautions": [
+          "SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF",
+          "FRED CSV is latest-vintage only; no ALFRED real-time vintage history and source_published_at is absent.",
+          "Causal historical backtests remain DEFERRED_DATA_GAP/prospective_only.",
+          "Missing observation dates are recorded only as missing observation dates and never infer when or whether publication occurred."
+        ],
+        "deferred_data_gap": true,
+        "evidence": "Bounded official probe at 2027-01-01T16:19:01.450267+05:30 sampled 2 item(s): AVAILABLE_PARSED=2, NOT_FOUND=0, UNAVAILABLE=0, BLOCKED_UPSTREAM=0, MALFORMED=0, TRANSPORT_ERROR=0; samples [2015-01-01..2015-01-16:AVAILABLE_PARSED(rows=11), 2026-12-20..2026-12-31:AVAILABLE_PARSED(rows=4)]. Caution: SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF. Historical window 2015-01-01..2015-01-16 outcome AVAILABLE_PARSED rows=11; recent window 2026-12-20..2026-12-31 outcome AVAILABLE_PARSED rows=4 (available_at_probe_time=true). FRED CSV is latest-vintage only with no ALFRED real-time vintages and source_published_at is absent; causal historical backtests remain DEFERRED_DATA_GAP/prospective-only.",
+        "historical_backtest_claim_allowed": false,
+        "historical_window": {
+          "available_at_probe_time": true,
+          "http_status": 200,
+          "note": "Historical-window rows parsed at probe time; FRED CSV is latest-vintage only with no ALFRED real-time vintages and source_published_at is absent, so causal historical backtests remain DEFERRED_DATA_GAP/prospective-only.",
+          "outcome": "AVAILABLE_PARSED",
+          "reason_code": "PARSED",
+          "role": "historical",
+          "row_count": 11,
+          "status": "AVAILABLE_PARSED_ROWS_AT_PROBE_TIME",
+          "window_end": "2015-01-16",
+          "window_start": "2015-01-01"
+        },
+        "latest_vintage_only_no_alfred": true,
+        "probe_evidence": {
+          "boundary": null,
+          "caution": "SPARSE_SAMPLES_NOT_CONTINUOUS_COVERAGE_PROOF",
+          "earliest_available_sample": "2015-01-01..2015-01-16",
+          "input_sha256": "9f96ba3f98bfc64b99c78c79f0ef5e4b0624295a991d38c792962d9163655de9",
+          "latest_available_sample": "2026-12-20..2026-12-31",
+          "outcome_counts": {
+            "AVAILABLE_PARSED": 2,
+            "BLOCKED_UPSTREAM": 0,
+            "MALFORMED": 0,
+            "NOT_FOUND": 0,
+            "TRANSPORT_ERROR": 0,
+            "UNAVAILABLE": 0
+          },
+          "present": true,
+          "probed_at_ist": "2027-01-01T16:19:01.450267+05:30",
+          "sample_count": 2,
+          "samples": [
+            {
+              "byte_count": 234,
+              "http_status": 200,
+              "outcome": "AVAILABLE_PARSED",
+              "reason_code": "PARSED",
+              "response_sha256": "b64404a91142e699e121af8b99c4f0415997a9409f063532e01af5c7ff8c9f01",
+              "row_count": 11,
+              "source_id": "usd-inr-reference",
+              "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXINUS&cosd=2015-01-01&coed=2015-01-16",
+              "window_end": "2015-01-16",
+              "window_start": "2015-01-01"
+            },
+            {
+              "byte_count": 101,
+              "http_status": 200,
+              "outcome": "AVAILABLE_PARSED",
+              "reason_code": "PARSED",
+              "response_sha256": "645cc379da8e1c5033221d92864cb07b48854d1889401bf5d6fc34b42590a741",
+              "row_count": 4,
+              "source_id": "usd-inr-reference",
+              "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXINUS&cosd=2026-12-20&coed=2026-12-31",
+              "window_end": "2026-12-31",
+              "window_start": "2026-12-20"
+            }
+          ],
+          "skipped_samples_count": 0
+        },
+        "prospective_only": true,
+        "recent_window": {
+          "available_at_probe_time": true,
+          "http_status": 200,
+          "note": "Parsed rows were returned for the recent window at probe time; this records probe-time archive availability only and never establishes publication timing.",
+          "outcome": "AVAILABLE_PARSED",
+          "reason_code": "PARSED",
+          "role": "recent",
+          "row_count": 4,
+          "status": "AVAILABLE_PARSED_ROWS_AT_PROBE_TIME",
+          "window_end": "2026-12-31",
+          "window_start": "2026-12-20"
+        },
+        "status": "ARCHIVE_ROWS_AVAILABLE_LATEST_VINTAGE_ONLY_NO_ALFRED"
+      },
+      "known_limitations": [
+        "Public FRED CSV receipt for session 2026-12-29 shows only that the observation date was missing; it does not establish when or whether that value was published afterward.",
+        "FRED CSV exports expose the latest revised series without ALFRED real-time vintage history; source_published_at is absent unless the CSV explicitly provides it.",
+        "Do not treat later-acquired revisions as historically known at an earlier cutoff.",
+        "Bounded official FRED probe parsed historical-window rows (2015-01-01..2015-01-16); latest vintage only, no ALFRED real-time vintages, source_published_at absent, and causal historical backtests remain DEFERRED_DATA_GAP/prospective-only.",
+        "Bounded official FRED probe recent window 2026-12-20..2026-12-31 at probe time returned AVAILABLE_PARSED with 4 parsed row(s) (available_at_probe_time=true); missing observation dates are recorded only as missing observation dates and never infer when or whether a later publication occurred."
+      ],
+      "official_scope": "FRED DEXINUS noon buying rate CSV series.",
+      "persisted_store": {
+        "byte_length_total": 0,
+        "collected_sessions": [],
+        "collection_latency_seconds": {
+          "count": 0,
+          "max": null,
+          "median": null,
+          "min": null
+        },
+        "error_code_counts": {},
+        "evidence_basis": "PERSISTED_VERIFIED_MANIFESTS",
+        "first_collected_session": null,
+        "first_usable_after_session_1530_ist_count": 0,
+        "flag_counts": {},
+        "last_collected_session": null,
+        "latest_receipt": null,
+        "latest_receipt_session": null,
+        "missing_day_count": 0,
+        "missing_day_sessions": [],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 0,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 0,
+        "source": "usd-inr-reference",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 0,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 0
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 0
+        },
+        "usable_as_of_report_time_count": 0,
+        "usable_as_of_report_time_sessions": [],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 0
+        }
+      },
+      "published_public_receipts": {
+        "byte_length_total": 261137,
+        "collected_sessions": [],
+        "collection_latency_seconds": {
+          "count": 1,
+          "max": 0.224,
+          "median": 0.224,
+          "min": 0.224
+        },
+        "error_code_counts": {
+          "FX_SESSION_MISSING": 1
+        },
+        "evidence_basis": "PUBLISHED_PUBLIC_ISSUE_COMMENT_SUMMARY_NOT_HASH_VERIFIED",
+        "first_collected_session": null,
+        "first_usable_after_session_1530_ist_count": 0,
+        "flag_counts": {},
+        "last_collected_session": null,
+        "latest_receipt": {
+          "artifact_manifest_path": null,
+          "byte_length": 261137,
+          "collection_latency_seconds": 0.224,
+          "decision_cutoff_ist": null,
+          "error_code": "FX_SESSION_MISSING",
+          "first_usable_after_session_1530_ist": null,
+          "first_usable_at_ist": null,
+          "flags": [],
+          "missing_day": true,
+          "missing_reason": "UNAVAILABLE:FX_SESSION_MISSING",
+          "observed_at_ist": "2026-12-30T06:55:31.974000+05:30",
+          "payload_sha256": null,
+          "request_started_at_ist": "2026-12-30T06:55:31.750000+05:30",
+          "response_completed_at_ist": "2026-12-30T06:55:31.974000+05:30",
+          "row_count": 0,
+          "session": "2026-12-29",
+          "source": "usd-inr-reference",
+          "source_url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXINUS",
+          "status": "UNAVAILABLE",
+          "stored_decision_cutoff_ist": null,
+          "stored_eligible_for_decision_cutoff": null,
+          "timing_eligible_at_report_cutoff": null,
+          "usable_as_of_report_time": false,
+          "usable_for_stored_decision": false,
+          "vintage_type": "UNKNOWN"
+        },
+        "latest_receipt_session": "2026-12-29",
+        "missing_day_count": 1,
+        "missing_day_sessions": [
+          "2026-12-29"
+        ],
+        "missing_receipt_sessions": [],
+        "receipt_sessions_count": 1,
+        "report_cutoff_eligible_count": null,
+        "row_count_total": 0,
+        "source": "usd-inr-reference",
+        "status_counts": {
+          "BLOCKED_UPSTREAM": 0,
+          "COLLECTED": 0,
+          "MALFORMED": 0,
+          "UNAVAILABLE": 1
+        },
+        "stored_cutoff_eligibility_counts": {
+          "eligible_false": 0,
+          "eligible_true": 0,
+          "unevaluated": 1
+        },
+        "usable_as_of_report_time_count": 0,
+        "usable_as_of_report_time_sessions": [],
+        "usable_for_stored_decision_count": 0,
+        "vintage_counts": {
+          "FINAL": 0,
+          "PROVISIONAL": 0,
+          "SNAPSHOT": 0,
+          "UNKNOWN": 1
+        }
+      },
+      "source": "usd-inr-reference",
+      "source_rule": "Public FRED CSV export; no credentials, paid APIs or alternate-series substitution.",
+      "source_terms_note": "Official free FRED graph CSV export for DEXINUS; FRED/St. Louis Fed terms apply; latest-vintage series only with no ALFRED real-time vintages and no credentials or paid API.",
+      "terms_url": "https://fred.stlouisfed.org/docs/api/terms_of_use.html"
+    }
+  }
+}

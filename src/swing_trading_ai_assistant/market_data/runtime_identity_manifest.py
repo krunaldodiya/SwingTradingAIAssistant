@@ -92,6 +92,7 @@ MARKET_DATA_RUNTIME_SOURCE_SHA256_V1: Final[dict[str, str]] = {
     "open_month_download.py": "071e7c8c002d9f2fa1b4c0badeeb316acb2b43f1350660512c001274b6c94277",
     "open_month_query.py": "10f280a60d2074cf7f02f9cbdae05548e0ffa2751b3e064f043e65eddcc19494",
     "orthogonal_collectors.py": "8cb83513acfd9928a0a0adb4b6d7e0a0abcd0b966a3430fc64821485d906d6ff",
+    "orthogonal_coverage.py": "4270ddecc84250d44b075bb852894c5bed9aee28029096fe2450c053900a793f",
     "orthogonal_evidence.py": "c8500329b6d5f109b465faceb3e726a1d051a5d03d32f59ff7ee070e8992e79c",
     "owner_staged_nse_safety_evidence.py": "3df27f18f2d2bed6a2ad9a864cff0a132dd1d5c1e52daa9a48caaaa90ee76e1d",
     "owner_staged_nse_safety_evidence_cli.py": "eaf3fac04dab2ccd2f93f277bdf7eb3270131a7b1b4ac564595db2384ec495be",
