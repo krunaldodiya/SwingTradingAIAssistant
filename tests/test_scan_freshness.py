@@ -459,7 +459,7 @@ def _write_canonical_watchlist(
         root / "paper-observations-v1" / "rank-first-daily" / "ranked-watchlists"
     )
     directory.mkdir(parents=True, exist_ok=True)
-    names = symbols or ["AAA", "BBB", "CCC"]
+    names = ["AAA", "BBB", "CCC"] if symbols is None else symbols
     pool = [
         {
             "rank": index,

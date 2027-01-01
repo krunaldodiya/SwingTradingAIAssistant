@@ -1599,6 +1599,7 @@ def _rotation4_stub_repo(tmp_path: Path) -> Path:
         "        'status': 'WATCHLIST_ONLY', 'universe': 'NIFTY_500',\n"
         "        'session': session,\n"
         "        'ranked_pool': [{'rank': 1, 'symbol': 'AAA', 'score': 1.0}],\n"
+        "        'shortlist': ['AAA'],\n"
         "    }\n"
         "    decision['digest'] = hashlib.sha256(json.dumps(\n"
         "        decision, sort_keys=True, allow_nan=False).encode()).hexdigest()\n"

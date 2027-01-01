@@ -1590,7 +1590,7 @@ def evaluate_morning(  # noqa: C901 - explicit artifact state projection
 
 
 def _validate_canonical_ranking(  # noqa: C901 - closed sealed-ranking checks
-    path: Path, expected: date
+    path: Path, expected: date, *, allow_empty_ranked_pool: bool = False
 ) -> dict[str, Any]:
     try:
         raw = _read_bytes_safe(path, _MAX_CANONICAL_BYTES)
@@ -1632,7 +1632,10 @@ def _validate_canonical_ranking(  # noqa: C901 - closed sealed-ranking checks
     ):
         raise FreshnessError("canonical_ranking_invalid")
     rows = _as_list(decision.get("ranked_pool"))
-    if not rows:
+    shortlist = _as_list(decision.get("shortlist"))
+    if rows is None or shortlist is None:
+        raise FreshnessError("canonical_ranking_invalid")
+    if not rows and (not allow_empty_ranked_pool or shortlist):
         raise FreshnessError("canonical_ranking_invalid")
     normalized: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -1651,6 +1654,18 @@ def _validate_canonical_ranking(  # noqa: C901 - closed sealed-ranking checks
             raise FreshnessError("canonical_ranking_invalid")
         seen.add(symbol)
         normalized.append(dict(row))
+    if (rows and not shortlist) or len(shortlist) > 10:
+        raise FreshnessError("canonical_ranking_invalid")
+    shortlist_seen: set[str] = set()
+    for symbol in shortlist:
+        if (
+            not isinstance(symbol, str)
+            or _SYMBOL.fullmatch(symbol) is None
+            or symbol in shortlist_seen
+            or symbol not in seen
+        ):
+            raise FreshnessError("canonical_ranking_invalid")
+        shortlist_seen.add(symbol)
     return {
         "schema": CANONICAL_WATCHLIST_SCHEMA,
         "profile": CANONICAL_WATCHLIST_PROFILE,
@@ -2338,7 +2353,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "validate-seal":
             canonical = _validate_canonical_ranking(
-                args.canonical_ranking, args.session
+                args.canonical_ranking,
+                args.session,
+                allow_empty_ranked_pool=True,
             )
             seal = _validate_seal_summary(args.seal_summary, canonical, args.session)
             print(seal["watchlist_digest"], seal["watchlist_receipt_digest"])

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -751,3 +752,380 @@ def test_daily_private_failure_invalid_market_input_overwrites_stale_current(
     assert payload["current_eligibility"] is False
     assert payload["reason"] == expected_reason
     assert payload["profiles"] is None
+
+
+def _canonical_envelope(decision: dict[str, object]) -> dict[str, object]:
+    body = dict(decision)
+    body.pop("digest", None)
+    body["digest"] = hashlib.sha256(
+        json.dumps(body, sort_keys=True, allow_nan=False).encode()
+    ).hexdigest()
+    envelope: dict[str, object] = {
+        "recorded_at": "2026-10-23T11:00:00+00:00",
+        "decision": body,
+    }
+    envelope["receipt_digest"] = hashlib.sha256(
+        json.dumps(envelope, sort_keys=True, allow_nan=False).encode()
+    ).hexdigest()
+    return envelope
+
+
+def _base_decision(*, empty: bool = False) -> dict[str, object]:
+    names = [] if empty else ["AAA", "BBB"]
+    pool = [
+        {
+            "rank": index,
+            "symbol": symbol,
+            "isin": f"INE{index:09d}",
+            "industry": f"IND{index}",
+            "score": float(len(names) - index + 1),
+        }
+        for index, symbol in enumerate(names, 1)
+    ]
+    return {
+        "schema": "isolated-swing-paper-close@v1",
+        "profile": "nifty500-industry-buffered-breadth-rank-first",
+        "status": "WATCHLIST_ONLY",
+        "universe": "NIFTY_500",
+        "session": SESSION,
+        "next_session": None,
+        "review": None,
+        "shortlist": list(names),
+        "ranked_pool": pool,
+        "sources": {},
+        "inception_digest": None,
+        "policy_exposure": None,
+    }
+
+
+def _mutate(decision: dict[str, object], case: str) -> None:  # noqa: C901
+    if case == "empty":
+        decision["ranked_pool"] = []
+        decision["shortlist"] = []
+    elif case == "ranked_pool_missing":
+        decision.pop("ranked_pool")
+    elif case == "ranked_pool_not_list":
+        decision["ranked_pool"] = None
+    elif case == "ranked_pool_malformed_row":
+        decision["ranked_pool"] = [{"rank": 1, "symbol": "AAA"}]
+        decision["shortlist"] = ["AAA"]
+    elif case == "shortlist_missing":
+        decision.pop("shortlist")
+    elif case == "shortlist_not_list":
+        decision["shortlist"] = "AAA"
+    elif case == "empty_pool_nonempty_shortlist":
+        decision["ranked_pool"] = []
+        decision["shortlist"] = ["AAA"]
+    elif case == "nonempty_pool_empty_shortlist":
+        decision["shortlist"] = []
+    elif case == "shortlist_outside_pool":
+        decision["shortlist"] = ["ZZZ"]
+    elif case == "shortlist_duplicate":
+        decision["shortlist"] = ["AAA", "AAA"]
+    else:
+        raise AssertionError(case)
+
+
+def _write_canonical_case(
+    root: Path, decision: dict[str, object]
+) -> tuple[Path, dict[str, object]]:
+    directory = (
+        root / "paper-observations-v1" / "rank-first-daily" / "ranked-watchlists"
+    )
+    directory.mkdir(parents=True, exist_ok=True)
+    envelope = _canonical_envelope(decision)
+    canonical = directory / f"paper-rank-first-{SESSION}.json"
+    canonical.write_text(json.dumps(envelope), encoding="utf-8")
+    return canonical, envelope
+
+
+def _seal_payload(
+    envelope: dict[str, object], **overrides: object
+) -> dict[str, object]:
+    decision = envelope["decision"]
+    assert isinstance(decision, dict)
+    payload: dict[str, object] = {
+        "status": "RANKING_SEALED",
+        "session": SESSION,
+        "watchlist_digest": decision["digest"],
+        "watchlist_receipt_digest": envelope["receipt_digest"],
+    }
+    payload.update(overrides)
+    return payload
+
+
+def _run_validate_seal(canonical: Path, seal: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603 - trusted repository test script
+        [
+            sys.executable,
+            str(HELPER),
+            "validate-seal",
+            "--seal-summary",
+            str(seal),
+            "--canonical-ranking",
+            str(canonical),
+            "--session",
+            SESSION,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def _fixture_template(fixture: dict[str, object], tmp_path: Path, case: str) -> Path:
+    root = fixture["root"]
+    assert isinstance(root, Path)
+    envelope = json.loads(
+        (root / "canonical-template.json").read_text(encoding="utf-8")
+    )
+    decision = envelope["decision"]
+    assert isinstance(decision, dict)
+    _mutate(decision, case)
+    path = tmp_path / f"canonical-{case}.json"
+    path.write_text(json.dumps(_canonical_envelope(decision)), encoding="utf-8")
+    return path
+
+
+def test_validate_seal_accepts_valid_bound_empty_ranking(tmp_path: Path) -> None:
+    canonical, envelope = _write_canonical_case(tmp_path, _base_decision(empty=True))
+    seal = tmp_path / "rotation4-ranking.json"
+    seal.write_text(json.dumps(_seal_payload(envelope)), encoding="utf-8")
+
+    result = _run_validate_seal(canonical, seal)
+
+    assert result.returncode == 0, result.stderr
+    decision = envelope["decision"]
+    assert isinstance(decision, dict)
+    assert result.stdout.strip() == (
+        f"{decision['digest']} {envelope['receipt_digest']}"
+    )
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "ranked_pool_missing",
+        "ranked_pool_not_list",
+        "ranked_pool_malformed_row",
+        "shortlist_missing",
+        "shortlist_not_list",
+        "empty_pool_nonempty_shortlist",
+        "nonempty_pool_empty_shortlist",
+        "shortlist_outside_pool",
+        "shortlist_duplicate",
+    ],
+)
+def test_validate_seal_rejects_invalid_or_contradictory_ranking_lists(
+    tmp_path: Path, case: str
+) -> None:
+    decision = _base_decision()
+    _mutate(decision, case)
+    canonical, envelope = _write_canonical_case(tmp_path, decision)
+    seal = tmp_path / "rotation4-ranking.json"
+    seal.write_text(json.dumps(_seal_payload(envelope)), encoding="utf-8")
+
+    result = _run_validate_seal(canonical, seal)
+
+    assert result.returncode == 5
+    assert "freshness_error: canonical_ranking_invalid" in result.stderr
+
+
+@pytest.mark.parametrize("field", ["watchlist", "receipt"])
+def test_validate_seal_rejects_empty_ranking_digest_mismatch(
+    tmp_path: Path, field: str
+) -> None:
+    canonical, envelope = _write_canonical_case(tmp_path, _base_decision(empty=True))
+    payload = _seal_payload(envelope)
+    key = "watchlist_digest" if field == "watchlist" else "watchlist_receipt_digest"
+    value = payload[key]
+    assert isinstance(value, str)
+    payload[key] = ("0" if value[0] != "0" else "1") + value[1:]
+    seal = tmp_path / "rotation4-ranking.json"
+    seal.write_text(json.dumps(payload), encoding="utf-8")
+
+    result = _run_validate_seal(canonical, seal)
+
+    assert result.returncode == 5
+    assert "freshness_error: rotation4_ranking_failed" in result.stderr
+
+
+@pytest.mark.parametrize("field", ["decision", "receipt"])
+def test_validate_seal_rejects_tampered_empty_canonical_digest(
+    tmp_path: Path, field: str
+) -> None:
+    canonical, envelope = _write_canonical_case(tmp_path, _base_decision(empty=True))
+    decision = envelope["decision"]
+    assert isinstance(decision, dict)
+    target: dict[str, object] = decision if field == "decision" else envelope
+    key = "digest" if field == "decision" else "receipt_digest"
+    value = target[key]
+    assert isinstance(value, str)
+    target[key] = ("0" if value[0] != "0" else "1") + value[1:]
+    canonical.write_text(json.dumps(envelope), encoding="utf-8")
+    seal = tmp_path / "rotation4-ranking.json"
+    seal.write_text(json.dumps(_seal_payload(envelope)), encoding="utf-8")
+
+    result = _run_validate_seal(canonical, seal)
+
+    assert result.returncode == 5
+    assert "freshness_error: canonical_ranking_invalid" in result.stderr
+
+
+def test_daily_valid_empty_ranking_allows_review_without_pick(
+    tmp_path: Path,
+) -> None:
+    fixture = _fixture(tmp_path)
+    template = _fixture_template(fixture, tmp_path, "empty")
+
+    result = _run(fixture, CANONICAL_TEMPLATE=str(template))
+
+    assert result.returncode == 0, result.stderr
+    assert _calls(fixture) == ["seal", "review", "check", "shadow"]
+    log = fixture["log"]
+    assert isinstance(log, Path)
+    ranking = log / f"rotation4-ranking-{SESSION}.json"
+    review = log / f"rotation4-review-{SESSION}.json"
+    assert ranking.stat().st_mode & 0o777 == 0o600
+    assert review.stat().st_mode & 0o777 == 0o600
+    assert json.loads(ranking.read_text(encoding="utf-8"))["status"] == (
+        "RANKING_SEALED"
+    )
+    assert json.loads(review.read_text(encoding="utf-8"))["status"] == (
+        "OWNER_ATTESTED_REVIEW"
+    )
+    payload = _daily_artifact(fixture)
+    assert payload["status"] == "MISMATCHED"
+    assert payload["freshness_state"] == "MISMATCHED"
+    assert payload["current_eligibility"] is False
+    assert payload["reason"] == "canonical_ranking_invalid"
+    assert payload["profiles"] is None
+    assert payload["decision_session"] is None
+    report = (log / f"report-{SESSION}.md").read_text(encoding="utf-8")
+    assert "Status: `MISMATCHED` (`canonical_ranking_invalid`)" in report
+    assert "Non-current profile statuses (no current candidates)" in report
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "ranked_pool_missing",
+        "ranked_pool_not_list",
+        "ranked_pool_malformed_row",
+        "shortlist_missing",
+        "shortlist_not_list",
+        "empty_pool_nonempty_shortlist",
+        "nonempty_pool_empty_shortlist",
+        "shortlist_outside_pool",
+        "shortlist_duplicate",
+    ],
+)
+def test_daily_invalid_ranking_lists_fail_before_review(
+    tmp_path: Path, case: str
+) -> None:
+    fixture = _fixture(tmp_path)
+    template = _fixture_template(fixture, tmp_path, case)
+
+    result = _run(fixture, CANONICAL_TEMPLATE=str(template))
+
+    assert result.returncode == 3
+    assert _calls(fixture) == ["seal"]
+    log = fixture["log"]
+    assert isinstance(log, Path)
+    assert not (log / f"rotation4-ranking-{SESSION}.json").exists()
+    assert not (log / f"rotation4-review-{SESSION}.json").exists()
+    assert not list(log.glob(".rotation4-*"))
+    payload = _daily_artifact(fixture)
+    assert payload["status"] == "NOT_COMPUTED"
+    assert payload["freshness_state"] == "FAILED"
+    assert payload["current_eligibility"] is False
+    assert payload["reason"] == "rotation4_ranking_failed"
+    assert payload["profiles"] is None
+
+
+def test_after_close_empty_ranking_remains_non_current_without_pick(
+    tmp_path: Path,
+) -> None:
+    root, canonical, ledger, shadow, _summary = freshness_helpers._shadow_fixture(
+        tmp_path, SESSION, ["AAA"]
+    )
+    freshness_helpers._write_canonical_watchlist(root, SESSION, [])
+    log = root / "daily-scan"
+    result = subprocess.run(  # noqa: S603 - trusted repository test script
+        [
+            sys.executable,
+            str(HELPER),
+            "after-close",
+            "--storage-root",
+            str(root),
+            "--log-dir",
+            str(log),
+            "--session",
+            SESSION,
+            "--output",
+            str(log / f"research-default-{SESSION}.json"),
+            "--report",
+            str(log / f"report-{SESSION}.md"),
+            "--log",
+            str(log / f"scan-{SESSION}.err"),
+            "--state",
+            str(log / "freshness-alert-state.json"),
+            "--shadow-output",
+            str(shadow),
+            "--shadow-ledger",
+            str(ledger),
+            "--canonical-ranking",
+            str(canonical),
+            "--evidence-output",
+            str(log / f"research-default-evidence-{SESSION}.json"),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(
+        (log / f"research-default-{SESSION}.json").read_text(encoding="utf-8")
+    )
+    assert payload["status"] == "MISMATCHED"
+    assert payload["freshness_state"] == "MISMATCHED"
+    assert payload["current_eligibility"] is False
+    assert payload["reason"] == "canonical_ranking_invalid"
+    assert payload["profiles"] is None
+    assert payload["source_artifact"] is None
+    assert not (log / f"research-default-evidence-{SESSION}.json").exists()
+
+
+def test_forward_paper_shadow_rejects_empty_ranking(tmp_path: Path) -> None:
+    root = tmp_path / "shadow-empty"
+    root.mkdir(mode=0o700)
+    canonical = freshness_helpers._write_canonical_watchlist(root, SESSION, [])
+    (root / "adjusted_daily").mkdir()
+    daily = root / "daily-scan"
+    daily.mkdir(mode=0o700)
+    ledger = root / "forward-paper-shadow.jsonl"
+    result = subprocess.run(  # noqa: S603 - trusted repository test script
+        [
+            sys.executable,
+            str(REPO / "research" / "rotation_challenger" / "forward_paper_shadow.py"),
+            "--ledger",
+            str(ledger),
+            "record",
+            "--session",
+            SESSION,
+            "--daily-scan-dir",
+            str(daily),
+            "--adjusted-daily-root",
+            str(root / "adjusted_daily"),
+            "--ranked-watchlist",
+            str(canonical),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode != 0
+    assert "canonical ranked pool missing or empty" in result.stderr
+    assert not ledger.exists()
