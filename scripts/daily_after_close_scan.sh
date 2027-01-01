@@ -157,6 +157,7 @@ record_daily_freshness_failure() {
       --view after-close --storage-root "$STORE" --session "$STAMP" \
       --output "$FRESHNESS_OUT" --log-dir "$LOG" --log "$FRESHNESS_SCAN_LOG" \
       --state "$FRESHNESS_STATE" --evidence-output "$FRESHNESS_EVIDENCE" \
+      --report "$LOG/report-$STAMP.md" \
       --reason "$reason" >/dev/null; then
     echo "freshness_failure_record_failed" >&2
   fi
@@ -174,6 +175,8 @@ rotation4_config_error=""
 rotation4_private_error=""
 rotation4_deferred_reason=""
 rotation4_deferred_code=0
+rotation4_seal_watchlist_digest=""
+rotation4_seal_receipt_digest=""
 defer_rotation4_failure() {
   if [ -z "$rotation4_deferred_reason" ]; then
     rotation4_deferred_reason=$1
@@ -196,6 +199,7 @@ else
   fi
 fi
 SHADOW_LEDGER=${SWING_SHADOW_LEDGER:-$LOG/forward-paper-shadow.jsonl}
+CANONICAL_RANKING="$STORE/paper-observations-v1/rank-first-daily/ranked-watchlists/paper-rank-first-$STAMP.json"
 for freshness_path in "$LOG" "$FRESHNESS_OUT" "$FRESHNESS_EVIDENCE" \
     "$FRESHNESS_STATE" "$LOG/freshness-alerts.log" \
     "$LOG/skipped.log" "$LOG/scan-$STAMP.json" "$LOG/scan-$STAMP.err" \
@@ -981,29 +985,21 @@ if [ "$rotation4_review" = "1" ]; then
     fi
     fail_daily rotation4_ranking_failed 3
   fi
-  if ! python3 - "$seal_tmp" "$STAMP" <<'PY'
-import json
-import re
-import sys
-
-try:
-    with open(sys.argv[1], encoding="utf-8") as handle:
-        payload = json.load(handle)
-except (OSError, ValueError):
-    raise SystemExit(1)
-if (
-    not isinstance(payload, dict)
-    or payload.get("status") != "RANKING_SEALED"
-    or payload.get("session") != sys.argv[2]
-    or any(
-        not isinstance(payload.get(key), str)
-        or re.fullmatch(r"[0-9a-f]{64}", payload[key]) is None
-        for key in ("watchlist_digest", "watchlist_receipt_digest")
-    )
-):
-    raise SystemExit(1)
-PY
-  then
+  if ! seal_meta=$(
+      "$REPO/.venv/bin/python" -B "$REPO/scripts/research_default_freshness.py" \
+        validate-seal --seal-summary "$seal_tmp" \
+        --canonical-ranking "$CANONICAL_RANKING" --session "$STAMP" \
+        2>> "$LOG/rotation4-ranking-$STAMP.err"
+    ); then
+    rm -f -- "$seal_tmp"
+    fail_daily rotation4_ranking_failed 3
+  fi
+  read -r rotation4_seal_watchlist_digest rotation4_seal_receipt_digest <<< "$seal_meta" || {
+    rm -f -- "$seal_tmp"
+    fail_daily rotation4_ranking_failed 3
+  }
+  if ! [[ "$rotation4_seal_watchlist_digest" =~ ^[0-9a-f]{64}$ &&
+          "$rotation4_seal_receipt_digest" =~ ^[0-9a-f]{64}$ ]]; then
     rm -f -- "$seal_tmp"
     fail_daily rotation4_ranking_failed 3
   fi
@@ -1118,7 +1114,6 @@ fi
   umask 077
   SHADOW_OUT="$LOG/research-default-shadow-$STAMP.json"
   SHADOW_ERR="$LOG/research-default-$STAMP.err"
-  CANONICAL_RANKING="$STORE/paper-observations-v1/rank-first-daily/ranked-watchlists/paper-rank-first-$STAMP.json"
   missing_inputs=()
   if [ ! -f "$CANONICAL_RANKING" ]; then
     missing_inputs+=(canonical_ranked_watchlist)
@@ -1163,6 +1158,11 @@ fi
   for input in "${missing_inputs[@]}"; do
     helper_args+=(--missing-input "$input")
   done
+  if [ -n "$rotation4_seal_watchlist_digest" ] &&
+      [ -n "$rotation4_seal_receipt_digest" ]; then
+    helper_args+=(--seal-watchlist-digest "$rotation4_seal_watchlist_digest" \
+      --seal-receipt-digest "$rotation4_seal_receipt_digest")
+  fi
   python3 "$REPO/scripts/research_default_freshness.py" "${helper_args[@]}"
   freshness_code=$?
   rm -f -- "$SHADOW_OUT"

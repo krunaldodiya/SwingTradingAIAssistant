@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -32,10 +33,10 @@ def _write_stubs(repo: Path) -> None:
         "mode = os.environ.get('SEAL_MODE', 'ok')\n"
         "root = Path(sys.argv[sys.argv.index('--storage-root') + 1])\n"
         "session = sys.argv[sys.argv.index('--session') + 1]\n"
+        "target = root / 'paper-observations-v1/rank-first-daily/ranked-watchlists' / f'paper-rank-first-{session}.json'\n"
         "if mode != 'no_write':\n"
         "    template = os.environ.get('CANONICAL_TEMPLATE')\n"
         "    if template:\n"
-        "        target = root / 'paper-observations-v1/rank-first-daily/ranked-watchlists' / f'paper-rank-first-{session}.json'\n"
         "        target.parent.mkdir(parents=True, exist_ok=True)\n"
         "        target.write_bytes(Path(template).read_bytes())\n"
         "if mode == 'empty':\n"
@@ -55,9 +56,22 @@ def _write_stubs(repo: Path) -> None:
         "if code:\n"
         "    print(json.dumps({'status': 'REJECTED', 'error': 'RANKING_SEAL_FAILED'}))\n"
         "    raise SystemExit(code)\n"
+        "watchlist_digest = 'a' * 64\n"
+        "receipt_digest = 'c' * 64\n"
+        "if mode != 'no_write':\n"
+        "    try:\n"
+        "        envelope = json.loads(target.read_text(encoding='utf-8'))\n"
+        "        watchlist_digest = envelope['decision']['digest']\n"
+        "        receipt_digest = envelope['receipt_digest']\n"
+        "    except (OSError, ValueError, KeyError, TypeError):\n"
+        "        pass\n"
+        "if mode == 'wrong_watchlist_digest':\n"
+        "    watchlist_digest = ('0' if watchlist_digest[0] != '0' else '1') + watchlist_digest[1:]\n"
+        "if mode == 'wrong_receipt_digest':\n"
+        "    receipt_digest = ('0' if receipt_digest[0] != '0' else '1') + receipt_digest[1:]\n"
         "print(json.dumps({'status': 'RANKING_SEALED', 'session': session,\n"
-        "                  'watchlist_digest': 'a' * 64,\n"
-        "                  'watchlist_receipt_digest': 'c' * 64}))\n"
+        "                  'watchlist_digest': watchlist_digest,\n"
+        "                  'watchlist_receipt_digest': receipt_digest}))\n"
     )
     (repo / "research" / "rotation_challenger" / "rotation4_readiness.py").write_text(
         "import json, os, sys\n"
@@ -442,6 +456,181 @@ def test_daily_valid_current_control_publishes_research_and_private_pointers(
     assert review.stat().st_mode & 0o777 == 0o600
 
 
+def test_daily_preseeded_canonical_with_mismatched_seal_fails_not_current(
+    tmp_path: Path,
+) -> None:
+    fixture = _fixture(tmp_path)
+    canonical = fixture["canonical"]
+    root = fixture["root"]
+    log = fixture["log"]
+    assert (
+        isinstance(canonical, Path) and isinstance(root, Path) and isinstance(log, Path)
+    )
+    canonical.parent.mkdir(parents=True, exist_ok=True)
+    canonical.write_bytes((root / "canonical-template.json").read_bytes())
+    stale = log / f"research-default-{SESSION}.json"
+    stale.write_text(_ndjson(freshness_helpers._computed(SESSION)), encoding="utf-8")
+
+    result = _run(fixture, SEAL_MODE="no_write", SWING_OWNER_ATTESTATION="")
+
+    assert result.returncode == 3
+    assert _calls(fixture) == ["seal"]
+    payload = _daily_artifact(fixture)
+    assert payload["status"] == "NOT_COMPUTED"
+    assert payload["freshness_state"] == "FAILED"
+    assert payload["current_eligibility"] is False
+    assert payload["reason"] == "rotation4_ranking_failed"
+    assert payload["profiles"] is None
+
+
+def test_daily_duplicate_page_failure_updates_report_and_preserves_unrelated_content(
+    tmp_path: Path,
+) -> None:
+    fixture = _fixture(tmp_path)
+    log = fixture["log"]
+    assert isinstance(log, Path)
+    first = _run(fixture)
+    assert first.returncode == 0, first.stderr
+    report = log / f"report-{SESSION}.md"
+    initial = report.read_text(encoding="utf-8")
+    assert "Status: `COMPUTED`" in initial
+    assert f"`{PRIMARY}` (`{SESSION}`): AAA" in initial
+    report.write_text(
+        "## Unrelated intro\n\nkeep this\n\n"
+        + initial
+        + "trailing unrelated line\n"
+        + "\n## Unrelated tail\n\nkeep tail\n",
+        encoding="utf-8",
+    )
+
+    result = _run(fixture, SWING_ALLOW_OVERWRITE="0")
+
+    assert result.returncode == 75
+    payload = _daily_artifact(fixture)
+    assert payload["status"] == "NOT_COMPUTED"
+    assert payload["freshness_state"] == "FAILED"
+    assert payload["reason"] == "duplicate_page_requires_overwrite"
+    updated = report.read_text(encoding="utf-8")
+    assert updated.count("## Default research profile (`#644`)") == 1
+    assert "Status: `NOT_COMPUTED` (`duplicate_page_requires_overwrite`)" in updated
+    assert "Status: `COMPUTED`" not in updated
+    assert f"`{PRIMARY}` (`{SESSION}`): AAA" not in updated
+    assert "## Unrelated intro" in updated and "keep this" in updated
+    assert "trailing unrelated line" in updated
+    assert "## Unrelated tail" in updated and "keep tail" in updated
+
+
+def test_freshness_failure_report_write_rejects_symlink(tmp_path: Path) -> None:
+    log = tmp_path / "daily-scan"
+    log.mkdir(mode=0o700)
+    log.chmod(0o700)
+    sentinel = tmp_path / "sentinel.md"
+    sentinel.write_text("KEEP", encoding="utf-8")
+    report = log / f"report-{SESSION}.md"
+    report.symlink_to(sentinel)
+
+    result = subprocess.run(  # noqa: S603 - trusted repository test script
+        [
+            sys.executable,
+            str(HELPER),
+            "failure",
+            "--view",
+            "after-close",
+            "--storage-root",
+            str(tmp_path),
+            "--session",
+            SESSION,
+            "--output",
+            str(log / f"research-default-{SESSION}.json"),
+            "--log-dir",
+            str(log),
+            "--log",
+            str(log / f"scan-{SESSION}.err"),
+            "--state",
+            str(log / "freshness-alert-state.json"),
+            "--evidence-output",
+            str(log / f"research-default-evidence-{SESSION}.json"),
+            "--report",
+            str(report),
+            "--reason",
+            "duplicate_page_requires_overwrite",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode != 0
+    assert sentinel.read_text(encoding="utf-8") == "KEEP"
+    assert not (log / f"research-default-{SESSION}.json").exists()
+
+
+@pytest.mark.parametrize("field", ["watchlist", "receipt"])
+def test_after_close_final_check_binds_both_seal_digests(
+    tmp_path: Path, field: str
+) -> None:
+    root, canonical, ledger, shadow, _summary = freshness_helpers._shadow_fixture(
+        tmp_path, SESSION, ["AAA"]
+    )
+    log = root / "daily-scan"
+    envelope = json.loads(canonical.read_text(encoding="utf-8"))
+    watchlist_digest = envelope["decision"]["digest"]
+    receipt_digest = envelope["receipt_digest"]
+    if field == "watchlist":
+        watchlist_digest = (
+            "0" if watchlist_digest[0] != "0" else "1"
+        ) + watchlist_digest[1:]
+    else:
+        receipt_digest = ("0" if receipt_digest[0] != "0" else "1") + receipt_digest[1:]
+
+    result = subprocess.run(  # noqa: S603 - trusted repository test script
+        [
+            sys.executable,
+            str(HELPER),
+            "after-close",
+            "--storage-root",
+            str(root),
+            "--log-dir",
+            str(log),
+            "--session",
+            SESSION,
+            "--output",
+            str(log / f"research-default-{SESSION}.json"),
+            "--report",
+            str(log / f"report-{SESSION}.md"),
+            "--log",
+            str(log / f"scan-{SESSION}.err"),
+            "--state",
+            str(log / "freshness-alert-state.json"),
+            "--shadow-output",
+            str(shadow),
+            "--shadow-ledger",
+            str(ledger),
+            "--canonical-ranking",
+            str(canonical),
+            "--evidence-output",
+            str(log / f"research-default-evidence-{SESSION}.json"),
+            "--seal-watchlist-digest",
+            watchlist_digest,
+            "--seal-receipt-digest",
+            receipt_digest,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(
+        (log / f"research-default-{SESSION}.json").read_text(encoding="utf-8")
+    )
+    assert payload["status"] == "NOT_COMPUTED"
+    assert payload["freshness_state"] == "FAILED"
+    assert payload["current_eligibility"] is False
+    assert payload["reason"] == "rotation4_ranking_failed"
+    assert payload["profiles"] is None
+
+
 @pytest.mark.parametrize(
     ("mode", "expected_code", "expected_reason"),
     [
@@ -449,6 +638,8 @@ def test_daily_valid_current_control_publishes_research_and_private_pointers(
         ("invalid_status", 3, "rotation4_ranking_failed"),
         ("wrong_session", 3, "rotation4_ranking_failed"),
         ("missing_digest", 3, "rotation4_ranking_failed"),
+        ("wrong_watchlist_digest", 3, "rotation4_ranking_failed"),
+        ("wrong_receipt_digest", 3, "rotation4_ranking_failed"),
         ("exit3", 3, "rotation4_seal_exit_3"),
         ("temp_fail", 75, "rotation4_ranking_failed"),
     ],
@@ -516,16 +707,16 @@ def test_daily_failed_seal_always_fails_freshness_over_stale_same_date(
         (
             "missing",
             "NOT_COMPUTED",
-            "MISSING",
-            "missing_inputs",
-            ["seal", "review"],
+            "FAILED",
+            "rotation4_ranking_failed",
+            ["seal"],
         ),
         (
             "invalid",
-            "MISMATCHED",
-            "MISMATCHED",
-            "canonical_ranking_invalid",
-            ["seal", "review", "shadow"],
+            "NOT_COMPUTED",
+            "FAILED",
+            "rotation4_ranking_failed",
+            ["seal"],
         ),
     ],
 )
@@ -550,7 +741,7 @@ def test_daily_private_failure_invalid_market_input_overwrites_stale_current(
 
     result = _run(fixture, **overrides)
 
-    assert result.returncode == 2
+    assert result.returncode == 3
     assert _calls(fixture) == calls
     assert not (log / f"rotation4-ranking-{SESSION}.json").exists()
     assert not (log / f"rotation4-review-{SESSION}.json").exists()
