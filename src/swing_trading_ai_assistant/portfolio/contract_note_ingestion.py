@@ -848,6 +848,7 @@ def execute_contract_note_ingestion(
     contract_password = read_secret_env(password_env)
     _validate_search_days(search_days)
     _validate_max_messages(max_messages)
+    _validate_max_pdfs(max_pdfs)
     domains: Sequence[str] = (
         DEFAULT_ALLOWED_SENDER_DOMAINS
         if allowed_sender_domains is None
@@ -918,6 +919,7 @@ def _build_parser() -> StatementArgumentParser:
     parser = StatementArgumentParser(
         prog="contract-note-ingestion",
         description="Read-only contract-note ingestion from IMAP or offline files.",
+        allow_abbrev=False,
     )
     add_contract_note_ingestion_arguments(parser)
     return parser

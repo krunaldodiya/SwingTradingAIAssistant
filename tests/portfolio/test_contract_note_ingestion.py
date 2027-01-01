@@ -1268,7 +1268,13 @@ def _run_module(
         "PYTHONPATH": (f"{ROOT / 'src'}:{ROOT / 'research' / 'rotation_challenger'}"),
         "PYTHONDONTWRITEBYTECODE": "1",
     }
-    for key in (TEST_ENV_NAME, TEST_EMAIL_ENV_NAME, TEST_EMAIL_PDF_ENV_NAME):
+    for key in (
+        TEST_ENV_NAME,
+        TEST_EMAIL_ENV_NAME,
+        TEST_EMAIL_PDF_ENV_NAME,
+        "FOO",
+        "LEAKME",
+    ):
         env.pop(key, None)
     if env_extra:
         env.update(env_extra)
@@ -1487,6 +1493,10 @@ def test_ingestion_module_cli_offline_paths_and_errors(
         ),
         (["--offline-pdf", str(pdf_path), "--max-pdfs", "0"], "max pdfs is invalid"),
         (
+            ["--imap", "--session", "2026-12-18", "--max-pdfs", "0"],
+            "max pdfs is invalid",
+        ),
+        (
             [
                 "--offline-pdf",
                 str(pdf_path),
@@ -1524,6 +1534,79 @@ def test_ingestion_module_cli_offline_paths_and_errors(
     os.symlink(pdf_path, link)
     assert ingest.main(["--offline-pdf", str(link)]) == 2
     assert json.loads(capsys.readouterr().err)["code"] == "INVALID_ARGUMENT"
+
+
+def test_ingestion_module_cli_rejects_password_flag_abbreviations(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    unencrypted = tmp_path / "plain.pdf"
+    unencrypted.write_bytes(_pdf_a())
+    aes = tmp_path / "aes.pdf"
+    aes.write_bytes(
+        build_contract_pdf(
+            lines=canned_lines(),
+            password="SYNTH",  # noqa: S106 - synthetic fixture password
+            algorithm="AES-128",
+        )
+    )
+    assert b"/AESV2" in aes.read_bytes()
+    cases: list[tuple[list[str], dict[str, str]]] = [
+        (["--offline-pdf", str(unencrypted), "--password", "FOO"], {}),
+        (
+            ["--offline-pdf", str(unencrypted), "--password", "FOO"],
+            {"FOO": "SYNTH"},
+        ),
+        (["--offline-pdf", str(unencrypted), "--password=FOO"], {"FOO": "SYNTH"}),
+        (["--offline-pdf", str(aes), "--password", "FOO"], {"FOO": "SYNTH"}),
+        (["--offline-pdf", str(aes), "--password", "LEAKME"], {}),
+        (["--offline-pdf", str(unencrypted), "--pass", "FOO"], {"FOO": "SYNTH"}),
+    ]
+    for args, env_vars in cases:
+        monkeypatch.delenv("FOO", raising=False)
+        monkeypatch.delenv("LEAKME", raising=False)
+        for key, value in env_vars.items():
+            monkeypatch.setenv(key, value)
+        assert ingest.main(args) == 2
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        error = json.loads(captured.err)
+        assert error["status"] == "ERROR"
+        assert error["code"] == "INVALID_ARGUMENT"
+        assert error["message"] == "invalid command arguments"
+        for secret in ("FOO", "SYNTH", "LEAKME"):
+            assert secret not in captured.out
+            assert secret not in captured.err
+
+    for args, env_vars in cases:
+        completed = _run_module(*args, env_extra=env_vars)
+        assert completed.returncode == 2
+        assert completed.stdout == ""
+        assert "Traceback" not in completed.stderr
+        error = json.loads(completed.stderr)
+        assert error["status"] == "ERROR"
+        assert error["code"] == "INVALID_ARGUMENT"
+        assert error["message"] == "invalid command arguments"
+        for secret in ("FOO", "SYNTH", "LEAKME"):
+            assert secret not in completed.stdout
+            assert secret not in completed.stderr
+
+    aes_positive = tmp_path / "aes-positive.pdf"
+    aes_positive.write_bytes(
+        build_contract_pdf(
+            lines=canned_lines(), password=FIXTURE_VALUE, algorithm="AES-128"
+        )
+    )
+    monkeypatch.delenv("LEAKME", raising=False)
+    monkeypatch.setenv("FOO", FIXTURE_VALUE)
+    assert (
+        ingest.main(["--offline-pdf", str(aes_positive), "--password-env", "FOO"]) == 0
+    )
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert FIXTURE_VALUE not in captured.out
+    assert json.loads(captured.out)["status"] == "COMPLETE"
 
 
 def test_ingestion_module_cli_imap_via_monkeypatched_factory(

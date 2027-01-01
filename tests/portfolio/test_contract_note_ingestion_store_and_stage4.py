@@ -8,6 +8,8 @@ import io
 import json
 import os
 import stat
+import subprocess
+import sys
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -44,6 +46,8 @@ from swing_trading_ai_assistant.portfolio import (
     statement_reconciliation as recon,
 )
 from swing_trading_ai_assistant.portfolio.errors import PortfolioError
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture(autouse=True)
@@ -662,6 +666,17 @@ def test_reconciliation_cli_module_and_portfolio_with_ingestion(
     assert error["error_code"] == "UNSUPPORTED_SCHEMA"
     assert str(tmp_path) not in captured.err
 
+    assert cli_module.main(["reconcile-statements", "--password", "LEAKME"]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    error = json.loads(captured.err)
+    assert error["status"] == "error"
+    assert error["error_code"] == "INVALID_ARGUMENT"
+    assert error["message"] == "invalid command arguments"
+    for secret in ("FOO", "SYNTH", "LEAKME"):
+        assert secret not in captured.out
+        assert secret not in captured.err
+
 
 class _MinimalImap:
     def __init__(self, raw_by_uid: dict[str, bytes]) -> None:
@@ -766,7 +781,9 @@ def test_portfolio_cli_parse_and_ingest_commands(
     )
     captured = capsys.readouterr()
     assert captured.out == ""
-    assert json.loads(captured.err)["error_code"] == "INVALID_ARGUMENT"
+    error = json.loads(captured.err)
+    assert error["error_code"] == "INVALID_ARGUMENT"
+    assert error["message"] == "invalid command arguments"
 
     missing = tmp_path / "SECRET_CANARY_DIR" / "missing.pdf"
     assert cli_module.main(["parse-contract-note-pdf", "--input", str(missing)]) == 2
@@ -913,6 +930,10 @@ def test_portfolio_cli_parse_and_ingest_commands(
             ["--offline-pdf", str(pdf_path), "--account-label", "bad label"],
             "account label is invalid",
         ),
+        (
+            ["--imap", "--session", "2026-12-18", "--max-pdfs", "0"],
+            "max pdfs is invalid",
+        ),
     ]
     for args_list, expected_message in error_cases:
         assert cli_module.main(["ingest-contract-notes", *args_list]) == 2
@@ -969,6 +990,167 @@ def test_portfolio_cli_parse_and_ingest_commands(
     assert factory_calls == ["imap.gmail.com"]
     assert fake.calls[1][2] == {"readonly": True}
     assert FIXTURE_VALUE not in captured.out
+
+
+def _run_portfolio_cli(
+    *args: str, env_extra: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
+    env = {
+        **os.environ,
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
+    python_path = f"{ROOT / 'src'}:{ROOT / 'research' / 'rotation_challenger'}"
+    inherited_path = env.get("PYTHONPATH")
+    if inherited_path:
+        python_path = f"{python_path}{os.pathsep}{inherited_path}"
+    env["PYTHONPATH"] = python_path
+    for key in (
+        TEST_ENV_NAME,
+        TEST_EMAIL_ENV_NAME,
+        TEST_EMAIL_PDF_ENV_NAME,
+        "FOO",
+        "LEAKME",
+    ):
+        env.pop(key, None)
+    if env_extra:
+        env.update(env_extra)
+    return subprocess.run(  # noqa: S603 - fixed interpreter and module flags
+        [
+            sys.executable,
+            "-B",
+            "-c",
+            (
+                "import sys; "
+                "from swing_trading_ai_assistant.portfolio.cli import main; "
+                "raise SystemExit(main(sys.argv[1:]))"
+            ),
+            *args,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        env=env,
+        cwd=str(ROOT),
+        check=False,
+    )
+
+
+def test_portfolio_cli_rejects_password_flag_abbreviations(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    unencrypted = tmp_path / "plain.pdf"
+    unencrypted.write_bytes(build_contract_pdf(lines=_base_pdf_lines()))
+    aes = tmp_path / "aes.pdf"
+    aes.write_bytes(
+        build_contract_pdf(
+            lines=_base_pdf_lines(),
+            password="SYNTH",  # noqa: S106 - synthetic fixture password
+            algorithm="AES-128",
+        )
+    )
+    assert b"/AESV2" in aes.read_bytes()
+    flag_cases: list[tuple[str, list[str], dict[str, str]]] = [
+        ("plain", ["--password", "FOO"], {}),
+        ("plain", ["--password", "FOO"], {"FOO": "SYNTH"}),
+        ("plain", ["--password=FOO"], {"FOO": "SYNTH"}),
+        ("aes", ["--password", "FOO"], {"FOO": "SYNTH"}),
+        ("aes", ["--password", "LEAKME"], {}),
+        ("plain", ["--pass", "FOO"], {"FOO": "SYNTH"}),
+    ]
+    sources = {"plain": unencrypted, "aes": aes}
+    args_cases: list[tuple[list[str], dict[str, str]]] = []
+    for kind, flag_args, env_vars in flag_cases:
+        source = sources[kind]
+        args_cases.append(
+            (
+                ["parse-contract-note-pdf", "--input", str(source), *flag_args],
+                env_vars,
+            )
+        )
+        args_cases.append(
+            (
+                [
+                    "ingest-contract-notes",
+                    "--offline-pdf",
+                    str(source),
+                    *flag_args,
+                ],
+                env_vars,
+            )
+        )
+    for args, env_vars in args_cases:
+        monkeypatch.delenv("FOO", raising=False)
+        monkeypatch.delenv("LEAKME", raising=False)
+        for key, value in env_vars.items():
+            monkeypatch.setenv(key, value)
+        assert cli_module.main(args) == 2
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        error = json.loads(captured.err)
+        assert error["status"] == "error"
+        assert error["error_code"] == "INVALID_ARGUMENT"
+        assert error["message"] == "invalid command arguments"
+        for secret in ("FOO", "SYNTH", "LEAKME"):
+            assert secret not in captured.out
+            assert secret not in captured.err
+
+    for args, env_vars in args_cases:
+        completed = _run_portfolio_cli(*args, env_extra=env_vars)
+        assert completed.returncode == 2
+        assert completed.stdout == ""
+        assert "Traceback" not in completed.stderr
+        error = json.loads(completed.stderr)
+        assert error["status"] == "error"
+        assert error["error_code"] == "INVALID_ARGUMENT"
+        assert error["message"] == "invalid command arguments"
+        for secret in ("FOO", "SYNTH", "LEAKME"):
+            assert secret not in completed.stdout
+            assert secret not in completed.stderr
+
+    aes_positive = tmp_path / "aes-positive.pdf"
+    aes_positive.write_bytes(
+        build_contract_pdf(
+            lines=_base_pdf_lines(),
+            password=FIXTURE_VALUE,
+            algorithm="AES-128",
+        )
+    )
+    monkeypatch.delenv("LEAKME", raising=False)
+    monkeypatch.setenv("FOO", FIXTURE_VALUE)
+    assert (
+        cli_module.main(
+            [
+                "parse-contract-note-pdf",
+                "--input",
+                str(aes_positive),
+                "--password-env",
+                "FOO",
+            ]
+        )
+        == 0
+    )
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert FIXTURE_VALUE not in captured.out
+    assert json.loads(captured.out)["schema"] == "broker-contract-note-report@v1"
+    assert (
+        cli_module.main(
+            [
+                "ingest-contract-notes",
+                "--offline-pdf",
+                str(aes_positive),
+                "--password-env",
+                "FOO",
+            ]
+        )
+        == 0
+    )
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert FIXTURE_VALUE not in captured.out
+    assert json.loads(captured.out)["status"] == "COMPLETE"
 
 
 def test_privacy_canaries_and_sentinel_ledger_untouched(

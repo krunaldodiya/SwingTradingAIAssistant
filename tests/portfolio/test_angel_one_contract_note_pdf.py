@@ -770,7 +770,7 @@ def _run_module(
         "PYTHONPATH": (f"{ROOT / 'src'}:{ROOT / 'research' / 'rotation_challenger'}"),
         "PYTHONDONTWRITEBYTECODE": "1",
     }
-    for key in (TEST_ENV_NAME,):
+    for key in (TEST_ENV_NAME, "FOO", "LEAKME"):
         env.pop(key, None)
     if env_extra:
         env.update(env_extra)
@@ -852,6 +852,7 @@ def test_pdf_module_cli_in_process(
     error = json.loads(captured.err)
     assert error["status"] == "ERROR"
     assert error["code"] == "INVALID_ARGUMENT"
+    assert error["message"] == "invalid command arguments"
 
     assert pdf_mod.main(["--input", str(source), "--password-env", "bad-name"]) == 2
     assert json.loads(capsys.readouterr().err)["code"] == "INVALID_ARGUMENT"
@@ -915,7 +916,11 @@ def test_pdf_module_cli_subprocess(tmp_path: Path) -> None:
 
     completed = _run_module("--input", str(source), "--password", FIXTURE_VALUE)
     assert completed.returncode == 2
-    assert json.loads(completed.stderr)["code"] == "INVALID_ARGUMENT"
+    assert completed.stdout == ""
+    error = json.loads(completed.stderr)
+    assert error["status"] == "ERROR"
+    assert error["code"] == "INVALID_ARGUMENT"
+    assert error["message"] == "invalid command arguments"
 
     missing = tmp_path / "SECRET_CANARY_DIR" / "missing.pdf"
     completed = _run_module("--input", str(missing))
@@ -923,6 +928,76 @@ def test_pdf_module_cli_subprocess(tmp_path: Path) -> None:
     assert "SECRET_CANARY_DIR" not in completed.stderr
     assert "SECRET_CANARY_DIR" not in completed.stdout
     assert json.loads(completed.stderr)["code"] == "IO_ERROR"
+
+
+def test_pdf_module_cli_rejects_password_flag_abbreviations(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    unencrypted = tmp_path / "plain.pdf"
+    unencrypted.write_bytes(build_contract_pdf(lines=_valid_minimal_lines()))
+    aes = tmp_path / "aes.pdf"
+    aes.write_bytes(
+        build_contract_pdf(
+            lines=_valid_minimal_lines(),
+            password="SYNTH",  # noqa: S106 - synthetic fixture password
+            algorithm="AES-128",
+        )
+    )
+    assert b"/AESV2" in aes.read_bytes()
+    cases: list[tuple[list[str], dict[str, str]]] = [
+        (["--input", str(unencrypted), "--password", "FOO"], {}),
+        (["--input", str(unencrypted), "--password", "FOO"], {"FOO": "SYNTH"}),
+        (["--input", str(unencrypted), "--password=FOO"], {"FOO": "SYNTH"}),
+        (["--input", str(aes), "--password", "FOO"], {"FOO": "SYNTH"}),
+        (["--input", str(aes), "--password", "LEAKME"], {}),
+        (["--input", str(unencrypted), "--pass", "FOO"], {"FOO": "SYNTH"}),
+    ]
+    for args, env_vars in cases:
+        monkeypatch.delenv("FOO", raising=False)
+        monkeypatch.delenv("LEAKME", raising=False)
+        for key, value in env_vars.items():
+            monkeypatch.setenv(key, value)
+        assert pdf_mod.main(args) == 2
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        error = json.loads(captured.err)
+        assert error["status"] == "ERROR"
+        assert error["code"] == "INVALID_ARGUMENT"
+        assert error["message"] == "invalid command arguments"
+        for secret in ("FOO", "SYNTH", "LEAKME"):
+            assert secret not in captured.out
+            assert secret not in captured.err
+
+    for args, env_vars in cases:
+        completed = _run_module(*args, env_extra=env_vars)
+        assert completed.returncode == 2
+        assert completed.stdout == ""
+        assert "Traceback" not in completed.stderr
+        error = json.loads(completed.stderr)
+        assert error["status"] == "ERROR"
+        assert error["code"] == "INVALID_ARGUMENT"
+        assert error["message"] == "invalid command arguments"
+        for secret in ("FOO", "SYNTH", "LEAKME"):
+            assert secret not in completed.stdout
+            assert secret not in completed.stderr
+
+    aes_positive = tmp_path / "aes-positive.pdf"
+    aes_positive.write_bytes(
+        build_contract_pdf(
+            lines=_valid_minimal_lines(),
+            password=FIXTURE_VALUE,
+            algorithm="AES-128",
+        )
+    )
+    monkeypatch.delenv("LEAKME", raising=False)
+    monkeypatch.setenv("FOO", FIXTURE_VALUE)
+    assert pdf_mod.main(["--input", str(aes_positive), "--password-env", "FOO"]) == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert FIXTURE_VALUE not in captured.out
+    assert json.loads(captured.out)["schema"] == "broker-contract-note-report@v1"
 
 
 def test_pdf_module_cli_aes128_in_process_and_wrong_password_subprocess(

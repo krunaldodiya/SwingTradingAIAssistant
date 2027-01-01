@@ -662,6 +662,7 @@ def _build_parser() -> argparse.ArgumentParser:
     note_parse = commands.add_parser(
         "parse-contract-note-pdf",
         help="parse a local password-protected contract-note PDF",
+        allow_abbrev=False,
     )
     from .angel_one_contract_note_pdf import (  # noqa: PLC0415
         DEFAULT_ACCOUNT_LABEL,
@@ -676,6 +677,7 @@ def _build_parser() -> argparse.ArgumentParser:
     note_ingest = commands.add_parser(
         "ingest-contract-notes",
         help="read-only contract-note ingestion from IMAP or offline files",
+        allow_abbrev=False,
     )
     from .contract_note_ingestion import (  # noqa: PLC0415
         add_contract_note_ingestion_arguments,

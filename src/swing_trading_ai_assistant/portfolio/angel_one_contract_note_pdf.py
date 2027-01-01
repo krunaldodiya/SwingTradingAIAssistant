@@ -625,6 +625,7 @@ def _build_parser() -> StatementArgumentParser:
     parser = StatementArgumentParser(
         prog="contract-note-pdf",
         description="Parse one local password-protected contract-note PDF.",
+        allow_abbrev=False,
     )
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--password-env", default=DEFAULT_PASSWORD_ENV)
