@@ -19,6 +19,16 @@ Status: **future-work PRD**, governed by open issue [#667](https://github.com/kr
 | [#644](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/644) (closed) | Research-default ranking promotion | Defaults stay unchanged; #667 grants no promotion authority. |
 | [#651](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/651), [#653](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/653), [#655](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/655) (closed); [#320](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/320), [#497](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/497), [#519](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/519) (closed) | Provenance/parity, quality, risk controls, rejected experiments | Keep frozen controls and historical evidence intact; use point-in-time facts only and do not reopen or repackage rejected work. |
 
+## Future research — old rank versus recent weakness (separate design)
+
+Future, docs-only hypothesis under [#667](https://github.com/krunaldodiya/SwingTradingAIAssistant/issues/667). It is independent and runs only after the existing standalone shock and persistent-decline studies are preregistered and reported; it does not change, combine, or reopen them. Long-only, unleveraged NSE equity cash-delivery swing trading only. It uses direct corporate-action-adjusted close-to-close price changes only: no RSI, named indicators, fundamentals, derivatives, or live/default changes. It does not repeat the rejected 52-week-high or momentum-acceleration tilts in [beyond-16% roadmap §2](2026-12-29-beyond-16pct-cagr-roadmap-prd.md#2-closed-out-baseline-and-do-not-repeat-table).
+
+- **Question:** conditional on baseline rank (evaluated within the same baseline-rank strata), does a high old rank with recent weakness behave differently from broad multi-period strength?
+- **Frozen challenger:** equal-weight average of simple adjusted returns over 10, 21, 63, and 126 trading days ending at the decision close, ranked against `NOVOL25_RETAIN` with unchanged eligibility, tie rules, four rotations, costs, and exits.
+- **Overlap control:** windows overlap; compare with a matched 63/126-only equal-weight ranking to isolate any recent-window contribution.
+- **Protocol:** freeze formulas, ties, and comparisons before data; use only decision-close information; no lookahead or tuning. Exclude the #667 motivating episode and quarantine dates. Prove exact `NOVOL25_RETAIN` control parity first; evaluate after-cost at 25 and 50 bps with walk-forward splits; report missed winners, turnover, tail losses, and data-gap handling. Missing/stale bars, unresolved corporate actions, or insufficient history fail closed without imputation.
+- **Gates and status:** any arm must meet the 25% maximum-drawdown ceiling and reject overfitting, lookahead, or episode dependence. No results, promotion, or default change is claimed; testing needs separate preregistration, reproducible evidence, independent review, and owner approval.
+
 ## 2. Slice 1 — freshness end to end, first
 
 ### Separate diagnostic cases
