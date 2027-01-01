@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -66,6 +66,8 @@ _INVALID_CODES = frozenset(
         "REGISTRY_TOO_LARGE",
         "UNSUPPORTED_SCHEMA",
         "MANUAL_PORTFOLIO_RETIRED",
+        "CONFLICTING_FIELD_ALIAS",
+        "LEDGER_BALANCE_MISMATCH",
     }
 )
 
@@ -602,6 +604,65 @@ def _build_parser() -> argparse.ArgumentParser:
     reconcile.add_argument("--storage-root", type=Path, required=True)
     reconcile.add_argument("--account", required=True)
     reconcile.add_argument("--output", choices=("json", "table"), default="table")
+
+    for name in ("import-trades-report", "import-trades-xlsx"):
+        trades_import = commands.add_parser(
+            name, help="parse an offline Angel One Trades and Charges report"
+        )
+        trades_import.add_argument("--input", type=Path, required=True)
+        trades_import.add_argument(
+            "--output", "--report", dest="output_file", type=Path, default=None
+        )
+        trades_import.add_argument("--format", choices=("xlsx", "csv"), default=None)
+        trades_import.add_argument(
+            "--output-kind",
+            choices=("report", "reconciliation-feed"),
+            default="report",
+        )
+
+    ledger_import = commands.add_parser(
+        "import-ledger-statement",
+        help="parse an offline Angel One Ledger statement report",
+    )
+    ledger_import.add_argument("--input", type=Path, required=True)
+    ledger_import.add_argument("--format", choices=("xlsx", "csv"), default=None)
+    ledger_import.add_argument("--output-dir", type=Path, default=None)
+
+    pnl_import = commands.add_parser(
+        "import-pnl-summary",
+        help="parse an offline Angel One P&L summary report",
+    )
+    pnl_import.add_argument("--input", type=Path, required=True)
+    pnl_import.add_argument("--format", choices=("xlsx", "csv"), default=None)
+    pnl_import.add_argument("--allow-extra-columns", action="store_true")
+    pnl_import.add_argument("--output-dir", type=Path, default=None)
+
+    statement_reconcile = commands.add_parser(
+        "reconcile-statements",
+        help="offline cross-source statement reconciliation and cost checks",
+    )
+    statement_reconcile.add_argument(
+        "--trades-report", action="append", type=Path, default=[]
+    )
+    statement_reconcile.add_argument(
+        "--ledger-report", action="append", type=Path, default=[]
+    )
+    statement_reconcile.add_argument(
+        "--contract-note-report", action="append", type=Path, default=[]
+    )
+    statement_reconcile.add_argument(
+        "--smartapi-trades-json", action="append", type=Path, default=[]
+    )
+    statement_reconcile.add_argument("--output-dir", type=Path, default=None)
+    statement_reconcile.add_argument("--account-label", default=None)
+
+    capture = commands.add_parser(
+        "capture-tradebook-close",
+        help="safe read-only after-close trade-book capture",
+    )
+    capture.add_argument("--storage-root", type=Path, required=True)
+    capture.add_argument("--account", required=True)
+    capture.add_argument("--session", required=True)
     return parser
 
 
@@ -883,6 +944,120 @@ def _dispatch_record_family(args: argparse.Namespace) -> int | None:
     return None
 
 
+def _now_utc() -> datetime:
+    return datetime.now(UTC)
+
+
+def _run_import_trades_report(args: argparse.Namespace) -> int:
+    from .angel_one_trades_xlsx import (  # noqa: PLC0415
+        build_historical_fill_reconciliation_feed,
+        load_trades_report,
+    )
+    from .statement_common import canonical_json, write_private_json  # noqa: PLC0415
+
+    report = load_trades_report(args.input, fmt=args.format)
+    payload = (
+        build_historical_fill_reconciliation_feed(report)
+        if args.output_kind == "reconciliation-feed"
+        else report
+    )
+    if args.output_file is not None:
+        write_private_json(payload, args.output_file)
+    else:
+        print(canonical_json(payload), end="")
+    return 0
+
+
+def _run_import_ledger_statement(args: argparse.Namespace) -> int:
+    from .angel_one_ledger_statement import (  # noqa: PLC0415
+        load_ledger_statement,
+        write_ledger_report,
+    )
+    from .statement_common import canonical_json  # noqa: PLC0415
+
+    report = load_ledger_statement(args.input, fmt=args.format)
+    if args.output_dir is not None:
+        write_ledger_report(report, args.output_dir)
+        return 0
+    print(canonical_json(report), end="")
+    return 0
+
+
+def _run_import_pnl_summary(args: argparse.Namespace) -> int:
+    from .angel_one_pnl_statement import (  # noqa: PLC0415
+        load_pnl_statement,
+        write_pnl_report,
+    )
+    from .statement_common import canonical_json  # noqa: PLC0415
+
+    report = load_pnl_statement(
+        args.input, fmt=args.format, allow_extra_columns=args.allow_extra_columns
+    )
+    if args.output_dir is not None:
+        write_pnl_report(report, args.output_dir)
+        return 0
+    print(canonical_json(report), end="")
+    return 0
+
+
+def _run_reconcile_statements(args: argparse.Namespace) -> int:
+    from .statement_common import canonical_json  # noqa: PLC0415
+    from .statement_reconciliation import (  # noqa: PLC0415
+        run_statement_reconciliation,
+        write_reconciliation_report,
+    )
+
+    report = run_statement_reconciliation(
+        trades_report_paths=args.trades_report,
+        ledger_report_paths=args.ledger_report,
+        contract_note_report_paths=args.contract_note_report,
+        smartapi_trades_json_paths=args.smartapi_trades_json,
+        account_label=args.account_label,
+    )
+    if args.output_dir is not None:
+        write_reconciliation_report(report, args.output_dir)
+        return 0
+    print(canonical_json(report), end="")
+    return 0
+
+
+def _run_capture_tradebook_close(args: argparse.Namespace) -> int:
+    from .statement_common import canonical_json  # noqa: PLC0415
+    from .tradebook_capture import (  # noqa: PLC0415
+        capture_after_close_tradebook,
+        parse_expected_session,
+    )
+
+    expected_session = parse_expected_session(args.session)
+    account, client = _open_client(args.storage_root, args.account)
+    receipt = capture_after_close_tradebook(
+        client=client,
+        storage_root=args.storage_root,
+        expected_session=expected_session,
+        clock=_now_utc,
+        account_label=account.account_id,
+    )
+    print(canonical_json(receipt), end="")
+    return 0
+
+
+_STATEMENT_HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
+    "import-trades-report": _run_import_trades_report,
+    "import-trades-xlsx": _run_import_trades_report,
+    "import-ledger-statement": _run_import_ledger_statement,
+    "import-pnl-summary": _run_import_pnl_summary,
+    "reconcile-statements": _run_reconcile_statements,
+    "capture-tradebook-close": _run_capture_tradebook_close,
+}
+
+
+def _dispatch_statements(args: argparse.Namespace) -> int | None:
+    handler = _STATEMENT_HANDLERS.get(args.command)
+    if handler is None:
+        return None
+    return handler(args)
+
+
 def _dispatch(args: argparse.Namespace) -> int:
     if args.command == "accounts":
         if args.account_command == "add":
@@ -917,6 +1092,9 @@ def _dispatch(args: argparse.Namespace) -> int:
         return record_result
     if args.command == "reconcile-paper":
         return _run_reconcile_paper(args)
+    statement_result = _dispatch_statements(args)
+    if statement_result is not None:
+        return statement_result
     raise PortfolioError("INVALID_ARGUMENT", "unknown command")
 
 
