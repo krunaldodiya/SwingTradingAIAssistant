@@ -21,9 +21,10 @@ import json
 import math
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
+from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
-from statistics import mean
 from typing import Any, Final
 
 import reference_parity_runner as parity_runner
@@ -55,10 +56,14 @@ PERSISTENT_BOTTOM_DECILE: Final = 0.10
 PERSISTENT_MIN_PEERS: Final = 10
 RANK_TRACE_SKIPPED_SESSIONS: Final = 20
 RANK_TRACE_MIN_PRIOR_SESSIONS: Final = 240
+PERSISTENT_REQUIRED_OBSERVATIONS: Final = RANK_TRACE_MIN_PRIOR_SESSIONS + 1
 
 SAMPLE_FLOOR_TOTAL: Final = 100
 SAMPLE_FLOOR_PER_HALF: Final = 30
 SAMPLE_FLOOR_ISSUERS: Final = 20
+
+MOTIVATING_COHORT_ANNOUNCEMENT: Final = date(2026, 12, 9)
+MOTIVATING_COHORT_PLANNED_EFFECTIVE: Final = date(2026, 12, 30)
 
 COST_LEVELS_BPS: Final = (25, 50)
 CONTROL_PROFILE: Final = "BASELINE_R4"
@@ -76,6 +81,13 @@ STATUS_INSUFFICIENT: Final = "INSUFFICIENT_EVIDENCE"
 STATUS_INELIGIBLE: Final = "INELIGIBLE"
 STATUS_QUARANTINED: Final = "QUARANTINED"
 STATUS_EXCLUDED_BY_WINDOW: Final = "EXCLUDED_BY_WINDOW"
+STATUS_STRUCTURALLY_DEFERRED: Final = "STRUCTURALLY_DEFERRED"
+
+IDENTITY_EVIDENCE_CONFLICT: Final = "IDENTITY_EVIDENCE_CONFLICT"
+OUTCOME_PERMANENT_BLOCK_REASON: Final = "PREPARATORY_SLICE_OUTCOMES_PERMANENTLY_BLOCKED"
+PERSISTENT_STRUCTURAL_DEFERRAL_REASON: Final = (
+    "PERSISTENT_DECLINE_H1_2027_STRUCTURALLY_DEFERRED"
+)
 
 # Retained public BASELINE_R4 metrics from
 # research/rotation_challenger/stock_selection_research_v1.json (corrected
@@ -175,12 +187,47 @@ class Panel:
 
 
 def _finite_positive(value: object) -> bool:
-    return (
-        isinstance(value, (int, float))
-        and not isinstance(value, bool)
-        and math.isfinite(float(value))
-        and float(value) > 0.0
-    )
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, (int, float)):
+        return math.isfinite(float(value)) and float(value) > 0.0
+    if isinstance(value, Decimal):
+        return value.is_finite() and value > 0
+    if isinstance(value, Fraction):
+        return value > 0
+    return False
+
+
+def _exact_decimal(value: object) -> Fraction:
+    """Convert a finite input to its exact decimal rational value."""
+
+    if isinstance(value, bool):
+        raise ValueError("invalid numeric value")
+    if isinstance(value, Fraction):
+        return value
+    if isinstance(value, Decimal):
+        if not value.is_finite():
+            raise ValueError("non-finite numeric value")
+        return Fraction(value)
+    if isinstance(value, int):
+        return Fraction(value)
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError("non-finite numeric value")
+        return Fraction(Decimal(str(value)))
+    raise ValueError("invalid numeric value")
+
+
+def _exact_bar_return(bar: Bar) -> Fraction:
+    adjusted_open = _exact_decimal(bar.adjusted_open)
+    adjusted_close = _exact_decimal(bar.adjusted_close)
+    return (adjusted_close - adjusted_open) / adjusted_open
+
+
+def _exact_close_return(start_close: object, end_close: object) -> Fraction:
+    start = _exact_decimal(start_close)
+    end = _exact_decimal(end_close)
+    return (end - start) / start
 
 
 def _bar_issues(bar: Bar) -> list[str]:
@@ -218,16 +265,50 @@ def _window_gate(sessions: Sequence[date]) -> tuple[str, list[str]] | None:
     status: str | None = None
     for session in sessions:
         reason = _embargo_reason(session)
-        if reason is None:
-            continue
-        reasons.append(reason)
-        if reason == "DATE_IN_QUARANTINE":
-            status = STATUS_QUARANTINED
-        elif status is None:
-            status = STATUS_EXCLUDED_BY_WINDOW
+        if reason is not None:
+            reasons.append(reason)
+            if reason == "DATE_IN_QUARANTINE":
+                status = STATUS_QUARANTINED
+            elif status is None:
+                status = STATUS_EXCLUDED_BY_WINDOW
+        elif session > FORWARD_END:
+            reasons.append("OUTSIDE_FROZEN_FORWARD_WINDOW")
+            if status is None:
+                status = STATUS_EXCLUDED_BY_WINDOW
     if status is None:
         return None
     return status, sorted(set(reasons))
+
+
+def _gap_exclusion_reasons(start_exclusive: date, end_inclusive: date) -> list[str]:
+    """Detect excluded calendar dates crossed by a gap between two sessions."""
+
+    if end_inclusive <= start_exclusive:
+        return []
+    reasons: list[str] = []
+    quarantine_last = min(end_inclusive, QUARANTINE_END)
+    quarantine_first = max(start_exclusive + timedelta(days=1), QUARANTINE_START)
+    if quarantine_first <= quarantine_last:
+        reasons.append("DATE_IN_QUARANTINE")
+    if start_exclusive < PREREGISTRATION_EXCLUDED <= end_inclusive:
+        reasons.append("PREREGISTRATION_BUFFER_DATE")
+    if end_inclusive > FORWARD_END and start_exclusive <= FORWARD_END:
+        reasons.append("OUTSIDE_FROZEN_FORWARD_WINDOW")
+    return sorted(set(reasons))
+
+
+def _gap_window_gate(
+    start_exclusive: date, end_inclusive: date
+) -> tuple[str, list[str]] | None:
+    reasons = _gap_exclusion_reasons(start_exclusive, end_inclusive)
+    if not reasons:
+        return None
+    status = (
+        STATUS_QUARANTINED
+        if "DATE_IN_QUARANTINE" in reasons
+        else STATUS_EXCLUDED_BY_WINDOW
+    )
+    return status, reasons
 
 
 def forward_window_status(
@@ -287,7 +368,159 @@ def _get_bar(panel: Panel, session: date, isin: str) -> Bar | None:
 
 def _bar_symbol(panel: Panel, session: date, isin: str) -> str:
     bar = _get_bar(panel, session, isin)
-    return "" if bar is None else bar.symbol
+    if bar is not None and bar.symbol:
+        return bar.symbol
+    for peer in panel.eligible_peers.get(session, ()):
+        if peer.isin == isin and peer.symbol:
+            return peer.symbol
+    return ""
+
+
+def _peer_bar_identity_issue(  # noqa: C901 - identity conflict contract
+    panel: Panel, session: date, isin: str, bar: Bar | None
+) -> str | None:
+    """Return an identity-conflict reason for peer membership versus bars."""
+
+    peers = panel.eligible_peers.get(session)
+    if peers is None:
+        return None
+    matching_peers = [peer for peer in peers if peer.isin == isin]
+    if len(matching_peers) > 1:
+        return IDENTITY_EVIDENCE_CONFLICT
+    if matching_peers:
+        peer = matching_peers[0]
+        if peer.symbol:
+            if bar is None or bar.symbol != peer.symbol:
+                return IDENTITY_EVIDENCE_CONFLICT
+            for other in peers:
+                if other.isin != isin and other.symbol == peer.symbol:
+                    return IDENTITY_EVIDENCE_CONFLICT
+            for (bar_session, bar_isin), other_bar in panel.bars.items():
+                if (
+                    bar_session == session
+                    and bar_isin != isin
+                    and other_bar.symbol == peer.symbol
+                ):
+                    return IDENTITY_EVIDENCE_CONFLICT
+    if bar is not None and bar.symbol:
+        for (bar_session, bar_isin), other_bar in panel.bars.items():
+            if (
+                bar_session == session
+                and bar_isin != isin
+                and other_bar.symbol == bar.symbol
+            ):
+                return IDENTITY_EVIDENCE_CONFLICT
+    return None
+
+
+def _expected_symbol(
+    peer: Constituent | None, bar: Bar | None, fallback: str = ""
+) -> str:
+    if peer is not None and peer.symbol:
+        return peer.symbol
+    if bar is not None and bar.symbol:
+        return bar.symbol
+    return fallback
+
+
+def _issuer_eligible_for_horizon(
+    panel: Panel, session: date, isin: str
+) -> tuple[bool, str | None]:
+    bar = _get_bar(panel, session, isin)
+    if bar is None:
+        return False, "MISSING_BAR"
+    issues = _bar_issues(bar)
+    if issues:
+        return False, issues[0]
+    if bar.current_eligible is None:
+        return False, "ELIGIBILITY_EVIDENCE_MISSING"
+    if bar.current_eligible is False:
+        return False, "TARGET_NOT_CURRENTLY_ELIGIBLE"
+    if session in panel.eligible_peers:
+        peers = panel.eligible_peers[session]
+        if not any(peer.isin == isin for peer in peers):
+            return False, "ELIGIBILITY_EVIDENCE_CONFLICT"
+        identity_issue = _peer_bar_identity_issue(panel, session, isin, bar)
+        if identity_issue is not None:
+            return False, identity_issue
+    return True, None
+
+
+def _warning_horizon(  # noqa: C901 - horizon trace contract
+    panel: Panel, index: int, isin: str
+) -> dict[str, Any]:
+    """Trace the next two actual eligible warning sessions after ``index``."""
+
+    signal_session = panel.sessions[index]
+    previous_session = signal_session
+    eligible_sessions: list[date] = []
+    skipped_sessions: list[dict[str, str]] = []
+    gate_status: str | None = None
+    gate_reasons: set[str] = set()
+    for candidate in panel.sessions[index + 1 :]:
+        gap_gate = _gap_window_gate(previous_session, candidate)
+        if gap_gate is not None:
+            status, reasons = gap_gate
+            if status == STATUS_QUARANTINED:
+                gate_status = STATUS_QUARANTINED
+            elif gate_status is None:
+                gate_status = status
+            gate_reasons.update(reasons)
+        session_gate = _window_gate([candidate])
+        if session_gate is not None:
+            status, reasons = session_gate
+            if status == STATUS_QUARANTINED:
+                gate_status = STATUS_QUARANTINED
+            elif gate_status is None:
+                gate_status = status
+            gate_reasons.update(reasons)
+        if gate_status is not None:
+            gate_reasons.add("WARNING_HORIZON_OVERLAPS_EXCLUDED_WINDOW")
+        eligible, skip_reason = _issuer_eligible_for_horizon(panel, candidate, isin)
+        if eligible:
+            eligible_sessions.append(candidate)
+        else:
+            skipped_sessions.append(
+                {
+                    "session": candidate.isoformat(),
+                    "isin": isin,
+                    "reason": skip_reason or "UNKNOWN",
+                }
+            )
+        previous_session = candidate
+        if len(eligible_sessions) >= SHOCK_WARNING_ELIGIBLE_SESSIONS:
+            break
+    gate = None if gate_status is None else (gate_status, sorted(gate_reasons))
+    return {
+        "eligible_sessions": eligible_sessions,
+        "skipped_sessions": skipped_sessions,
+        "gate": gate,
+    }
+
+
+def _apply_warning_horizon(
+    panel: Panel, index: int, isin: str, base: dict[str, Any]
+) -> bool:
+    """Apply horizon window gates and trace skipped eligible gaps.
+
+    Returns True when the caller must stop because a terminal boundary status
+    was assigned.
+    """
+
+    horizon = _warning_horizon(panel, index, isin)
+    skipped = horizon["skipped_sessions"]
+    eligible_sessions = horizon["eligible_sessions"]
+    gate = horizon["gate"]
+    if gate is None:
+        return False
+    if skipped:
+        base["skipped_horizon_sessions"] = skipped
+    status, reasons = gate
+    base["status"] = status
+    base["reason_codes"] = reasons
+    base["quarantine_overlap"] = status == STATUS_QUARANTINED
+    base["horizon_sessions"] = [item.isoformat() for item in eligible_sessions]
+    return True
 
 
 def evaluate_sudden_shock(  # noqa: C901 - frozen shock contract
@@ -341,20 +574,8 @@ def evaluate_sudden_shock(  # noqa: C901 - frozen shock contract
         base["reason_codes"] = reasons
         base["quarantine_overlap"] = status == STATUS_QUARANTINED
         return base
-    horizon_sessions = panel.sessions[
-        index + 1 : index + 1 + SHOCK_WARNING_ELIGIBLE_SESSIONS
-    ]
-    if horizon_sessions:
-        horizon_gate = _window_gate(horizon_sessions)
-        if horizon_gate is not None:
-            status, reasons = horizon_gate
-            base["status"] = status
-            base["reason_codes"] = sorted(
-                {*reasons, "WARNING_HORIZON_OVERLAPS_EXCLUDED_WINDOW"}
-            )
-            base["quarantine_overlap"] = status == STATUS_QUARANTINED
-            base["horizon_sessions"] = [item.isoformat() for item in horizon_sessions]
-            return base
+    if _apply_warning_horizon(panel, index, isin, base):
+        return base
 
     current_bar = _get_bar(panel, session, isin)
     if current_bar is None:
@@ -393,8 +614,25 @@ def evaluate_sudden_shock(  # noqa: C901 - frozen shock contract
                 }
             ]
             return base
+    identity_issue = _peer_bar_identity_issue(panel, session, isin, current_bar)
+    if identity_issue is not None:
+        base["reason_codes"] = [identity_issue]
+        base["missing_evidence"] = [
+            {
+                "session": session.isoformat(),
+                "isin": isin,
+                "reason": identity_issue,
+            }
+        ]
+        return base
+    current_peer = next(
+        (peer for peer in panel.eligible_peers.get(session, ()) if peer.isin == isin),
+        None,
+    )
+    expected_symbol = _expected_symbol(current_peer, current_bar)
 
     prior_returns: list[float] = []
+    prior_returns_exact: list[Fraction] = []
     prior_sessions: list[str] = []
     missing: list[dict[str, str]] = []
     for prior_session in window_sessions[:-1]:
@@ -412,10 +650,18 @@ def evaluate_sudden_shock(  # noqa: C901 - frozen shock contract
                 for reason in issues
             )
             continue
-        prior_returns.append(
-            (prior_bar.adjusted_close - prior_bar.adjusted_open)
-            / prior_bar.adjusted_open
-        )
+        if expected_symbol and prior_bar.symbol != expected_symbol:
+            missing.append(
+                {
+                    "session": prior_session.isoformat(),
+                    "isin": isin,
+                    "reason": IDENTITY_EVIDENCE_CONFLICT,
+                }
+            )
+            continue
+        exact_return = _exact_bar_return(prior_bar)
+        prior_returns_exact.append(exact_return)
+        prior_returns.append(float(exact_return))
 
     base["prior_count"] = len(prior_returns)
     base["prior_sessions"] = prior_sessions
@@ -427,29 +673,29 @@ def evaluate_sudden_shock(  # noqa: C901 - frozen shock contract
         base["missing_evidence"] = missing
         return base
 
-    current_return = (
-        current_bar.adjusted_close - current_bar.adjusted_open
-    ) / current_bar.adjusted_open
-    ordered = sorted(prior_returns)
-    threshold = ordered[SHOCK_ORDER_STATISTIC - 1]
-    base["intraday_return"] = current_return
-    base["threshold_third_smallest"] = threshold
-    base["prior_smallest_three"] = ordered[:SHOCK_ORDER_STATISTIC]
+    current_return_exact = _exact_bar_return(current_bar)
+    ordered = sorted(prior_returns_exact)
+    threshold_exact = ordered[SHOCK_ORDER_STATISTIC - 1]
+    base["intraday_return"] = float(current_return_exact)
+    base["threshold_third_smallest"] = float(threshold_exact)
+    base["prior_smallest_three"] = [
+        float(item) for item in ordered[:SHOCK_ORDER_STATISTIC]
+    ]
     base["raw_rank"] = (
         current_bar.raw_rank
         if current_bar.raw_rank is not None
         else _raw_rank_for(panel, session, isin)
     )
-    is_shock = current_return < 0.0 and current_return <= threshold
+    is_shock = current_return_exact < 0 and current_return_exact <= threshold_exact
     if is_shock:
         base["status"] = STATUS_WARNING
         base["reason_codes"] = ["INTRADAY_LOSS_AT_OR_BELOW_THIRD_SMALLEST"]
     else:
         base["status"] = STATUS_NO_WARNING
         reasons = []
-        if current_return >= 0.0:
+        if current_return_exact >= 0:
             reasons.append("NONNEGATIVE_INTRADAY_RETURN")
-        if current_return > threshold:
+        if current_return_exact > threshold_exact:
             reasons.append("ABOVE_THIRD_SMALLEST_THRESHOLD")
         base["reason_codes"] = sorted(reasons) or ["SHOCK_CRITERIA_NOT_MET"]
     return base
@@ -471,10 +717,14 @@ def _rank_tiebreak(panel: Panel, session: date, isin: str) -> tuple[int, str]:
 
 
 def evaluate_sudden_shock_session(panel: Panel, session: date) -> list[dict[str, Any]]:
-    """Evaluate all bars on a session in frozen original-rank/ISIN order."""
+    """Evaluate bars plus eligible peers in frozen original-rank/ISIN order."""
 
+    session_isins = {
+        isin for panel_session, isin in panel.bars if panel_session == session
+    }
+    session_isins.update(peer.isin for peer in panel.eligible_peers.get(session, ()))
     isins = sorted(
-        {isin for panel_session, isin in panel.bars if panel_session == session},
+        session_isins,
         key=lambda isin: _rank_tiebreak(panel, session, isin),
     )
     return [evaluate_sudden_shock(panel, session, isin) for isin in isins]
@@ -514,18 +764,39 @@ def _ten_session_path(
     panel: Panel,
     index: int,
     isin: str,
+    expected_symbol: str = "",
 ) -> tuple[list[Bar] | None, list[dict[str, str]]]:
     bars: list[Bar] = []
     missing: list[dict[str, str]] = []
     for session in panel.sessions[index - PERSISTENT_TRANSITIONS : index + 1]:
         bar = _get_bar(panel, session, isin)
         if bar is None:
-            missing.append({"session": session.isoformat(), "reason": "MISSING_BAR"})
+            missing.append(
+                {
+                    "session": session.isoformat(),
+                    "isin": isin,
+                    "reason": "MISSING_BAR",
+                }
+            )
             continue
         issues = _bar_issues(bar)
         if issues:
             missing.extend(
-                {"session": session.isoformat(), "reason": reason} for reason in issues
+                {
+                    "session": session.isoformat(),
+                    "isin": isin,
+                    "reason": reason,
+                }
+                for reason in issues
+            )
+            continue
+        if expected_symbol and bar.symbol != expected_symbol:
+            missing.append(
+                {
+                    "session": session.isoformat(),
+                    "isin": isin,
+                    "reason": IDENTITY_EVIDENCE_CONFLICT,
+                }
             )
             continue
         bars.append(bar)
@@ -535,11 +806,12 @@ def _ten_session_path(
 
 
 def _persistent_components(bars: Sequence[Bar]) -> tuple[float, int, float, float]:
-    start_close = bars[0].adjusted_close
-    end_close = bars[-1].adjusted_close
-    ten_session_return = end_close / start_close - 1.0
+    ten_session_return_exact = _exact_close_return(
+        bars[0].adjusted_close, bars[-1].adjusted_close
+    )
     lower_closes = sum(
-        bars[pos].adjusted_close < bars[pos - 1].adjusted_close
+        _exact_decimal(bars[pos].adjusted_close)
+        < _exact_decimal(bars[pos - 1].adjusted_close)
         for pos in range(1, len(bars))
     )
     overnight = 0.0
@@ -547,11 +819,20 @@ def _persistent_components(bars: Sequence[Bar]) -> tuple[float, int, float, floa
     for pos in range(1, len(bars)):
         overnight += math.log(bars[pos].adjusted_open / bars[pos - 1].adjusted_close)
         intraday += math.log(bars[pos].adjusted_close / bars[pos].adjusted_open)
-    return ten_session_return, lower_closes, overnight, intraday
+    return float(ten_session_return_exact), lower_closes, overnight, intraday
+
+
+def _intraday_component_is_negative_exact(bars: Sequence[Bar]) -> bool:
+    product = Fraction(1)
+    for bar in bars:
+        product *= _exact_decimal(bar.adjusted_close) / _exact_decimal(
+            bar.adjusted_open
+        )
+    return product < 1
 
 
 def _rank_order(
-    scores: Mapping[str, float],
+    scores: Mapping[str, Fraction],
     peers: Mapping[str, Constituent],
 ) -> list[str]:
     return sorted(
@@ -586,11 +867,13 @@ def _rank_sensitivity_trace(
             for reason in reasons
         ]
     missing: list[dict[str, str]] = []
-    slow_scores: dict[str, float] = {}
-    fast_scores: dict[str, float] = {}
+    slow_scores: dict[str, Fraction] = {}
+    fast_scores: dict[str, Fraction] = {}
     for peer in peers:
-        closes: list[float] = []
+        closes: list[Fraction] = []
         valid = True
+        current_bar = _get_bar(panel, panel.sessions[index], peer.isin)
+        expected_symbol = _expected_symbol(peer, current_bar)
         for session in history_sessions:
             bar = _get_bar(panel, session, peer.isin)
             if bar is None:
@@ -615,21 +898,26 @@ def _rank_sensitivity_trace(
                 )
                 valid = False
                 continue
-            closes.append(bar.adjusted_close)
+            if expected_symbol and bar.symbol != expected_symbol:
+                missing.append(
+                    {
+                        "session": session.isoformat(),
+                        "reason": IDENTITY_EVIDENCE_CONFLICT,
+                        "isin": peer.isin,
+                    }
+                )
+                valid = False
+                continue
+            closes.append(_exact_decimal(bar.adjusted_close))
         if not valid:
             continue
-        slow_scores[peer.isin] = mean(
-            (
-                closes[-1 - RANK_TRACE_SKIPPED_SESSIONS] / closes[-1 - 120] - 1.0,
-                closes[-1 - RANK_TRACE_SKIPPED_SESSIONS] / closes[-1 - 240] - 1.0,
-            )
-        )
-        fast_scores[peer.isin] = mean(
-            (
-                closes[-1] / closes[-1 - 60] - 1.0,
-                closes[-1] / closes[-1 - 120] - 1.0,
-            )
-        )
+        slow_scores[peer.isin] = (
+            (closes[-1 - RANK_TRACE_SKIPPED_SESSIONS] / closes[-1 - 120] - 1)
+            + (closes[-1 - RANK_TRACE_SKIPPED_SESSIONS] / closes[-1 - 240] - 1)
+        ) / 2
+        fast_scores[peer.isin] = (
+            (closes[-1] / closes[-1 - 60] - 1) + (closes[-1] / closes[-1 - 120] - 1)
+        ) / 2
     if missing:
         return None, missing
     peer_map = {peer.isin: peer for peer in peers}
@@ -641,8 +929,8 @@ def _rank_sensitivity_trace(
     return {
         "method": "SLOW_VS_FAST_RANK_SENSITIVITY",
         "profile_substituted": False,
-        "slow_score": slow_scores[target_isin],
-        "fast_score": fast_scores[target_isin],
+        "slow_score": float(slow_scores[target_isin]),
+        "fast_score": float(fast_scores[target_isin]),
         "slow_rank": slow_rank,
         "fast_rank": fast_rank,
         "rank_changed": slow_rank != fast_rank,
@@ -711,6 +999,8 @@ def evaluate_persistent_decline(  # noqa: C901 - frozen persistent-decline contr
         base["reason_codes"] = reasons
         base["quarantine_overlap"] = status == STATUS_QUARANTINED
         return base
+    if _apply_warning_horizon(panel, index, isin, base):
+        return base
 
     target_constituent, peers, eligibility_problem = _target_constituent(
         panel, session, isin
@@ -725,12 +1015,45 @@ def evaluate_persistent_decline(  # noqa: C901 - frozen persistent-decline contr
     if target_constituent is None:
         raise RuntimeError("eligibility resolution invariant failed")
     target_bar = _get_bar(panel, session, isin)
-    if target_bar is not None and target_bar.current_eligible is False:
+    if target_bar is None:
+        base["missing_evidence"] = [
+            {
+                "session": session.isoformat(),
+                "isin": isin,
+                "reason": "MISSING_BAR",
+            }
+        ]
+        base["reason_codes"] = ["MISSING_BAR"]
+        return base
+    if target_bar.current_eligible is False:
         base["current_eligible"] = False
         base["reason_codes"] = ["ELIGIBILITY_EVIDENCE_CONFLICT"]
         return base
-    if target_bar is not None and target_bar.current_eligible is None:
+    if target_bar.current_eligible is None:
         base["reason_codes"] = ["ELIGIBILITY_EVIDENCE_MISSING"]
+        return base
+    identity_issue = _peer_bar_identity_issue(panel, session, isin, target_bar)
+    if identity_issue is not None:
+        base["reason_codes"] = [identity_issue]
+        base["missing_evidence"] = [
+            {
+                "session": session.isoformat(),
+                "isin": isin,
+                "reason": identity_issue,
+            }
+        ]
+        return base
+    target_bar_issues = _bar_issues(target_bar)
+    if target_bar_issues:
+        base["reason_codes"] = target_bar_issues
+        base["missing_evidence"] = [
+            {
+                "session": session.isoformat(),
+                "isin": isin,
+                "reason": reason,
+            }
+            for reason in target_bar_issues
+        ]
         return base
     base["eligible_profile"] = "CURRENT_ELIGIBLE_PEER_UNIVERSE"
     base["raw_rank"] = (
@@ -740,7 +1063,10 @@ def evaluate_persistent_decline(  # noqa: C901 - frozen persistent-decline contr
     )
     base["current_eligible"] = True
 
-    target_path, target_missing = _ten_session_path(panel, index, isin)
+    expected_target_symbol = _expected_symbol(target_constituent, target_bar)
+    target_path, target_missing = _ten_session_path(
+        panel, index, isin, expected_target_symbol
+    )
     if target_missing:
         base["missing_evidence"] = target_missing
         base["reason_codes"] = sorted({entry["reason"] for entry in target_missing})
@@ -748,6 +1074,10 @@ def evaluate_persistent_decline(  # noqa: C901 - frozen persistent-decline contr
     if target_path is None:
         raise RuntimeError("target path invariant failed")
     ten_return, lower_closes, overnight, intraday = _persistent_components(target_path)
+    ten_return_exact = _exact_close_return(
+        target_path[0].adjusted_close, target_path[-1].adjusted_close
+    )
+    intraday_negative = _intraday_component_is_negative_exact(target_path)
     base["adjusted_inputs"] = [
         {
             "session": bar.session.isoformat(),
@@ -765,14 +1095,23 @@ def evaluate_persistent_decline(  # noqa: C901 - frozen persistent-decline contr
     base["overnight_gap_component"] = overnight
     base["intraday_component"] = intraday
 
-    peer_returns: dict[str, float] = {}
+    peer_returns: dict[str, Fraction] = {}
     peer_missing: list[dict[str, str]] = []
     for peer in peers:
         if peer.isin == isin:
-            peer_returns[peer.isin] = ten_return
+            peer_returns[peer.isin] = ten_return_exact
             continue
         peer_bar = _get_bar(panel, session, peer.isin)
-        if peer_bar is not None and peer_bar.current_eligible is False:
+        if peer_bar is None:
+            peer_missing.append(
+                {
+                    "session": session.isoformat(),
+                    "reason": "MISSING_BAR",
+                    "isin": peer.isin,
+                }
+            )
+            continue
+        if peer_bar.current_eligible is False:
             peer_missing.append(
                 {
                     "session": session.isoformat(),
@@ -781,7 +1120,7 @@ def evaluate_persistent_decline(  # noqa: C901 - frozen persistent-decline contr
                 }
             )
             continue
-        if peer_bar is not None and peer_bar.current_eligible is None:
+        if peer_bar.current_eligible is None:
             peer_missing.append(
                 {
                     "session": session.isoformat(),
@@ -790,14 +1129,40 @@ def evaluate_persistent_decline(  # noqa: C901 - frozen persistent-decline contr
                 }
             )
             continue
-        peer_path, missing = _ten_session_path(panel, index, peer.isin)
+        peer_identity_issue = _peer_bar_identity_issue(
+            panel, session, peer.isin, peer_bar
+        )
+        if peer_identity_issue is not None:
+            peer_missing.append(
+                {
+                    "session": session.isoformat(),
+                    "reason": peer_identity_issue,
+                    "isin": peer.isin,
+                }
+            )
+            continue
+        peer_bar_issues = _bar_issues(peer_bar)
+        if peer_bar_issues:
+            peer_missing.extend(
+                {
+                    "session": session.isoformat(),
+                    "reason": reason,
+                    "isin": peer.isin,
+                }
+                for reason in peer_bar_issues
+            )
+            continue
+        expected_peer_symbol = _expected_symbol(peer, peer_bar)
+        peer_path, missing = _ten_session_path(
+            panel, index, peer.isin, expected_peer_symbol
+        )
         if missing:
             peer_missing.extend(missing)
             continue
         if peer_path is None:
             raise RuntimeError("peer path invariant failed")
-        peer_returns[peer.isin] = (
-            peer_path[-1].adjusted_close / peer_path[0].adjusted_close - 1.0
+        peer_returns[peer.isin] = _exact_close_return(
+            peer_path[0].adjusted_close, peer_path[-1].adjusted_close
         )
     if peer_missing:
         base["missing_evidence"] = peer_missing
@@ -827,11 +1192,11 @@ def evaluate_persistent_decline(  # noqa: C901 - frozen persistent-decline contr
     peer_rank = ordered_peers.index(isin) + 1
     ascending = sorted(peer_returns.values())
     cutoff_index = math.ceil(PERSISTENT_BOTTOM_DECILE * peer_count) - 1
-    cutoff = ascending[cutoff_index]
-    in_bottom_decile = ten_return <= cutoff
+    cutoff_exact = ascending[cutoff_index]
+    in_bottom_decile = ten_return_exact <= cutoff_exact
     base["peer_rank"] = peer_rank
     base["peer_count"] = peer_count
-    base["peer_return_ascending_cutoff"] = cutoff
+    base["peer_return_ascending_cutoff"] = float(cutoff_exact)
     base["bottom_decile_cutoff_rank"] = cutoff_index + 1
     base["in_bottom_decile"] = in_bottom_decile
 
@@ -846,13 +1211,13 @@ def evaluate_persistent_decline(  # noqa: C901 - frozen persistent-decline contr
     base["rank_sensitivity"] = rank_trace
 
     reasons = []
-    if ten_return >= 0.0:
+    if ten_return_exact >= 0:
         reasons.append("NONNEGATIVE_TEN_SESSION_RETURN")
     if lower_closes < PERSISTENT_MIN_LOWER_CLOSES:
         reasons.append("TOO_FEW_LOWER_CLOSES")
     if not in_bottom_decile:
         reasons.append("ABOVE_BOTTOM_DECILE")
-    if intraday >= 0.0:
+    if not intraday_negative:
         reasons.append("OVERNIGHT_GAP_ONLY")
     if not reasons:
         base["status"] = STATUS_WARNING
@@ -863,12 +1228,12 @@ def evaluate_persistent_decline(  # noqa: C901 - frozen persistent-decline contr
     return base
 
 
-def simulate_warning_lifecycle(
+def simulate_warning_lifecycle(  # noqa: C901 - boundary lifecycle contract
     sessions: Sequence[date],
     eligible_sessions_by_issuer: Mapping[str, Iterable[date]],
     signal_sessions_by_issuer: Mapping[str, Iterable[date]],
 ) -> dict[str, Any]:
-    """Apply the frozen causal two-eligible-session warning refresh lifecycle."""
+    """Apply the causal two-eligible-session lifecycle with window boundaries."""
 
     ordered = tuple(sessions)
     if not ordered or list(ordered) != sorted(set(ordered)):
@@ -876,6 +1241,7 @@ def simulate_warning_lifecycle(
     session_set = set(ordered)
     issuers = sorted(set(eligible_sessions_by_issuer) | set(signal_sessions_by_issuer))
     records: dict[str, list[dict[str, Any]]] = {}
+    suppressed_signals: list[tuple[date, str]] = []
     for issuer in issuers:
         eligible = set(eligible_sessions_by_issuer.get(issuer, ()))
         signals = set(signal_sessions_by_issuer.get(issuer, ()))
@@ -886,9 +1252,75 @@ def simulate_warning_lifecycle(
         remaining = 0
         source_signals: list[date] = []
         issuer_rows: list[dict[str, Any]] = []
+        previous_session: date | None = None
         for session in ordered:
             is_eligible = session in eligible
             is_signal = session in signals
+            boundary = _window_gate([session])
+            gap_gate = (
+                _gap_window_gate(previous_session, session)
+                if previous_session is not None
+                else None
+            )
+            if boundary is not None:
+                status, reasons = boundary
+                remaining_before = remaining
+                if is_signal:
+                    suppressed_signals.append((session, issuer))
+                remaining = 0
+                source_signals = []
+                issuer_rows.append(
+                    {
+                        "schema": WARNING_SCHEMA,
+                        "session": session.isoformat(),
+                        "issuer": issuer,
+                        "warning_active": False,
+                        "signal": False,
+                        "signal_suppressed": is_signal,
+                        "refreshed": False,
+                        "skipped_ineligible": bool(
+                            remaining_before > 0 and not is_eligible
+                        ),
+                        "active_source_signal_sessions": [],
+                        "source_signal_sessions": [],
+                        "first_possible_action": None,
+                        "action_at_signal_close": "FORBIDDEN",
+                        "boundary_blocked": True,
+                        "boundary_reason_codes": reasons,
+                        "window_status": status,
+                    }
+                )
+                previous_session = session
+                continue
+            if gap_gate is not None and remaining > 0:
+                status, reasons = gap_gate
+                if is_signal:
+                    suppressed_signals.append((session, issuer))
+                remaining = 0
+                source_signals = []
+                issuer_rows.append(
+                    {
+                        "schema": WARNING_SCHEMA,
+                        "session": session.isoformat(),
+                        "issuer": issuer,
+                        "warning_active": False,
+                        "signal": False,
+                        "signal_suppressed": is_signal,
+                        "refreshed": False,
+                        "skipped_ineligible": not is_eligible,
+                        "active_source_signal_sessions": [],
+                        "source_signal_sessions": [],
+                        "first_possible_action": None,
+                        "action_at_signal_close": "FORBIDDEN",
+                        "boundary_blocked": True,
+                        "boundary_reason_codes": sorted(
+                            {*reasons, "WARNING_NOT_BACKFILLED_ACROSS_GAP"}
+                        ),
+                        "window_status": status,
+                    }
+                )
+                previous_session = session
+                continue
             remaining_before = remaining
             prior_sources = list(source_signals)
             was_active = remaining_before > 0 and is_eligible
@@ -896,7 +1328,8 @@ def simulate_warning_lifecycle(
             if was_active:
                 remaining -= 1
             skipped_ineligible = remaining_before > 0 and not is_eligible
-            if is_signal:
+            accepted_signal = bool(is_signal and is_eligible)
+            if accepted_signal:
                 refreshed = remaining_before > 0
                 source_signals = (
                     sorted({*prior_sources, session}) if refreshed else [session]
@@ -906,7 +1339,7 @@ def simulate_warning_lifecycle(
                 source_signals = []
             if was_active:
                 row_sources = active_sources
-            elif is_signal or remaining > 0:
+            elif accepted_signal or remaining > 0:
                 row_sources = source_signals
             else:
                 row_sources = []
@@ -915,8 +1348,9 @@ def simulate_warning_lifecycle(
                 "session": session.isoformat(),
                 "issuer": issuer,
                 "warning_active": was_active,
-                "signal": is_signal,
-                "refreshed": bool(is_signal and remaining_before > 0),
+                "signal": accepted_signal,
+                "signal_suppressed": bool(is_signal and not is_eligible),
+                "refreshed": bool(accepted_signal and remaining_before > 0),
                 "skipped_ineligible": skipped_ineligible,
                 "active_source_signal_sessions": [
                     item.isoformat() for item in active_sources
@@ -924,8 +1358,12 @@ def simulate_warning_lifecycle(
                 "source_signal_sessions": [item.isoformat() for item in row_sources],
                 "first_possible_action": "OPEN" if was_active else None,
                 "action_at_signal_close": "FORBIDDEN",
+                "boundary_blocked": False,
+                "boundary_reason_codes": [],
+                "window_status": "ELIGIBLE",
             }
             issuer_rows.append(row)
+            previous_session = session
         records[issuer] = issuer_rows
     flat = [row for issuer in sorted(records) for row in records[issuer]]
     active_evenings = sum(bool(row["warning_active"]) for row in flat)
@@ -936,6 +1374,10 @@ def simulate_warning_lifecycle(
         "issuers": len(records),
         "warning_active_issuer_evenings": active_evenings,
         "signal_issuer_evenings": signal_evenings,
+        "suppressed_signal_issuer_evenings": len(suppressed_signals),
+        "boundary_blocked_issuer_evenings": sum(
+            bool(row["boundary_blocked"]) for row in flat
+        ),
         "no_stacking": True,
         "records_by_issuer": records,
     }
@@ -1132,7 +1574,65 @@ def public_control_parity(research_dir: Path | None = None) -> dict[str, Any]:
         }
     parity = verify_control_parity(observed)
     parity["scope"] = "RETAINED_PUBLIC_BASELINE_SUMMARY_NOT_FRESH_REPLAY"
+    parity["fresh_replay"] = False
     return parity
+
+
+def structural_deferral_status() -> dict[str, Any]:
+    """Return explicit non-weakening deferrals for this preparatory slice."""
+
+    h1_calendar_days = (FORWARD_HALF_SPLIT - FORWARD_START).days
+    persistent_deferred = h1_calendar_days < PERSISTENT_REQUIRED_OBSERVATIONS
+    return {
+        "persistent_decline_h1_2027": {
+            "status": STATUS_STRUCTURALLY_DEFERRED,
+            "deferred": True,
+            "insufficient_sample": True,
+            "sample_floor_status": "INSUFFICIENT_SAMPLE",
+            "pass_claimed": False,
+            "required_prior_sessions": RANK_TRACE_MIN_PRIOR_SESSIONS,
+            "required_aligned_observations": PERSISTENT_REQUIRED_OBSERVATIONS,
+            "half_start": FORWARD_START.isoformat(),
+            "half_end": (FORWARD_HALF_SPLIT - timedelta(days=1)).isoformat(),
+            "h1_2027_calendar_days": h1_calendar_days,
+            "h1_2027_cases_possible": not persistent_deferred,
+            "frozen_per_half_floor": SAMPLE_FLOOR_PER_HALF,
+            "frozen_floor_met_in_h1": False,
+            "original_criteria_preserved": True,
+            "reason_codes": [
+                PERSISTENT_STRUCTURAL_DEFERRAL_REASON,
+                "INSUFFICIENT_SAMPLE",
+            ],
+        },
+        "outcome_comparison": {
+            "status": "BLOCKED_PREREQUISITES_NOT_MET",
+            "outcome_comparison_allowed": False,
+            "permanently_blocked_in_preparatory_slice": True,
+            "reason_codes": [OUTCOME_PERMANENT_BLOCK_REASON],
+        },
+        "motivating_cohort_quarantine": {
+            "fully_quarantined": False,
+            "status": "INCOMPLETE_DEFERRED",
+            "required_announcement_date": MOTIVATING_COHORT_ANNOUNCEMENT.isoformat(),
+            "required_planned_effective_date": (
+                MOTIVATING_COHORT_PLANNED_EFFECTIVE.isoformat()
+            ),
+            "required_date_range_start": (MOTIVATING_COHORT_ANNOUNCEMENT.isoformat()),
+            "required_date_range_end": (
+                MOTIVATING_COHORT_PLANNED_EFFECTIVE.isoformat()
+            ),
+            "implemented_date_range_start": QUARANTINE_START.isoformat(),
+            "implemented_date_range_end": QUARANTINE_END.isoformat(),
+            "safety_buffer_excluded": PREREGISTRATION_EXCLUDED.isoformat(),
+            "announcement_through_effective_dates_covered": False,
+            "named_issuer_exclusion_enforced": False,
+            "reason_codes": [
+                "MOTIVATING_COHORT_DATE_RANGE_INCOMPLETE",
+                "MOTIVATING_COHORT_ISSUER_EXCLUSION_NOT_ENFORCED",
+            ],
+            "no_full_quarantine_claim": True,
+        },
+    }
 
 
 def assess_public_coverage(research_dir: Path | None = None) -> dict[str, Any]:
@@ -1195,6 +1695,9 @@ def assess_public_coverage(research_dir: Path | None = None) -> dict[str, Any]:
         "SECTOR_CLASSIFICATION_RETROSPECTIVE_ONLY",
         "QUARANTINED_AND_FORWARD_WINDOWS_NOT_AVAILABLE_PUBLICLY",
         "FRESH_CONTROL_REPLAY_PARITY_NOT_RUN",
+        "MOTIVATING_COHORT_QUARANTINE_INCOMPLETE",
+        PERSISTENT_STRUCTURAL_DEFERRAL_REASON,
+        OUTCOME_PERMANENT_BLOCK_REASON,
     ]
     return {
         "schema": COVERAGE_SCHEMA,
@@ -1321,7 +1824,10 @@ def assess_public_coverage(research_dir: Path | None = None) -> dict[str, Any]:
                 quarantine_rows_available
             ),
             "forward_sessions_available_in_public_evidence": forward_rows_available,
-            "retrospective_example_and_motivating_cohort_quarantined": True,
+            "retrospective_example_and_motivating_cohort_quarantined": False,
+            "motivating_cohort_quarantine_fully_enforced": False,
+            "quarantine_dates_only": True,
+            "named_issuer_exclusion_enforced": False,
             "quarantine_applies_to": [
                 "SIGNAL",
                 "LOOKBACK",
@@ -1333,6 +1839,7 @@ def assess_public_coverage(research_dir: Path | None = None) -> dict[str, Any]:
             ),
             "standalone_fno_launch_knowledge_used": False,
         },
+        "structural_deferrals": structural_deferral_status(),
         "control_parity": parity,
         "public_artifacts_sha256": artifacts,
         "prerequisites": {
@@ -1375,6 +1882,7 @@ def frozen_contract() -> dict[str, Any]:
         "persistent_min_peers": PERSISTENT_MIN_PEERS,
         "rank_trace_skipped_sessions": RANK_TRACE_SKIPPED_SESSIONS,
         "rank_trace_min_prior_sessions": RANK_TRACE_MIN_PRIOR_SESSIONS,
+        "persistent_required_observations": PERSISTENT_REQUIRED_OBSERVATIONS,
         "sample_floor_total": SAMPLE_FLOOR_TOTAL,
         "sample_floor_per_half": SAMPLE_FLOOR_PER_HALF,
         "sample_floor_distinct_issuers": SAMPLE_FLOOR_ISSUERS,
@@ -1383,8 +1891,47 @@ def frozen_contract() -> dict[str, Any]:
         "single_change_arms": list(SINGLE_CHANGE_ARMS),
         "no_stacking": True,
         "outcome_comparison_allowed": False,
+        "outcome_comparison_permanently_blocked": True,
+        "persistent_decline_h1_2027_structurally_deferred": True,
+        "persistent_decline_pass_claimed": False,
         "promotion": "none",
     }
+
+
+def _sample_floor_complete(sample_floor: Mapping[str, Any] | None) -> bool:
+    if not isinstance(sample_floor, Mapping):
+        return False
+    if sample_floor.get("status") != "SAMPLE_FLOOR_MET":
+        return False
+    if sample_floor.get("failures") or sample_floor.get("outside_frozen_window"):
+        return False
+    floor_spec = {
+        "warning_issuer_evenings": SAMPLE_FLOOR_TOTAL,
+        "first_half_evenings": SAMPLE_FLOOR_PER_HALF,
+        "second_half_evenings": SAMPLE_FLOOR_PER_HALF,
+        "distinct_issuers": SAMPLE_FLOOR_ISSUERS,
+    }
+    for key, minimum in floor_spec.items():
+        value = sample_floor.get(key)
+        if not isinstance(value, int) or isinstance(value, bool) or value < minimum:
+            return False
+    return True
+
+
+def _coverage_complete(coverage_report: Mapping[str, Any] | None) -> bool:
+    if not isinstance(coverage_report, Mapping):
+        return False
+    if coverage_report.get("status") != "PREREQUISITES_MET":
+        return False
+    prerequisites = coverage_report.get("prerequisites")
+    if isinstance(prerequisites, Mapping) and (
+        not prerequisites or any(value is not True for value in prerequisites.values())
+    ):
+        return False
+    if coverage_report.get("outcome_comparisons_run") is True:
+        return False
+    deferrals = coverage_report.get("structural_deferrals")
+    return not isinstance(deferrals, Mapping)
 
 
 def outcome_comparison_gate(
@@ -1393,23 +1940,33 @@ def outcome_comparison_gate(
     coverage_report: Mapping[str, Any] | None,
     sample_floor: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
-    """Fail-closed gate before any arm outcome comparison."""
+    """Fail-closed gate permanently blocking outcomes in this prep slice."""
 
-    reasons: list[str] = []
+    reasons: list[str] = [
+        OUTCOME_PERMANENT_BLOCK_REASON,
+        PERSISTENT_STRUCTURAL_DEFERRAL_REASON,
+    ]
     if not parity_result or parity_result.get("passed") is not True:
         reasons.append("CONTROL_PARITY_NOT_PASSED")
     if parity_result and parity_result.get("unexplained_parity_delta") is not False:
         reasons.append("UNEXPLAINED_CONTROL_PARITY_DELTA")
     if parity_result and parity_result.get("reason_codes"):
         reasons.append("CONTROL_PARITY_REASON_CODES_PRESENT")
-    if not coverage_report or coverage_report.get("status") != "PREREQUISITES_MET":
+    if parity_result and (
+        parity_result.get("scope")
+        == "RETAINED_PUBLIC_BASELINE_SUMMARY_NOT_FRESH_REPLAY"
+        or parity_result.get("fresh_replay") is not True
+    ):
+        reasons.append("RETAINED_CONTROL_PARITY_NOT_FRESH_REPLAY")
+    if not _coverage_complete(coverage_report):
         reasons.append("PUBLIC_COVERAGE_PREREQUISITES_NOT_MET")
-    if not sample_floor or sample_floor.get("status") != "SAMPLE_FLOOR_MET":
+    if not _sample_floor_complete(sample_floor):
         reasons.append("SAMPLE_FLOOR_NOT_MET")
     return {
         "schema": SCHEMA,
-        "status": "ALLOWED" if not reasons else "BLOCKED_PREREQUISITES_NOT_MET",
-        "outcome_comparison_allowed": not reasons,
+        "status": "BLOCKED_PREREQUISITES_NOT_MET",
+        "outcome_comparison_allowed": False,
+        "permanent_block": True,
         "reason_codes": sorted(set(reasons)),
         "no_strategy_or_default_change": True,
     }

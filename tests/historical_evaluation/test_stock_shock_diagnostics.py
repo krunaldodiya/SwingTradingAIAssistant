@@ -179,6 +179,7 @@ def test_frozen_contract_snapshot_matches_preregistration() -> None:
     assert contract["persistent_min_peers"] == 10
     assert contract["rank_trace_skipped_sessions"] == 20
     assert contract["rank_trace_min_prior_sessions"] == 240
+    assert contract["persistent_required_observations"] == 241
     assert contract["sample_floor_total"] == 100
     assert contract["sample_floor_per_half"] == 30
     assert contract["sample_floor_distinct_issuers"] == 20
@@ -192,6 +193,9 @@ def test_frozen_contract_snapshot_matches_preregistration() -> None:
         "partial_trims",
     ]
     assert contract["outcome_comparison_allowed"] is False
+    assert contract["outcome_comparison_permanently_blocked"] is True
+    assert contract["persistent_decline_h1_2027_structurally_deferred"] is True
+    assert contract["persistent_decline_pass_claimed"] is False
     assert contract["promotion"] == "none"
 
 
@@ -688,13 +692,18 @@ def test_sample_floor_and_outcome_gate_fail_closed() -> None:
     )
     assert "CONTROL_PARITY_NOT_PASSED" in missing_parity["reason_codes"]
 
-    allowed = diagnostics.outcome_comparison_gate(
+    permanently_blocked = diagnostics.outcome_comparison_gate(
         parity_result={"passed": True, "unexplained_parity_delta": False},
         coverage_report={"status": "PREREQUISITES_MET"},
         sample_floor=floor,
     )
-    assert allowed["outcome_comparison_allowed"] is True
-    assert allowed["status"] == "ALLOWED"
+    assert permanently_blocked["outcome_comparison_allowed"] is False
+    assert permanently_blocked["status"] == "BLOCKED_PREREQUISITES_NOT_MET"
+    assert permanently_blocked["permanent_block"] is True
+    assert (
+        diagnostics.OUTCOME_PERMANENT_BLOCK_REASON
+        in permanently_blocked["reason_codes"]
+    )
 
 
 def _valid_observed_controls() -> dict[str, Any]:
@@ -784,7 +793,36 @@ def test_committed_public_coverage_and_retained_control_parity_are_blocked() -> 
         report["quarantine_and_forward"][
             "retrospective_example_and_motivating_cohort_quarantined"
         ]
-        is True
+        is False
+    )
+    assert (
+        report["quarantine_and_forward"]["motivating_cohort_quarantine_fully_enforced"]
+        is False
+    )
+    assert report["quarantine_and_forward"]["quarantine_dates_only"] is True
+    assert report["quarantine_and_forward"]["named_issuer_exclusion_enforced"] is False
+    quarantine = report["structural_deferrals"]["motivating_cohort_quarantine"]
+    assert quarantine["fully_quarantined"] is False
+    assert quarantine["required_date_range_start"] == "2026-12-09"
+    assert quarantine["required_date_range_end"] == "2026-12-30"
+    assert quarantine["implemented_date_range_start"] == "2026-12-24"
+    assert quarantine["implemented_date_range_end"] == "2026-12-30"
+    assert quarantine["announcement_through_effective_dates_covered"] is False
+    assert quarantine["named_issuer_exclusion_enforced"] is False
+    persistent = report["structural_deferrals"]["persistent_decline_h1_2027"]
+    assert persistent["status"] == diagnostics.STATUS_STRUCTURALLY_DEFERRED
+    assert persistent["deferred"] is True
+    assert persistent["pass_claimed"] is False
+    assert persistent["required_prior_sessions"] == 240
+    assert persistent["required_aligned_observations"] == 241
+    assert persistent["h1_2027_cases_possible"] is False
+    assert persistent["frozen_floor_met_in_h1"] is False
+    assert persistent["original_criteria_preserved"] is True
+    assert (
+        report["structural_deferrals"]["outcome_comparison"][
+            "outcome_comparison_allowed"
+        ]
+        is False
     )
     assert report["quarantine_and_forward"]["quarantine_applies_to"] == [
         "SIGNAL",
@@ -801,6 +839,8 @@ def test_committed_public_coverage_and_retained_control_parity_are_blocked() -> 
         "QUARANTINED_AND_FORWARD_WINDOWS_NOT_AVAILABLE_PUBLICLY"
         in report["reason_codes"]
     )
+    assert diagnostics.PERSISTENT_STRUCTURAL_DEFERRAL_REASON in report["reason_codes"]
+    assert "MOTIVATING_COHORT_QUARANTINE_INCOMPLETE" in report["reason_codes"]
     assert all(len(value) == 64 for value in report["public_artifacts_sha256"].values())
     assert len(report["public_artifacts_sha256"]) == 8
     for marker in (
@@ -1201,3 +1241,447 @@ def test_outcome_gate_reason_codes_sample_floor_and_identity_fail_closed() -> No
                 ),
             },
         )
+
+
+def test_warning_horizons_actual_eligible_skip_quarantine_and_forward_boundary() -> (
+    None
+):
+    prior = [-0.05, -0.04, -0.03] + [-0.001] * 57
+    prior_dates = tuple(date(2026, 1, 1) + timedelta(days=index) for index in range(60))
+    sessions = (
+        *prior_dates,
+        date(2026, 12, 21),
+        date(2026, 12, 22),
+        date(2026, 12, 23),
+        date(2026, 12, 24),
+        date(2026, 12, 25),
+    )
+    isin = "INE000000001"
+    bars: dict[tuple[date, str], diagnostics.Bar] = {}
+    for index, session in enumerate(prior_dates):
+        rate = prior[index]
+        bars[(session, isin)] = _bar(
+            session,
+            isin,
+            open_price=100.0,
+            close_price=100.0 * (1.0 + rate),
+        )
+    bars[(date(2026, 12, 21), isin)] = _bar(
+        date(2026, 12, 21), isin, open_price=100.0, close_price=94.0
+    )
+    bars[(date(2026, 12, 22), isin)] = _bar(
+        date(2026, 12, 22),
+        isin,
+        open_price=100.0,
+        close_price=96.0,
+        current_eligible=False,
+    )
+    for session in (date(2026, 12, 23), date(2026, 12, 24), date(2026, 12, 25)):
+        bars[(session, isin)] = _bar(session, isin, open_price=100.0, close_price=96.0)
+    panel = diagnostics.Panel(sessions=sessions, bars=bars)
+    shock = diagnostics.evaluate_sudden_shock(panel, date(2026, 12, 21), isin)
+    assert shock["status"] == diagnostics.STATUS_QUARANTINED
+    assert shock["quarantine_overlap"] is True
+    assert shock["horizon_sessions"] == ["2026-12-23", "2026-12-24"]
+    assert shock["skipped_horizon_sessions"] == [
+        {
+            "session": "2026-12-22",
+            "isin": isin,
+            "reason": "TARGET_NOT_CURRENTLY_ELIGIBLE",
+        }
+    ]
+    assert "DATE_IN_QUARANTINE" in shock["reason_codes"]
+    assert "WARNING_HORIZON_OVERLAPS_EXCLUDED_WINDOW" in shock["reason_codes"]
+
+    # A live signal at t uses only observations through t; the full offline
+    # observation is excluded because its future eligible horizon crosses embargo.
+    live_panel = diagnostics.Panel(sessions=sessions[:61], bars=bars)
+    live = diagnostics.evaluate_sudden_shock(live_panel, date(2026, 12, 21), isin)
+    assert live["status"] == diagnostics.STATUS_WARNING
+    assert "horizon_sessions" not in live
+
+    # Missing (not merely ineligible) Dec22 is also skipped as a gap.
+    missing_bars = dict(bars)
+    del missing_bars[(date(2026, 12, 22), isin)]
+    missing_panel = diagnostics.Panel(sessions=sessions, bars=missing_bars)
+    missing_shock = diagnostics.evaluate_sudden_shock(
+        missing_panel, date(2026, 12, 21), isin
+    )
+    assert missing_shock["status"] == diagnostics.STATUS_QUARANTINED
+    assert missing_shock["skipped_horizon_sessions"][0]["reason"] == "MISSING_BAR"
+    assert missing_shock["horizon_sessions"] == ["2026-12-23", "2026-12-24"]
+
+    # Persistent-decline Dec23 has actual eligible horizon Dec24/Dec25.
+    decline_sessions = tuple(
+        date(2026, 12, 23) - timedelta(days=240 - index) for index in range(243)
+    )
+    decline_panel, decline_session, decline_isin = _persistent_panel(
+        session_dates=decline_sessions, target_index=240
+    )
+    decline = diagnostics.evaluate_persistent_decline(
+        decline_panel, decline_session, decline_isin
+    )
+    assert decline_session == date(2026, 12, 23)
+    assert decline["status"] == diagnostics.STATUS_QUARANTINED
+    assert decline["quarantine_overlap"] is True
+    assert decline["horizon_sessions"] == ["2026-12-24", "2026-12-25"]
+    assert "DATE_IN_QUARANTINE" in decline["reason_codes"]
+
+    # Forward end boundary applies to actual eligible warning horizons too.
+    forward_prior = tuple(
+        date(2027, 12, 30) - timedelta(days=60 - index) for index in range(60)
+    )
+    forward_session = date(2027, 12, 30)
+    forward_sessions = (
+        *forward_prior,
+        forward_session,
+        date(2027, 12, 31),
+        date(2028, 1, 3),
+    )
+    forward_bars: dict[tuple[date, str], diagnostics.Bar] = {}
+    for index, session in enumerate(forward_prior):
+        rate = prior[index]
+        forward_bars[(session, isin)] = _bar(
+            session, isin, open_price=100.0, close_price=100.0 * (1.0 + rate)
+        )
+    forward_bars[(forward_session, isin)] = _bar(
+        forward_session, isin, open_price=100.0, close_price=94.0
+    )
+    forward_bars[(date(2027, 12, 31), isin)] = _bar(
+        date(2027, 12, 31), isin, open_price=100.0, close_price=96.0
+    )
+    forward_bars[(date(2028, 1, 3), isin)] = _bar(
+        date(2028, 1, 3), isin, open_price=100.0, close_price=96.0
+    )
+    forward_shock = diagnostics.evaluate_sudden_shock(
+        diagnostics.Panel(sessions=forward_sessions, bars=forward_bars),
+        forward_session,
+        isin,
+    )
+    assert forward_shock["status"] == diagnostics.STATUS_EXCLUDED_BY_WINDOW
+    assert forward_shock["horizon_sessions"] == ["2027-12-31", "2028-01-03"]
+    assert "OUTSIDE_FROZEN_FORWARD_WINDOW" in forward_shock["reason_codes"]
+    horizon_forward = diagnostics.forward_window_status(
+        forward_session,
+        [forward_prior[-1]],
+        horizon_sessions=[date(2027, 12, 31), date(2028, 1, 3)],
+    )
+    assert horizon_forward["status"] == diagnostics.STATUS_EXCLUDED_BY_WINDOW
+    assert "OUTSIDE_FROZEN_FORWARD_WINDOW" in horizon_forward["reason_codes"]
+    horizon_quarantine = diagnostics.forward_window_status(
+        date(2027, 1, 5),
+        [date(2026, 12, 23)],
+        horizon_sessions=[date(2026, 12, 24)],
+    )
+    assert horizon_quarantine["status"] == diagnostics.STATUS_QUARANTINED
+
+
+def test_warning_lifecycle_forbids_boundary_dates_and_never_backfills_gaps() -> None:
+    sessions = (
+        date(2026, 12, 21),
+        date(2026, 12, 22),
+        date(2026, 12, 23),
+        date(2026, 12, 24),
+        date(2026, 12, 25),
+    )
+    result = diagnostics.simulate_warning_lifecycle(
+        sessions,
+        {"AAA": {sessions[0], sessions[2], sessions[3], sessions[4]}},
+        {"AAA": {sessions[0]}},
+    )
+    rows = {row["session"]: row for row in result["records_by_issuer"]["AAA"]}
+    assert rows["2026-12-21"]["signal"] is True
+    assert rows["2026-12-21"]["warning_active"] is False
+    assert rows["2026-12-22"]["skipped_ineligible"] is True
+    assert rows["2026-12-22"]["warning_active"] is False
+    assert rows["2026-12-23"]["warning_active"] is True
+    assert rows["2026-12-23"]["first_possible_action"] == "OPEN"
+    assert rows["2026-12-24"]["warning_active"] is False
+    assert rows["2026-12-24"]["boundary_blocked"] is True
+    assert rows["2026-12-24"]["window_status"] == diagnostics.STATUS_QUARANTINED
+    assert "DATE_IN_QUARANTINE" in rows["2026-12-24"]["boundary_reason_codes"]
+    assert rows["2026-12-25"]["warning_active"] is False
+    assert result["boundary_blocked_issuer_evenings"] == 2
+
+    persistent_sessions = (date(2026, 12, 23), date(2026, 12, 24), date(2026, 12, 25))
+    persistent_result = diagnostics.simulate_warning_lifecycle(
+        persistent_sessions,
+        {"PPP": set(persistent_sessions)},
+        {"PPP": {persistent_sessions[0]}},
+    )
+    persistent_rows = {
+        row["session"]: row for row in persistent_result["records_by_issuer"]["PPP"]
+    }
+    assert persistent_rows["2026-12-23"]["signal"] is True
+    assert persistent_rows["2026-12-23"]["warning_active"] is False
+    assert persistent_rows["2026-12-24"]["warning_active"] is False
+    assert persistent_rows["2026-12-24"]["boundary_blocked"] is True
+    assert persistent_rows["2026-12-25"]["warning_active"] is False
+    assert persistent_rows["2026-12-25"]["boundary_blocked"] is True
+    assert persistent_result["warning_active_issuer_evenings"] == 0
+
+    gap_sessions = (
+        date(2026, 12, 21),
+        date(2026, 12, 22),
+        date(2026, 12, 23),
+        date(2027, 1, 3),
+    )
+    gap_result = diagnostics.simulate_warning_lifecycle(
+        gap_sessions,
+        {"GAP": {gap_sessions[0], gap_sessions[2], gap_sessions[3]}},
+        {"GAP": {gap_sessions[0]}},
+    )
+    gap_rows = {row["session"]: row for row in gap_result["records_by_issuer"]["GAP"]}
+    assert gap_rows["2026-12-23"]["warning_active"] is True
+    assert gap_rows["2027-01-03"]["warning_active"] is False
+    assert gap_rows["2027-01-03"]["boundary_blocked"] is True
+    assert (
+        "WARNING_NOT_BACKFILLED_ACROSS_GAP"
+        in gap_rows["2027-01-03"]["boundary_reason_codes"]
+    )
+
+    forward_sessions = (
+        date(2027, 12, 30),
+        date(2027, 12, 31),
+        date(2028, 1, 3),
+    )
+    forward_result = diagnostics.simulate_warning_lifecycle(
+        forward_sessions,
+        {"FWD": set(forward_sessions)},
+        {"FWD": {forward_sessions[0]}},
+    )
+    forward_rows = {
+        row["session"]: row for row in forward_result["records_by_issuer"]["FWD"]
+    }
+    assert forward_rows["2027-12-31"]["warning_active"] is True
+    assert forward_rows["2028-01-03"]["warning_active"] is False
+    assert forward_rows["2028-01-03"]["window_status"] == (
+        diagnostics.STATUS_EXCLUDED_BY_WINDOW
+    )
+
+
+def test_outcome_gate_permanently_blocks_retained_parity_and_zero_samples() -> None:
+    report = diagnostics.assess_public_coverage()
+    zero_floor = {
+        "schema": diagnostics.SAMPLE_FLOOR_SCHEMA,
+        "status": "SAMPLE_FLOOR_MET",
+        "warning_issuer_evenings": 0,
+        "first_half_evenings": 0,
+        "second_half_evenings": 0,
+        "distinct_issuers": 0,
+        "outside_frozen_window": [],
+        "failures": [],
+    }
+    gate = diagnostics.outcome_comparison_gate(
+        parity_result=report["control_parity"],
+        coverage_report=report,
+        sample_floor=zero_floor,
+    )
+    assert gate["status"] == "BLOCKED_PREREQUISITES_NOT_MET"
+    assert gate["outcome_comparison_allowed"] is False
+    assert gate["permanent_block"] is True
+    assert diagnostics.OUTCOME_PERMANENT_BLOCK_REASON in gate["reason_codes"]
+    assert diagnostics.PERSISTENT_STRUCTURAL_DEFERRAL_REASON in gate["reason_codes"]
+    assert "RETAINED_CONTROL_PARITY_NOT_FRESH_REPLAY" in gate["reason_codes"]
+    assert "PUBLIC_COVERAGE_PREREQUISITES_NOT_MET" in gate["reason_codes"]
+    assert "SAMPLE_FLOOR_NOT_MET" in gate["reason_codes"]
+
+    fake_complete = diagnostics.outcome_comparison_gate(
+        parity_result={
+            "passed": True,
+            "unexplained_parity_delta": False,
+            "reason_codes": [],
+            "fresh_replay": True,
+        },
+        coverage_report={
+            "status": "PREREQUISITES_MET",
+            "prerequisites": {"all": True},
+            "outcome_comparisons_run": False,
+        },
+        sample_floor={
+            "status": "SAMPLE_FLOOR_MET",
+            "warning_issuer_evenings": 100,
+            "first_half_evenings": 50,
+            "second_half_evenings": 50,
+            "distinct_issuers": 20,
+            "outside_frozen_window": [],
+            "failures": [],
+        },
+    )
+    assert fake_complete["status"] == "BLOCKED_PREREQUISITES_NOT_MET"
+    assert fake_complete["outcome_comparison_allowed"] is False
+    assert diagnostics.OUTCOME_PERMANENT_BLOCK_REASON in fake_complete["reason_codes"]
+    assert (
+        diagnostics.PERSISTENT_STRUCTURAL_DEFERRAL_REASON
+        in (fake_complete["reason_codes"])
+    )
+
+    deferral = diagnostics.structural_deferral_status()
+    persistent = deferral["persistent_decline_h1_2027"]
+    assert persistent["status"] == diagnostics.STATUS_STRUCTURALLY_DEFERRED
+    assert persistent["sample_floor_status"] == "INSUFFICIENT_SAMPLE"
+    assert persistent["pass_claimed"] is False
+    assert persistent["original_criteria_preserved"] is True
+
+
+def test_session_paths_explicit_missing_bars_and_identity_conflicts_both_signals() -> (
+    None
+):
+    prior = [-0.05, -0.04, -0.03] + [-0.001] * 57
+    panel, session, isin = _shock_panel(prior, -0.04)
+    missing_isin = "INE000000002"
+    peers = (
+        diagnostics.Constituent(isin, raw_rank=1, symbol=isin),
+        diagnostics.Constituent(missing_isin, raw_rank=2, symbol=missing_isin),
+    )
+    session_panel = diagnostics.Panel(
+        sessions=panel.sessions,
+        bars=panel.bars,
+        eligible_peers={session: peers},
+    )
+    results = {
+        item["isin"]: item
+        for item in diagnostics.evaluate_sudden_shock_session(session_panel, session)
+    }
+    assert set(results) == {isin, missing_isin}
+    missing = results[missing_isin]
+    assert missing["status"] == diagnostics.STATUS_INSUFFICIENT
+    assert missing["reason_codes"] == ["MISSING_BAR"]
+    assert missing["missing_evidence"] == [
+        {"session": session.isoformat(), "reason": "MISSING_BAR"}
+    ]
+
+    confirm_symbol = diagnostics.Panel(
+        sessions=panel.sessions,
+        bars=panel.bars,
+        eligible_peers={
+            session: (diagnostics.Constituent(isin, 7, symbol="PEER_SYMBOL"),)
+        },
+    )
+    shock_symbol_conflict = diagnostics.evaluate_sudden_shock(
+        confirm_symbol, session, isin
+    )
+    assert shock_symbol_conflict["status"] == diagnostics.STATUS_INSUFFICIENT
+    assert shock_symbol_conflict["reason_codes"] == [
+        diagnostics.IDENTITY_EVIDENCE_CONFLICT
+    ]
+
+    decline_panel, decline_session, decline_isin = _persistent_panel()
+    decline_missing_bars = dict(decline_panel.bars)
+    del decline_missing_bars[(decline_session, decline_isin)]
+    decline_missing = diagnostics.evaluate_persistent_decline(
+        diagnostics.Panel(
+            sessions=decline_panel.sessions,
+            bars=decline_missing_bars,
+            eligible_peers=decline_panel.eligible_peers,
+        ),
+        decline_session,
+        decline_isin,
+    )
+    assert decline_missing["status"] == diagnostics.STATUS_INSUFFICIENT
+    assert decline_missing["reason_codes"] == ["MISSING_BAR"]
+    assert decline_missing["missing_evidence"] == [
+        {
+            "session": decline_session.isoformat(),
+            "isin": decline_isin,
+            "reason": "MISSING_BAR",
+        }
+    ]
+
+    conflict_bars = dict(decline_panel.bars)
+    conflict_bars[(decline_session, decline_isin)] = _bar(
+        decline_session,
+        decline_isin,
+        open_price=100.0,
+        close_price=91.0,
+        symbol="OTHER_SYMBOL",
+    )
+    decline_symbol_conflict = diagnostics.evaluate_persistent_decline(
+        diagnostics.Panel(
+            sessions=decline_panel.sessions,
+            bars=conflict_bars,
+            eligible_peers=decline_panel.eligible_peers,
+        ),
+        decline_session,
+        decline_isin,
+    )
+    assert decline_symbol_conflict["status"] == diagnostics.STATUS_INSUFFICIENT
+    assert decline_symbol_conflict["reason_codes"] == [
+        diagnostics.IDENTITY_EVIDENCE_CONFLICT
+    ]
+
+    peers_constituents = decline_panel.eligible_peers[decline_session]
+    peer_conflict_bars = dict(decline_panel.bars)
+    other_peer = peers_constituents[1]
+    peer_conflict_bars[(decline_session, other_peer.isin)] = _bar(
+        decline_session,
+        other_peer.isin,
+        open_price=100.0,
+        close_price=100.0,
+        symbol="CONFLICTING_PEER_SYMBOL",
+    )
+    peer_symbol_conflict = diagnostics.evaluate_persistent_decline(
+        diagnostics.Panel(
+            sessions=decline_panel.sessions,
+            bars=peer_conflict_bars,
+            eligible_peers=decline_panel.eligible_peers,
+        ),
+        decline_session,
+        decline_isin,
+    )
+    assert peer_symbol_conflict["status"] == diagnostics.STATUS_INSUFFICIENT
+    assert peer_symbol_conflict["reason_codes"] == [
+        diagnostics.IDENTITY_EVIDENCE_CONFLICT
+    ]
+    assert any(
+        entry.get("isin") == other_peer.isin
+        and entry.get("reason") == diagnostics.IDENTITY_EVIDENCE_CONFLICT
+        for entry in peer_symbol_conflict["missing_evidence"]
+    )
+
+
+def test_sudden_shock_exact_decimal_threshold_tie_and_near_misses() -> None:
+    isin = "INE000000001"
+    session = date(2025, 6, 30)
+    sessions = tuple(session - timedelta(days=60 - index) for index in range(61))
+    prior_prices = [
+        (100.0, 95.0),
+        (100.0, 95.0),
+        (100.0, 97.0),
+        *((100.0, 99.9) for _ in range(57)),
+    ]
+    assert len(prior_prices) == 60
+
+    def _evaluate(open_price: float, close_price: float) -> dict[str, Any]:
+        bars: dict[tuple[date, str], diagnostics.Bar] = {}
+        for index, prior_session in enumerate(sessions[:-1]):
+            prior_open, prior_close = prior_prices[index]
+            bars[(prior_session, isin)] = _bar(
+                prior_session,
+                isin,
+                open_price=prior_open,
+                close_price=prior_close,
+            )
+        bars[(sessions[-1], isin)] = _bar(
+            sessions[-1],
+            isin,
+            open_price=open_price,
+            close_price=close_price,
+        )
+        return diagnostics.evaluate_sudden_shock(
+            diagnostics.Panel(sessions=sessions, bars=bars),
+            sessions[-1],
+            isin,
+        )
+
+    exact_tie = _evaluate(110.0, 106.70)
+    assert exact_tie["status"] == diagnostics.STATUS_WARNING
+    assert exact_tie["intraday_return"] == pytest.approx(-0.03)
+    assert exact_tie["threshold_third_smallest"] == pytest.approx(-0.03)
+
+    near_miss_above = _evaluate(110.0, 106.71)
+    assert near_miss_above["status"] == diagnostics.STATUS_NO_WARNING
+    assert near_miss_above["reason_codes"] == ["ABOVE_THIRD_SMALLEST_THRESHOLD"]
+
+    near_miss_below = _evaluate(110.0, 106.69)
+    assert near_miss_below["status"] == diagnostics.STATUS_WARNING
