@@ -1,0 +1,562 @@
+"""Synthetic regressions for #667 daily NOVOL25 research independence."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from tests import test_daily_scan_runner as daily_helpers
+from tests import test_scan_freshness as freshness_helpers
+
+REPO = Path(__file__).parents[1]
+HELPER = REPO / "scripts" / "research_default_freshness.py"
+SESSION = "2026-10-23"
+NEXT_SESSION = "2026-10-26"
+PRIMARY = "GATE_RANK_NOVOL_PLUS_RETAIN"
+COMPARISON = "BASELINE_R4"
+
+
+def _write_stubs(repo: Path) -> None:
+    (repo / "scripts" / "seal_rotation4_ranking.py").write_text(
+        "#!/usr/bin/env python3\n"
+        "import json, os, sys\n"
+        "from pathlib import Path\n"
+        "log = os.environ.get('ROTATION4_CALL_LOG')\n"
+        "if log:\n"
+        "    with open(log, 'a', encoding='utf-8') as handle:\n"
+        "        handle.write('seal ' + ' '.join(sys.argv[1:]) + '\\n')\n"
+        "mode = os.environ.get('SEAL_MODE', 'ok')\n"
+        "root = Path(sys.argv[sys.argv.index('--storage-root') + 1])\n"
+        "session = sys.argv[sys.argv.index('--session') + 1]\n"
+        "if mode != 'no_write':\n"
+        "    template = os.environ.get('CANONICAL_TEMPLATE')\n"
+        "    if template:\n"
+        "        target = root / 'paper-observations-v1/rank-first-daily/ranked-watchlists' / f'paper-rank-first-{session}.json'\n"
+        "        target.parent.mkdir(parents=True, exist_ok=True)\n"
+        "        target.write_bytes(Path(template).read_bytes())\n"
+        "if mode == 'empty':\n"
+        "    raise SystemExit(0)\n"
+        "if mode == 'invalid_status':\n"
+        "    print(json.dumps({'status': 'REJECTED', 'session': session}))\n"
+        "    raise SystemExit(0)\n"
+        "if mode == 'wrong_session':\n"
+        "    print(json.dumps({'status': 'RANKING_SEALED', 'session': '1999-01-01',\n"
+        "                      'watchlist_digest': 'a' * 64,\n"
+        "                      'watchlist_receipt_digest': 'c' * 64}))\n"
+        "    raise SystemExit(0)\n"
+        "if mode == 'missing_digest':\n"
+        "    print(json.dumps({'status': 'RANKING_SEALED', 'session': session}))\n"
+        "    raise SystemExit(0)\n"
+        "code = int(os.environ.get('SEAL_EXIT', '0'))\n"
+        "if code:\n"
+        "    print(json.dumps({'status': 'REJECTED', 'error': 'RANKING_SEAL_FAILED'}))\n"
+        "    raise SystemExit(code)\n"
+        "print(json.dumps({'status': 'RANKING_SEALED', 'session': session,\n"
+        "                  'watchlist_digest': 'a' * 64,\n"
+        "                  'watchlist_receipt_digest': 'c' * 64}))\n"
+    )
+    (repo / "research" / "rotation_challenger" / "rotation4_readiness.py").write_text(
+        "import json, os, sys\n"
+        "log = os.environ.get('ROTATION4_CALL_LOG')\n"
+        "if log:\n"
+        "    with open(log, 'a', encoding='utf-8') as handle:\n"
+        "        handle.write('review ' + ' '.join(sys.argv[1:]) + '\\n')\n"
+        "if os.environ.get('REVIEW_MODE') == 'blocked':\n"
+        "    with open(os.environ['BLOCKED_SUMMARY'], encoding='utf-8') as handle:\n"
+        "        print(handle.read(), end='')\n"
+        "    raise SystemExit(0)\n"
+        "if int(os.environ.get('REVIEW_EXIT', '0')):\n"
+        "    print(json.dumps({'status': 'BLOCKED', 'error': os.environ.get(\n"
+        "        'REVIEW_ERROR', 'OWNER_ATTESTATION_UNSAFE')}))\n"
+        "    raise SystemExit(int(os.environ['REVIEW_EXIT']))\n"
+        "print(json.dumps({\n"
+        "    'status': 'OWNER_ATTESTED_REVIEW', 'review_id': 'd' * 16,\n"
+        "    'blockers': [], 'recheck_performed': True,\n"
+        "    'ranking_session': '2026-10-23', 'market_state': 'AFTER_CLOSE',\n"
+        "    'ledger_loaded': True, 'record_status': None,\n"
+        "    'json': '/private/cache/rotation4_review.json',\n"
+        "    'text': '/private/cache/rotation4_review.txt',\n"
+        "}, sort_keys=True))\n"
+    )
+    (repo / "scripts" / "check_rotation4_daily_review.py").write_text(
+        "#!/usr/bin/env python3\n"
+        "import json, os, sys\n"
+        "log = os.environ.get('ROTATION4_CALL_LOG')\n"
+        "if log:\n"
+        "    with open(log, 'a', encoding='utf-8') as handle:\n"
+        "        handle.write('check ' + ' '.join(sys.argv[1:]) + '\\n')\n"
+        "code = int(os.environ.get('CHECK_EXIT', '0'))\n"
+        "if code:\n"
+        "    print(json.dumps({'status': 'REJECTED', 'error': os.environ.get(\n"
+        "        'CHECK_ERROR', 'TEST_CHECK_REJECTED')}))\n"
+        "    raise SystemExit(code)\n"
+        "print(json.dumps({\n"
+        "    'status': os.environ.get('CHECK_STATUS', 'VERIFIED'),\n"
+        "    'review_id': 'd' * 16,\n"
+        "    'assessment_status': 'OWNER_ATTESTED_REVIEW',\n"
+        "    'ranking_session': '2026-10-23', 'market_state': 'AFTER_CLOSE',\n"
+        "}, sort_keys=True))\n"
+    )
+    (repo / "research" / "rotation_challenger" / "forward_paper_shadow.py").write_text(
+        "#!/usr/bin/env python3\n"
+        "import os, sys\n"
+        "from pathlib import Path\n"
+        "args = sys.argv[1:]\n"
+        "target = Path(args[args.index('--ranked-watchlist') + 1])\n"
+        "assert target.is_file(), 'canonical ranked watchlist not produced yet'\n"
+        "log = os.environ.get('ROTATION4_CALL_LOG')\n"
+        "if log:\n"
+        "    with open(log, 'a', encoding='utf-8') as handle:\n"
+        "        handle.write('shadow\\n')\n"
+        "sys.stdout.write(Path(os.environ['SUMMARY_TEMPLATE']).read_text(\n"
+        "    encoding='utf-8'))\n"
+    )
+
+
+def _fixture(tmp_path: Path) -> dict[str, object]:
+    repo = daily_helpers._rotation4_stub_repo(tmp_path)
+    daily_helpers._schedule(tmp_path, closed=None)
+    root = tmp_path
+    log = root / "daily-scan"
+    log.mkdir(mode=0o700, exist_ok=True)
+    log.chmod(0o700)
+    source = root / "scan-source.json"
+    daily_helpers._page(source, ["AAA"])
+    doppler = root / "doppler"
+    stub_log = root / "calls.log"
+    daily_helpers._stub_doppler(doppler, stub_log, log / f"scan-{SESSION}.json")
+    identity = {"nifty500_source_sha256": "a" * 64}
+    receipt = daily_helpers._capture_receipt(
+        provider="nse-bhavcopy", universe_name="nifty500"
+    )
+    for key in ("sessions", "adjusted"):
+        section = receipt[key]
+        assert isinstance(section, dict)
+        section["universe"] = identity
+    capture = daily_helpers._capture_env(root, log, receipt=receipt)
+    capture.update(SWING_SCAN_PROVIDER="nse-bhavcopy", SWING_SCAN_UNIVERSE="nifty500")
+    _t_root, t_canonical, t_ledger, t_shadow, _summary = (
+        freshness_helpers._shadow_fixture(tmp_path / "template", SESSION, ["AAA"])
+    )
+    canonical_template = tmp_path / "canonical-template.json"
+    canonical_template.write_bytes(t_canonical.read_bytes())
+    summary_template = tmp_path / "summary-template.json"
+    summary_template.write_bytes(t_shadow.read_bytes())
+    shadow_ledger = log / "forward-paper-shadow.jsonl"
+    shadow_ledger.write_bytes(t_ledger.read_bytes())
+    (root / "adjusted_daily").mkdir(exist_ok=True)
+    _write_stubs(repo)
+    call_log = root / "rotation4-calls.log"
+    extra = {
+        "SWING_ROTATION4_REVIEW": "1",
+        "SWING_OWNER_ATTESTATION": str(tmp_path / "private" / "owner.json"),
+        "ROTATION4_CALL_LOG": str(call_log),
+        "CANONICAL_TEMPLATE": str(canonical_template),
+        "SUMMARY_TEMPLATE": str(summary_template),
+    }
+    return {
+        "repo": repo,
+        "script": repo / "scripts" / "daily_after_close_scan.sh",
+        "root": root,
+        "log": log,
+        "doppler": doppler,
+        "calls": stub_log,
+        "source": source,
+        "capture": capture,
+        "extra": extra,
+        "call_log": call_log,
+        "canonical": root
+        / "paper-observations-v1"
+        / "rank-first-daily"
+        / "ranked-watchlists"
+        / f"paper-rank-first-{SESSION}.json",
+    }
+
+
+def _run(
+    fixture: dict[str, object], **overrides: str
+) -> subprocess.CompletedProcess[str]:
+    extra = dict(fixture["extra"])  # type: ignore[arg-type]
+    extra.update(overrides)
+    return daily_helpers._run_full(
+        fixture["script"],  # type: ignore[arg-type]
+        fixture["root"],  # type: ignore[arg-type]
+        fixture["log"],  # type: ignore[arg-type]
+        fixture["doppler"],  # type: ignore[arg-type]
+        fixture["calls"],  # type: ignore[arg-type]
+        fixture["source"],  # type: ignore[arg-type]
+        capture=fixture["capture"],  # type: ignore[arg-type]
+        extra=extra,
+    )
+
+
+def _calls(fixture: dict[str, object]) -> list[str]:
+    path = fixture["call_log"]
+    assert isinstance(path, Path)
+    if not path.exists():
+        return []
+    return [line.split()[0] for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def _daily_artifact(fixture: dict[str, object]) -> dict[str, object]:
+    log = fixture["log"]
+    assert isinstance(log, Path)
+    return json.loads(
+        (log / f"research-default-{SESSION}.json").read_text(encoding="utf-8")
+    )
+
+
+def _ndjson(value: object) -> str:
+    return json.dumps(value)
+
+
+@pytest.mark.parametrize(
+    ("case", "expected_code", "expected_calls", "expected_error"),
+    [
+        (
+            "missing_attestation",
+            78,
+            ["seal", "shadow"],
+            "rotation4_review_unavailable: owner_attestation_missing",
+        ),
+        (
+            "unsafe_attestation",
+            78,
+            ["seal", "shadow"],
+            "rotation4_review_unavailable: unsafe_private_path",
+        ),
+        (
+            "unsafe_ledger",
+            78,
+            ["seal", "shadow"],
+            "rotation4_review_unavailable: unsafe_private_path",
+        ),
+        (
+            "review_timeout",
+            124,
+            ["seal", "review", "shadow"],
+            "rotation4_review_exit=124",
+        ),
+        (
+            "review_failure",
+            2,
+            ["seal", "review", "shadow"],
+            "rotation4_review_error=BROKER_TIMEOUT",
+        ),
+        (
+            "blocked_review",
+            3,
+            ["seal", "review", "check", "shadow"],
+            "rotation4_review_check_exit=3 error=SUMMARY_STATUS_INVALID",
+        ),
+        (
+            "not_verified",
+            3,
+            ["seal", "review", "check", "shadow"],
+            "rotation4_review_check_rejected: status_not_verified",
+        ),
+        (
+            "ranking_publication",
+            75,
+            ["seal", "review", "check", "shadow"],
+            "rotation4_ranking_publication_failed",
+        ),
+        (
+            "review_publication",
+            75,
+            ["seal", "review", "check", "shadow"],
+            "rotation4_review_publication_failed",
+        ),
+    ],
+)
+def test_daily_private_failures_keep_independent_current_research(
+    tmp_path: Path,
+    case: str,
+    expected_code: int,
+    expected_calls: list[str],
+    expected_error: str,
+) -> None:
+    fixture = _fixture(tmp_path)
+    repo = fixture["repo"]
+    log = fixture["log"]
+    root = fixture["root"]
+    assert isinstance(repo, Path) and isinstance(log, Path) and isinstance(root, Path)
+    overrides: dict[str, str] = {}
+    if case == "missing_attestation":
+        overrides["SWING_OWNER_ATTESTATION"] = ""
+    elif case == "unsafe_attestation":
+        overrides["SWING_OWNER_ATTESTATION"] = str(repo / "owner-attestation.json")
+    elif case == "unsafe_ledger":
+        overrides["SWING_ROTATION4_LEDGER"] = str(repo / "ledger.json")
+    elif case == "review_timeout":
+        overrides.update(REVIEW_EXIT="124", REVIEW_ERROR="REVIEW_TIMEOUT")
+    elif case == "review_failure":
+        overrides.update(REVIEW_EXIT="2", REVIEW_ERROR="BROKER_TIMEOUT")
+    elif case == "blocked_review":
+        blocked = tmp_path / "blocked-summary.json"
+        blocked.write_text(
+            _ndjson(
+                {
+                    "status": "BLOCKED",
+                    "review_id": "d" * 16,
+                    "error": "OWNER_ATTESTATION_BLOCKED",
+                    "blockers": ["OWNER_ATTESTATION_UNSAFE:/private/secret/owner.json"],
+                    "json": "/private/secret/cache/rotation4_review.json",
+                    "text": "/private/secret/cache/rotation4_review.txt",
+                }
+            ),
+            encoding="utf-8",
+        )
+        overrides.update(
+            REVIEW_MODE="blocked",
+            BLOCKED_SUMMARY=str(blocked),
+            CHECK_EXIT="3",
+            CHECK_ERROR="SUMMARY_STATUS_INVALID",
+        )
+    elif case == "not_verified":
+        overrides["CHECK_STATUS"] = "MAYBE"
+    elif case in {"ranking_publication", "review_publication"}:
+        wrapper_dir = tmp_path / "bin"
+        wrapper_dir.mkdir()
+        wrapper = wrapper_dir / "mv"
+        wrapper.write_text(
+            "#!/usr/bin/env bash\n"
+            'for arg in "$@"; do\n'
+            '  if [ "$arg" = "$FAIL_MV_TARGET" ]; then exit 1; fi\n'
+            "done\n"
+            'exec /usr/bin/mv "$@"\n'
+        )
+        wrapper.chmod(0o755)
+        name = (
+            "rotation4-ranking" if case == "ranking_publication" else "rotation4-review"
+        )
+        overrides["PATH"] = f"{wrapper_dir}:{os.environ.get('PATH', '')}"
+        overrides["FAIL_MV_TARGET"] = str(log / f"{name}-{SESSION}.json")
+
+    stale_ranking = log / f"rotation4-ranking-{SESSION}.json"
+    stale_review = log / f"rotation4-review-{SESSION}.json"
+    stale_ranking.write_text('{"status":"RANKING_SEALED"}\n', encoding="utf-8")
+    stale_review.write_text('{"status":"OWNER_ATTESTED_REVIEW"}\n', encoding="utf-8")
+
+    result = _run(fixture, **overrides)
+
+    assert result.returncode == expected_code
+    assert _calls(fixture) == expected_calls
+    error = (log / f"scan-{SESSION}.err").read_text(encoding="utf-8")
+    assert expected_error in error
+    for leaked in (
+        "OWNER_ATTESTATION_BLOCKED",
+        "OWNER_ATTESTATION_UNSAFE",
+        "/private/secret",
+        "MAYBE",
+    ):
+        assert leaked not in error
+        assert leaked not in result.stdout
+        assert leaked not in result.stderr
+    assert not stale_ranking.exists()
+    assert not stale_review.exists()
+    assert not list(log.glob(".rotation4-*"))
+    payload = _daily_artifact(fixture)
+    assert payload["status"] == "COMPUTED"
+    assert payload["freshness_state"] == "CURRENT"
+    assert payload["current_eligibility"] is True
+    assert payload["reason"] is None
+    assert payload["decision_session"] == SESSION
+    assert payload["actual_session"] == SESSION
+    assert payload["expected_session"] == SESSION
+    assert payload["default_research_profile"] == PRIMARY
+    assert payload["default_research_profile_alias"] == "NOVOL25_RETAIN"
+    profiles = payload["profiles"]
+    assert profiles[PRIMARY]["role"] == "PRIMARY_DEFAULT_RESEARCH"
+    assert profiles[COMPARISON]["role"] == "COMPARISON_BASELINE"
+    assert profiles[PRIMARY]["symbols"] == ["AAA"]
+
+
+def test_daily_private_failure_consumes_in_morning_without_later_overwrite(
+    tmp_path: Path,
+) -> None:
+    fixture = _fixture(tmp_path)
+    root = fixture["root"]
+    log = fixture["log"]
+    assert isinstance(root, Path) and isinstance(log, Path)
+    daily = _run(fixture, REVIEW_EXIT="2")
+    assert daily.returncode == 2
+    daily_artifact = log / f"research-default-{SESSION}.json"
+    evidence = log / f"research-default-evidence-{SESSION}.json"
+    report = log / f"report-{SESSION}.md"
+    protected = (daily_artifact, evidence, report)
+    before = {path: path.read_bytes() for path in protected}
+    row = _daily_artifact(fixture)
+    assert row["status"] == "COMPUTED"
+    assert row["freshness_state"] == "CURRENT"
+    assert row["current_eligibility"] is True
+
+    pm_repo = freshness_helpers._premarket_repo(tmp_path / "pm")
+    morning = freshness_helpers._run_premarket(
+        pm_repo,
+        root,
+        NEXT_SESSION,
+        STUB_PREMARKET_STATUS="GENERATED",
+        STUB_AS_OF_SESSION=SESSION,
+    )
+
+    assert morning.returncode == 0, morning.stderr
+    payload = json.loads(
+        (
+            root / "daily-scan" / "premarket" / f"research-default-{NEXT_SESSION}.json"
+        ).read_text(encoding="utf-8")
+    )
+    assert payload["status"] == "COMPUTED"
+    assert payload["decision_session"] == SESSION
+    assert payload["expected_session"] == SESSION
+    assert payload["freshness_state"] == "CURRENT"
+    assert payload["current_eligibility"] is True
+    assert payload["profiles"][PRIMARY]["symbols"] == ["AAA"]
+    assert {path: path.read_bytes() for path in protected} == before
+
+
+def test_daily_valid_current_control_publishes_research_and_private_pointers(
+    tmp_path: Path,
+) -> None:
+    fixture = _fixture(tmp_path)
+    log = fixture["log"]
+    assert isinstance(log, Path)
+
+    result = _run(fixture)
+
+    assert result.returncode == 0, result.stderr
+    assert _calls(fixture) == ["seal", "review", "check", "shadow"]
+    payload = _daily_artifact(fixture)
+    assert payload["status"] == "COMPUTED"
+    assert payload["freshness_state"] == "CURRENT"
+    assert payload["current_eligibility"] is True
+    assert payload["profiles"][PRIMARY]["symbols"] == ["AAA"]
+    ranking = log / f"rotation4-ranking-{SESSION}.json"
+    review = log / f"rotation4-review-{SESSION}.json"
+    assert ranking.exists() and review.exists()
+    assert ranking.stat().st_mode & 0o777 == 0o600
+    assert review.stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.parametrize(
+    ("mode", "expected_code", "expected_reason"),
+    [
+        ("empty", 3, "rotation4_ranking_failed"),
+        ("invalid_status", 3, "rotation4_ranking_failed"),
+        ("wrong_session", 3, "rotation4_ranking_failed"),
+        ("missing_digest", 3, "rotation4_ranking_failed"),
+        ("exit3", 3, "rotation4_seal_exit_3"),
+        ("temp_fail", 75, "rotation4_ranking_failed"),
+    ],
+)
+def test_daily_failed_seal_always_fails_freshness_over_stale_same_date(
+    tmp_path: Path,
+    mode: str,
+    expected_code: int,
+    expected_reason: str,
+) -> None:
+    fixture = _fixture(tmp_path)
+    log = fixture["log"]
+    root = fixture["root"]
+    canonical = fixture["canonical"]
+    assert (
+        isinstance(log, Path) and isinstance(root, Path) and isinstance(canonical, Path)
+    )
+    canonical.parent.mkdir(parents=True, exist_ok=True)
+    canonical.write_bytes((root / "canonical-template.json").read_bytes())
+    stale = log / f"research-default-{SESSION}.json"
+    stale.write_text(_ndjson(freshness_helpers._computed(SESSION)), encoding="utf-8")
+    evidence = log / f"research-default-evidence-{SESSION}.json"
+    evidence.write_text('{"stale":true}\n', encoding="utf-8")
+    overrides: dict[str, str] = {}
+    if mode == "exit3":
+        overrides["SEAL_EXIT"] = "3"
+    elif mode != "temp_fail":
+        overrides["SEAL_MODE"] = mode
+    else:
+        wrapper_dir = tmp_path / "bin"
+        wrapper_dir.mkdir()
+        wrapper = wrapper_dir / "mktemp"
+        wrapper.write_text(
+            "#!/usr/bin/env bash\n"
+            'case " $* " in\n'
+            '  *".rotation4-ranking-"*) exit 1 ;;\n'
+            "esac\n"
+            'exec /usr/bin/mktemp "$@"\n'
+        )
+        wrapper.chmod(0o755)
+        overrides["PATH"] = f"{wrapper_dir}:{os.environ.get('PATH', '')}"
+
+    result = _run(fixture, **overrides)
+
+    assert result.returncode == expected_code
+    assert _calls(fixture) == ([] if mode == "temp_fail" else ["seal"])
+    assert not list(log.glob(".rotation4-*"))
+    assert not (log / f"rotation4-ranking-{SESSION}.json").exists()
+    assert not (log / f"rotation4-review-{SESSION}.json").exists()
+    assert not evidence.exists()
+    payload = _daily_artifact(fixture)
+    assert payload["status"] == "NOT_COMPUTED"
+    assert payload["freshness_state"] == "FAILED"
+    assert payload["current_eligibility"] is False
+    assert payload["historical_only"] is False
+    assert payload["reason"] == expected_reason
+    assert payload["decision_session"] is None
+    assert payload["actual_session"] is None
+    assert payload["profiles"] is None
+
+
+@pytest.mark.parametrize(
+    ("case", "expected_status", "expected_freshness", "expected_reason", "calls"),
+    [
+        (
+            "missing",
+            "NOT_COMPUTED",
+            "MISSING",
+            "missing_inputs",
+            ["seal", "review"],
+        ),
+        (
+            "invalid",
+            "MISMATCHED",
+            "MISMATCHED",
+            "canonical_ranking_invalid",
+            ["seal", "review", "shadow"],
+        ),
+    ],
+)
+def test_daily_private_failure_invalid_market_input_overwrites_stale_current(
+    tmp_path: Path,
+    case: str,
+    expected_status: str,
+    expected_freshness: str,
+    expected_reason: str,
+    calls: list[str],
+) -> None:
+    fixture = _fixture(tmp_path)
+    log = fixture["log"]
+    canonical = fixture["canonical"]
+    assert isinstance(log, Path) and isinstance(canonical, Path)
+    stale = log / f"research-default-{SESSION}.json"
+    stale.write_text(_ndjson(freshness_helpers._computed(SESSION)), encoding="utf-8")
+    overrides = {"REVIEW_EXIT": "2", "SEAL_MODE": "no_write"}
+    if case == "invalid":
+        canonical.parent.mkdir(parents=True, exist_ok=True)
+        canonical.write_text('{"tampered": true}\n', encoding="utf-8")
+
+    result = _run(fixture, **overrides)
+
+    assert result.returncode == 2
+    assert _calls(fixture) == calls
+    assert not (log / f"rotation4-ranking-{SESSION}.json").exists()
+    assert not (log / f"rotation4-review-{SESSION}.json").exists()
+    payload = _daily_artifact(fixture)
+    assert payload["status"] == expected_status
+    assert payload["freshness_state"] == expected_freshness
+    assert payload["current_eligibility"] is False
+    assert payload["reason"] == expected_reason
+    assert payload["profiles"] is None
