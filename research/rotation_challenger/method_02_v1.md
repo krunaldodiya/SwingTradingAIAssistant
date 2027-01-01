@@ -115,14 +115,16 @@ Net max-drawdown summaries (`999` twins): 25 bps p5 `27.426154%`, p50 `31.148836
 
 Residual definition preserved from the artifact: `(twin_net_pnl - control_net_pnl) - (twin_gross_pnl - control_gross_pnl) + (twin_total_costs - control_total_costs)`. Decomposition controls are the **fast** controls (on the shared 25-bps review schedule), not the exact Python controls; the exact-versus-fast and schedule differences are reported above.
 
-### Illustrative benchmark validation
+### Illustrative exact-control-only benchmark validation
 
-| Cost | EW+5.5% cash CAGR % | Exact control CAGR % | Exact control alpha pp | Reference alpha pp | Match within 0.01 pp | Fast control alpha pp | Twin median alpha pp | EW zero-cash CAGR % | Twin median alpha vs EW zero cash pp |
+The displayed benchmark returns and reference match below apply to the **exact control ONLY**. They validate the exact-control path against the displayed reference and are not a common benchmark for the retained fast-control or twin-median alpha columns.
+
+| Cost | EW+5.5% cash CAGR % (exact-control only) | Exact control CAGR % | Exact control alpha pp | Reference alpha pp | Match within 0.01 pp | Fast control alpha pp (independent retained value) | Twin median alpha pp (independent retained value) | EW zero-cash CAGR % (exact-control only) | Twin median alpha vs EW zero cash pp (independent retained value) |
 |---|---:|---:|---:|---:|---|---:|---:|---:|---:|
 | 25 bps | 13.1404 | 16.177030 | +3.036630 | +3.0366 | true | +1.920689 | -1.283844 | 11.4605 | +0.430557 |
 | 50 bps | 13.1260 | 14.213170 | +1.087170 | +1.0872 | true | -0.311630 | -3.529236 | 11.4420 | -1.818554 |
 
-The 5.5% cash yield is an illustrative overlay benchmark only and is kept separate from the pure-equity `NOVOL25_RETAIN` result.
+The retained fast-control and twin-median alpha columns are independent artifact values whose corresponding benchmark paths are not available here, so they cannot be validated against—or treated as sharing—the displayed exact-control reference returns. For example, at 50 bps the fast-control CAGR `13.204371%` minus the displayed `13.1260%` reference is `+0.078371 pp`, not the retained fast-control alpha `-0.311630 pp`; no common benchmark is implied. Missing benchmark values are not inferred or reconstructed. The 5.5% cash yield is an illustrative overlay benchmark only and is kept separate from the pure-equity `NOVOL25_RETAIN` result.
 
 ## Execution diagnostics and earlier five-trial diagnosis
 
