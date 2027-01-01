@@ -331,8 +331,20 @@ def test_sudden_shock_quarantine_embargo_and_forward_window() -> None:
     buffered = diagnostics.evaluate_sudden_shock(
         buffer_panel, buffer_session, buffer_isin
     )
-    assert buffered["status"] == diagnostics.STATUS_EXCLUDED_BY_WINDOW
-    assert buffered["reason_codes"] == ["PREREGISTRATION_BUFFER_DATE"]
+    assert buffered["status"] == diagnostics.STATUS_QUARANTINED
+    assert buffered["reason_codes"] == [
+        "DATE_IN_QUARANTINE",
+        "PREREGISTRATION_BUFFER_DATE",
+    ]
+
+    pure_buffer_session = date(2026, 12, 31)
+    pure_buffer = diagnostics.evaluate_sudden_shock(
+        diagnostics.Panel(sessions=(pure_buffer_session,), bars={}),
+        pure_buffer_session,
+        buffer_isin,
+    )
+    assert pure_buffer["status"] == diagnostics.STATUS_EXCLUDED_BY_WINDOW
+    assert pure_buffer["reason_codes"] == ["PREREGISTRATION_BUFFER_DATE"]
 
     overlap_panel, overlap_session, overlap_isin = _shock_panel(
         prior, -0.04, end=date(2027, 1, 4)
@@ -985,7 +997,7 @@ def test_motivating_quarantine_dates_and_horizon_are_excluded() -> None:
         (date(2026, 12, 30), diagnostics.STATUS_QUARANTINED, "DATE_IN_QUARANTINE"),
         (
             date(2026, 12, 31),
-            diagnostics.STATUS_EXCLUDED_BY_WINDOW,
+            diagnostics.STATUS_QUARANTINED,
             "PREREGISTRATION_BUFFER_DATE",
         ),
     ):
@@ -1685,3 +1697,164 @@ def test_sudden_shock_exact_decimal_threshold_tie_and_near_misses() -> None:
 
     near_miss_below = _evaluate(110.0, 106.69)
     assert near_miss_below["status"] == diagnostics.STATUS_WARNING
+
+
+def test_omitted_embargo_dates_gate_sparse_lookbacks_and_horizons() -> None:
+    prior = [-0.05, -0.04, -0.03] + [-0.001] * 57
+    embargo = (
+        diagnostics.QUARANTINE_START,
+        diagnostics.QUARANTINE_END,
+        diagnostics.PREREGISTRATION_EXCLUDED,
+    )
+
+    last_prior = date(2026, 12, 23)
+    shock_prior = tuple(last_prior - timedelta(days=59 - index) for index in range(60))
+    shock_sessions = (*shock_prior, date(2027, 1, 1))
+    assert all(not (embargo[0] <= session <= embargo[2]) for session in shock_sessions)
+    shock_panel, shock_session, shock_isin = _shock_panel(
+        prior, -0.04, session_dates=shock_sessions
+    )
+    shock = diagnostics.evaluate_sudden_shock(shock_panel, shock_session, shock_isin)
+    assert shock["status"] == diagnostics.STATUS_QUARANTINED
+    assert shock["quarantine_overlap"] is True
+    assert "DATE_IN_QUARANTINE" in shock["reason_codes"]
+    assert "PREREGISTRATION_BUFFER_DATE" in shock["reason_codes"]
+
+    decline_prior = tuple(
+        last_prior - timedelta(days=249 - index) for index in range(250)
+    )
+    decline_sessions = (*decline_prior, date(2027, 1, 1))
+    assert all(
+        not (embargo[0] <= session <= embargo[2]) for session in decline_sessions
+    )
+    decline_panel, decline_session, decline_isin = _persistent_panel(
+        session_dates=decline_sessions, target_index=250
+    )
+    decline = diagnostics.evaluate_persistent_decline(
+        decline_panel, decline_session, decline_isin
+    )
+    assert decline["status"] == diagnostics.STATUS_QUARANTINED
+    assert decline["quarantine_overlap"] is True
+    assert "DATE_IN_QUARANTINE" in decline["reason_codes"]
+    assert "PREREGISTRATION_BUFFER_DATE" in decline["reason_codes"]
+
+    signal = date(2026, 12, 23)
+    horizon_prior = tuple(signal - timedelta(days=60 - index) for index in range(60))
+    base_panel, _, _ = _shock_panel(
+        prior, -0.04, session_dates=(*horizon_prior, signal)
+    )
+    future_sessions = (date(2027, 1, 4), date(2027, 1, 5))
+    horizon_bars = dict(base_panel.bars)
+    for future_session in future_sessions:
+        horizon_bars[(future_session, shock_isin)] = _bar(
+            future_session, shock_isin, open_price=100.0, close_price=96.0
+        )
+    horizon_panel = diagnostics.Panel(
+        sessions=(*horizon_prior, signal, *future_sessions),
+        bars=horizon_bars,
+    )
+    horizon = diagnostics.evaluate_sudden_shock(horizon_panel, signal, shock_isin)
+    assert horizon["status"] == diagnostics.STATUS_QUARANTINED
+    assert "DATE_IN_QUARANTINE" in horizon["reason_codes"]
+    assert "WARNING_HORIZON_OVERLAPS_EXCLUDED_WINDOW" in horizon["reason_codes"]
+
+
+def test_historical_membership_identity_conflicts_reject_both_diagnostics() -> None:
+    prior = [-0.05, -0.04, -0.03] + [-0.001] * 57
+    shock_panel, shock_session, shock_isin = _shock_panel(prior, -0.04)
+    shock_yesterday = shock_panel.sessions[-2]
+    shock_conflict_panel = diagnostics.Panel(
+        sessions=shock_panel.sessions,
+        bars=shock_panel.bars,
+        eligible_peers={
+            shock_yesterday: (
+                diagnostics.Constituent(shock_isin, raw_rank=7, symbol="DIFFERENT"),
+            ),
+        },
+    )
+    shock_conflict = diagnostics.evaluate_sudden_shock(
+        shock_conflict_panel, shock_session, shock_isin
+    )
+    assert shock_conflict["status"] == diagnostics.STATUS_INSUFFICIENT
+    assert diagnostics.IDENTITY_EVIDENCE_CONFLICT in shock_conflict["reason_codes"]
+    assert any(
+        entry.get("session") == shock_yesterday.isoformat()
+        and entry.get("isin") == shock_isin
+        and entry.get("reason") == diagnostics.IDENTITY_EVIDENCE_CONFLICT
+        for entry in shock_conflict["missing_evidence"]
+    )
+
+    # Dated membership is optional and need not include the issuer continuously;
+    # only conflicting dated identity evidence rejects the observation.
+    shock_absent_membership = diagnostics.Panel(
+        sessions=shock_panel.sessions,
+        bars=shock_panel.bars,
+        eligible_peers={
+            shock_yesterday: (
+                diagnostics.Constituent(
+                    "INE999999998", raw_rank=1, symbol="INE999999998"
+                ),
+            ),
+        },
+    )
+    assert (
+        diagnostics.evaluate_sudden_shock(
+            shock_absent_membership, shock_session, shock_isin
+        )["status"]
+        == diagnostics.STATUS_WARNING
+    )
+
+    decline_panel, decline_session, decline_isin = _persistent_panel()
+    constituents = decline_panel.eligible_peers[decline_session]
+    other_peer = constituents[1]
+    yesterday = decline_panel.sessions[249]
+    back_120 = decline_panel.sessions[250 - 120]
+    targets = (
+        (yesterday, decline_isin, "DIFFERENT_TARGET"),
+        (back_120, decline_isin, "DIFFERENT_TARGET_120"),
+        (yesterday, other_peer.isin, "DIFFERENT_PEER"),
+        (back_120, other_peer.isin, "DIFFERENT_PEER_120"),
+    )
+    for conflict_session, conflict_isin, symbol in targets:
+        peers_by_session = dict(decline_panel.eligible_peers)
+        peers_by_session[conflict_session] = (
+            diagnostics.Constituent(
+                conflict_isin,
+                raw_rank=1 if conflict_isin == decline_isin else 2,
+                symbol=symbol,
+            ),
+        )
+        conflict = diagnostics.evaluate_persistent_decline(
+            diagnostics.Panel(
+                sessions=decline_panel.sessions,
+                bars=decline_panel.bars,
+                eligible_peers=peers_by_session,
+            ),
+            decline_session,
+            decline_isin,
+        )
+        assert conflict["status"] == diagnostics.STATUS_INSUFFICIENT
+        assert diagnostics.IDENTITY_EVIDENCE_CONFLICT in conflict["reason_codes"]
+        assert any(
+            entry.get("session") == conflict_session.isoformat()
+            and entry.get("isin") == conflict_isin
+            and entry.get("reason") == diagnostics.IDENTITY_EVIDENCE_CONFLICT
+            for entry in conflict["missing_evidence"]
+        )
+
+    consistent_membership = dict(decline_panel.eligible_peers)
+    consistent_membership[yesterday] = (
+        diagnostics.Constituent(decline_isin, raw_rank=1, symbol=decline_isin),
+    )
+    assert (
+        diagnostics.evaluate_persistent_decline(
+            diagnostics.Panel(
+                sessions=decline_panel.sessions,
+                bars=decline_panel.bars,
+                eligible_peers=consistent_membership,
+            ),
+            decline_session,
+            decline_isin,
+        )["status"]
+        == diagnostics.STATUS_WARNING
+    )

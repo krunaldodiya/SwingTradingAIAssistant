@@ -280,21 +280,47 @@ def _window_gate(sessions: Sequence[date]) -> tuple[str, list[str]] | None:
     return status, sorted(set(reasons))
 
 
+def _interval_exclusion_reasons(
+    start_inclusive: date, end_inclusive: date
+) -> list[str]:
+    """Detect excluded calendar dates across an inclusive date interval."""
+
+    if end_inclusive < start_inclusive:
+        return []
+    reasons: list[str] = []
+    quarantine_last = min(end_inclusive, QUARANTINE_END)
+    quarantine_first = max(start_inclusive, QUARANTINE_START)
+    if quarantine_first <= quarantine_last:
+        reasons.append("DATE_IN_QUARANTINE")
+    if start_inclusive <= PREREGISTRATION_EXCLUDED <= end_inclusive:
+        reasons.append("PREREGISTRATION_BUFFER_DATE")
+    if end_inclusive > FORWARD_END:
+        reasons.append("OUTSIDE_FROZEN_FORWARD_WINDOW")
+    return sorted(set(reasons))
+
+
 def _gap_exclusion_reasons(start_exclusive: date, end_inclusive: date) -> list[str]:
     """Detect excluded calendar dates crossed by a gap between two sessions."""
 
     if end_inclusive <= start_exclusive:
         return []
-    reasons: list[str] = []
-    quarantine_last = min(end_inclusive, QUARANTINE_END)
-    quarantine_first = max(start_exclusive + timedelta(days=1), QUARANTINE_START)
-    if quarantine_first <= quarantine_last:
-        reasons.append("DATE_IN_QUARANTINE")
-    if start_exclusive < PREREGISTRATION_EXCLUDED <= end_inclusive:
-        reasons.append("PREREGISTRATION_BUFFER_DATE")
-    if end_inclusive > FORWARD_END and start_exclusive <= FORWARD_END:
-        reasons.append("OUTSIDE_FROZEN_FORWARD_WINDOW")
-    return sorted(set(reasons))
+    return _interval_exclusion_reasons(
+        start_exclusive + timedelta(days=1), end_inclusive
+    )
+
+
+def _interval_window_gate(
+    start_inclusive: date, end_inclusive: date
+) -> tuple[str, list[str]] | None:
+    reasons = _interval_exclusion_reasons(start_inclusive, end_inclusive)
+    if not reasons:
+        return None
+    status = (
+        STATUS_QUARANTINED
+        if "DATE_IN_QUARANTINE" in reasons
+        else STATUS_EXCLUDED_BY_WINDOW
+    )
+    return status, reasons
 
 
 def _gap_window_gate(
@@ -421,6 +447,26 @@ def _expected_symbol(
     if bar is not None and bar.symbol:
         return bar.symbol
     return fallback
+
+
+def _dated_bar_identity_issue(
+    panel: Panel,
+    session: date,
+    isin: str,
+    bar: Bar,
+    expected_symbol: str,
+) -> str | None:
+    """Cross-check one dated bar against expected and dated membership identity."""
+
+    if expected_symbol and bar.symbol != expected_symbol:
+        return IDENTITY_EVIDENCE_CONFLICT
+    if _peer_bar_identity_issue(panel, session, isin, bar) is not None:
+        return IDENTITY_EVIDENCE_CONFLICT
+    if bar.symbol:
+        for peer in panel.eligible_peers.get(session, ()):
+            if peer.isin != isin and peer.symbol == bar.symbol:
+                return IDENTITY_EVIDENCE_CONFLICT
+    return None
 
 
 def _issuer_eligible_for_horizon(
@@ -554,7 +600,7 @@ def evaluate_sudden_shock(  # noqa: C901 - frozen shock contract
         base["reason_codes"] = ["SESSION_NOT_IN_VERIFIED_CALENDAR"]
         return base
     if index < SHOCK_LOOKBACK_SESSIONS:
-        gate = _window_gate(panel.sessions[: index + 1])
+        gate = _interval_window_gate(panel.sessions[0], session)
         if gate is not None:
             status, reasons = gate
             base["status"] = status
@@ -567,7 +613,7 @@ def evaluate_sudden_shock(  # noqa: C901 - frozen shock contract
         return base
 
     window_sessions = panel.sessions[index - SHOCK_LOOKBACK_SESSIONS : index + 1]
-    gate = _window_gate(window_sessions)
+    gate = _interval_window_gate(window_sessions[0], window_sessions[-1])
     if gate is not None:
         status, reasons = gate
         base["status"] = status
@@ -650,7 +696,12 @@ def evaluate_sudden_shock(  # noqa: C901 - frozen shock contract
                 for reason in issues
             )
             continue
-        if expected_symbol and prior_bar.symbol != expected_symbol:
+        if (
+            _dated_bar_identity_issue(
+                panel, prior_session, isin, prior_bar, expected_symbol
+            )
+            is not None
+        ):
             missing.append(
                 {
                     "session": prior_session.isoformat(),
@@ -790,7 +841,10 @@ def _ten_session_path(
                 for reason in issues
             )
             continue
-        if expected_symbol and bar.symbol != expected_symbol:
+        if (
+            _dated_bar_identity_issue(panel, session, isin, bar, expected_symbol)
+            is not None
+        ):
             missing.append(
                 {
                     "session": session.isoformat(),
@@ -859,7 +913,7 @@ def _rank_sensitivity_trace(
             }
         ]
     history_sessions = panel.sessions[index - RANK_TRACE_MIN_PRIOR_SESSIONS : index + 1]
-    gate = _window_gate(history_sessions)
+    gate = _interval_window_gate(history_sessions[0], history_sessions[-1])
     if gate is not None:
         status, reasons = gate
         return None, [
@@ -898,7 +952,12 @@ def _rank_sensitivity_trace(
                 )
                 valid = False
                 continue
-            if expected_symbol and bar.symbol != expected_symbol:
+            if (
+                _dated_bar_identity_issue(
+                    panel, session, peer.isin, bar, expected_symbol
+                )
+                is not None
+            ):
                 missing.append(
                     {
                         "session": session.isoformat(),
@@ -978,7 +1037,7 @@ def evaluate_persistent_decline(  # noqa: C901 - frozen persistent-decline contr
         base["reason_codes"] = ["SESSION_NOT_IN_VERIFIED_CALENDAR"]
         return base
     if index < RANK_TRACE_MIN_PRIOR_SESSIONS:
-        gate = _window_gate(panel.sessions[: index + 1])
+        gate = _interval_window_gate(panel.sessions[0], session)
         if gate is not None:
             status, reasons = gate
             base["status"] = status
@@ -992,7 +1051,7 @@ def evaluate_persistent_decline(  # noqa: C901 - frozen persistent-decline contr
     required_sessions = panel.sessions[
         index - RANK_TRACE_MIN_PRIOR_SESSIONS : index + 1
     ]
-    gate = _window_gate(required_sessions)
+    gate = _interval_window_gate(required_sessions[0], required_sessions[-1])
     if gate is not None:
         status, reasons = gate
         base["status"] = status
@@ -1202,8 +1261,13 @@ def evaluate_persistent_decline(  # noqa: C901 - frozen persistent-decline contr
 
     rank_trace, trace_missing = _rank_sensitivity_trace(panel, index, peers, isin)
     if trace_missing:
+        trace_reason_codes = {"RANK_SENSITIVITY_HISTORY_INCOMPLETE"}
+        if any(
+            entry.get("reason") == IDENTITY_EVIDENCE_CONFLICT for entry in trace_missing
+        ):
+            trace_reason_codes.add(IDENTITY_EVIDENCE_CONFLICT)
         base["missing_evidence"] = trace_missing
-        base["reason_codes"] = ["RANK_SENSITIVITY_HISTORY_INCOMPLETE"]
+        base["reason_codes"] = sorted(trace_reason_codes)
         base["rank_trace_missing"] = trace_missing
         return base
     if rank_trace is None:
