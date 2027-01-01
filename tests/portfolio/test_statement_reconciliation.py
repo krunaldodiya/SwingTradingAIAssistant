@@ -805,7 +805,7 @@ def test_unmatched_single_sources_and_external_diagnostic() -> None:
         smartapi_trade_documents=[_smartapi_doc(trade_id="ORPHAN", order_id="ORDX")],
         ledger_reports=[_ledger_doc()],
     )
-    assert only_smart["status"] == "MISMATCH_FOUND"
+    assert only_smart["status"] == "INSUFFICIENT_SOURCES"
     assert only_smart["single_source_groups"]
     single = only_smart["single_source_groups"][0]
     assert single["reason"] == "ABSENT_IN_OTHER_PROVIDED_SOURCES"
@@ -1050,6 +1050,8 @@ def test_smartapi_shapes_and_session_derivation_and_validation() -> None:
         {"records": [smartapi_trade_row(price=-1)]},
         {"records": [smartapi_trade_row(side="HOLD")]},
         {"records": [smartapi_trade_row(price=float("nan"))]},
+        {"records": [smartapi_trade_row(product_type="")]},
+        {"records": [smartapi_trade_row(product_type="   ")]},
     ):
         with pytest.raises(PortfolioError) as exc:
             recon.reconcile_statement_sources(
@@ -1128,11 +1130,16 @@ def test_insufficient_sources_and_single_input_type() -> None:
         trades_reports=[_trades_doc()],
         ledger_reports=[_ledger_doc()],
     )
-    assert with_ledger["status"] == "MISMATCH_FOUND"
+    assert with_ledger["status"] == "INSUFFICIENT_SOURCES"
     assert with_ledger["counts"]["input_artifacts"] == 2
     assert any(
         item["source_type"] == "ledger_report" for item in with_ledger["source_digests"]
     )
+    reconciled = recon.reconcile_statement_sources(
+        trades_reports=[_trades_doc()],
+        smartapi_trade_documents=[_smartapi_doc()],
+    )
+    assert reconciled["status"] == "RECONCILED"
     with pytest.raises(PortfolioError) as exc:
         recon.reconcile_statement_sources(account_label="bad label")
     assert exc.value.code == "INVALID_ARGUMENT"
@@ -1254,3 +1261,144 @@ def test_cli_and_output_dir_and_missing_files(
     assert report["status"] == "RECONCILED"
     written = recon.write_reconciliation_report(report, out_dir)
     assert written.exists()
+
+
+def test_ledger_report_is_not_a_fill_counterparty_source() -> None:
+    trades_only = recon.reconcile_statement_sources(trades_reports=[_trades_doc()])
+    assert trades_only["status"] == "INSUFFICIENT_SOURCES"
+    trades_and_ledger = recon.reconcile_statement_sources(
+        trades_reports=[_trades_doc()],
+        ledger_reports=[_ledger_doc()],
+    )
+    assert trades_and_ledger["status"] == "INSUFFICIENT_SOURCES"
+    assert trades_and_ledger["matched_groups"] == []
+    assert trades_and_ledger["counts"]["input_artifacts"] == 2
+    assert trades_and_ledger["source_digests"] == [
+        {"source_type": "ledger_report", "source_sha256": "d" * 64},
+        {"source_type": "trades_report", "source_sha256": SOURCE_TRADES},
+    ]
+
+
+def test_trades_json_classification_consistency_rejects_tampered_rows() -> None:
+    forged_cases: list[dict[str, Any]] = [
+        {
+            "exchange": "NFO",
+            "segment": "FUTURES",
+            "classification": "EQUITY_CASH_DELIVERY",
+        },
+        {
+            "classification": "EXTERNAL",
+            "managed_by": "EXTERNAL",
+            "attribution": None,
+        },
+        {"order_type": "MIS"},
+        {"product": "MIS"},
+        {"is_external": True},
+        {
+            "classification": "EXTERNAL",
+            "managed_by": "EXTERNAL",
+            "attribution": None,
+            "is_external": False,
+        },
+        {"product": 123},
+        {"order_type": 123},
+    ]
+    smartapi_cnc = smartapi_section_document(
+        records=[smartapi_trade_row(product_type="CNC")]
+    )
+    for overrides in forged_cases:
+        with pytest.raises(PortfolioError) as exc:
+            recon.reconcile_statement_sources(
+                trades_reports=[_trades_doc(**overrides)],
+                smartapi_trade_documents=[smartapi_cnc],
+            )
+        assert exc.value.code == "MALFORMED_RESPONSE"
+
+    for overrides in (
+        {
+            "exchange": "NFO",
+            "segment": "FUTURES",
+            "classification": "EQUITY_CASH_DELIVERY",
+        },
+        {"order_type": "MIS"},
+        {
+            "classification": "EXTERNAL",
+            "managed_by": "EXTERNAL",
+            "attribution": None,
+        },
+    ):
+        with pytest.raises(PortfolioError) as exc:
+            recon.reconcile_statement_sources(trades_reports=[_trades_doc(**overrides)])
+        assert exc.value.message == "trade classification is inconsistent"
+
+    consistent = recon.reconcile_statement_sources(
+        trades_reports=[_trades_doc(is_external=False)],
+        smartapi_trade_documents=[smartapi_section_document()],
+    )
+    assert consistent["status"] == "RECONCILED"
+
+    external_trades = _trades_doc(
+        order_type="MIS",
+        product="CNC",
+        classification="EXTERNAL",
+        managed_by="EXTERNAL",
+        attribution=None,
+        is_external=True,
+    )
+    reconciled = recon.reconcile_statement_sources(
+        trades_reports=[external_trades],
+        smartapi_trade_documents=[_smartapi_doc(product_type="MIS")],
+    )
+    assert reconciled["status"] == "RECONCILED"
+    group = reconciled["matched_groups"][0]
+    assert group["classification"] == "EXTERNAL"
+    assert group["is_external"] is True
+    assert group["mismatch_flags"] == []
+
+
+def test_exchange_mismatch_flag_between_matched_members() -> None:
+    external_trades = _trades_doc(
+        exchange="NFO",
+        segment="FUTURES",
+        classification="EXTERNAL",
+        managed_by="EXTERNAL",
+        attribution=None,
+    )
+    report = recon.reconcile_statement_sources(
+        trades_reports=[external_trades],
+        smartapi_trade_documents=[_smartapi_doc()],
+    )
+    group = report["matched_groups"][0]
+    assert "EXCHANGE_MISMATCH" in group["mismatch_flags"]
+    assert "CLASSIFICATION_MISMATCH" in group["mismatch_flags"]
+    assert group["cross_source_verified"] is False
+    assert report["status"] == "MISMATCH_FOUND"
+
+    isolated = recon.reconcile_statement_sources(
+        trades_reports=[external_trades],
+        smartapi_trade_documents=[
+            smartapi_section_document(
+                records=[smartapi_trade_row(exchange="BSE", product_type="DELIVERY")]
+            )
+        ],
+    )
+    isolated_group = isolated["matched_groups"][0]
+    assert "EXCHANGE_MISMATCH" in isolated_group["mismatch_flags"]
+    assert "CLASSIFICATION_MISMATCH" not in isolated_group["mismatch_flags"]
+    assert isolated_group["cross_source_verified"] is False
+    assert isolated["status"] == "MISMATCH_FOUND"
+
+
+def test_contract_note_fill_bound_limit_and_limit_plus_one() -> None:
+    fill = contract_fill()
+    limit = recon.MAX_CONTRACT_NOTE_FILLS
+    assert limit == 20_000
+    validated = recon.validate_contract_note_report(
+        contract_note_document(fills=[fill] * limit)
+    )
+    assert len(validated["fills"]) == limit
+    with pytest.raises(PortfolioError) as exc:
+        recon.validate_contract_note_report(
+            contract_note_document(fills=[fill] * (limit + 1))
+        )
+    assert exc.value.code == "MALFORMED_RESPONSE"

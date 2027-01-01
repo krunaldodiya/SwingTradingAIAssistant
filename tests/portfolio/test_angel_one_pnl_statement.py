@@ -244,9 +244,72 @@ def test_pnl_csv_multisheet_and_load(
 
 
 def test_pnl_report_writer_rejects_bad_digest(tmp_path: Path) -> None:
+    out_dir = tmp_path / "out"
+    for bad in (1, "short", "A" * 64, "g" * 64, "a" * 15 + "/", "../" * 20):
+        with pytest.raises(PortfolioError) as exc:
+            pnl_stmt.write_pnl_report({"source": {"sha256": bad}}, out_dir)
+        assert exc.value.code == "MALFORMED_RESPONSE"
+    assert not out_dir.exists()
+    assert not any(tmp_path.iterdir())
     with pytest.raises(PortfolioError) as exc:
-        pnl_stmt.write_pnl_report({"source": {"sha256": 1}}, tmp_path / "out")
+        pnl_stmt.write_pnl_report({"source": "bad"}, out_dir)
     assert exc.value.code == "MALFORMED_RESPONSE"
+    assert not out_dir.exists()
+    assert not any(tmp_path.iterdir())
+
+
+def test_pnl_multisheet_header_matched_failures_do_not_skip_to_valid_sheet(
+    tmp_path: Path,
+) -> None:
+    tmp_path.chmod(0o700)
+    valid_body = [*PREAMBLE, HEADER, *_rows()]
+    valid_path = tmp_path / "valid-pnl-multisheet.xlsx"
+    valid_path.write_bytes(xlsx_bytes([("Title", [["hello"]]), ("P&L", valid_body)]))
+    assert pnl_stmt.load_pnl_statement(valid_path)["summary"]["row_count"] == 4
+
+    extra_column = xlsx_bytes(
+        [
+            (
+                "Broken",
+                [
+                    *PREAMBLE,
+                    [*HEADER, "Extra"],
+                    ["EQUITY", "1.00", "0.00", "1.00", "0.00", "100.00", "x"],
+                ],
+            ),
+            ("P&L", valid_body),
+        ]
+    )
+    valid_path.write_bytes(extra_column)
     with pytest.raises(PortfolioError) as exc:
-        pnl_stmt.write_pnl_report({"source": "bad"}, tmp_path / "out")
+        pnl_stmt.load_pnl_statement(valid_path)
+    assert exc.value.code == "UNSUPPORTED_SCHEMA"
+
+    blank_rows = xlsx_bytes(
+        [
+            ("Broken", [*PREAMBLE, HEADER, ["", "1.00", "0.00", "1.00", "0.00", "1"]]),
+            ("P&L", valid_body),
+        ]
+    )
+    valid_path.write_bytes(blank_rows)
+    with pytest.raises(PortfolioError) as exc:
+        pnl_stmt.load_pnl_statement(valid_path)
+    assert exc.value.code == "UNSUPPORTED_SCHEMA"
+
+    invalid_value = xlsx_bytes(
+        [
+            (
+                "Broken",
+                [
+                    *PREAMBLE,
+                    HEADER,
+                    ["EQUITY", "bad", "0.00", "1.00", "0.00", "100.00"],
+                ],
+            ),
+            ("P&L", valid_body),
+        ]
+    )
+    valid_path.write_bytes(invalid_value)
+    with pytest.raises(PortfolioError) as exc:
+        pnl_stmt.load_pnl_statement(valid_path)
     assert exc.value.code == "MALFORMED_RESPONSE"

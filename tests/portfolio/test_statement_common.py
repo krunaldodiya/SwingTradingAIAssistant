@@ -25,14 +25,70 @@ def test_exact_paise_parser_accepts_exact_values() -> None:
     assert common.parse_paise_exact("0.01") == 1
     assert common.parse_paise_exact("100.00") == 10_000
     assert common.parse_paise_exact("1,234.56") == 123_456
+    assert common.parse_paise_exact("1,234") == 123_400
+    assert common.parse_paise_exact("1,23,456.78") == 12_345_678
+    assert common.parse_paise_exact("12,34,567") == 123_456_700
+    assert common.parse_paise_exact("1,23,45,678") == 1_234_567_800
     assert common.parse_paise_exact("0") == 0
     assert common.parse_paise_exact("0.00") == 0
     assert common.parse_paise_exact("", allow_blank=True) == 0
     assert common.parse_paise_exact("10000000000000000.00") == 10**18
     assert common.parse_signed_paise_exact("-1234.56") == -123_456
     assert common.parse_signed_paise_exact("1234.56") == 123_456
+    assert common.parse_signed_paise_exact("-1,234.56") == -123_456
+    assert common.parse_signed_paise_exact("-1,23,456.78") == -12_345_678
     assert common.parse_signed_paise_exact("-0.00") == 0
     assert common.parse_decimal_exact("0.01", allow_sign=True) == 1
+
+
+@pytest.mark.parametrize(
+    "parser",
+    [
+        common.parse_paise_exact,
+        common.parse_signed_paise_exact,
+        common.parse_quantity_exact,
+    ],
+)
+@pytest.mark.parametrize(
+    "value",
+    [
+        "1,23",
+        "1,2.34",
+        "1,2345",
+        "12,34",
+        ",123",
+        "123,",
+        "1,,234",
+        "1,2",
+        "1,2.0",
+        "1.2,34",
+        "-1,23",
+    ],
+)
+def test_exact_parsers_reject_malformed_comma_grouping(value: str, parser: Any) -> None:
+    with pytest.raises(PortfolioError) as exc:
+        parser(value)
+    assert _code(exc) == "MALFORMED_RESPONSE"
+
+
+def test_csv_cell_length_bound_limit_and_limit_plus_one() -> None:
+    limit = common.MAX_CELL_TEXT_LENGTH
+    assert common.read_csv_rows(("x" * limit + "\n").encode()) == [["x" * limit]]
+    with pytest.raises(PortfolioError) as exc:
+        common.read_csv_rows(("x" * (limit + 1) + "\n").encode())
+    assert _code(exc) == "MALFORMED_RESPONSE"
+
+
+def test_validate_sha256_hex() -> None:
+    digest = "a" * 64
+    assert common.validate_sha256_hex(digest) == digest
+    for bad in ("short", "A" * 64, "g" * 64, "a" * 15 + "/", "../" * 20, 123):
+        with pytest.raises(PortfolioError) as exc:
+            common.validate_sha256_hex(bad)
+        assert _code(exc) == "MALFORMED_RESPONSE"
+    with pytest.raises(PortfolioError) as exc:
+        common.validate_sha256_hex("bad", "custom message")
+    assert exc.value.message == "custom message"
 
 
 @pytest.mark.parametrize(
@@ -76,6 +132,11 @@ def test_exact_quantity_parser() -> None:
     assert common.parse_quantity_exact("10") == 10
     assert common.parse_quantity_exact("10.00") == 10
     assert common.parse_quantity_exact("1,000") == 1000
+    assert common.parse_quantity_exact("1,234") == 1234
+    assert common.parse_quantity_exact("1,23,456") == 123_456
+    assert common.parse_quantity_exact("12,34,567") == 1_234_567
+    assert common.parse_quantity_exact("1,23,45,678") == 12_345_678
+    assert common.parse_quantity_exact("1,234.00") == 1234
     assert common.parse_quantity_exact("0", allow_zero=True) == 0
     assert common.parse_quantity_exact("0.0", allow_zero=True) == 0
     for bad in ("10.5", "abc", "1e2", "NaN", "10.", ""):
@@ -603,6 +664,44 @@ def test_classification_helpers() -> None:
         )[0]
         == "EXTERNAL"
     )
+    for external_order_type in (
+        "MIS",
+        "NRML",
+        "MTF",
+        "BO",
+        "CO",
+        "CARRY",
+        "CARRYFORWARD",
+        "MIS_LIMIT",
+        "carry forward",
+        "FUTURE",
+        "OPTIONS",
+    ):
+        assert (
+            common.classify_trade_row(
+                segment="CAPITAL",
+                exchange="NSE",
+                product="",
+                order_type=external_order_type,
+            )[0]
+            == "EXTERNAL"
+        )
+    assert (
+        common.classify_trade_row(
+            segment="CAPITAL", exchange="NSE", product="CNC", order_type="MIS"
+        )[0]
+        == "EXTERNAL"
+    )
+    for equity_order_type in ("LIMIT", "MARKET", "MISSING"):
+        assert (
+            common.classify_trade_row(
+                segment="CAPITAL",
+                exchange="NSE",
+                product="CNC",
+                order_type=equity_order_type,
+            )[0]
+            == "EQUITY_CASH_DELIVERY"
+        )
     with pytest.raises(PortfolioError) as exc:
         common.classify_trade_row(segment="", exchange="NSE", product="", order_type="")
     assert _code(exc) == "MALFORMED_RESPONSE"

@@ -236,6 +236,16 @@ def test_capture_window_guards_and_weekends(
             client=client,
             storage_root=tmp_path,
             expected_session=SESSION,
+            clock=lambda: "2027-01-01",  # type: ignore[arg-type,return-value]
+        )
+    assert exc.value.code == "INVALID_ARGUMENT"
+    assert exc.value.message == "clock must return a timezone-aware datetime"
+    assert not list(tmp_path.rglob("tradebook-close-*.json"))
+    with pytest.raises(PortfolioError) as exc:
+        capture.capture_after_close_tradebook(
+            client=client,
+            storage_root=tmp_path,
+            expected_session=SESSION,
             clock=_ist_clock(2026, 12, 18, 16, 0),
             account_label="bad label",
         )

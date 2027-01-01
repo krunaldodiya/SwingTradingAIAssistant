@@ -36,6 +36,7 @@ from .statement_common import (
     sha256_hex,
     summarize_header_rows,
     validate_row_widths,
+    validate_sha256_hex,
     write_immutable_receipt,
 )
 
@@ -295,28 +296,22 @@ def _build_summary(
     }
 
 
-def _parse_sheet_rows(
-    rows: Sequence[Sequence[str]],
-) -> tuple[list[_LedgerRow], dict[str, object]]:
-    header_index, layout = find_header_row(rows, LEDGER_HEADER_FIELDS)
-    validate_row_widths(rows, header_index)
-    header_summary = summarize_header_rows(rows[:header_index])
-    return _parse_rows(rows, header_index, layout), header_summary
-
-
 def _locate_ledger(
     sheets: Sequence[tuple[str, list[list[str]]]],
 ) -> tuple[list[_LedgerRow], dict[str, object]]:
     first_error: PortfolioError | None = None
     for _name, sheet_rows in sheets:
         try:
-            return _parse_sheet_rows(sheet_rows)
+            header_index, layout = find_header_row(sheet_rows, LEDGER_HEADER_FIELDS)
         except PortfolioError as exc:
-            if exc.code in {"UNSUPPORTED_SCHEMA", "MALFORMED_RESPONSE"}:
+            if exc.code == "UNSUPPORTED_SCHEMA":
                 if first_error is None:
                     first_error = exc
                 continue
             raise
+        validate_row_widths(sheet_rows, header_index)
+        header_summary = summarize_header_rows(sheet_rows[:header_index])
+        return _parse_rows(sheet_rows, header_index, layout), header_summary
     if first_error is not None:
         raise first_error
     raise PortfolioError("UNSUPPORTED_SCHEMA", "statement table header not found")
@@ -366,9 +361,9 @@ def write_ledger_report(report: Mapping[str, Any], output_dir: Path) -> Path:
     if not isinstance(raw_source, Mapping):
         raise PortfolioError("MALFORMED_RESPONSE", "ledger report source is invalid")
     source = cast("Mapping[str, object]", raw_source)
-    sha256 = source.get("sha256")
-    if not isinstance(sha256, str):
-        raise PortfolioError("MALFORMED_RESPONSE", "ledger report digest is invalid")
+    sha256 = validate_sha256_hex(
+        source.get("sha256"), "ledger report digest is invalid"
+    )
     filename = f"ledger-statement-{sha256[:16]}.json"
     path, _created = write_immutable_receipt(report, output_dir, filename)
     return path
@@ -413,3 +408,7 @@ __all__ = [
     "parse_ledger_statement",
     "write_ledger_report",
 ]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

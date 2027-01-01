@@ -341,9 +341,46 @@ def test_ledger_cli_and_output_dir(
 
 
 def test_ledger_report_writer_rejects_bad_digest(tmp_path: Path) -> None:
+    out_dir = tmp_path / "out"
+    for bad in (123, "short", "A" * 64, "g" * 64, "a" * 15 + "/", "../" * 20):
+        with pytest.raises(PortfolioError) as exc:
+            ledger_stmt.write_ledger_report({"source": {"sha256": bad}}, out_dir)
+        assert exc.value.code == "MALFORMED_RESPONSE"
+    assert not out_dir.exists()
+    assert not any(tmp_path.iterdir())
     with pytest.raises(PortfolioError) as exc:
-        ledger_stmt.write_ledger_report({"source": {"sha256": 123}}, tmp_path / "out")
+        ledger_stmt.write_ledger_report({"source": None}, out_dir)
     assert exc.value.code == "MALFORMED_RESPONSE"
+    assert not out_dir.exists()
+    assert not any(tmp_path.iterdir())
+
+
+def test_ledger_multisheet_header_matched_failures_do_not_skip_to_valid_sheet(
+    tmp_path: Path,
+) -> None:
+    tmp_path.chmod(0o700)
+    valid_body = [*PREAMBLE, HEADER, *_rows()]
+    valid_path = tmp_path / "valid-multisheet.xlsx"
+    valid_path.write_bytes(xlsx_bytes([("Title", [["hello"]]), ("Ledger", valid_body)]))
+    assert ledger_stmt.load_ledger_statement(valid_path)["summary"]["row_count"] == 9
+
+    broken_debit = xlsx_bytes(
+        [
+            ("Broken", [HEADER, ["2026-12-01", "BAD", "", "-5.00", "", "1000.00"]]),
+            ("Ledger", valid_body),
+        ]
+    )
+    valid_path.write_bytes(broken_debit)
     with pytest.raises(PortfolioError) as exc:
-        ledger_stmt.write_ledger_report({"source": None}, tmp_path / "out")
+        ledger_stmt.load_ledger_statement(valid_path)
     assert exc.value.code == "MALFORMED_RESPONSE"
+
+    rows = _rows()
+    rows[3][5] = "1485.01"
+    broken_balance = xlsx_bytes(
+        [("Broken", [*PREAMBLE, HEADER, *rows]), ("Ledger", valid_body)]
+    )
+    valid_path.write_bytes(broken_balance)
+    with pytest.raises(PortfolioError) as exc:
+        ledger_stmt.load_ledger_statement(valid_path)
+    assert exc.value.code == "LEDGER_BALANCE_MISMATCH"

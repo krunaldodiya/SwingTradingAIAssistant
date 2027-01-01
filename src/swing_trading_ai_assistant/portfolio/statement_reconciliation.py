@@ -43,6 +43,7 @@ from .statement_common import (
     canonical_json,
     canonical_sha256,
     classify_statement_fill,
+    classify_trade_row,
     execute_cli,
     is_non_equity_external,
     parse_iso_aware_datetime,
@@ -51,12 +52,14 @@ from .statement_common import (
     parse_quantity_exact,
     read_json_object,
     to_ist,
+    tokenize_label,
     validate_account_label,
     write_immutable_receipt,
 )
 
 CONTRACT_NOTE_REPORT_SCHEMA: Final = "broker-contract-note-report@v1"
 RECONCILIATION_REPORT_SCHEMA: Final = "statement-reconciliation-report@v1"
+MAX_CONTRACT_NOTE_FILLS: Final = 20_000
 SHA256_PATTERN: Final = re.compile(r"^[0-9a-f]{64}$")
 _ISIN_PATTERN: Final = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}[0-9]$")
 _SYMBOL_PATTERN: Final = re.compile(r"^[A-Z0-9][A-Z0-9._-]{0,63}$")
@@ -128,6 +131,7 @@ _FEE_COMPONENT_FLAGS: Final[dict[str, str]] = {
 _SOURCE_TYPES: Final = frozenset(
     {"smartapi", "trades_report", "contract_note", "ledger_report"}
 )
+_FILL_SOURCE_TYPES: Final = frozenset({"smartapi", "trades_report", "contract_note"})
 _SESSION_FEE_SCOPE_NOTE: Final = "ACCOUNT_SESSION_TOTAL_ALL_SEGMENTS"
 _COST_REFERENCE_BPS: Final[tuple[float, float]] = (20.13, 34.06)
 
@@ -423,7 +427,12 @@ def validate_contract_note_report(doc: Mapping[str, object]) -> dict[str, Any]:
     fills_raw = mapping["fills"]
     if not isinstance(fills_raw, list):
         raise PortfolioError("MALFORMED_RESPONSE", "contract note fills are invalid")
-    fills = [_validate_contract_fill(item) for item in cast("list[object]", fills_raw)]
+    raw_fills = cast("list[object]", fills_raw)
+    if len(raw_fills) > MAX_CONTRACT_NOTE_FILLS:
+        raise PortfolioError(
+            "MALFORMED_RESPONSE", "contract note fills exceed the safe bound"
+        )
+    fills = [_validate_contract_fill(item) for item in raw_fills]
     charges = _validate_contract_charges(mapping["charges"])
     return {
         "schema": CONTRACT_NOTE_REPORT_SCHEMA,
@@ -633,6 +642,28 @@ def _require_fee_int(value: object) -> int:
     return _require_int_value(value, "trades report fee fields are invalid")
 
 
+def _normalize_trades_product(row: Mapping[str, object]) -> str:
+    values: list[str] = []
+    for key in ("product", "product_type"):
+        if key not in row or row[key] is None:
+            continue
+        value = row[key]
+        if not isinstance(value, str):
+            raise PortfolioError(
+                "MALFORMED_RESPONSE", "trades report product is invalid"
+            )
+        stripped = value.strip()
+        if stripped:
+            values.append(
+                _require_text_field(
+                    stripped, "trades report product is invalid", max_length=64
+                )
+            )
+    if len(set(values)) > 1:
+        raise PortfolioError("MALFORMED_RESPONSE", "trades report product is invalid")
+    return values[0] if values else ""
+
+
 def _normalize_trades_row(row: Mapping[str, object]) -> NormalizedFill:
     trade_id_raw = _require_text_field(
         row.get("trade_id"), "trades report identifier is invalid", max_length=256
@@ -664,6 +695,38 @@ def _normalize_trades_row(row: Mapping[str, object]) -> NormalizedFill:
         raise PortfolioError(
             "MALFORMED_RESPONSE", "trades report classification is invalid"
         )
+    raw_order_type = row.get("order_type", "")
+    if not isinstance(raw_order_type, str):
+        raise PortfolioError(
+            "MALFORMED_RESPONSE", "trades report order type is invalid"
+        )
+    order_type = (
+        _require_text_field(
+            raw_order_type.strip(),
+            "trades report order type is invalid",
+            max_length=64,
+        )
+        if raw_order_type.strip()
+        else ""
+    )
+    expected_classification = classify_trade_row(
+        segment=segment,
+        exchange=exchange,
+        product=_normalize_trades_product(row),
+        order_type=order_type,
+    )[0]
+    if classification != expected_classification:
+        raise PortfolioError(
+            "MALFORMED_RESPONSE", "trade classification is inconsistent"
+        )
+    if "is_external" in row:
+        reported_external = row["is_external"]
+        if not isinstance(reported_external, bool) or reported_external != (
+            classification == EXTERNAL_CLASSIFICATION
+        ):
+            raise PortfolioError(
+                "MALFORMED_RESPONSE", "trade classification is inconsistent"
+            )
     quantity = _require_int_value(
         row.get("quantity"), "trades report quantity is invalid", minimum=1
     )
@@ -1136,6 +1199,17 @@ def _group_mismatch_flags(
         flags,
         [member.session for member in members if member.session is not None],
         "SESSION_MISMATCH",
+    )
+    _compare_optional_text_flag(
+        flags,
+        [
+            exchange_token
+            for exchange_token in (
+                tokenize_label(member.exchange) for member in members
+            )
+            if exchange_token
+        ],
+        "EXCHANGE_MISMATCH",
     )
     _compare_optional_text_flag(
         flags,
@@ -1847,6 +1921,7 @@ def reconcile_statement_sources(
         for artifact in artifacts
     ]
     source_types_present = {artifact.source_type for artifact in artifacts}
+    fill_source_types = source_types_present & _FILL_SOURCE_TYPES
     non_equity_external_count = sum(1 for fill in all_fills if fill.is_external)
     counts: dict[str, int] = {
         "input_artifacts": len(artifacts),
@@ -1867,7 +1942,7 @@ def reconcile_statement_sources(
         bool(group["mismatch_flags"]) or group["cross_source_verified"] is not True
         for group in matched_groups
     )
-    insufficient = len(source_types_present) < 2 or len(all_fills) == 0
+    insufficient = len(fill_source_types) < 2 or len(all_fills) == 0
     if insufficient:
         status = "INSUFFICIENT_SOURCES"
     elif (
@@ -1985,3 +2060,7 @@ __all__ = [
     "validate_contract_note_report",
     "write_reconciliation_report",
 ]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -65,13 +65,21 @@ def _validate_expected_session(expected_session: date) -> None:
         raise PortfolioError("INVALID_ARGUMENT", _WEEKEND_ERROR)
 
 
-def _validate_window(*, expected_session: date, clock: Callable[[], datetime]) -> None:
-    _validate_expected_session(expected_session)
-    now = clock()
-    if now.tzinfo is None or now.utcoffset() is None:
+def _validate_clock_value(value: object) -> datetime:
+    if not isinstance(value, datetime):
         raise PortfolioError(
             "INVALID_ARGUMENT", "clock must return a timezone-aware datetime"
         )
+    if value.tzinfo is None or value.utcoffset() is None:
+        raise PortfolioError(
+            "INVALID_ARGUMENT", "clock must return a timezone-aware datetime"
+        )
+    return value
+
+
+def _validate_window(*, expected_session: date, clock: Callable[[], datetime]) -> None:
+    _validate_expected_session(expected_session)
+    now = _validate_clock_value(clock())
     now_ist = now.astimezone(IST_TZ)
     if (
         now_ist.date() != expected_session
@@ -337,3 +345,7 @@ __all__ = [
     "main",
     "parse_expected_session",
 ]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -139,6 +139,22 @@ _EXTERNAL_EXCHANGE_TOKENS: Final[frozenset[str]] = frozenset(
 _DELIVERY_PRODUCT_TOKENS: Final[frozenset[str]] = frozenset(
     {"DELIVERY", "CNC", "CASH", "EQ", "EQUITY", "NORMAL", "Y", "YES"}
 )
+_EXTERNAL_ORDER_TYPE_TOKENS: Final[frozenset[str]] = frozenset(
+    {
+        "MIS",
+        "INTRADAY",
+        "NRML",
+        "MTF",
+        "BO",
+        "CO",
+        "CARRY",
+        "CARRYFORWARD",
+        "FUTURE",
+        "FUTURES",
+        "OPTION",
+        "OPTIONS",
+    }
+)
 _EXTERNAL_PRODUCT_TOKENS: Final[frozenset[str]] = frozenset(
     {
         "INTRADAY",
@@ -205,6 +221,10 @@ _HEADER_LABELS: Final[frozenset[str]] = frozenset(
 )
 _NUMERIC_PATTERN: Final = re.compile(r"^[+-]?[0-9]+(?:\.[0-9]+)?$")
 _QUANTITY_PATTERN: Final = re.compile(r"^[+-]?[0-9]+(?:\.[0-9]+)?$")
+_COMMA_GROUP_PATTERN: Final = re.compile(
+    r"^(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,2}(?:,[0-9]{2})+,[0-9]{3})$"
+)
+_SHA256_HEX_PATTERN: Final = re.compile(r"^[0-9a-f]{64}$")
 _ISO_DATE_PATTERN: Final = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 _DMY_DASH_PATTERN: Final = re.compile(r"^[0-9]{2}-[0-9]{2}-[0-9]{4}$")
 _DMY_SLASH_PATTERN: Final = re.compile(r"^[0-9]{2}/[0-9]{2}/[0-9]{4}$")
@@ -239,6 +259,15 @@ def canonical_json(payload: object) -> str:
 def sha256_hex(payload: bytes) -> str:
     """Return the lowercase SHA-256 hex digest of bytes."""
     return hashlib.sha256(payload).hexdigest()
+
+
+def validate_sha256_hex(
+    value: object, message: str = "report digest is invalid"
+) -> str:
+    """Validate a lowercase 64-character SHA-256 hex digest."""
+    if not isinstance(value, str) or _SHA256_HEX_PATTERN.fullmatch(value) is None:
+        raise PortfolioError("MALFORMED_RESPONSE", message)
+    return value
 
 
 def canonical_sha256(payload: object) -> str:
@@ -289,6 +318,26 @@ def _scale_decimal_to_paise(digits: tuple[int, ...], exponent: int) -> int:
     return coefficient
 
 
+def _normalize_numeric_text(raw: str, *, label: str) -> str:
+    """Validate optional thousands grouping and remove accepted commas."""
+    text = raw.strip()
+    if not text:
+        return ""
+    sign = ""
+    body = text
+    if body[0] in "+-":
+        sign = body[0]
+        body = body[1:]
+    integer_part, dot, fractional_part = body.partition(".")
+    if "," in fractional_part:
+        raise PortfolioError("MALFORMED_RESPONSE", f"{label} value is malformed")
+    if "," in integer_part:
+        if _COMMA_GROUP_PATTERN.fullmatch(integer_part) is None:
+            raise PortfolioError("MALFORMED_RESPONSE", f"{label} value is malformed")
+        integer_part = integer_part.replace(",", "")
+    return f"{sign}{integer_part}{dot}{fractional_part}"
+
+
 def parse_decimal_exact(
     text: str,
     *,
@@ -296,7 +345,7 @@ def parse_decimal_exact(
     allow_blank: bool = False,
 ) -> int:
     """Parse decimal text to exact integer paise without context rounding."""
-    cleaned = text.strip().replace(",", "")
+    cleaned = _normalize_numeric_text(text, label="numeric")
     if not cleaned:
         if allow_blank:
             return 0
@@ -341,7 +390,7 @@ def _scale_quantity(digits: tuple[int, ...], exponent: int) -> int:
 
 def parse_quantity_exact(value: str, *, allow_zero: bool = False) -> int:
     """Parse an exact non-negative integral quantity from statement text."""
-    cleaned = value.strip().replace(",", "")
+    cleaned = _normalize_numeric_text(value, label="quantity")
     if not cleaned:
         raise PortfolioError("MALFORMED_RESPONSE", "quantity value is missing")
     sign, digits, exponent = _validated_decimal(cleaned, label="quantity")
@@ -907,6 +956,11 @@ def _parse_csv_text(text: str) -> list[list[str]]:
                 raise PortfolioError(
                     "MALFORMED_RESPONSE", "CSV column count exceeds the safe bound"
                 )
+            for cell in row:
+                if len(cell) > MAX_CELL_TEXT_LENGTH:
+                    raise PortfolioError(
+                        "MALFORMED_RESPONSE", "CSV cell text exceeds the safe bound"
+                    )
             rows.append(row)
     except csv.Error as exc:
         raise PortfolioError("MALFORMED_RESPONSE", "CSV input is malformed") from exc
@@ -1241,7 +1295,7 @@ def classify_trade_row(
             exchange.upper().strip(),
         )
     product_token = tokenize_label(product)
-    order_type_token = tokenize_label(order_type)
+    order_type_tokens = frozenset(re.findall(r"[A-Z0-9]+", order_type.upper()))
     if product_token and (
         product_token in _EXTERNAL_PRODUCT_TOKENS
         or product_token not in _DELIVERY_PRODUCT_TOKENS
@@ -1251,10 +1305,7 @@ def classify_trade_row(
             segment.upper().strip(),
             exchange.upper().strip(),
         )
-    if any(
-        marker in order_type_token
-        for marker in ("INTRADAY", "CARRYFORWARD", "FUTURE", "OPTION")
-    ):
+    if order_type_tokens & _EXTERNAL_ORDER_TYPE_TOKENS:
         return (
             EXTERNAL_CLASSIFICATION,
             segment.upper().strip(),

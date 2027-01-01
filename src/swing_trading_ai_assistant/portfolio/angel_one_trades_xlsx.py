@@ -36,7 +36,6 @@ from .statement_common import (
     execute_cli,
     extract_field_value,
     find_header_row,
-    normalize_header,
     parse_date_only,
     parse_paise_exact,
     parse_quantity_exact,
@@ -127,12 +126,22 @@ _PRODUCT_COLUMN_ALIASES: Final[frozenset[str]] = frozenset(
         "trade type",
     }
 )
-_HEADER_FIELDS: Final[tuple[HeaderField, ...]] = tuple(
-    HeaderField(name=column, aliases=(column,), required=True)
-    for column in CORE_REQUIRED_COLUMNS
-) + tuple(
-    HeaderField(name=column, aliases=(column,), required=False)
-    for column in GST_SOURCE_COLUMNS
+_HEADER_FIELDS: Final[tuple[HeaderField, ...]] = (
+    tuple(
+        HeaderField(name=column, aliases=(column,), required=True)
+        for column in CORE_REQUIRED_COLUMNS
+    )
+    + tuple(
+        HeaderField(name=column, aliases=(column,), required=False)
+        for column in GST_SOURCE_COLUMNS
+    )
+    + (
+        HeaderField(
+            name="product",
+            aliases=tuple(sorted(_PRODUCT_COLUMN_ALIASES)),
+            required=False,
+        ),
+    )
 )
 
 
@@ -151,13 +160,6 @@ class _ParsedFields:
     session: str
     order_id: str
     trade_id: str
-
-
-def _first_product(row: Sequence[str], product_columns: Sequence[int]) -> str:
-    for column in product_columns:
-        if column < len(row) and row[column].strip():
-            return sanitize_text(row[column])
-    return ""
 
 
 def _parse_fee_breakdown(row: Sequence[str], layout: HeaderLayout) -> dict[str, int]:
@@ -180,7 +182,6 @@ def _parse_fee_breakdown(row: Sequence[str], layout: HeaderLayout) -> dict[str, 
 def _parse_row_fields(
     row: Sequence[str],
     layout: HeaderLayout,
-    product_columns: Sequence[int],
 ) -> _ParsedFields:
     scrip = sanitize_text(extract_field_value(row, layout, "Scrip/Contract"))
     if not scrip:
@@ -191,10 +192,11 @@ def _parse_row_fields(
     order_type = sanitize_text(extract_field_value(row, layout, "Order Type"))
     segment_raw = sanitize_text(extract_field_value(row, layout, "Segment"))
     exchange_raw = sanitize_text(extract_field_value(row, layout, "Exchange"))
+    product = sanitize_text(extract_field_value(row, layout, "product"))
     classification, segment, exchange = classify_trade_row(
         segment=segment_raw,
         exchange=exchange_raw,
-        product=_first_product(row, product_columns),
+        product=product,
         order_type=order_type,
     )
     quantity = parse_quantity_exact(
@@ -225,14 +227,8 @@ def _parse_row_fields(
     )
 
 
-def _is_brought_forward(fields: _ParsedFields, total_fees: int) -> bool:
-    return (
-        not fields.order_id
-        and not fields.trade_id
-        and total_fees == 0
-        and fields.classification == EXTERNAL_CLASSIFICATION
-        and fields.scrip.casefold().endswith("(bf)")
-    )
+def _has_bf_suffix(label: str) -> bool:
+    return label.strip().casefold().endswith("(bf)")
 
 
 def _ownership_fields(classification: str) -> dict[str, object]:
@@ -356,7 +352,14 @@ def _append_parsed_row(
         fields.buy_price_paise if fields.side == "BUY" else fields.sell_price_paise
     )
     total_fees = sum(fields.fee_breakdown.values())
-    if _is_brought_forward(fields, total_fees):
+    if _has_bf_suffix(fields.scrip):
+        if (
+            fields.order_id
+            or fields.trade_id
+            or total_fees != 0
+            or fields.classification != EXTERNAL_CLASSIFICATION
+        ):
+            raise PortfolioError("MALFORMED_RESPONSE", "brought-forward row is invalid")
         _append_brought_forward(fields, side_price, brought_forward_rows)
         return
     if fields.quantity == 0:
@@ -369,7 +372,6 @@ def _parse_data_rows(
     rows: Sequence[Sequence[str]],
     header_index: int,
     layout: HeaderLayout,
-    product_columns: Sequence[int],
 ) -> tuple[
     list[dict[str, object]],
     list[dict[str, object]],
@@ -382,7 +384,7 @@ def _parse_data_rows(
     for row in rows[header_index + 1 :]:
         if not any(cell.strip() for cell in row):
             continue
-        fields = _parse_row_fields(row, layout, product_columns)
+        fields = _parse_row_fields(row, layout)
         _append_parsed_row(
             fields, trades, split_rows, brought_forward_rows, seen_trade_ids
         )
@@ -393,30 +395,15 @@ def _gst_source_present(layout: HeaderLayout) -> bool:
     return any(layout.columns.get(column) for column in GST_SOURCE_COLUMNS)
 
 
-def _product_columns(
-    header: Sequence[str],
-) -> list[int]:
-    return [
-        index
-        for index, raw in enumerate(header)
-        if normalize_header(raw) in _PRODUCT_COLUMN_ALIASES
-    ]
-
-
 def _find_table_header(
     rows: Sequence[Sequence[str]],
-) -> tuple[int, HeaderLayout, list[int], dict[str, object]]:
+) -> tuple[int, HeaderLayout, dict[str, object]]:
     header_index, layout = find_header_row(rows, _HEADER_FIELDS)
     if not _gst_source_present(layout):
         raise PortfolioError(
             "UNSUPPORTED_SCHEMA", "required statement column is missing"
         )
-    return (
-        header_index,
-        layout,
-        _product_columns(rows[header_index]),
-        summarize_header_rows(rows[:header_index]),
-    )
+    return header_index, layout, summarize_header_rows(rows[:header_index])
 
 
 def _locate_table(
@@ -425,20 +412,19 @@ def _locate_table(
     list[list[str]],
     int,
     HeaderLayout,
-    list[int],
     dict[str, object],
 ]:
     first_error: PortfolioError | None = None
     for _name, sheet_rows in sheets:
         try:
-            header_index, layout, products, summary = _find_table_header(sheet_rows)
+            header_index, layout, summary = _find_table_header(sheet_rows)
         except PortfolioError as exc:
             if exc.code == "UNSUPPORTED_SCHEMA":
                 if first_error is None:
                     first_error = exc
                 continue
             raise
-        return sheet_rows, header_index, layout, products, summary
+        return sheet_rows, header_index, layout, summary
     if first_error is not None:
         raise first_error
     raise PortfolioError("UNSUPPORTED_SCHEMA", "statement table header not found")
@@ -813,10 +799,10 @@ def parse_trades_report(payload: bytes, *, source_format: str) -> dict[str, Any]
     digest = sha256_hex(payload)
     receipt = f"{RECEIPT_PREFIX}{digest}"
     sheets = read_statement_sheets(payload, source_format)
-    rows, header_index, layout, products, header_summary = _locate_table(sheets)
+    rows, header_index, layout, header_summary = _locate_table(sheets)
     validate_row_widths(rows, header_index)
     raw_trades, split_rows, brought_forward_rows = _parse_data_rows(
-        rows, header_index, layout, products
+        rows, header_index, layout
     )
     orders, trades = _build_orders(raw_trades, split_rows)
     summary = {
@@ -1089,3 +1075,7 @@ __all__ = [
     "parse_trades_report",
     "read_xlsx_rows",
 ]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

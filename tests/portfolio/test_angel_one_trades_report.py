@@ -906,3 +906,102 @@ def test_cli_helpers_emit_deterministic_json(
     assert str(tmp_path) not in error
     assert trades_xlsx.main(["--bad-arg"]) == 2
     assert json.loads(capsys.readouterr().err)["code"] == "INVALID_ARGUMENT"
+
+
+def test_product_alias_columns_agree_or_fail_conflicting_field_alias() -> None:
+    base = dict(zip(trades_xlsx.REQUIRED_COLUMNS, _base_rows()[0], strict=True))
+    for header_tail, values_tail in (
+        (["Product", "Product Type"], {"Product": "CNC", "Product Type": "MIS"}),
+        (["Product Type", "Product"], {"Product Type": "MIS", "Product": "CNC"}),
+        (["Product", "Product Type"], {"Product": "CNC", "Product Type": ""}),
+    ):
+        header = [*trades_xlsx.REQUIRED_COLUMNS, *header_tail]
+        row_values = {**base, **values_tail}
+        row = [row_values.get(column, "") for column in header]
+        with pytest.raises(PortfolioError) as exc:
+            trades_xlsx.parse_angel_one_trades_xlsx(_custom_workbook(header, [row]))
+        assert exc.value.code == "CONFLICTING_FIELD_ALIAS"
+
+    for product_value, expected in (
+        ("CNC", "EQUITY_CASH_DELIVERY"),
+        ("MIS", "EXTERNAL"),
+    ):
+        header = [*trades_xlsx.REQUIRED_COLUMNS, "Product", "Product Type"]
+        row_values = {
+            **base,
+            "Product": product_value,
+            "Product Type": product_value,
+        }
+        row = [row_values.get(column, "") for column in header]
+        report = trades_xlsx.parse_angel_one_trades_xlsx(
+            _custom_workbook(header, [row])
+        )
+        assert report["trades"][0]["classification"] == expected
+
+    single_header = [*trades_xlsx.REQUIRED_COLUMNS, "Product"]
+    single_values = {**base, "Product": "MIS"}
+    single_row = [single_values.get(column, "") for column in single_header]
+    single_report = trades_xlsx.parse_angel_one_trades_xlsx(
+        _custom_workbook(single_header, [single_row])
+    )
+    assert single_report["trades"][0]["classification"] == "EXTERNAL"
+
+
+def test_brought_forward_both_ids_fail_closed_and_lowercase_suffix_valid() -> None:
+    values: dict[str, Any] = {
+        "Scrip/Contract": "SYNTHETIC FUT (BF)",
+        "Buy/Sell": "BUY",
+        "Buy Price": "1000.00",
+        "Quantity": 1,
+        "Order Type": "LIMIT",
+        "Segment": "FUTURES",
+        "Exchange": "NFO",
+        "Order ID": "ORD-BF",
+        "Trade ID": "TRD-BF",
+        "Date": SERIAL_2026_12_18,
+    }
+    with pytest.raises(PortfolioError) as exc:
+        trades_xlsx.parse_angel_one_trades_xlsx(_workbook([_row(**values)]))
+    assert exc.value.code == "MALFORMED_RESPONSE"
+    assert exc.value.message == "brought-forward row is invalid"
+    assert "ORD-BF" not in exc.value.message
+    assert "TRD-BF" not in exc.value.message
+    with pytest.raises(PortfolioError) as exc:
+        trades_xlsx.parse_angel_one_trades_xlsx(
+            _workbook([*_base_rows(), _row(**values)])
+        )
+    assert exc.value.code == "MALFORMED_RESPONSE"
+
+    valid = {
+        **values,
+        "Scrip/Contract": "SYNTHETIC FUT (bf)  ",
+        "Order ID": "",
+        "Trade ID": "",
+    }
+    report = trades_xlsx.parse_angel_one_trades_xlsx(_workbook([_row(**valid)]))
+    assert report["trades"] == []
+    assert report["orders"] == []
+    assert report["summary"]["brought_forward_row_count"] == 1
+    assert report["summary"]["notional_paise"] == 0
+    assert report["brought_forward_rows"][0]["classification"] == "EXTERNAL"
+
+
+def test_order_type_external_tokens_classify_csv_rows_external() -> None:
+    header = list(trades_xlsx.REQUIRED_COLUMNS)
+    values = dict(zip(header, _base_rows()[0], strict=True))
+    values["Order Type"] = "MIS"
+    row = [values.get(column, "") for column in header]
+    report = trades_xlsx.parse_trades_report(
+        csv_bytes([header, row]), source_format="csv"
+    )
+    assert report["trades"][0]["classification"] == "EXTERNAL"
+    assert report["summary"]["equity_delivery_trade_count"] == 0
+    assert report["summary"]["external_trade_count"] == 1
+
+    product_header = [*header, "Product"]
+    product_values = {**values, "Product": "CNC", "Order Type": "NRML"}
+    product_row = [product_values.get(column, "") for column in product_header]
+    product_report = trades_xlsx.parse_trades_report(
+        csv_bytes([product_header, product_row]), source_format="csv"
+    )
+    assert product_report["trades"][0]["classification"] == "EXTERNAL"
