@@ -651,10 +651,39 @@ def _build_parser() -> argparse.ArgumentParser:
         "--contract-note-report", action="append", type=Path, default=[]
     )
     statement_reconcile.add_argument(
+        "--contract-note-ingestion", action="append", type=Path, default=[]
+    )
+    statement_reconcile.add_argument(
         "--smartapi-trades-json", action="append", type=Path, default=[]
     )
     statement_reconcile.add_argument("--output-dir", type=Path, default=None)
     statement_reconcile.add_argument("--account-label", default=None)
+
+    note_parse = commands.add_parser(
+        "parse-contract-note-pdf",
+        help="parse a local password-protected contract-note PDF",
+        allow_abbrev=False,
+    )
+    from .angel_one_contract_note_pdf import (  # noqa: PLC0415
+        DEFAULT_ACCOUNT_LABEL,
+        DEFAULT_PASSWORD_ENV,
+    )
+
+    note_parse.add_argument("--input", type=Path, required=True)
+    note_parse.add_argument("--password-env", default=DEFAULT_PASSWORD_ENV)
+    note_parse.add_argument("--account-label", default=DEFAULT_ACCOUNT_LABEL)
+    note_parse.add_argument("--output", type=Path, default=None)
+
+    note_ingest = commands.add_parser(
+        "ingest-contract-notes",
+        help="read-only contract-note ingestion from IMAP or offline files",
+        allow_abbrev=False,
+    )
+    from .contract_note_ingestion import (  # noqa: PLC0415
+        add_contract_note_ingestion_arguments,
+    )
+
+    add_contract_note_ingestion_arguments(note_ingest)
 
     capture = commands.add_parser(
         "capture-tradebook-close",
@@ -1013,12 +1042,63 @@ def _run_reconcile_statements(args: argparse.Namespace) -> int:
         contract_note_report_paths=args.contract_note_report,
         smartapi_trades_json_paths=args.smartapi_trades_json,
         account_label=args.account_label,
+        contract_note_ingestion_paths=args.contract_note_ingestion,
     )
     if args.output_dir is not None:
         write_reconciliation_report(report, args.output_dir)
         return 0
     print(canonical_json(report), end="")
     return 0
+
+
+def _run_parse_contract_note_pdf(args: argparse.Namespace) -> int:
+    from .angel_one_contract_note_pdf import (  # noqa: PLC0415
+        load_contract_note_pdf,
+        read_secret_env,
+    )
+    from .statement_common import canonical_json, write_private_json  # noqa: PLC0415
+
+    password = read_secret_env(args.password_env)
+    report = load_contract_note_pdf(
+        args.input,
+        password=password,
+        account_label=args.account_label,
+    )
+    if args.output is not None:
+        write_private_json(report, args.output)
+    else:
+        print(canonical_json(report), end="")
+    return 0
+
+
+def _run_ingest_contract_notes(args: argparse.Namespace) -> int:
+    from .contract_note_ingestion import (  # noqa: PLC0415
+        execute_contract_note_ingestion,
+    )
+    from .statement_common import canonical_json  # noqa: PLC0415
+
+    result = execute_contract_note_ingestion(
+        imap=args.imap,
+        offline_pdf=args.offline_pdf,
+        offline_eml=args.offline_eml,
+        session=args.session,
+        imap_host=args.imap_host,
+        email_user=args.email_user,
+        email_user_env=args.email_user_env,
+        email_password_env=args.email_password_env,
+        password_env=args.password_env,
+        allowed_sender_domains=args.allowed_sender_domain,
+        search_days=args.search_days,
+        max_messages=args.max_messages,
+        max_pdfs=args.max_pdfs,
+        account_label=args.account_label,
+        allow_network=args.allow_network,
+        store_dir=args.store_dir,
+        output=args.output,
+    )
+    if args.output is None:
+        print(canonical_json(result), end="")
+    return 0 if result["status"] == "COMPLETE" else 1
 
 
 def _run_capture_tradebook_close(args: argparse.Namespace) -> int:
@@ -1047,6 +1127,8 @@ _STATEMENT_HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "import-ledger-statement": _run_import_ledger_statement,
     "import-pnl-summary": _run_import_pnl_summary,
     "reconcile-statements": _run_reconcile_statements,
+    "parse-contract-note-pdf": _run_parse_contract_note_pdf,
+    "ingest-contract-notes": _run_ingest_contract_notes,
     "capture-tradebook-close": _run_capture_tradebook_close,
 }
 

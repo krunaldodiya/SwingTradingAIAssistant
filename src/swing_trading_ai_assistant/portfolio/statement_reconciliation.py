@@ -59,6 +59,7 @@ from .statement_common import (
 )
 
 CONTRACT_NOTE_REPORT_SCHEMA: Final = "broker-contract-note-report@v1"
+CONTRACT_NOTE_INGESTION_SCHEMA: Final = "broker-contract-note-ingestion@v1"
 RECONCILIATION_REPORT_SCHEMA: Final = "statement-reconciliation-report@v1"
 MAX_CONTRACT_NOTE_FILLS: Final = 20_000
 SHA256_PATTERN: Final = re.compile(r"^[0-9a-f]{64}$")
@@ -447,6 +448,51 @@ def validate_contract_note_report(doc: Mapping[str, object]) -> dict[str, Any]:
         "parser_version": parser_version,
         "no_cloud_upload": True,
     }
+
+
+def extract_contract_notes_from_ingestion(
+    doc: Mapping[str, object],
+) -> list[dict[str, Any]]:
+    """Validate a contract-note ingestion document and return its reports."""
+    mapping = _require_mapping(doc, "contract note ingestion document is invalid")
+    if mapping.get("schema") != CONTRACT_NOTE_INGESTION_SCHEMA:
+        raise PortfolioError(
+            "UNSUPPORTED_SCHEMA", "unsupported contract note ingestion schema"
+        )
+    reports_raw = mapping.get("reports")
+    if not isinstance(reports_raw, list):
+        raise PortfolioError(
+            "MALFORMED_RESPONSE", "contract note ingestion reports are invalid"
+        )
+    raw_reports = cast("list[object]", reports_raw)
+    reports = [
+        validate_contract_note_report(
+            _require_mapping(item, "contract note ingestion report is invalid")
+        )
+        for item in raw_reports
+    ]
+    if "parsed_count" in mapping:
+        parsed_count = mapping["parsed_count"]
+        if (
+            not isinstance(parsed_count, int)
+            or isinstance(parsed_count, bool)
+            or parsed_count != len(reports)
+        ):
+            raise PortfolioError(
+                "MALFORMED_RESPONSE", "contract note ingestion count is invalid"
+            )
+    return reports
+
+
+def _combine_contract_note_reports(
+    contract_note_reports: Sequence[Mapping[str, object]],
+    contract_note_ingestion_documents: Sequence[Mapping[str, object]],
+) -> list[Mapping[str, object]]:
+    combined = list(contract_note_reports)
+    for raw_doc in contract_note_ingestion_documents:
+        doc = _require_mapping(raw_doc, "contract note ingestion document is invalid")
+        combined.extend(extract_contract_notes_from_ingestion(doc))
+    return combined
 
 
 def _normalize_optional_id(value: object, message: str) -> str | None:
@@ -1885,15 +1931,19 @@ def reconcile_statement_sources(
     contract_note_reports: Sequence[Mapping[str, object]] = (),
     smartapi_trade_documents: Sequence[Mapping[str, object]] = (),
     account_label: str | None = None,
+    contract_note_ingestion_documents: Sequence[Mapping[str, object]] = (),
 ) -> dict[str, Any]:
     """Reconcile provided statement/SmartAPI documents offline."""
     validated_label = (
         validate_account_label(account_label) if account_label is not None else None
     )
+    combined_contract_note_reports = _combine_contract_note_reports(
+        contract_note_reports, contract_note_ingestion_documents
+    )
     artifacts, duplicate_inputs = _collect_pending_artifacts(
         trades_reports=trades_reports,
         ledger_reports=ledger_reports,
-        contract_note_reports=contract_note_reports,
+        contract_note_reports=combined_contract_note_reports,
         smartapi_trade_documents=smartapi_trade_documents,
     )
     (
@@ -1990,12 +2040,16 @@ def run_statement_reconciliation(
     contract_note_report_paths: Sequence[Path] = (),
     smartapi_trades_json_paths: Sequence[Path] = (),
     account_label: str | None = None,
+    contract_note_ingestion_paths: Sequence[Path] = (),
 ) -> dict[str, Any]:
     """Read JSON report files and run offline statement reconciliation."""
     trades_reports = [read_json_object(path) for path in trades_report_paths]
     ledger_reports = [read_json_object(path) for path in ledger_report_paths]
     contract_note_reports = [
         read_json_object(path) for path in contract_note_report_paths
+    ]
+    contract_note_ingestion_documents = [
+        read_json_object(path) for path in contract_note_ingestion_paths
     ]
     smartapi_documents = [read_json_object(path) for path in smartapi_trades_json_paths]
     return reconcile_statement_sources(
@@ -2004,6 +2058,7 @@ def run_statement_reconciliation(
         contract_note_reports=contract_note_reports,
         smartapi_trade_documents=smartapi_documents,
         account_label=account_label,
+        contract_note_ingestion_documents=contract_note_ingestion_documents,
     )
 
 
@@ -2026,6 +2081,9 @@ def _build_parser() -> argparse.ArgumentParser:
         "--contract-note-report", action="append", type=Path, default=[]
     )
     parser.add_argument(
+        "--contract-note-ingestion", action="append", type=Path, default=[]
+    )
+    parser.add_argument(
         "--smartapi-trades-json", action="append", type=Path, default=[]
     )
     parser.add_argument("--output-dir", type=Path, default=None)
@@ -2040,6 +2098,7 @@ def _run(args: argparse.Namespace) -> int:
         contract_note_report_paths=args.contract_note_report,
         smartapi_trades_json_paths=args.smartapi_trades_json,
         account_label=args.account_label,
+        contract_note_ingestion_paths=args.contract_note_ingestion,
     )
     if args.output_dir is not None:
         write_reconciliation_report(report, args.output_dir)
@@ -2056,10 +2115,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 __all__ = [
+    "CONTRACT_NOTE_INGESTION_SCHEMA",
     "CONTRACT_NOTE_REPORT_SCHEMA",
     "NormalizedFill",
     "RECONCILIATION_REPORT_SCHEMA",
     "calibrate_verified_costs",
+    "extract_contract_notes_from_ingestion",
     "main",
     "reconcile_statement_sources",
     "run_statement_reconciliation",
