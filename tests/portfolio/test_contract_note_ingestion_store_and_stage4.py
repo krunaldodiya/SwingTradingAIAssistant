@@ -252,6 +252,54 @@ def test_extract_contract_notes_from_ingestion_validation() -> None:
     assert exc.message == "contract note ingestion document is invalid"
 
 
+def test_reconcile_aes128_encrypted_pdf_end_to_end() -> None:
+    aes_pdf = build_contract_pdf(
+        lines=_base_pdf_lines(), password=FIXTURE_VALUE, algorithm="AES-128"
+    )
+    assert b"/AESV2" in aes_pdf
+    eml = build_eml(attachments=[(aes_pdf, "application", "pdf", "note.pdf")])
+    missing = ingest.ingest_contract_notes_from_messages([eml])
+    assert missing["status"] == "FAILED"
+    assert missing["failure_reason_counts"] == {"INVALID_ARGUMENT": 1}
+    wrong = ingest.ingest_contract_notes_from_messages(
+        [eml], password=FIXTURE_VALUE_ALT
+    )
+    assert wrong["status"] == "FAILED"
+    assert wrong["failure_reason_counts"] == {"MALFORMED_RESPONSE": 1}
+    assert FIXTURE_VALUE_ALT not in json.dumps(wrong, sort_keys=True)
+    ingestion_doc = ingest.ingest_contract_notes_from_messages(
+        [eml], password=FIXTURE_VALUE
+    )
+    assert ingestion_doc["status"] == "COMPLETE"
+    assert ingestion_doc["parsed_count"] == 1
+    report = ingestion_doc["reports"][0]
+    assert report["source_sha256"] == common.sha256_hex(aes_pdf)
+    assert recon.validate_contract_note_report(report) == report
+    reconciled = recon.reconcile_statement_sources(
+        trades_reports=[_trades_report()],
+        contract_note_ingestion_documents=[ingestion_doc],
+    )
+    assert reconciled["status"] == "RECONCILED"
+    assert reconciled["mismatches"] == []
+    assert reconciled["mismatch_summary"] == {}
+    assert reconciled["counts"]["matched_groups"] == 1
+    assert reconciled["counts"]["cross_source_verified_groups"] == 1
+    group = reconciled["matched_groups"][0]
+    assert group["symbol"] == "ALPHA"
+    assert group["quantity"] == 10
+    assert group["price_paise"] == 150000
+    assert group["source_types"] == ["contract_note", "trades_report"]
+    assert group["allocation"] is None
+    members = {member["source_type"]: member for member in group["members"]}
+    assert members["contract_note"]["allocation"] is None
+    assert members["contract_note"]["fee_total_paise"] is None
+    assert members["trades_report"]["fee_scope"] == "PER_FILL"
+    assert reconciled["requires_human_confirmation"] is True
+    assert reconciled["ledger_mutated"] is False
+    assert reconciled["equity_allocation_assigned"] is False
+    assert FIXTURE_VALUE not in json.dumps(reconciled, sort_keys=True)
+
+
 def test_reconcile_ingestion_end_to_end_reconciled_and_duplicate_dedupe() -> None:
     report = _base_pdf_report()
     trades = _trades_report()
@@ -668,6 +716,30 @@ def test_portfolio_cli_parse_and_ingest_commands(
     payload = json.loads(captured.out)
     assert payload["schema"] == "broker-contract-note-report@v1"
     assert payload["account_label"] == "CN_ACCOUNT"
+    assert FIXTURE_VALUE not in captured.out
+
+    aes_pdf = build_contract_pdf(
+        lines=_base_pdf_lines(), password=FIXTURE_VALUE, algorithm="AES-128"
+    )
+    assert b"/AESV2" in aes_pdf
+    aes_path = tmp_path / "aes_note.pdf"
+    aes_path.write_bytes(aes_pdf)
+    assert (
+        cli_module.main(
+            [
+                "parse-contract-note-pdf",
+                "--input",
+                str(aes_path),
+                "--password-env",
+                TEST_ENV_NAME,
+            ]
+        )
+        == 0
+    )
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    aes_payload = json.loads(captured.out)
+    assert aes_payload["source_sha256"] == common.sha256_hex(aes_pdf)
     assert FIXTURE_VALUE not in captured.out
 
     output = tmp_path / "parsed.json"

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import stat
@@ -10,16 +11,17 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import pypdf
 import pytest
 from contract_note_test_helpers import (
     CANARY_CLIENT,
     CANARY_NAME,
     CANARY_PAN,
     DEFAULT_CHARGE_LINES,
+    ENCRYPTION_ALGORITHMS,
     FIXTURE_VALUE,
     FIXTURE_VALUE_ALT,
     TEST_ENV_NAME,
-    available_encryption_algorithms,
     build_contract_pdf,
     canned_lines,
     install_socket_guard,
@@ -36,6 +38,7 @@ from swing_trading_ai_assistant.portfolio.errors import PortfolioError
 from swing_trading_ai_assistant.portfolio.statement_common import sha256_hex
 
 ROOT = Path(__file__).resolve().parents[2]
+_FIXTURE_TEXT = "SYNTH_AES"
 
 
 @pytest.fixture(autouse=True)
@@ -533,42 +536,68 @@ def test_pdf_input_validation_bounds_and_corrupt_bytes(
     assert exc.message == "account label is invalid"
 
 
-def test_encrypted_pdf_algorithms_wrong_and_missing_password() -> None:
-    algorithms = available_encryption_algorithms()
-    assert "RC4-128" in algorithms
-    lines = _rich_lines()
-    for algorithm in algorithms:
-        encrypted = build_contract_pdf(
-            lines=lines, password=FIXTURE_VALUE, algorithm=algorithm
-        )
-        pages_text, was_encrypted = pdf_mod.extract_pdf_text(
-            encrypted, password=FIXTURE_VALUE
-        )
-        assert was_encrypted is True
-        assert "SYNTH1-EQ" in pages_text[0]
-        report = pdf_mod.parse_contract_note_pdf(encrypted, password=FIXTURE_VALUE)
-        assert recon.validate_contract_note_report(report) == report
-        assert report["source_sha256"] == sha256_hex(encrypted)
-        assert len(report["fills"]) == 4
-        assert report["charges"]["total_fee_paise"] == 3470
+def test_encryption_algorithm_matrix_includes_rc4_and_aes() -> None:
+    assert ENCRYPTION_ALGORITHMS == ("RC4-128", "RC4-40", "AES-128", "AES-256")
 
-        wrong = _expect_error(
-            pdf_mod.parse_contract_note_pdf, encrypted, password=FIXTURE_VALUE_ALT
+
+@pytest.mark.parametrize("algorithm", ENCRYPTION_ALGORITHMS)
+def test_encrypted_pdf_algorithms_wrong_and_missing_password(
+    algorithm: str,
+) -> None:
+    encrypted = build_contract_pdf(
+        lines=_rich_lines(), password=FIXTURE_VALUE, algorithm=algorithm
+    )
+    if algorithm == "AES-128":
+        assert b"/AESV2" in encrypted
+    if algorithm == "AES-256":
+        assert b"/AESV3" in encrypted
+    pages_text, was_encrypted = pdf_mod.extract_pdf_text(
+        encrypted, password=FIXTURE_VALUE
+    )
+    assert was_encrypted is True
+    assert "SYNTH1-EQ" in pages_text[0]
+    report = pdf_mod.parse_contract_note_pdf(encrypted, password=FIXTURE_VALUE)
+    assert recon.validate_contract_note_report(report) == report
+    assert report["source_sha256"] == sha256_hex(encrypted)
+    assert len(report["fills"]) == 4
+    assert report["charges"]["total_fee_paise"] == 3470
+
+    wrong = _expect_error(
+        pdf_mod.parse_contract_note_pdf, encrypted, password=FIXTURE_VALUE_ALT
+    )
+    assert wrong.code == "MALFORMED_RESPONSE"
+    assert wrong.message == "contract note pdf decryption failed"
+    assert FIXTURE_VALUE_ALT not in wrong.message
+    for missing in (None, ""):
+        exc = _expect_error(
+            pdf_mod.parse_contract_note_pdf, encrypted, password=missing
         )
-        assert wrong.code == "MALFORMED_RESPONSE"
-        assert wrong.message == "contract note pdf decryption failed"
-        assert FIXTURE_VALUE_ALT not in wrong.message
-        for missing in (None, ""):
-            exc = _expect_error(
-                pdf_mod.parse_contract_note_pdf, encrypted, password=missing
-            )
-            assert exc.code == "INVALID_ARGUMENT"
-            assert exc.message == "contract note password is required"
-        bad_type = _expect_error(
-            pdf_mod.parse_contract_note_pdf, encrypted, password=123
-        )
-        assert bad_type.code == "INVALID_ARGUMENT"
-        assert bad_type.message == "contract note password is invalid"
+        assert exc.code == "INVALID_ARGUMENT"
+        assert exc.message == "contract note password is required"
+    bad_type = _expect_error(pdf_mod.parse_contract_note_pdf, encrypted, password=123)
+    assert bad_type.code == "INVALID_ARGUMENT"
+    assert bad_type.message == "contract note password is invalid"
+
+
+@pytest.mark.parametrize("algorithm", ENCRYPTION_ALGORITHMS)
+def test_encrypted_pdf_distinct_owner_and_user_password(algorithm: str) -> None:
+    encrypted = build_contract_pdf(
+        lines=_valid_minimal_lines(),
+        password=FIXTURE_VALUE,
+        owner_password=_FIXTURE_TEXT,
+        algorithm=algorithm,
+    )
+    reader = pypdf.PdfReader(io.BytesIO(encrypted), strict=False)
+    assert reader.decrypt(_FIXTURE_TEXT) == pypdf.PasswordType.OWNER_PASSWORD
+    by_user = pdf_mod.parse_contract_note_pdf(encrypted, password=FIXTURE_VALUE)
+    assert by_user["statement_session"] == "2026-12-18"
+    by_owner = pdf_mod.parse_contract_note_pdf(encrypted, password=_FIXTURE_TEXT)
+    assert by_owner["statement_session"] == "2026-12-18"
+    wrong = _expect_error(
+        pdf_mod.parse_contract_note_pdf, encrypted, password=FIXTURE_VALUE_ALT
+    )
+    assert wrong.code == "MALFORMED_RESPONSE"
+    assert wrong.message == "contract note pdf decryption failed"
 
 
 class _FakeReader:
@@ -894,3 +923,58 @@ def test_pdf_module_cli_subprocess(tmp_path: Path) -> None:
     assert "SECRET_CANARY_DIR" not in completed.stderr
     assert "SECRET_CANARY_DIR" not in completed.stdout
     assert json.loads(completed.stderr)["code"] == "IO_ERROR"
+
+
+def test_pdf_module_cli_aes128_in_process_and_wrong_password_subprocess(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    aes_raw = build_contract_pdf(
+        lines=_valid_minimal_lines(),
+        password=FIXTURE_VALUE,
+        algorithm="AES-128",
+    )
+    assert b"/AESV2" in aes_raw
+    source = tmp_path / "SECRET_AES_SOURCE_CANARY.pdf"
+    source.write_bytes(aes_raw)
+
+    monkeypatch.setenv(TEST_ENV_NAME, FIXTURE_VALUE)
+    assert pdf_mod.main(["--input", str(source), "--password-env", TEST_ENV_NAME]) == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert json.loads(captured.out)["source_sha256"] == sha256_hex(aes_raw)
+    assert FIXTURE_VALUE not in captured.out
+
+    monkeypatch.setenv(TEST_ENV_NAME, FIXTURE_VALUE_ALT)
+    assert pdf_mod.main(["--input", str(source), "--password-env", TEST_ENV_NAME]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    error = json.loads(captured.err)
+    assert error["code"] == "MALFORMED_RESPONSE"
+    assert error["message"] == "contract note pdf decryption failed"
+    assert FIXTURE_VALUE_ALT not in captured.err
+
+    args = ["--input", str(source), "--password-env", TEST_ENV_NAME]
+    assert FIXTURE_VALUE_ALT not in args
+    wrong = _run_module(*args, env_extra={TEST_ENV_NAME: FIXTURE_VALUE_ALT})
+    assert wrong.returncode == 2
+    assert wrong.stdout == ""
+    assert "Traceback" not in wrong.stderr
+    assert str(Path.home()) not in wrong.stderr
+    assert str(Path.home()) not in wrong.stdout
+    assert FIXTURE_VALUE_ALT not in wrong.stderr
+    assert FIXTURE_VALUE_ALT not in wrong.stdout
+    payload = json.loads(wrong.stderr)
+    assert payload["status"] == "ERROR"
+    assert payload["code"] == "MALFORMED_RESPONSE"
+    assert payload["message"] == "contract note pdf decryption failed"
+
+    good = _run_module(*args, env_extra={TEST_ENV_NAME: FIXTURE_VALUE})
+    assert good.returncode == 0
+    assert good.stderr == ""
+    assert FIXTURE_VALUE not in good.stdout
+    assert FIXTURE_VALUE not in good.stderr
+    assert "SECRET_AES_SOURCE_CANARY" not in good.stdout
+    assert "SECRET_AES_SOURCE_CANARY" not in good.stderr
+    assert json.loads(good.stdout)["source_sha256"] == sha256_hex(aes_raw)

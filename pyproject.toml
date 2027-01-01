@@ -10,7 +10,7 @@ requires-python = ">=3.11"
 dependencies = [
     "duckdb>=1.5.5,<1.6",
     "pyarrow>=25,<26",
-    "pypdf>=6.0,<7",
+    "pypdf[crypto]>=6.0,<7",
     "python-dotenv>=1.1",
 ]
 

@@ -430,22 +430,32 @@ def test_attachment_isolation_statuses_and_encrypted_pdf_failures(
     assert typed_result["status"] == "COMPLETE"
     assert typed_result["parsed_count"] == 1
 
-    encrypted = build_contract_pdf(lines=canned_lines(), password=FIXTURE_VALUE)
-    missing_pw = ingest.ingest_contract_notes_from_messages([_eml_pdf(encrypted)])
-    assert missing_pw["status"] == "FAILED"
-    assert missing_pw["failed_count"] == 1
-    assert missing_pw["failure_reason_counts"] == {"INVALID_ARGUMENT": 1}
-    wrong_pw = ingest.ingest_contract_notes_from_messages(
-        [_eml_pdf(encrypted)], password=FIXTURE_VALUE_ALT
-    )
-    assert wrong_pw["failure_reason_counts"] == {"MALFORMED_RESPONSE": 1}
-    assert FIXTURE_VALUE_ALT not in json.dumps(wrong_pw, sort_keys=True)
-    good_pw = ingest.ingest_contract_notes_from_messages(
-        [_eml_pdf(encrypted)], password=FIXTURE_VALUE
-    )
-    assert good_pw["status"] == "COMPLETE"
-    assert good_pw["parsed_count"] == 1
-    assert FIXTURE_VALUE not in json.dumps(good_pw, sort_keys=True)
+    for algorithm in ("RC4-128", "AES-128"):
+        encrypted = build_contract_pdf(
+            lines=canned_lines(), password=FIXTURE_VALUE, algorithm=algorithm
+        )
+        if algorithm == "AES-128":
+            assert b"/AESV2" in encrypted
+        missing_pw = ingest.ingest_contract_notes_from_messages([_eml_pdf(encrypted)])
+        assert missing_pw["status"] == "FAILED"
+        assert missing_pw["failed_count"] == 1
+        assert missing_pw["failure_reason_counts"] == {"INVALID_ARGUMENT": 1}
+        wrong_pw = ingest.ingest_contract_notes_from_messages(
+            [_eml_pdf(encrypted)], password=FIXTURE_VALUE_ALT
+        )
+        assert wrong_pw["failure_reason_counts"] == {"MALFORMED_RESPONSE": 1}
+        assert FIXTURE_VALUE_ALT not in json.dumps(wrong_pw, sort_keys=True)
+        good_pw = ingest.ingest_contract_notes_from_messages(
+            [_eml_pdf(encrypted)], password=FIXTURE_VALUE
+        )
+        assert good_pw["status"] == "COMPLETE"
+        assert good_pw["parsed_count"] == 1
+        assert good_pw["reports"][0]["schema"] == (recon.CONTRACT_NOTE_REPORT_SCHEMA)
+        assert (
+            recon.validate_contract_note_report(good_pw["reports"][0])
+            == (good_pw["reports"][0])
+        )
+        assert FIXTURE_VALUE not in json.dumps(good_pw, sort_keys=True)
 
     raw_base64_garbage = (
         b"From: Angel <x@angelone.in>\r\n"
@@ -1402,6 +1412,25 @@ def test_ingestion_module_cli_offline_paths_and_errors(
             [
                 "--offline-pdf",
                 str(encrypted_path),
+                "--password-env",
+                TEST_ENV_NAME,
+            ]
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["parsed_count"] == 1
+
+    aes_path = tmp_path / "encrypted_aes.pdf"
+    aes_path.write_bytes(
+        build_contract_pdf(
+            lines=canned_lines(), password=FIXTURE_VALUE, algorithm="AES-128"
+        )
+    )
+    assert (
+        ingest.main(
+            [
+                "--offline-pdf",
+                str(aes_path),
                 "--password-env",
                 TEST_ENV_NAME,
             ]

@@ -13,6 +13,7 @@ from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 FIXTURE_VALUE = "TESTONLY"
 FIXTURE_VALUE_ALT = "TESTBAD"
+ENCRYPTION_ALGORITHMS: tuple[str, ...] = ("RC4-128", "RC4-40", "AES-128", "AES-256")
 CANARY_CLIENT = "CANARYCLIENT9"
 CANARY_PAN = "CANARYPAN"
 CANARY_NAME = "CANARY PERSON NAME"
@@ -41,6 +42,7 @@ def build_pdf_bytes(
     pages: list[list[str]],
     *,
     password: str | None = None,
+    owner_password: str | None = None,
     algorithm: str = "RC4-128",
 ) -> bytes:
     writer = PdfWriter()
@@ -71,29 +73,12 @@ def build_pdf_bytes(
     if password is not None:
         writer.encrypt(
             user_password=password,
-            owner_password=password,
+            owner_password=(password if owner_password is None else owner_password),
             algorithm=algorithm,
         )
     output = io.BytesIO()
     writer.write(output)
     return output.getvalue()
-
-
-def _can_encrypt(algorithm: str) -> bool:
-    probe_lines = [["Trade Date: 18-12-2026", "TRADES", "CHARGES"]]
-    try:
-        build_pdf_bytes(probe_lines, password=FIXTURE_VALUE, algorithm=algorithm)
-    except Exception:
-        return False
-    return True
-
-
-def available_encryption_algorithms() -> list[str]:
-    return [
-        algorithm
-        for algorithm in ("RC4-128", "RC4-40", "AES-128", "AES-256")
-        if _can_encrypt(algorithm)
-    ]
 
 
 def trade_row(
@@ -194,11 +179,17 @@ def build_contract_pdf(
     lines: list[str] | None = None,
     pages: list[list[str]] | None = None,
     password: str | None = None,
+    owner_password: str | None = None,
     algorithm: str = "RC4-128",
 ) -> bytes:
     if pages is None:
         pages = [canned_lines() if lines is None else lines]
-    return build_pdf_bytes(pages, password=password, algorithm=algorithm)
+    return build_pdf_bytes(
+        pages,
+        password=password,
+        owner_password=owner_password,
+        algorithm=algorithm,
+    )
 
 
 def build_eml(
