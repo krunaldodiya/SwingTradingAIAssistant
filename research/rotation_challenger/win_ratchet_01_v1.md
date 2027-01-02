@@ -12,7 +12,7 @@
 
 ## Plain-English summary
 
-This experiment tested an asymmetric profit-ratchet exit. For a position that the unchanged control review still wants to hold in a sideways or rally market, once its peak adjusted close gain since entry reached at least +25%, the rule sold the whole target on the next open if the adjusted close fell back to or below half of that peak gain (floor = anchor * (1 + 0.50 * MFE)). Positions that never reached +25% peak gain, all losers, all mandatory exits and all other decisions stayed exactly control. The rule never adds a symbol, never raises a weight, never trims partially, never uses leverage and never overrides mandatory events.
+This experiment tested an asymmetric profit-ratchet exit. For a position that the unchanged control review still wants to hold in a sideways or rally market, once its peak adjusted close gain since entry reached at least +25%, the rule sold the whole target on the next open if the adjusted close fell back to or below half of that peak gain (floor = anchor * (1 + 0.50 * MFE)). Because the trigger is `close <= floor` with no lower bound, a post-peak round-trip loser whose close falls below the entry anchor also triggers once +25% peak gain was reached; positions that never reached +25% peak gain, mandatory exits/risk controls, and all other non-triggered control decisions stayed exactly control. Next-open payoff is not guaranteed because execution may fill at a different price after a gap or limit, or fail to fill. The rule never adds a symbol, never raises a weight, never trims partially, never uses leverage and never overrides mandatory events.
 
 Pre-registered outcome: **REJECTED** — failed gates: `G3_DRAWDOWN_CEILING`, `G4_MATERIAL_IMPROVEMENT`, `G6_SPLITS`.
 
@@ -25,6 +25,12 @@ Pre-registered outcome: **REJECTED** — failed gates: `G3_DRAWDOWN_CEILING`, `G
 - Entry-anchored peak adjusted close gain `MFE = max(close[entry_day..t]) / A_s - 1`; trigger iff `MFE >= +0.25` exact (inclusive) and `close_t <= A_s * (1 + 0.50 * MFE)` exact float comparison (equality triggers, no epsilon).
 - Every triggering symbol is removed entirely from `B`; all other weights and order remain unchanged; no additions, no weight increases, no partial trims, no redistribution. Multiple triggers in one review are all removed; missing/unavailable history fails closed to control behavior for that symbol/day.
 - Frozen engine next-open execution, limits/cash/liquidity/capacity/transfer/action/lock/gap-mark rules and delivery fees are inherited unchanged.
+
+### Post-review clarification (2027-01-02; rule, thresholds, gates and outcome unchanged)
+
+- Once +25% peak gain occurred, the ratchet floor is at least `anchor * 1.125` at the threshold and rises with the peak, but the trigger comparison `close <= floor` has no lower bound: a later close below the entry anchor (a post-peak round-trip loser) also triggers the full exit (for example, anchor 100, peak 132, MFE 0.32, floor 116, close 90 triggers removal).
+- The rule only sets the full-exit decision at decision close `t`; next-open execution may fill at a different price after a gap/limit or fail to fill, so realized payoff is not guaranteed and can be negative.
+- This remains distinct from `EXIT_TRAIL20_LOSS_10`: it requires prior entry-anchored MFE `>= +25%`, applies only in `sideways`/`rally` to held control targets, and exits from the rising ratchet floor rather than a 20-session loss-return rule; positions that never reached +25% MFE are unchanged.
 
 ## Control parity
 

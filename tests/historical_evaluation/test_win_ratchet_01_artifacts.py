@@ -35,12 +35,12 @@ EXPECTED_ARTIFACT_SHA256 = (
     "7818f68507d3ed6999433cbb266483077f48736890a01668c08f425740d7331d"
 )
 EXPECTED_REPORT_SHA256 = (
-    "4896b357e26c15b6b4b2d470c82c8a99448f4f05eba27eaf61000753888d7af2"
+    "7c25573cebf2b219ad98d8f0da6e6d5c53c964e88fa65f54314c0511f7a2f99c"
 )
 EXPECTED_PAYLOAD_SHA256 = (
     "68f084d3a4b1c3fd446090008bc86a5c887ef2de2e7a27d40e7f820a9588e3a8"
 )
-EXPECTED_PRD_SHA256 = "58160cc71d131a7ec26b5e36816a29d11695aed86c36d5048457f82833202d5c"
+EXPECTED_PRD_SHA256 = "ecd9ba963b602e3fb59b7fe921f604b4074de7ed0b528ba15ed73087c2f0509b"
 EXPECTED_MODULE_SHA256 = (
     "a72f612682600b0cec6372596923873e72d8c7726e0bd3509e0bb02329530f10"
 )
@@ -613,3 +613,57 @@ def test_report_and_ledger_record_exact_outcome_and_no_promotion() -> None:
     for marker in PRIVATE_MARKERS:
         assert marker not in row
     assert CLOSING_PATTERN.search(row) is None
+
+
+def test_post_review_loser_characterization_correction() -> None:
+    prd = PRD.read_text(encoding="utf-8")
+    report = REPORT.read_text(encoding="utf-8")
+    ledger = LEDGER.read_text(encoding="utf-8")
+    rows = [
+        line for line in ledger.splitlines() if line.startswith("| WIN-RATCHET-01 |")
+    ]
+    assert len(rows) == 1
+    row = rows[0]
+    assert (
+        "## Post-review errata (2027-01-02; frozen rule, thresholds, gates and outcome unchanged)"
+        in prd
+    )
+    for snippet in (
+        "are inaccurate characterizations",
+        "no loser exclusion or lower bound",
+        "post-peak round-trip loser below entry",
+        "Next-open payoff is not guaranteed",
+        "Non-duplication still holds",
+        "EXIT_TRAIL20_LOSS_10",
+        "No frozen change",
+        "REJECTED",
+    ):
+        assert snippet in prd
+    for false_phrase in (
+        "all losers",
+        "never triggers on a loser",
+        "+12.5% above entry",
+        "losers unchanged",
+        "locks a positive payoff",
+        "converts would-be round-trip losers into realized winners",
+    ):
+        assert false_phrase not in report
+        assert false_phrase not in row
+    for snippet in (
+        "Post-review clarification",
+        "post-peak round-trip loser",
+        "Next-open payoff is not guaranteed",
+        "realized payoff is not guaranteed and can be negative",
+        "EXIT_TRAIL20_LOSS_10",
+    ):
+        assert snippet in report
+    for snippet in (
+        "post-peak round-trip loser",
+        "next-open payoff is not guaranteed",
+        "post-review errata corrected loser/payoff narrative",
+        "JSON/payload unchanged by post-review correction",
+        EXPECTED_ARTIFACT_SHA256,
+        EXPECTED_PAYLOAD_SHA256,
+        EXPECTED_REPORT_SHA256,
+    ):
+        assert snippet in row
