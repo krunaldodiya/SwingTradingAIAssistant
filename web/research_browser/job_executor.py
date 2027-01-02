@@ -170,6 +170,9 @@ _LOCAL_ENGINE_ERROR_MESSAGES: dict[str, str] = {
         "Requested date window is not supported for LOCAL_ENGINE execution; "
         "no fixture fallback was executed."
     ),
+    "LOCAL_ENGINE_WINDOW_TOO_SHORT": (
+        "Local engine window has too few evaluated sessions; choose a wider date range."
+    ),
     "LOCAL_ENGINE_UNSUPPORTED_CAPITAL": (
         "Requested starting capital is not supported for LOCAL_ENGINE execution; "
         "no fixture fallback was executed."
@@ -272,8 +275,8 @@ def _coverage_refresh_summary() -> dict[str, Any]:
 def _engine_root() -> Path:
     configured = os.environ.get("SWING_WEB_LOCAL_BACKTEST_ENGINE_ROOT", "").strip()
     if configured:
-        return Path(configured)
-    return WEB_ROOT.parent
+        return Path(configured).resolve()
+    return WEB_ROOT.parent.resolve()
 
 
 def _scrubbed_worker_env() -> dict[str, str]:
@@ -297,6 +300,7 @@ def _scrubbed_worker_env() -> dict[str, str]:
         "TMPDIR": str(os.environ.get("TMPDIR") or "/tmp"),  # noqa: S108
         "POLARS_MAX_THREADS": "2",
         "OMP_NUM_THREADS": "2",
+        "SWING_WEB_LOCAL_BACKTEST_ENGINE_ROOT": str(engine_root),
     }
 
 
@@ -368,8 +372,11 @@ def _process_rss_kb(pid: int) -> int | None:
 def _terminate_worker_process(proc: subprocess.Popen[bytes]) -> None:
     if proc.poll() is None:
         try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except (OSError, ProcessLookupError, PermissionError):
+            if proc.pid > 0 and proc.pid != os.getpgrp():
+                os.killpg(proc.pid, signal.SIGKILL)
+            else:
+                proc.kill()
+        except OSError:
             with contextlib.suppress(OSError):
                 proc.kill()
     with contextlib.suppress(subprocess.TimeoutExpired, OSError):

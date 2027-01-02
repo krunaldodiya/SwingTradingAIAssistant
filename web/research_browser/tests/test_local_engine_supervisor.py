@@ -87,7 +87,12 @@ def test_supervisor_success_records_stdin_env_and_heartbeat(
     assert result == b'{"ok":true}'
     assert json.loads(stdin_path.read_text(encoding="utf-8")) == VALID_REQUEST
     env_lines = env_path.read_text(encoding="utf-8").splitlines()
-    env_names = {line.split("=", 1)[0] for line in env_lines if "=" in line}
+    env_values = {
+        line.split("=", 1)[0]: line.split("=", 1)[1]
+        for line in env_lines
+        if "=" in line
+    }
+    env_names = set(env_values)
     assert "HOME" not in env_names
     assert "POSTGRES_PASSWORD" not in env_names
     assert "DJANGO_SECRET_KEY" not in env_names
@@ -97,7 +102,12 @@ def test_supervisor_success_records_stdin_env_and_heartbeat(
         "POLARS_MAX_THREADS",
         "OMP_NUM_THREADS",
         "PYTHONPATH",
+        "SWING_WEB_LOCAL_BACKTEST_ENGINE_ROOT",
     } <= env_names
+    assert Path(env_values["SWING_WEB_LOCAL_BACKTEST_ENGINE_ROOT"]).is_absolute()
+    assert env_values["SWING_WEB_LOCAL_BACKTEST_ENGINE_ROOT"] == str(
+        job_executor._engine_root()
+    )
 
     slow_path = tmp_path / "slow-ok.sh"
     slow_path.write_text(
@@ -176,6 +186,74 @@ def test_supervisor_maps_error_envelopes_and_malformed_failures(
         assert exc_info.value.code == expected_code
         assert "secret path" not in exc_info.value.message
         assert "Traceback" not in exc_info.value.message
+
+
+def test_supervisor_maps_window_too_short_code_and_message(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    settings: Any,
+) -> None:
+    settings.SWING_WEB_LOCAL_BACKTEST_TIMEOUT_SECONDS = 5
+    settings.SWING_WEB_LOCAL_BACKTEST_MAX_STDOUT_BYTES = 4096
+    payload = (
+        b'{"code":"LOCAL_ENGINE_WINDOW_TOO_SHORT","schema":"local-engine-error@v1"}'
+    )
+    assert job_executor._worker_error_code(payload) == "LOCAL_ENGINE_WINDOW_TOO_SHORT"
+    script = _script(
+        tmp_path,
+        "too-short.sh",
+        "cat >/dev/null\n"
+        'printf \'%s\' \'{"code":"LOCAL_ENGINE_WINDOW_TOO_SHORT",'
+        '"schema":"local-engine-error@v1"}\'\nexit 2\n',
+    )
+    _use_script(monkeypatch, script)
+    with pytest.raises(job_executor.LocalEngineError) as exc_info:
+        job_executor._run_local_engine_subprocess(VALID_REQUEST, poll_interval=0.01)
+    assert exc_info.value.code == "LOCAL_ENGINE_WINDOW_TOO_SHORT"
+    assert exc_info.value.message == (
+        "Local engine window has too few evaluated sessions; choose a wider date range."
+    )
+
+
+def test_engine_root_resolves_configured_and_default(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SWING_WEB_LOCAL_BACKTEST_ENGINE_ROOT", raising=False)
+    assert job_executor._engine_root() == job_executor.WEB_ROOT.parent.resolve()
+    target = tmp_path / "engine"
+    monkeypatch.setenv("SWING_WEB_LOCAL_BACKTEST_ENGINE_ROOT", str(target))
+    assert job_executor._engine_root() == target.resolve()
+    monkeypatch.setenv("SWING_WEB_LOCAL_BACKTEST_ENGINE_ROOT", "relative-engine")
+    assert job_executor._engine_root() == Path("relative-engine").resolve()
+
+
+def test_terminate_worker_process_guards_group_and_swallows_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class FakeProc:
+        def __init__(self, pid: int) -> None:
+            self.pid = pid
+
+        def poll(self) -> None:
+            return None
+
+        def kill(self) -> None:
+            raise OSError("already gone")
+
+        def wait(self, timeout: float | None = None) -> int:
+            return 0
+
+    killpg_calls: list[tuple[int, int]] = []
+
+    def fake_killpg(pid: int, sig: int) -> None:
+        killpg_calls.append((pid, sig))
+        raise OSError("gone")
+
+    monkeypatch.setattr(job_executor.os, "killpg", fake_killpg)
+    job_executor._terminate_worker_process(FakeProc(os.getpgrp()))  # type: ignore[arg-type]
+    assert killpg_calls == []
+    job_executor._terminate_worker_process(FakeProc(999_999))  # type: ignore[arg-type]
+    assert killpg_calls == [(999_999, job_executor.signal.SIGKILL)]
 
 
 def test_supervisor_output_overflow_kills_child_without_pipe_deadlock(

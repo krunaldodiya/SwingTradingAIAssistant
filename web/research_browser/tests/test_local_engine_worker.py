@@ -357,14 +357,22 @@ def test_run_fails_closed_for_unusable_data_root(
     present = tmp_path / "present-data-root"
     present.mkdir()
 
-    def failing_build(data_root: Path) -> Any:
-        raise FileNotFoundError("private location hidden")
+    for failure in (
+        FileNotFoundError("private location hidden"),
+        ValueError("CANARY"),
+        KeyError("CANARY"),
+    ):
 
-    monkeypatch.setattr(worker, "_build_context", failing_build)
-    with pytest.raises(worker.WorkerRequestError) as exc_info:
-        worker.run({**VALID_REQUEST, "data_root": str(present)}, query_ms=1.0)
-    assert exc_info.value.code == "LOCAL_ENGINE_DATA_UNAVAILABLE"
-    assert exc_info.value.exit_status == 3
+        def failing_build(data_root: Path, *, exc: Exception = failure) -> Any:
+            raise exc
+
+        monkeypatch.setattr(worker, "_build_context", failing_build)
+        with pytest.raises(worker.WorkerRequestError) as exc_info:
+            worker.run({**VALID_REQUEST, "data_root": str(present)}, query_ms=1.0)
+        assert exc_info.value.code == "LOCAL_ENGINE_DATA_UNAVAILABLE"
+        assert exc_info.value.exit_status == 3
+        assert "CANARY" not in str(exc_info.value)
+        assert exc_info.value.__suppress_context__ is True
 
     monkeypatch.setattr(
         worker,
@@ -376,6 +384,82 @@ def test_run_fails_closed_for_unusable_data_root(
     with pytest.raises(worker.WorkerRequestError) as exc_info:
         worker.run({**VALID_REQUEST, "data_root": str(present)}, query_ms=1.0)
     assert exc_info.value.code == "LOCAL_ENGINE_DATA_UNAVAILABLE"
+
+
+def test_main_maps_unreadable_and_empty_data_root_to_sanitized_exit_3(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    worker._configure_engine_path(worker._repo_root())
+    import delivery_notice_supplement  # noqa: PLC0415
+    import selective_corrected_comparison  # noqa: PLC0415
+
+    monkeypatch.setenv("HOME", os.environ.get("HOME", str(tmp_path)))
+    monkeypatch.setattr(
+        delivery_notice_supplement, "ROOT", delivery_notice_supplement.ROOT
+    )
+    monkeypatch.setattr(
+        selective_corrected_comparison,
+        "DATA_ROOT",
+        selective_corrected_comparison.DATA_ROOT,
+    )
+    expected_stdout = (
+        '{"code":"LOCAL_ENGINE_DATA_UNAVAILABLE","schema":"local-engine-error@v1"}\n'
+    )
+
+    if os.geteuid() != 0:
+        blocker = tmp_path / "blocked-parent"
+        blocker.mkdir()
+        unreadable_root = blocker / "local-engine"
+        unreadable_root.mkdir()
+        blocker.chmod(0o000)
+        try:
+            code, stdout, stderr = _run_main(
+                monkeypatch,
+                capsys,
+                json.dumps(
+                    {**VALID_REQUEST, "data_root": str(unreadable_root)}
+                ).encode(),
+            )
+        finally:
+            blocker.chmod(0o700)
+        assert code == 3
+        assert stdout == expected_stdout
+        assert "Traceback" not in stderr
+        assert str(unreadable_root) not in stderr
+
+    empty_root = tmp_path / "empty-data-root"
+    empty_root.mkdir()
+    code, stdout, stderr = _run_main(
+        monkeypatch,
+        capsys,
+        json.dumps({**VALID_REQUEST, "data_root": str(empty_root)}).encode(),
+    )
+    assert code == 3
+    assert stdout == expected_stdout
+    assert "Traceback" not in stderr
+    assert str(empty_root) not in stderr
+    assert "retained derived snapshots" not in stderr
+
+    for exception_type in (ValueError, KeyError):
+
+        def failing_build(
+            data_root: Path, *, exc: type[Exception] = exception_type
+        ) -> Any:
+            raise exc("CANARY")
+
+        monkeypatch.setattr(worker, "_build_context", failing_build)
+        code, stdout, stderr = _run_main(
+            monkeypatch,
+            capsys,
+            json.dumps({**VALID_REQUEST, "data_root": str(empty_root)}).encode(),
+        )
+        assert code == 3
+        assert stdout == expected_stdout
+        assert "CANARY" not in stdout
+        assert "CANARY" not in stderr
+        assert "Traceback" not in stderr
 
 
 def test_engine_root_data_root_configuration_and_kernel_provenance(
@@ -511,6 +595,37 @@ def test_unfilled_signal_rows_matches_reference_and_uses_day_index() -> None:  #
     assert len(produced) == 5
     source = Path(worker.__file__).read_text(encoding="utf-8")
     assert "replay.days.index" not in source
+
+
+def test_unfilled_signal_rows_duplicate_days_use_first_index() -> None:
+    first = date(2025, 1, 2)
+    second = date(2025, 1, 3)
+    duplicate = date(2025, 1, 2)
+    fourth = date(2025, 1, 6)
+    days = [first, second, duplicate, fourth]
+    assert days.index(first) == 0
+    replay = SimpleNamespace(
+        days=days,
+        fills=[
+            (fourth, "OPEN", "AAA", "BUY", 10, 100.0, 0.0, 0),
+        ],
+        selection_events=[
+            {
+                "review": first,
+                "sleeve": 0,
+                "requested": {"AAA": 10},
+                "reserved": {"AAA": 10},
+            }
+        ],
+    )
+    assert worker._unfilled_signal_rows(replay) == [
+        {
+            "signal_id": "SIG-000001",
+            "symbol": "AAA",
+            "signal_date": first.isoformat(),
+            "reason": "unreserved_or_unfilled_purchase",
+        }
+    ]
 
 
 def test_build_web_report_uses_canonical_series_and_monthly_drawdowns(

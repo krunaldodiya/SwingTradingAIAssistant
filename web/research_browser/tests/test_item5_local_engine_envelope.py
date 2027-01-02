@@ -1110,11 +1110,16 @@ def test_local_engine_job_execution_envelope_views_lease_and_timeout(  # noqa: C
         "TMPDIR",
         "POLARS_MAX_THREADS",
         "OMP_NUM_THREADS",
+        "SWING_WEB_LOCAL_BACKTEST_ENGINE_ROOT",
     }
     assert "HOME" not in env
     assert "DJANGO_SECRET_KEY" not in env
     assert "POSTGRES_PASSWORD" not in env
     assert "SWING_WEB_REDIS_URL" not in env
+    assert os.path.isabs(env["SWING_WEB_LOCAL_BACKTEST_ENGINE_ROOT"])
+    assert env["SWING_WEB_LOCAL_BACKTEST_ENGINE_ROOT"] == str(
+        job_executor._engine_root()
+    )
     env_paths = env["PYTHONPATH"].split(os.pathsep)
     assert env_paths[-1] == str(job_executor.WEB_ROOT)
     assert env_paths[-2].endswith(os.path.join("research", "rotation_challenger"))

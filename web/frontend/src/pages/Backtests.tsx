@@ -383,7 +383,9 @@ export default function Backtests() {
             <p className="fixture-banner" role="note">
               LOCAL_ENGINE is selected: validated historical replays run in an isolated local
               engine worker and return canonical backtest-performance@v1 engine reports with no
-              fixture fallback and no provider or broker activity. Supported here: profiles{' '}
+              fixture fallback and no provider or broker activity. NOVOL25_RETAIN
+              (GATE_RANK_NOVOL_PLUS_RETAIN) is shadow-tracked research with promotion: none,
+              not a promoted default. Supported here: profiles{' '}
               {localEngineProfiles.join(', ')} (NOVOL25_RETAIN resolves to
               GATE_RANK_NOVOL_PLUS_RETAIN), window{' '}
               {localEngineBounds?.from_date ?? '2015-01-01'} to{' '}

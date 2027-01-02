@@ -1028,6 +1028,11 @@ describe('Phase 7D/7E/7F pages', () => {
     expect(
       screen.getByText(/LOCAL_ENGINE is selected: validated historical replays run/),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /NOVOL25_RETAIN \(GATE_RANK_NOVOL_PLUS_RETAIN\) is shadow-tracked research with promotion: none, not a promoted default\./,
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/LOCAL_ENGINE_NOT_WIRED/)).not.toBeInTheDocument();
     expect(screen.queryByText(/SANDBOXED_FIXTURE replay only/)).not.toBeInTheDocument();
     expect(

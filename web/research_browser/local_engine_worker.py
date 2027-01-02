@@ -82,9 +82,9 @@ class WorkerRequestError(Exception):
 def _repo_root() -> Path:
     configured = os.environ.get("SWING_WEB_LOCAL_BACKTEST_ENGINE_ROOT", "").strip()
     if configured:
-        candidate = Path(configured)
+        candidate = Path(configured).resolve()
         if candidate.is_dir():
-            return candidate.resolve()
+            return candidate
     return Path(__file__).resolve().parents[2]
 
 
@@ -97,6 +97,10 @@ def _configure_engine_path(root: Path) -> None:
 
 def _configure_engine_data_root(data_root: Path) -> Path:
     resolved = data_root.resolve()
+    # HOME is pointed at data_root.parent for frozen Path.home()-based helpers;
+    # the explicit delivery_notice_supplement.ROOT and
+    # selective_corrected_comparison.DATA_ROOT rebinding below covers every
+    # context read (verified zero Path.home() reads on the context path).
     os.environ["HOME"] = str(resolved.parent)
     import delivery_notice_supplement  # noqa: PLC0415  # type: ignore[import-not-found]
     import selective_corrected_comparison  # noqa: PLC0415  # type: ignore[import-not-found]
@@ -473,7 +477,8 @@ def _unfilled_signal_rows(replay: Any) -> list[dict[str, Any]]:
             fills_by_key[(day.isoformat(), str(sleeve), str(symbol))] += int(qty)
     events = list(getattr(replay, "selection_events", []) or [])
     days = list(getattr(replay, "days", []) or [])
-    day_index = {day: index for index, day in enumerate(days)}
+    # Match base days.index(day) semantics: first occurrence wins on duplicates.
+    day_index = dict(zip(reversed(days), reversed(range(len(days))), strict=True))
     rows: list[dict[str, Any]] = []
     for event in events:
         review = event.get("review")
@@ -635,10 +640,17 @@ def _build_context(data_root: Path) -> Any:
     return allocation.corrected_context(data_root)
 
 
+def _is_directory(path: Path) -> bool:
+    try:
+        return path.is_dir()
+    except OSError:
+        return False
+
+
 def run(payload: dict[str, Any], *, query_ms: float) -> dict[str, Any]:
     parameters, job_id, run_revision, raw_data_root = _validate_request(payload)
     data_root = Path(raw_data_root)
-    if not data_root.is_dir():
+    if not _is_directory(data_root):
         raise WorkerRequestError("LOCAL_ENGINE_DATA_UNAVAILABLE")
     root = _repo_root()
     _configure_engine_path(root)
@@ -652,7 +664,7 @@ def run(payload: dict[str, Any], *, query_ms: float) -> dict[str, Any]:
         context = _build_context(resolved_data_root)
     except WorkerRequestError:
         raise
-    except (FileNotFoundError, NotADirectoryError, OSError):
+    except (OSError, ValueError, KeyError):
         raise WorkerRequestError("LOCAL_ENGINE_DATA_UNAVAILABLE") from None
     if (
         len(context.days) != EXPECTED_SESSIONS

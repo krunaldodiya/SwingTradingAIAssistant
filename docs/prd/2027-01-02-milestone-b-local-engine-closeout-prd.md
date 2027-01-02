@@ -144,11 +144,19 @@ These boundaries apply to PR 1, PR 2 and final closeout:
   `LOCAL_ENGINE_WORKER_FAILED`, plus existing report-validation codes
   (`LOCAL_ENGINE_REPORT_INVALID`, `LOCAL_ENGINE_REPORT_SUBSTITUTION`,
   `LOCAL_ENGINE_UNSUPPORTED_PROFILE`, `LOCAL_ENGINE_INVALID_PARAMETERS`). Every
-  code has a fixed sanitized message in `_LOCAL_ENGINE_ERROR_MESSAGES`.
+  code has a fixed sanitized message in `_LOCAL_ENGINE_ERROR_MESSAGES`. Parent
+  `_LOCAL_ENGINE_ERROR_MESSAGES` also pre-registers
+  `LOCAL_ENGINE_WINDOW_TOO_SHORT` with fixed message `"Local engine window has
+  too few evaluated sessions; choose a wider date range."` so the PR 2 worker
+  can emit it and the parent maps it to that exact code/message.
 - Worker `data_root` never silently falls back to `Path.home()`. A missing,
   null, blank, non-string or oversized `data_root` fails with
-  `LOCAL_ENGINE_DATA_ROOT_REQUIRED`; a non-directory or unusable data root fails
-  with `LOCAL_ENGINE_DATA_UNAVAILABLE`.
+  `LOCAL_ENGINE_DATA_ROOT_REQUIRED`. A nonexistent, non-directory or unreadable
+  `data_root` (`PermissionError`/`OSError` from `is_dir()`) and an empty or
+  unusable `data_root` (`OSError`, `ValueError` or `KeyError` raised during
+  `_build_context`) fail closed with `LOCAL_ENGINE_DATA_UNAVAILABLE` (exit 3)
+  and a sanitized error envelope only (`from None`: no exception chain, path or
+  canary leakage on stdout or stderr).
 - Worker top-level imports stay lightweight (no `pyarrow`/`polars` import) so
   request validation and error envelopes work before heavy engine imports.
 
@@ -277,9 +285,11 @@ poll_interval=0.1, heartbeat_interval=None)`:
      `JobCancelled`/`JobLeaseLost`. Combined-failure precedence is therefore
      timeout/RSS/overflow before cancel/lease.
 - On any failure, timeout, overflow, RSS breach, cancel/lease loss or exception,
-  the process group is killed (`os.killpg(proc.pid, signal.SIGKILL)`, fallback
-  `proc.kill()`), reaped with `proc.wait(timeout=5)`, reader thread joined and
-  pipes closed in `finally`; zero orphan processes remain.
+  the process group is killed only when `proc.pid > 0` and `proc.pid !=
+  os.getpgrp()` via `os.killpg(proc.pid, signal.SIGKILL)`, with `proc.kill()`
+  fallback inside `try ... except OSError: pass` so cleanup never raises;
+  reaped with `proc.wait(timeout=5)`, reader thread joined and pipes closed in
+  `finally`; zero orphan processes remain.
 - Non-zero exit parses stdout strictly with the existing strict JSON parser
   (object pairs duplicate rejection, finite numbers, bounded ints) for an exact
   two-key `local-engine-error@v1` envelope whose `code` is a known error code;
@@ -287,14 +297,18 @@ poll_interval=0.1, heartbeat_interval=None)`:
   to `LOCAL_ENGINE_WORKER_FAILED`. Zero exit with empty stdout maps to
   `LOCAL_ENGINE_CORRUPT_OUTPUT`; oversized output maps to
   `LOCAL_ENGINE_OUTPUT_TOO_LARGE`.
-- Scrubbed child environment contains only `PATH`, `PYTHONPATH`,
-  `PYTHONIOENCODING`, `PYTHONDONTWRITEBYTECODE`, `LC_ALL`, `LANG`, `TMPDIR`
-  (default `/tmp`), `POLARS_MAX_THREADS="2"`, `OMP_NUM_THREADS="2"` — no `HOME`,
-  no database/Redis/Django secret variables, no `AWS`/token variables.
-  `PYTHONPATH` is the explicit order: engine root, engine root `src`, engine
-  root `research/rotation_challenger`, then `WEB_ROOT`; engine root comes from
-  non-secret `SWING_WEB_LOCAL_BACKTEST_ENGINE_ROOT` when set, otherwise
-  `WEB_ROOT.parent`.
+- Scrubbed child environment contains exactly ten safe keys: `PATH`,
+  `PYTHONPATH`, `PYTHONIOENCODING`, `PYTHONDONTWRITEBYTECODE`, `LC_ALL`,
+  `LANG`, `TMPDIR` (default `/tmp`), `POLARS_MAX_THREADS="2"`,
+  `OMP_NUM_THREADS="2"` and `SWING_WEB_LOCAL_BACKTEST_ENGINE_ROOT` set to the
+  resolved absolute engine root — no `HOME`, no database/Redis/Django secret
+  variables, no `AWS`/token variables. `_engine_root()` resolves configured
+  `SWING_WEB_LOCAL_BACKTEST_ENGINE_ROOT` with `.resolve()` and defaults to
+  `WEB_ROOT.parent.resolve()`. `PYTHONPATH` is the explicit order: resolved
+  engine root, engine root `src`, engine root `research/rotation_challenger`,
+  then `WEB_ROOT`; the worker `_repo_root()` resolves its configured engine
+  root too so the child uses `/app/engine` directly instead of falling back to
+  a path above the repository root.
 - `run_local_engine_job` preserves the injected `runner`/`LOCAL_ENGINE_RUNNER`
   seam and passes `progress_callback` into the supervised subprocess path so
   lease/cancel heartbeats operate during real execution.
@@ -331,7 +345,10 @@ poll_interval=0.1, heartbeat_interval=None)`:
     - `research/rotation_challenger/nifty500_legacy_timestamp_calendar_audit.json`
     - `research/rotation_challenger/universe_sources.json`
     - `research/rotation_challenger/historical_quote_announced_exit.json`
+    - `research/rotation_challenger/historical_quote_recovery.json`
     - `research/rotation_challenger/membership_quote_coverage.csv`
+    - `research/rotation_challenger/membership_sensitivity.json`
+    - `research/rotation_challenger/nifty500_buffered_cost_audit.json`
     - `research/rotation_challenger/nifty500_retained_roster_bar_recovery.json`
     - `research/rotation_challenger/nifty500_membership_successor_replay.json`
     - `research/rotation_challenger/delivery_abbreviated_actions_v1.json`
@@ -339,6 +356,19 @@ poll_interval=0.1, heartbeat_interval=None)`:
   - Never copies the whole large `research/` directory, gitignored private
     `official_nifty500_tri.json`/`official_nifty500_price.json` (absence yields
     explicit `BENCHMARK_UNAVAILABLE`), or any private owner data.
+  - `test_local_engine_packaging.py` asserts exact equality of the Dockerfile
+    explicit research COPY sources with this allowlist and exact
+    `/app/engine/<source>` destination mapping; derives required context-read
+    artifacts from live module constants (`study.HERE`/parent
+    `comparisons.jsonl`, `delivery_notice_supplement.COVER` and its
+    `universe_sources.json`, `selective_corrected_comparison.PARITY`,
+    `delivery_split_controls.AUDIT`) plus an AST literal scan of
+    `portfolio_research.run_historical_quote_recovery` read expressions
+    (`read_text`/`read_bytes`/`open`, including both branches of the line-22490
+    ternary and resolved `prefix` f-string reads; write-only expressions
+    excluded), asserts `historical_quote_recovery.json` is in that required set,
+    every required path is a non-empty repository file in the allowlist and
+    Dockerfile COPY map, and the private TRI files are absent from both.
 - Dockerfile sets `ENV SWING_WEB_LOCAL_BACKTEST_ENGINE_ROOT=/app/engine`,
   preserves `TMPDIR=/tmp`, creates `/cache/local-engine` owned `swing:swing`
   mode `0700` (forward-ready private cache directory for PR 2), keeps
@@ -367,7 +397,9 @@ poll_interval=0.1, heartbeat_interval=None)`:
   edited, no parent process mutation, no `unittest.mock`). This makes frozen
   path lookups against `Path.home() / "SwingTradingAIAssistantData"`, notice
   supplement coverage and corrected comparison data root resolve to the
-  configured `data_root` even when the mount leaf is `/data/local-engine`.
+  configured `data_root` even when the mount leaf is `/data/local-engine`. The
+  `HOME` assignment is documented as paired with these explicit module
+  rebindings because the context path performs zero `Path.home()` reads.
 - `web/.env.example`, `web/README.md` and the Backtests UI are updated to state
   the accurate supported domain, worker packaging and remaining PR 2 scope;
   `LOCAL_ENGINE_NOT_WIRED` stale UI copy is removed. The operations metadata
@@ -407,7 +439,12 @@ Local/offline verification before merge:
   3. real worker CLI with invalid window request over stdin emits strict
      2-key `local-engine-error@v1` JSON on stdout, exit code `2`, no traceback
      and no private path on stderr;
-  4. cleanup of the verification image only (never owner stack images).
+  4. in-container context artifact smoke against a read-only synthetic
+     `data_root` mount: `historical_quote_recovery.json` exists with sha256
+     byte-identical to the repository file and parses as JSON, and a context-path
+     file-open spy over a synthetic read-only `data_root` records zero missing
+     repository-file reads outside the mounted `data_root`;
+  5. cleanup of the verification image only (never owner stack images).
 - Full-diff privacy scan: zero home-directory path literals, zero credential
   URL literals, zero PAN-shaped tokens, zero closing keywords, zero secrets in
   new lines.
@@ -447,14 +484,18 @@ New additive vectorized ranking implementation using NumPy must reproduce
 ### 4.2 Prepared-context Parquet/Arrow warm cache
 
 - Cache the prepared `RotationContext` fields required by replay/report builders
-  plus `daily_reference_curves[cost_bps]` and `trigger_flags[cost_bps]`
-  computed from frozen `corrected._run_four_sleeve(context.corrected_ctx,
-  extra, None)` curve + `pooled.eligibility_decisions(context.days, curve,
-  context.regimes)` (skips unused `_account_metrics`, proven to produce
-  identical flags/ref_curve and downstream replay hashes as
-  `compute_daily_reference`; `daily_reference_curves` is also used by
-  `_rotation_performance_contract`). Precompute vectorized `novol25_rankings`
-  per context once and store/cache them.
+  plus all four `allocation.compute_daily_reference(context, cost_bps)` outputs.
+  On a cold cache-miss build call existing
+  `allocation.compute_daily_reference(context, cost_bps)` once per needed
+  `cost_bps` and unpack its exact 4-tuple `(metrics, flags, diagnostics,
+  ref_curve)` (rotation_allocations line 745); store and cache
+  `daily_reference_metrics[cost_bps] = metrics`, `trigger_flags[cost_bps] =
+  flags`, `trigger_diagnostics[cost_bps] = diagnostics` and
+  `daily_reference_curves[cost_bps] = list(ref_curve)`. Precompute vectorized
+  `novol25_rankings` once per context on cold build, assert exact equality with
+  `reference_parity_runner._novol25_rankings(context)`, and cache the vectorized
+  rankings for warm runs so reconstructed warm contexts populate all four
+  reference dictionaries and `novol25_rankings` identically to cold builds.
 - Parquet tables via `pyarrow.parquet`: columnar bars/symbol arrays and strict
   typed record tables for mappings using explicit type-tagged canonical JSON /
   typed columns supporting `None`, `bool`, `int`, finite `float`, `str`,
@@ -463,20 +504,45 @@ New additive vectorized ranking implementation using NumPy must reproduce
   verified from bars (shortest-roundtrip float JSON repr exact); unknown types
   fail closed. No `pickle`, `marshal` or untyped eval.
 - Content-addressed directory key = SHA-256 of canonical `(cache_schema_version,
-  code_fingerprint_digest of relevant engine files, context_sha256,
-  data_sha256)`. Manifest JSON records SHA-256 of every file and canonical
-  digests.
-- Atomic publish via private sibling temp directory (`0700`, files `0600`,
-  fsync, `os.replace`/atomic rename) under `cache_dir` from settings
-  `SWING_WEB_LOCAL_BACKTEST_CACHE_DIR` (validated absolute path outside Git,
-  passed in worker request `cache_dir` when configured; absent cache_dir runs
-  without persistent cache while still using in-process vectorized rankings).
+  code_fingerprint_digest, context_sha256, data_sha256)`.
+  `code_fingerprint_digest` includes `local_engine_worker.py` and every new
+  mirror/vectorized/cache module file hash in addition to the relevant frozen
+  engine files (`EXPECTED_SOURCE_FILES` / engine modules). Manifest JSON records
+  SHA-256 of every file and canonical digests.
+- Cache location and request contract:
+  `SWING_WEB_LOCAL_BACKTEST_CACHE_DIR` is added in PR 2
+  `web/swing_web/settings.py` using the same optional env pattern as
+  `SWING_WEB_LOCAL_BACKTEST_DATA_ROOT` (`os.environ.get(...).strip() or None`).
+  Worker request `parameters` stays the exact five keys (`profiles`,
+  `from_date`, `to_date`, `starting_cash_inr`, `cost_bps`) so existing parent
+  `validate_engine_job_parameters` passes; `cache_dir` is an optional TOP-LEVEL
+  request key added to the worker top-level allowed set `{"schema", "job_id",
+  "run_revision", "parameters", "data_root", "cache_dir"}`. When present
+  `cache_dir` must be a `str`, non-blank after `.strip()`, `<= 1024` characters,
+  NUL-free, and absolute (`Path(value).is_absolute()`); violations fail with
+  `LOCAL_ENGINE_INVALID_PARAMETERS` (exit 2). Parent
+  `job_executor.run_local_engine_job` populates top-level `cache_dir` ONLY from
+  server setting `settings.SWING_WEB_LOCAL_BACKTEST_CACHE_DIR` (validated
+  non-empty `str`), NEVER from user `parameters`. Absent `cache_dir` runs
+  without persistent cache while still using in-process vectorized rankings.
+- Atomic directory publish: never `os.replace` over an existing non-empty
+  directory. Build in a unique private sibling temp directory (`0700`, files
+  `0600`, fsync, best-effort cleanup in `finally`) under `cache_dir` and publish
+  with atomic `os.rename(tmp_sibling_dir, target_dir)` ONLY when `target_dir`
+  does not exist. On `FileExistsError` (or pre-existing `target_dir`) remove
+  ONLY the worker's own temp sibling directory and verify the existing target
+  manifest + every file SHA-256: a valid target is used as a cache hit; an
+  invalid target is NEVER recursively deleted (another writer may own it) — the
+  worker serves the freshly computed cold in-memory result without failing the
+  job and leaves the corrupt target for operator cleanup (single-file atomic
+  replacement allowed). Cache write failures are best-effort non-fatal.
 - Cache reads verify non-symlink regular files, private `0600`/`0700` modes (or
   within private `0700` tree), manifest schema and every file SHA-256 BEFORE
   reading. Missing/corrupt/mismatch is a cache miss (cold rebuild), never
-  fail-open with unverified data. Cache write failures are best-effort
-  non-fatal; telemetry records only non-path booleans such as
-  `context_cache_hit: bool` if allowed by validated provenance schema.
+  fail-open with unverified data. `context_cache_hit: bool` is recorded only in
+  report `provenance` (validated `_validate_provenance` permits extra keys when
+  `metric_contract_version` is set), NEVER in `benchmark` telemetry stages
+  (strict fixed key set).
 - Reconstructed context round-trips byte-identical field canonical digests and
   identical `backtest-performance@v1` reports/hashes.
 
@@ -495,25 +561,79 @@ New additive vectorized ranking implementation using NumPy must reproduce
   `indicator_warmup_sessions` = number of context sessions before the first
   evaluated session (real warm-up disclosure), partial-period flags
   engine-owned via existing `period_returns`.
-- Mirror exact `run_variant` and `_run_novol25_replay` loops:
-  `_selected_context_data(context, days)`, same `review`/`base_review`/
-  `exit_retention.build_review_transform(..., "RETAIN_TOP20_REPLACEMENT")`
-  callbacks, same `DeliveryExecution(..., extra_bps=EXTRA_BY_COST[cost_bps])`,
-  `AuditedBudget(context.prior_reference)`, `VerifiedMarks(context.marks or {},
-  context.verified or {})`, same `extra_kwargs["delivery_capacity_v2"]` rule
-  (`True` when `days == context.days` else `bool(transfers)` for BASELINE;
-  NOVOL full-window behavior `True`, sub-window consistent rule documented),
-  `matrix_account` identical args except `capital=starting_cash_inr` in place
-  of `allocation.CAPITAL` and selected `orders` for sub-windows.
+- Validation code: `LOCAL_ENGINE_WINDOW_TOO_SHORT` must be in worker
+  `VALIDATION_ERROR_CODES` (exit 2) and in parent `_LOCAL_ENGINE_ERROR_MESSAGES`
+  with the fixed message `"Local engine window has too few evaluated sessions;
+  choose a wider date range."` (parent entry already present from PR 1
+  correction), so non-zero worker error envelopes map to that exact
+  `LocalEngineError.code` and message.
+- Mirror the exact `run_variant` and `_run_novol25_replay` loops:
+  - Both mirrors call `_selected_context_data(context, days)` to source
+    `panel_run`, `features`, selected `orders` (re-indexed by
+    `context.orders_for(days)` for sub-windows), filtered `actions`, `locks`,
+    `blocked`, `announced`, `transfers`, `bonus`; `schedule =
+    research.daily_rank_first_schedule(days)`; `base_review =
+    pooled.make_selective_review(context.regimes, rankings, context.indices,
+    context.sectors, flags, announced=context.announced if context.panel_kind ==
+    "corrected" else None)`; `DeliveryExecution(..., extra_bps=EXTRA_BY_COST[cost_bps])`,
+    `AuditedBudget(context.prior_reference)`, `VerifiedMarks(context.marks or {},
+    context.verified or {})`; `flags` is the full-context
+    `context.trigger_flags[cost_bps]` mapping (never recomputed on sub-windows)
+    so mirror and frozen reference consult identical per-day flags.
+    `matrix_account` uses identical args except `capital=starting_cash_inr` in
+    place of `allocation.CAPITAL` and selected `orders` for sub-windows.
+  - BASELINE mirror copies the exact `run_variant` loop including
+    `extra_kwargs["delivery_capacity_v2"] = True if days == context.days else
+    bool(transfers)` (rotation_allocations `run_variant` lines 635–637, quoted
+    verbatim). For sub-windows ending at `context.days[-1]`, the frozen
+    reference is `allocation.run_variant(context, 4, cost_bps=cost_bps,
+    flags=flags, start=from_date)`.
+  - NOVOL mirror copies the exact `_run_novol25_replay` loop with
+    `exit_retention.build_review_transform(..., "RETAIN_TOP20_REPLACEMENT")`
+    and `delivery_capacity_v2=True` ALWAYS, matching frozen
+    `_run_novol25_replay` (reference_parity_runner line 585) even on
+    sub-windows, and passes selected `orders` from `_selected_context_data`
+    (not full `context.orders`). `rankings` is the full-context
+    `_novol25_rankings(context)` dictionary keyed by full day position
+    `0..len(context.days)-1`; for sub-windows both
+    `context.indices[day]` (`selective_pooled` line 225) and
+    `exit_retention.day_index(context)[day]` (`phase3_exit_retention` lines 183
+    and `reference_parity_runner` line 507) equal the full day position, so the
+    mirror closures resolve the same per-day ranking list on the original
+    context.
+  - NOVOL projected frozen reference without editing frozen files: frozen
+    `_run_novol25_replay` hardcodes `days = list(context.days)`,
+    `_selected_context_data(context, days)` and `context.orders`, and indexes
+    `rankings` by `context.indices[day]` / `day_index(context)[day]` (integer
+    day positions into `context.days`). For sub-window
+    `sub_days = [d for d in context.days if from_date <= d <= to_date]` with
+    `full_index = exit_retention.day_index(context)` construct
+    `projected = dataclasses.replace(context, days=sub_days,
+    panel=(*context.panel[:-1], sub_days),
+    orders=context.orders_for(sub_days),
+    indices={d: i for i, d in enumerate(sub_days)},
+    rankings={i: full_rankings[full_index[d]] for i, d in enumerate(sub_days)})`
+    preserving `corrected_ctx`, `prior_reference`, `regimes`, `sectors`,
+    `security_ids`, `features`, mappings and `cross`; call frozen
+    `_run_novol25_replay(projected, projected.rankings,
+    flags=context.trigger_flags[cost_bps], cost_bps=cost_bps)`. Both
+    `indexes[day]` and `day_index(projected)[day]` then map to the same
+    sub-window position and ranking list used by the mirror; projected
+    reference still uses frozen `allocation.CAPITAL = 1_000_000`.
 - Canonical full window + `capital == 1_000_000` may call existing
   `allocation.run_variant` / `runner._run_novol25_replay` directly or assert
   byte-identical curve/fills.
-- Mandatory cross-check: parameterized mirror at `capital=1_000_000` on full
-  window and sub-windows produces identical `nav_sha256`/`fills_sha256` as
-  `allocation.run_variant` (and `_run_novol25_replay` on full window); at the
-  four canonical combinations (2 profiles × 25/50 bps, `1_000_000`,
-  `2015-01-01..2026-12-14`) reproduces all 8 frozen `DEFAULT_EXPECTED_CONTROLS`
-  hashes (`cc12a6a1…`/`95ca2c92…`, `5e81465e…`/`24f7174c…`,
+- Mandatory cross-check: on the owner-local real panel, parameterized mirror at
+  `capital == 1_000_000` on the full window AND sub-windows
+  `from_date="2018-01-01"..to_date="2026-12-14"` and
+  `from_date="2020-01-01"..to_date="2026-12-14"` at both 25 and 50 bps must
+  produce exact `nav_sha256`/`fills_sha256` equality with
+  `allocation.run_variant(..., start=from_date)` for BASELINE and with the
+  projected frozen `_run_novol25_replay` for NOVOL. At the four canonical
+  combinations (2 profiles × 25/50 bps, `1_000_000`,
+  `2015-01-01..2026-12-14`) the custom-capital `1_000_000` mirror reproduces
+  all 8 frozen `DEFAULT_EXPECTED_CONTROLS` hashes
+  (`cc12a6a1…`/`95ca2c92…`, `5e81465e…`/`24f7174c…`,
   `1f23f685…`/`9e63e2e7…`, `843d8751…`/`1475a5a7…`).
 
 ### 4.4 Report fields, domain expansion and UI
@@ -532,6 +652,15 @@ New additive vectorized ranking implementation using NumPy must reproduce
   in (25, 50)`, same local profiles. `jobs.py` still validates API `0..500`
   bounds first then local-supported cost rule. Clenow profiles and V5 stay
   unsupported in local mode.
+- Benchmark and receipt truthfulness: benchmark availability depends on locally
+  retained gitignored `research/rotation_challenger/official_nifty500_tri.json`
+  (never copied into the image); record `AVAILABLE` or explicit `UNAVAILABLE`
+  with truthful reason and never fabricate benchmark numbers. Cold and warm runs
+  on the same data/environment must produce identical `backtest-performance@v1`
+  `benchmark_relative` blocks. Performance receipts record the actual measured
+  interpreter version of the environment producing each receipt (for example
+  host Python 3.11 vs container Python 3.12), never a hardcoded interpreter
+  version for another environment.
 
 ### 4.5 Slice 2 verification, receipts and adversarial matrix
 
@@ -554,8 +683,9 @@ enough free RAM; never parallel with heavy jobs; sanitize paths to
   and 50 bps, identical canonical `backtest-performance@v1`
   metrics/series/monthly_drawdowns across cold/warm/repeated runs.
 - (b) Measured cold/warm stage timings and p50/p95 (3–5 warm repetitions per
-  config on documented hardware: CPU model/cores, 15 GiB RAM, Python 3.11,
-  cache location/filesystem) for single-profile `NOVOL25_RETAIN` and
+  config on documented hardware: CPU model/cores, 15 GiB RAM, measured actual
+  interpreter version per environment, cache location/filesystem) for
+  single-profile `NOVOL25_RETAIN` and
   `BASELINE_R4` (target warm `<= 60 s`, stretch `<= 15 s`) and bounded
   multi-profile `[BASELINE_R4, NOVOL25_RETAIN]` (target `<= 120 s`); report
   measured peak RSS and memory footprint (no fixed numeric RSS target).
