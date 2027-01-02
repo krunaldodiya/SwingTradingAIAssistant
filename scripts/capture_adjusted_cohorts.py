@@ -516,6 +516,11 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901 - CLI dispatch
     except ValueError as error:
         sys.stderr.write(f"capture_invalid: {error}\n")
         return 2
+    except KeyError as error:
+        if args.command != "plan":
+            raise
+        sys.stderr.write(f"capture_invalid: {error}\n")
+        return 2
 
 
 if __name__ == "__main__":

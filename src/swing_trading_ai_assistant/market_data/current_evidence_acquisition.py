@@ -6,7 +6,7 @@ import base64
 import hashlib
 import json
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
@@ -53,6 +53,7 @@ from swing_trading_ai_assistant.market_data.schedule_evidence import (
     SCHEDULE_SCHEMA_VERSION_V3,
     ExpectedSessionSchedule,
     ScheduleClosure,
+    ScheduleEvidenceValidationError,
     ScheduleSession,
     canonical_schedule_bytes,
     parse_canonical_schedule_bytes,
@@ -895,6 +896,9 @@ def _calendar_bundle_components_are_exact_v1(
             coverage_to=value.schedule.covered_to,
             as_of=value.schedule.as_of,
             writer_runtime_identity=value.runtime_code_identity_sha256,
+            corroboration_replay=_corroboration_replay_from_manifest(
+                value.source_manifest_bytes
+            ),
         )
         return (
             manifest_bytes == value.source_manifest_bytes
@@ -908,6 +912,7 @@ def _calendar_bundle_components_are_exact_v1(
     except (
         AttributeError,
         CurrentEvidenceAcquisitionError,
+        RecursionError,
         TypeError,
         ValueError,
     ):
@@ -923,7 +928,7 @@ def validate_current_calendar_evidence_bundle_v1(value: object) -> bool:
             == current_evidence_acquisition_runtime_code_identity_v1()
             and _validate_retained_calendar_bundle_v1(value)
         )
-    except (AttributeError, TypeError, ValueError):
+    except (AttributeError, RecursionError, TypeError, ValueError):
         return False
 
 
@@ -935,7 +940,7 @@ def _validate_retained_calendar_bundle_v1(value: object) -> bool:
             and _evidence_bundle_registered(value, _calendar_bundle_binding(value))
             and _calendar_bundle_components_are_exact_v1(value)
         )
-    except (AttributeError, TypeError, ValueError):
+    except (AttributeError, RecursionError, TypeError, ValueError):
         return False
 
 
@@ -1126,6 +1131,7 @@ def acquire_current_calendar_evidence_v1(
     clock: TrustedClockV1,
     coverage_from: date,
     as_of: datetime,
+    storage_root: Path | None = None,
 ) -> CurrentCalendarEvidenceBundleV1:
     """Acquire only the bounded calendar sources admitted by the common policy."""
     if type(coverage_from) is not date or not _is_utc(as_of):
@@ -1231,6 +1237,7 @@ def acquire_current_calendar_evidence_v1(
         coverage_from=coverage_from,
         coverage_to=coverage_to,
         as_of=composition_known_at,
+        corroboration_root=storage_root,
     )
     return _mint_calendar_bundle(
         observations=observations,
@@ -1427,6 +1434,80 @@ def acquire_current_sprint14_evidence_default_v1(
     )
 
 
+def _official_bhavcopy_corroboration(storage_root: Path, day: date) -> tuple[bool, str]:
+    """Return verified cached official bhavcopy publication and zip SHA-256.
+
+    Pure read-only check of the retained NSE bhavcopy zip and sidecar; never
+    fetches over the network and never writes to ``storage_root``.
+    """
+    try:
+        from swing_trading_ai_assistant.market_data.nse_bhavcopy import (  # noqa: PLC0415 - lazy optional corroboration import
+            NseBhavcopyProvider,
+        )
+
+        provider = NseBhavcopyProvider(storage_root=storage_root, as_of=day)
+        source = provider._read_cached_session(day)  # pyright: ignore[reportPrivateUsage]
+    except Exception:  # noqa: BLE001 - corrupt cache fails closed as not published
+        return (False, "")
+    if source is None or not source.rows:
+        return (False, "")
+    return (True, source.sha256)
+
+
+def _corroboration_replay_from_manifest(  # noqa: C901 - strict manifest corroboration validation
+    source_manifest_bytes: bytes,
+) -> dict[date, str] | None:
+    """Extract recorded bhavcopy digests for deterministic bundle replay."""
+    try:
+        parsed: object = json.loads(source_manifest_bytes)
+    except (ValueError, RecursionError):
+        raise ValueError("invalid calendar manifest") from None
+    if type(parsed) is not dict:
+        raise ValueError("invalid calendar manifest")
+    value = cast(dict[str, object], parsed)
+    if "official_bhavcopy_corroboration" not in value:
+        return None
+    block = value["official_bhavcopy_corroboration"]
+    if type(block) is not dict:
+        raise ValueError("invalid calendar corroboration")
+    block_map = cast(dict[str, object], block)
+    if (
+        set(block_map) != {"policy", "sessions"}
+        or block_map.get("policy") != "OFFICIAL_NSE_BHAVCOPY_PUBLICATION@v1"
+        or type(block_map.get("sessions")) is not list
+    ):
+        raise ValueError("invalid calendar corroboration")
+    replay: dict[date, str] = {}
+    for item in cast(list[object], block_map["sessions"]):
+        if type(item) is not dict:
+            raise ValueError("invalid calendar corroboration")
+        entry = cast(dict[str, object], item)
+        if set(entry) != {
+            "trade_date",
+            "open_at",
+            "close_at",
+            "bhavcopy_sha256",
+        }:
+            raise ValueError("invalid calendar corroboration")
+        raw_day = entry["trade_date"]
+        raw_sha = entry["bhavcopy_sha256"]
+        if (
+            type(raw_day) is not str
+            or type(entry["open_at"]) is not str
+            or type(entry["close_at"]) is not str
+            or type(raw_sha) is not str
+            or re.fullmatch(r"[0-9a-f]{64}", raw_sha) is None
+        ):
+            raise ValueError("invalid calendar corroboration")
+        day = date.fromisoformat(raw_day)
+        if raw_day != day.isoformat() or day in replay:
+            raise ValueError("invalid calendar corroboration")
+        replay[day] = raw_sha
+    if not replay:
+        raise ValueError("invalid calendar corroboration")
+    return replay
+
+
 def _compose_calendar_schedule_v1(  # noqa: C901
     *,
     observations: CurrentCalendarEvidenceObservationsV1,
@@ -1434,8 +1515,12 @@ def _compose_calendar_schedule_v1(  # noqa: C901
     coverage_to: date,
     as_of: datetime,
     writer_runtime_identity: str | None = None,
+    corroboration_root: Path | None = None,
+    corroboration_replay: Mapping[date, str] | None = None,
 ) -> tuple[bytes, ExpectedSessionSchedule]:
     """Replay the one shared bounded calendar composition policy."""
+    if corroboration_root is not None and corroboration_replay is not None:
+        raise ValueError("invalid composed schedule input")
     if (
         not _calendar_observation_set_is_exact_v1(observations)
         or type(coverage_from) is not date
@@ -1494,6 +1579,7 @@ def _compose_calendar_schedule_v1(  # noqa: C901
     timing_by_date = {item.trade_date: item for item in prior_timings}
     sessions: list[ScheduleSession] = []
     closed_dates: list[ScheduleClosure] = []
+    corroborated_entries: list[dict[str, str]] = []
     current = coverage_from
     while current <= coverage_to:
         official_closure = closure_by_date.get(current)
@@ -1570,7 +1656,37 @@ def _compose_calendar_schedule_v1(  # noqa: C901
             elif current.weekday() >= 5:
                 closed_dates.append(_closure(current, None))
             else:
-                closed_dates.append(_unresolved(current, "SPECIAL_SESSION"))
+                admitted_special: ScheduleSession | None = None
+                bsha = ""
+                if corroboration_root is not None:
+                    published, bsha = _official_bhavcopy_corroboration(
+                        corroboration_root, current
+                    )
+                elif (
+                    corroboration_replay is not None and current in corroboration_replay
+                ):
+                    published, bsha = True, corroboration_replay[current]
+                else:
+                    published = False
+                if published:
+                    try:
+                        admitted_special = ScheduleSession(
+                            current, provider.open_at, provider.close_at, "SPECIAL"
+                        )
+                    except ScheduleEvidenceValidationError:
+                        admitted_special = None
+                if admitted_special is not None:
+                    sessions.append(admitted_special)
+                    corroborated_entries.append(
+                        {
+                            "trade_date": current.isoformat(),
+                            "open_at": admitted_special.open_at.isoformat(),
+                            "close_at": admitted_special.close_at.isoformat(),
+                            "bhavcopy_sha256": bsha,
+                        }
+                    )
+                else:
+                    closed_dates.append(_unresolved(current, "SPECIAL_SESSION"))
         elif provider is not None and provider.closed:
             if current.weekday() < 5 and official_closure is None:
                 closed_dates.append(_unresolved(current, "PROVIDER_CLOSURE"))
@@ -1585,7 +1701,7 @@ def _compose_calendar_schedule_v1(  # noqa: C901
             sessions.append(ScheduleSession(current, open_at, close_at, "REGULAR"))
         current += timedelta(days=1)
 
-    manifest = {
+    manifest: dict[str, object] = {
         "as_of": _instant(as_of),
         "composition_policy": {
             "fail_closed_on": [
@@ -1659,6 +1775,11 @@ def _compose_calendar_schedule_v1(  # noqa: C901
         },
         "timezone": "Asia/Kolkata",
     }
+    if corroborated_entries:
+        manifest["official_bhavcopy_corroboration"] = {
+            "policy": "OFFICIAL_NSE_BHAVCOPY_PUBLICATION@v1",
+            "sessions": corroborated_entries,
+        }
     manifest_bytes = _canonical(manifest)
     if len(manifest_bytes) > _MAX_SCHEDULE_BYTES:
         raise CurrentEvidenceAcquisitionError("SOURCE_MALFORMED")
@@ -1683,6 +1804,7 @@ def compose_current_nse_schedule_v1(
     coverage_from: date,
     coverage_to: date,
     as_of: datetime,
+    corroboration_root: Path | None = None,
 ) -> tuple[bytes, ExpectedSessionSchedule]:
     """Replay legacy combined inputs through the shared calendar policy."""
     if (
@@ -1702,6 +1824,7 @@ def compose_current_nse_schedule_v1(
         coverage_from=coverage_from,
         coverage_to=coverage_to,
         as_of=as_of,
+        corroboration_root=corroboration_root,
     )
 
 
@@ -2500,6 +2623,7 @@ def parse_current_calendar_evidence_v1(
         return result
     except (
         CurrentEvidenceAcquisitionError,
+        RecursionError,
         TypeError,
         UnicodeDecodeError,
         ValueError,
