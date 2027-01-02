@@ -32,17 +32,17 @@ PRD = (
 LEDGER = ROOT / "docs" / "notes" / "2026-12-25-research-findings-ledger.md"
 
 EXPECTED_ARTIFACT_SHA256 = (
-    "c58b2085ebbe5833a7d8cef488eb4679dbb1a155767f8d360d2be752afdd4235"
+    "0ed41bc1c44e8088adb511a05856996301b4d616c1fa80177c95f99086083b5e"
 )
 EXPECTED_REPORT_SHA256 = (
-    "fa002c465c1a3752fdae323e456eb43981e039748cb12b81c3d6b2fa65eff3e0"
+    "5e32c207e6d9dccabb02732185347df9b8c61f6aa343fdeda129c7ba678ddb51"
 )
 EXPECTED_PAYLOAD_SHA256 = (
-    "b66fb49f82a3ad08784ef3378115c6267088f0a073fbbb11f18295a34e266f11"
+    "9dbf9941d5e35849bc7c5efc5233865230bfe6604dc7c09f36e84867db927e62"
 )
 EXPECTED_PRD_SHA256 = "114df3f56afcbbbc5f4e8645963b7e8e3bb06353c714a65667bb80b1112282af"
 EXPECTED_MODULE_SHA256 = (
-    "4ecc1eaf8a1fd4c3570546dbe9f6322a721919c753d3d9ad164cd487b65de486"
+    "f936e952308891c2270cebbecc014252ca722caf393c8b6d05a0842a93adb50c"
 )
 PRIVATE_MARKERS = (
     "/" + "home" + "/",
@@ -240,52 +240,52 @@ def test_arm_results_splits_diagnostics_changed_path_and_counters() -> None:
     payload = _load()
     expected_arm = {
         "25": {
-            "net_cagr_pct": 16.219015175736693,
-            "win_rate_pct": 46.50349650349651,
-            "max_drawdown_pct": 26.093885188774223,
-            "fees_inr": 831863.380289396,
-            "turnover_inr": 425446261.1799996,
-            "fill_count": 11901,
-            "closed_trades": 1144,
-            "mean_exposure_pct": 71.75429601319638,
+            "net_cagr_pct": 16.450861768975365,
+            "win_rate_pct": 46.61857529305681,
+            "max_drawdown_pct": 26.143320051747242,
+            "fees_inr": 829669.3298760088,
+            "turnover_inr": 428072310.52000046,
+            "fill_count": 11751,
+            "closed_trades": 1109,
+            "mean_exposure_pct": 71.81769502457885,
             "drawdown_peak_to_recovery_sessions": 413,
         },
         "50": {
-            "net_cagr_pct": 14.33374110205403,
-            "win_rate_pct": 45.686619718309856,
-            "max_drawdown_pct": 27.167103932417756,
-            "fees_inr": 1230384.3211202007,
-            "turnover_inr": 371428211.4499999,
-            "fill_count": 11836,
-            "closed_trades": 1136,
-            "mean_exposure_pct": 71.69007451149233,
-            "drawdown_peak_to_recovery_sessions": 577,
+            "net_cagr_pct": 14.461010766811654,
+            "win_rate_pct": 44.95985727029438,
+            "max_drawdown_pct": 27.192420311237385,
+            "fees_inr": 1226773.8524031867,
+            "turnover_inr": 371916772.7500001,
+            "fill_count": 11672,
+            "closed_trades": 1121,
+            "mean_exposure_pct": 71.75340183848986,
+            "drawdown_peak_to_recovery_sessions": 581,
         },
     }
     expected_deltas = {
         "25": {
-            "net_cagr_delta_pp": 0.04198550719815941,
-            "win_rate_delta_pp": -0.23749835070589143,
-            "max_drawdown_pct": 0.022161278382913707,
-            "drawdown_improvement_pp": -0.022161278382913707,
+            "net_cagr_delta_pp": 0.2738321004368309,
+            "win_rate_delta_pp": -0.12241956114559116,
+            "max_drawdown_pct": 0.07159614135593273,
+            "drawdown_improvement_pp": -0.07159614135593273,
         },
         "50": {
-            "net_cagr_delta_pp": 0.12057109537659727,
-            "win_rate_delta_pp": 0.7553482406466259,
-            "max_drawdown_pct": -0.17121163456216593,
-            "drawdown_improvement_pp": 0.17121163456216593,
+            "net_cagr_delta_pp": 0.24784076013422052,
+            "win_rate_delta_pp": 0.02858579263114791,
+            "max_drawdown_pct": -0.1458952557425377,
+            "drawdown_improvement_pp": 0.1458952557425377,
         },
     }
     expected_splits = {
         "25": {
-            "2015_2020": (8.530595569816724, 8.66323605702708),
-            "2021_2026": (24.43231034760156, 24.369379838606985),
-            "ex_2021": (11.857833036280606, 12.104752066683888),
+            "2015_2020": (8.530595569816724, 9.075788346781177),
+            "2021_2026": (24.43231034760156, 24.391961004162923),
+            "ex_2021": (11.857833036280606, 12.395895736284835),
         },
         "50": {
-            "2015_2020": (6.471782511545676, 6.837484141901196),
-            "2021_2026": (22.58863925725776, 22.42469155590765),
-            "ex_2021": (10.084151755597182, 10.276084066498248),
+            "2015_2020": (6.471782511545676, 6.96646597584385),
+            "2021_2026": (22.58863925725776, 22.549349496389848),
+            "ex_2021": (10.084151755597182, 10.408906424521081),
         },
     }
     for cost in ("25", "50"):
@@ -310,37 +310,39 @@ def test_arm_results_splits_diagnostics_changed_path_and_counters() -> None:
         diagnostics = result["exposure_matched_diagnostic"]
         assert diagnostics["status"] == "DIAGNOSTIC_ONLY"
         assert diagnostics["exposure_scale_k"] == pytest.approx(
-            1.0025229238816442 if cost == "25" else 1.0026534430304404
+            1.003408710040715 if cost == "25" else 1.0035391355462406
         )
         _assert_close(
             diagnostics["arm_minus_scaled_cagr_pp"],
-            0.0028439633372485673 if cost == "25" else 0.08524653935531035,
+            0.22095081820263474 if cost == "25" else 0.20072867743630063,
         )
         event_study = result["matched_exit_event_study"]
         assert event_study["status"] == "DIAGNOSTIC_ONLY"
         if cost == "25":
-            assert event_study["horizons"]["20"]["valid_events"] == 183
-            assert event_study["horizons"]["20"]["skipped_events"] == 4
-            assert event_study["horizons"]["60"]["valid_events"] == 178
-            assert event_study["horizons"]["60"]["skipped_events"] == 9
+            assert event_study["horizons"]["20"]["valid_events"] == 392
+            assert event_study["horizons"]["20"]["skipped_events"] == 5
+            assert event_study["horizons"]["60"]["valid_events"] == 381
+            assert event_study["horizons"]["60"]["skipped_events"] == 16
             _assert_close(
                 event_study["horizons"]["20"]["mean_retained_minus_displaced_pp"],
-                1.3794817536881796,
+                1.9631312748179395,
             )
             _assert_close(
                 event_study["horizons"]["60"]["mean_retained_minus_displaced_pp"],
-                4.971116072430523,
+                1.9210510948380457,
             )
         else:
-            assert event_study["horizons"]["20"]["valid_events"] == 182
-            assert event_study["horizons"]["60"]["valid_events"] == 177
+            assert event_study["horizons"]["20"]["valid_events"] == 398
+            assert event_study["horizons"]["20"]["skipped_events"] == 6
+            assert event_study["horizons"]["60"]["valid_events"] == 387
+            assert event_study["horizons"]["60"]["skipped_events"] == 17
             _assert_close(
                 event_study["horizons"]["20"]["mean_retained_minus_displaced_pp"],
-                1.4230495105763492,
+                2.1236987618025513,
             )
             _assert_close(
                 event_study["horizons"]["60"]["mean_retained_minus_displaced_pp"],
-                3.7743054324170537,
+                2.131888905176591,
             )
         changed = result["changed_path"]
         stats = result["rule_stats"]
@@ -359,8 +361,15 @@ def test_arm_results_splits_diagnostics_changed_path_and_counters() -> None:
         assert stats["skipped_sector_malformed"] == 0
         assert stats["missing_rank"] == 0
         assert stats["no_new_target"] == 0
-        assert stats["industry_cap_blocked"] == 25
-        assert stats["distinct_retained_issuers"] == 38
+        assert stats["distinct_retained_issuers"] in {50, 51}
+        assert set(stats["consumed_fills_by_sleeve"]) == {"0", "5", "10", "15"}
+        assert all(count > 2000 for count in stats["consumed_fills_by_sleeve"].values())
+        assert stats["processed_transfer_days_by_sleeve"] == {
+            "0": 14,
+            "5": 14,
+            "10": 14,
+            "15": 14,
+        }
         assert changed["changed_fill_events_symmetric_difference"] == (
             changed["extra_fills_in_arm"] + changed["missing_fills_in_arm"]
         )
@@ -375,44 +384,66 @@ def test_arm_results_splits_diagnostics_changed_path_and_counters() -> None:
         assert invariants["minimum_cash_inr"] >= 0.0
     stats25 = payload["results"]["25"]["rule_stats"]
     stats50 = payload["results"]["50"]["rule_stats"]
-    assert stats25["changed_review_days"] == 187
-    assert stats25["changed_days_2015_2020"] == 50
-    assert stats25["changed_days_2021_2026"] == 137
-    assert stats25["qualified_symbol_days"] == 247
-    assert stats25["selected_extension_days"] == 187
-    assert stats25["held_dropped_symbol_days"] == 3851
-    assert stats25["skipped_event_symbol"] == 927
-    assert stats25["anchor_unavailable"] == 1414
-    assert stats25["episode_history_unavailable"] == 43
-    assert stats25["sma100_unavailable"] == 26
-    assert stats25["mfe_failed"] == 1152
-    assert stats25["open_return_failed"] == 12
-    assert stats25["sma_trend_failed"] == 30
-    assert stats25["multi_qualified_days"] == 32
-    assert stats50["changed_review_days"] == 186
-    assert stats50["changed_days_2015_2020"] == 50
-    assert stats50["changed_days_2021_2026"] == 136
-    assert stats50["qualified_symbol_days"] == 248
-    assert stats50["selected_extension_days"] == 186
-    assert stats50["held_dropped_symbol_days"] == 3839
-    assert stats50["skipped_event_symbol"] == 926
-    assert stats50["anchor_unavailable"] == 1408
-    assert stats50["mfe_failed"] == 1149
-    assert stats50["multi_qualified_days"] == 34
+    assert stats25["changed_review_days"] == 397
+    assert stats25["changed_days_2015_2020"] == 114
+    assert stats25["changed_days_2021_2026"] == 283
+    assert stats25["qualified_symbol_days"] == 497
+    assert stats25["selected_extension_days"] == 397
+    assert stats25["held_dropped_symbol_days"] == 3947
+    assert stats25["skipped_event_symbol"] == 919
+    assert stats25["anchor_unavailable"] == 0
+    assert stats25["episode_history_unavailable"] == 84
+    assert stats25["sma100_unavailable"] == 44
+    assert stats25["mfe_failed"] == 2315
+    assert stats25["open_return_failed"] == 21
+    assert stats25["sma_trend_failed"] == 67
+    assert stats25["multi_qualified_days"] == 54
+    assert stats25["industry_cap_blocked"] == 39
+    assert stats25["distinct_retained_issuers"] == 50
+    assert stats25["consumed_fills_by_sleeve"] == {
+        "0": 2889,
+        "5": 2909,
+        "10": 2918,
+        "15": 3024,
+    }
+    assert stats25["industry_cap_blocked"] == 39
+    assert stats50["changed_review_days"] == 404
+    assert stats50["changed_days_2015_2020"] == 112
+    assert stats50["changed_days_2021_2026"] == 292
+    assert stats50["qualified_symbol_days"] == 509
+    assert stats50["selected_extension_days"] == 404
+    assert stats50["held_dropped_symbol_days"] == 3954
+    assert stats50["skipped_event_symbol"] == 917
+    assert stats50["anchor_unavailable"] == 0
+    assert stats50["episode_history_unavailable"] == 83
+    assert stats50["sma100_unavailable"] == 43
+    assert stats50["mfe_failed"] == 2314
+    assert stats50["open_return_failed"] == 22
+    assert stats50["sma_trend_failed"] == 66
+    assert stats50["multi_qualified_days"] == 58
+    assert stats50["industry_cap_blocked"] == 40
+    assert stats50["distinct_retained_issuers"] == 51
+    assert stats50["consumed_fills_by_sleeve"] == {
+        "0": 2841,
+        "5": 2897,
+        "10": 2933,
+        "15": 2990,
+    }
+    assert stats50["industry_cap_blocked"] == 40
     changed25 = payload["results"]["25"]["changed_path"]
-    assert changed25["extra_fills_in_arm"] == 5293
-    assert changed25["missing_fills_in_arm"] == 5408
-    assert changed25["modified_fill_keys"] == 4622
-    assert changed25["changed_fill_days"] == 1544
-    _assert_close(changed25["incremental_buy_notional_inr"], -4947640.93)
-    _assert_close(changed25["incremental_sell_notional_inr"], -5044435.38)
-    _assert_close(changed25["incremental_fees_inr"], -14664.185001555015)
+    assert changed25["extra_fills_in_arm"] == 8591
+    assert changed25["missing_fills_in_arm"] == 8856
+    assert changed25["modified_fill_keys"] == 7393
+    assert changed25["changed_fill_days"] == 2374
+    _assert_close(changed25["incremental_buy_notional_inr"], -3644014.009999335)
+    _assert_close(changed25["incremental_sell_notional_inr"], -3722012.960000038)
+    _assert_close(changed25["incremental_fees_inr"], -16858.23541494226)
     changed50 = payload["results"]["50"]["changed_path"]
-    assert changed50["extra_fills_in_arm"] == 4430
-    assert changed50["missing_fills_in_arm"] == 4583
-    assert changed50["modified_fill_keys"] == 3851
-    assert changed50["changed_fill_days"] == 1297
-    _assert_close(changed50["incremental_fees_inr"], -13858.706047653453)
+    assert changed50["extra_fills_in_arm"] == 7367
+    assert changed50["missing_fills_in_arm"] == 7684
+    assert changed50["modified_fill_keys"] == 6329
+    assert changed50["changed_fill_days"] == 2149
+    _assert_close(changed50["incremental_fees_inr"], -17469.174764667405)
 
 
 def test_gate_outcomes_causality_and_read_only_evidence() -> None:
@@ -476,12 +507,12 @@ def test_report_and_ledger_record_exact_outcome_and_no_promotion() -> None:
         assert parity["observed"]["nav_sha256"] in report
         assert parity["observed"]["fills_sha256"] in report
     for snippet in (
-        "16.2190",
-        "14.3337",
-        "26.0939",
-        "27.1671",
+        "16.4509",
+        "14.4610",
+        "26.1433",
+        "27.1924",
         "413",
-        "577",
+        "581",
         "Exposure-matched scaled control diagnostic",
         "Matched exit-event secondary diagnostic",
         "No promotion",
@@ -494,10 +525,11 @@ def test_report_and_ledger_record_exact_outcome_and_no_promotion() -> None:
     row = rows[0]
     for snippet in (
         "[TESTED_REJECTED]",
-        "16.2190%/14.3337%",
-        "46.5035%/45.6866%",
-        "26.0939%/27.1671%",
-        "187/186 changed review days",
+        "16.4509%/14.4610%",
+        "46.6186%/44.9599%",
+        "26.1433%/27.1924%",
+        "397/404 changed review days",
+        "anchor_unavailable 0",
         "research/rotation_challenger/win_ext_01_v1.json",
         EXPECTED_PAYLOAD_SHA256,
         "cumulative Track-3 attempts 3",
