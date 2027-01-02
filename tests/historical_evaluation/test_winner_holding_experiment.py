@@ -967,10 +967,9 @@ def test_production_module_has_no_forbidden_imports_or_secret_markers() -> None:
         for bad in forbidden
         if name == bad or name.startswith(f"{bad}.")
     }
-    assert "/home/" not in source
-    assert "Closes #638" not in source
-    assert "Fixes #638" not in source
-    assert "Resolves #638" not in source
+    assert "/" + "home" + "/" not in source
+    for verb in ("Clo" + "ses", "Fix" + "es", "Resol" + "ves"):
+        assert f"{verb} #638" not in source
     fingerprints = exp.source_fingerprints()
     assert set(fingerprints) == set(exp.SOURCE_FILES)
     assert all(
