@@ -1,0 +1,21 @@
+# Security-bounded Docker build context for the local web/worker image.
+.git
+.gitignore
+.github
+**/.venv
+.venv
+**/.env
+.env
+**/__pycache__
+*.py[cod]
+**/.pytest_cache
+**/.ruff_cache
+**/node_modules
+**/.mypy_cache
+web/frontend/dist
+web/staticfiles
+.coverage
+htmlcov
+.codex
+check-*
+*.log

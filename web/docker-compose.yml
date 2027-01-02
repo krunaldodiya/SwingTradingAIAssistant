@@ -36,8 +36,8 @@ services:
 
   web:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: web/Dockerfile
     env_file:
       - .env
     environment:
@@ -81,8 +81,8 @@ services:
 
   worker:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: web/Dockerfile
     command: ["python", "manage.py", "run_job_worker"]
     env_file:
       - .env
@@ -101,12 +101,18 @@ services:
       SWING_WEB_EVALUATION_DIR: /app/fixtures/evaluation
       SWING_WEB_INTELLIGENCE_DIR: /app/fixtures/intelligence
       SWING_WEB_REDIS_URL: ${SWING_WEB_REDIS_URL:-redis://redis:6379/0}
+      SWING_WEB_LOCAL_BACKTEST_ENABLED: ${SWING_WEB_LOCAL_BACKTEST_ENABLED:-0}
+      SWING_WEB_LOCAL_BACKTEST_DATA_ROOT: /data/local-engine
+      SWING_WEB_LOCAL_BACKTEST_ENGINE_ROOT: /app/engine
+      SWING_WEB_LOCAL_BACKTEST_CACHE_DIR: /cache/local-engine
     volumes:
       - ${SWING_WEB_RESEARCH_HOST_DIR:-./fixtures/research}:/app/fixtures/research:ro
       - ${SWING_WEB_DATA_HOST_DIR:-./fixtures/data}:/app/fixtures/data:ro
       - ${SWING_WEB_PORTFOLIO_HOST_DIR:-./fixtures/portfolio}:/app/fixtures/portfolio:ro
       - ${SWING_WEB_EVALUATION_HOST_DIR:-./fixtures/evaluation}:/app/fixtures/evaluation:ro
       - ${SWING_WEB_INTELLIGENCE_HOST_DIR:-./fixtures/intelligence}:/app/fixtures/intelligence:ro
+      - ${SWING_WEB_LOCAL_BACKTEST_HOST_DATA_DIR:-./fixtures/research}:/data/local-engine:ro
+      - local_engine_context_cache:/cache/local-engine
     depends_on:
       db:
         condition: service_healthy
@@ -128,7 +134,7 @@ services:
     restart: unless-stopped
     read_only: true
     tmpfs:
-      - /tmp
+      - /tmp:size=512m
     cap_drop:
       - ALL
     security_opt:
@@ -137,6 +143,7 @@ services:
 volumes:
   swing_web_postgres_data:
   swing_web_redis_data:
+  local_engine_context_cache:
 
 secrets:
   db_password:

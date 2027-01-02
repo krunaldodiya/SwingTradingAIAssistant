@@ -37,6 +37,10 @@ from .evaluation_source import (
     BACKTEST_MAX_SPAN_DAYS,
     BACKTEST_MIN_DATE,
     BACKTEST_PROFILES,
+    LOCAL_ENGINE_SLICE1_CAPITAL_INR,
+    LOCAL_ENGINE_SLICE1_WINDOW_END,
+    LOCAL_ENGINE_SLICE1_WINDOW_START,
+    LOCAL_ENGINE_SUPPORTED_COST_BPS,
     BacktestProfileError,
     backtest_profile_registry,
     resolve_backtest_profile,
@@ -414,6 +418,8 @@ def _validate_backtest_parameters(parameters: dict[str, Any]) -> dict[str, Any]:
         code="INVALID_COST_BPS",
         message="cost_bps must be an integer within the bounded range.",
     )
+    if configured_backtest_execution_mode() == BACKTEST_LOCAL_EXECUTION_MODE:
+        _validate_local_backtest_domain(from_date, to_date, starting_cash, cost_bps)
     return {
         "profiles": profiles,
         "from_date": from_date.isoformat(),
@@ -421,6 +427,43 @@ def _validate_backtest_parameters(parameters: dict[str, Any]) -> dict[str, Any]:
         "starting_cash_inr": starting_cash,
         "cost_bps": cost_bps,
     }
+
+
+def _validate_local_backtest_domain(
+    from_date: date,
+    to_date: date,
+    starting_cash: int,
+    cost_bps: int,
+) -> None:
+    if (
+        from_date.isoformat() != LOCAL_ENGINE_SLICE1_WINDOW_START
+        or to_date.isoformat() != LOCAL_ENGINE_SLICE1_WINDOW_END
+    ):
+        raise JobValidationError(
+            "INVALID_PARAMETERS",
+            (
+                "LOCAL_ENGINE in this build supports from_date "
+                f"{LOCAL_ENGINE_SLICE1_WINDOW_START} and to_date "
+                f"{LOCAL_ENGINE_SLICE1_WINDOW_END}."
+            ),
+        )
+    if starting_cash != LOCAL_ENGINE_SLICE1_CAPITAL_INR:
+        raise JobValidationError(
+            "INVALID_PARAMETERS",
+            (
+                "LOCAL_ENGINE in this build supports starting_cash_inr "
+                f"{LOCAL_ENGINE_SLICE1_CAPITAL_INR}."
+            ),
+        )
+    if cost_bps not in LOCAL_ENGINE_SUPPORTED_COST_BPS:
+        raise JobValidationError(
+            "INVALID_PARAMETERS",
+            (
+                "LOCAL_ENGINE supports cost_bps "
+                f"{LOCAL_ENGINE_SUPPORTED_COST_BPS[0]} or "
+                f"{LOCAL_ENGINE_SUPPORTED_COST_BPS[1]}."
+            ),
+        )
 
 
 def validate_operation_parameters(  # noqa: C901

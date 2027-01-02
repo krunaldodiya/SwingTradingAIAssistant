@@ -3,8 +3,7 @@ from __future__ import annotations
 
 import copy
 import json
-import subprocess
-import sys
+import os
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -28,6 +27,8 @@ FIXTURES = Path(__file__).resolve().parents[2] / "fixtures"
 JOB_ID = "12345678-1234-1234-1234-123456789abc"
 START_DATE = "2025-01-01"
 END_DATE = "2026-12-31"
+CANONICAL_START = "2015-01-01"
+CANONICAL_END = "2026-12-14"
 
 
 @pytest.fixture(autouse=True)
@@ -104,6 +105,149 @@ def _job_parameters(
         "starting_cash_inr": cash,
         "cost_bps": cost,
     }
+
+
+def _canonical_job_parameters(
+    profile: str = "BASELINE_R4", *, cash: int = 1_000_000, cost: int = 25
+) -> dict[str, Any]:
+    return {
+        "profiles": [profile],
+        "from_date": CANONICAL_START,
+        "to_date": CANONICAL_END,
+        "starting_cash_inr": cash,
+        "cost_bps": cost,
+    }
+
+
+def _canonical_engine_report(
+    profile: str = "BASELINE_R4", *, cost_bps: int = 25
+) -> dict[str, Any]:
+    """Minimal integrity-valid engine report inside the canonical window."""
+    metric_keys = evaluation_source._BACKTEST_PERFORMANCE_METRIC_KEYS
+    computed: dict[str, Any] = {
+        "starting_capital_inr": 1_000_000.0,
+        "ending_capital_inr": 1_000_000.0,
+        "net_profit_inr": 0.0,
+        "total_return_pct": 0.0,
+        "cagr_pct": 0.0,
+        "partial_period": True,
+        "evaluation_sessions": 3,
+        "calendar_days_inclusive": 5,
+        "max_drawdown_pct": 0.0,
+        "max_drawdown_inr": 0.0,
+        "top_drawdown_episodes": [],
+        "sessions_with_exposure": 0,
+        "time_in_market_pct": 0.0,
+        "mean_exposure_pct": 0.0,
+        "median_exposure_pct": 0.0,
+        "minimum_exposure_pct": 0.0,
+        "maximum_exposure_pct": 0.0,
+        "mean_idle_cash_pct": 100.0,
+        "fees_inr": 0.0,
+        "turnover_inr": 0.0,
+        "open_positions": 0,
+        "closed_trades": 0,
+        "winning_trades": 0,
+        "losing_trades": 0,
+        "breakeven_trades": 0,
+    }
+    metrics = {key: computed.get(key) for key in metric_keys}
+    unavailable = {
+        key: ["SYNTHETIC_TEST_UNAVAILABLE"]
+        for key in metric_keys
+        if metrics[key] is None
+    }
+    fixture_report = _base_report("BASELINE_R4")
+    return {
+        "schema": evaluation_source.BACKTEST_PERFORMANCE_SCHEMA,
+        "scope": "ACCOUNT",
+        "status": "COMPLETE",
+        "report_id": f"ENG-{profile[:16].upper()}",
+        "classification": "RETAINED_ENGINE_REPORT",
+        "synthetic": False,
+        "generated_at": "2025-01-01T00:00:00.000000Z",
+        "engine_revision": "local-engine-worker@v1",
+        "profile": profile,
+        "profile_version": "local-engine@v1",
+        "research_label": "Isolated local engine historical replay",
+        "supported_history": "Verified local corrected panel window",
+        "calendar": "NSE verified historical session calendar",
+        "actual_sessions": 3,
+        "indicator_warmup_sessions": 0,
+        "starting_cash_inr": 1_000_000,
+        "cost_bps": cost_bps,
+        "accounting_policy": "FIFO_ADJUSTED_PRICE_DELIVERY_TARIFF",
+        "input_fingerprints": [{"name": "nav", "sha256": "a" * 64}],
+        "provenance": {"metric_contract_version": "backtest-performance@v1"},
+        "metrics": metrics,
+        "unavailable": unavailable,
+        "series": {
+            "starting_capital_inr": 1_000_000.0,
+            "basis": "CLOSE_MARK_TO_MARKET",
+            "session_dates": ["2026-12-10", "2026-12-11", "2026-12-14"],
+            "nav_inr": [1_000_000.0, 1_000_000.0, 1_000_000.0],
+            "invested_inr": [0.0, 0.0, 0.0],
+            "cash_inr": [1_000_000.0, 1_000_000.0, 1_000_000.0],
+            "exposure_pct": [0.0, 0.0, 0.0],
+            "drawdown_pct": [0.0, 0.0, 0.0],
+        },
+        "monthly_drawdowns": [
+            {
+                "month": "2026-12",
+                "peak_date": "2026-12-10",
+                "trough_date": "2026-12-10",
+                "recovery_date": "2026-12-10",
+                "peak_to_trough_drawdown_pct": 0.0,
+                "end_of_month_drawdown_pct": 0.0,
+                "partial": True,
+                "evaluated_sessions": 3,
+            }
+        ],
+        "benchmark_relative": copy.deepcopy(fixture_report["benchmark_relative"]),
+        "benchmark_unavailable_reason": fixture_report["benchmark_unavailable_reason"],
+        "period_returns": {"monthly_returns": [], "annual_returns": []},
+        "regime_breakdown": [],
+        "trades": [],
+        "open_positions": [],
+        "unfilled_signals": [],
+        "disclosure": (
+            "Validated LOCAL_ENGINE historical replay output; research only, "
+            "not investment advice, not a sandboxed synthetic fixture."
+        ),
+    }
+
+
+def _canonical_envelope(
+    profile: str = "BASELINE_R4",
+    *,
+    job_id: str,
+    run_revision: str,
+    parameters: dict[str, Any],
+    **overrides: Any,
+) -> dict[str, Any]:
+    report_payload = _canonical_engine_report(
+        profile, cost_bps=int(parameters["cost_bps"])
+    )
+    kwargs: dict[str, Any] = {
+        "requested_profile": profile,
+        "start_date": parameters["from_date"],
+        "end_date": parameters["to_date"],
+        "starting_capital_inr": parameters["starting_cash_inr"],
+        "cost_bps": parameters["cost_bps"],
+        "universe": "NIFTY_500",
+        "input_digests": _digests(),
+        "run_revision": run_revision,
+        "engine_version": "local-engine-worker@v1",
+        "kernel_version": "python-reference-local@v1",
+        "job_id": job_id,
+        "job_parameters": parameters,
+        "benchmark": engine_benchmark.make_benchmark_telemetry(
+            cold={"query_ms": 1.25, "total_ms": 4.5},
+            warm=None,
+        ),
+    }
+    kwargs.update(overrides)
+    return evaluation_source.build_backtest_engine_envelope(report_payload, **kwargs)
 
 
 def _envelope(
@@ -745,10 +889,14 @@ def test_benchmark_telemetry_helper_nullable_stages_and_no_fabrication() -> None
 
 
 def test_local_engine_job_execution_envelope_views_lease_and_timeout(  # noqa: C901
-    settings: Any, fake_queue: FakeQueue, monkeypatch: pytest.MonkeyPatch
+    settings: Any,
+    fake_queue: FakeQueue,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     settings.SWING_WEB_LOCAL_BACKTEST_ENABLED = True
     settings.SWING_WEB_JOB_STEP_DELAY_SECONDS = 0.0
+    settings.SWING_WEB_LOCAL_BACKTEST_DATA_ROOT = str(tmp_path)
     counter = {"value": 0}
 
     def _new_job(parameters: dict[str, Any]) -> ResearchJob:
@@ -767,12 +915,12 @@ def test_local_engine_job_execution_envelope_views_lease_and_timeout(  # noqa: C
         result.refresh_from_db()
         return result
 
-    params = _job_parameters("BASELINE_R4")
+    params = _canonical_job_parameters("BASELINE_R4")
 
     # Build envelope dynamically bound to the actual job id inside the runner seam.
     def runner(request: dict[str, Any]) -> dict[str, Any]:
         profile = request["parameters"]["profiles"][0]
-        return _envelope(
+        return _canonical_envelope(
             profile,
             job_id=request["job_id"],
             run_revision=request["run_revision"],
@@ -823,15 +971,15 @@ def test_local_engine_job_execution_envelope_views_lease_and_timeout(  # noqa: C
     # Alias deduplication and multi-profile job wrapper.
     alias_params = {
         "profiles": ["BASELINE_R4", "NOVOL25_RETAIN", "GATE_RANK_NOVOL_PLUS_RETAIN"],
-        "from_date": START_DATE,
-        "to_date": END_DATE,
+        "from_date": CANONICAL_START,
+        "to_date": CANONICAL_END,
         "starting_cash_inr": 1_000_000,
         "cost_bps": 25,
     }
 
     def alias_runner(request: dict[str, Any]) -> dict[str, Any]:
         reports = [
-            _envelope(
+            _canonical_envelope(
                 profile,
                 job_id=request["job_id"],
                 run_revision=request["run_revision"],
@@ -856,7 +1004,7 @@ def test_local_engine_job_execution_envelope_views_lease_and_timeout(  # noqa: C
     # Report substitution: wrong profile/job_id/run_revision rejected and no
     # fixture fallback occurs.
     def substituted_runner(request: dict[str, Any]) -> dict[str, Any]:
-        return _envelope(
+        return _canonical_envelope(
             "BASELINE_R4",
             job_id="99999999-9999-9999-9999-999999999999",
             run_revision=request["run_revision"],
@@ -908,79 +1056,125 @@ def test_local_engine_job_execution_envelope_views_lease_and_timeout(  # noqa: C
     assert job_relabel.error_code == "LOCAL_ENGINE_REPORT_INVALID"
     assert job_relabel.result_summary == {}
 
-    # Subprocess timeout and stdout bound behavior (mocked subprocess.run).
+    # Subprocess timeout through the supervised worker path (fake interpreter).
     job_timeout = _new_job(params)
     fake_queue.items = [str(job_timeout.id)]
     monkeypatch.setattr(job_executor, "LOCAL_ENGINE_RUNNER", None)
-    monkeypatch.setattr(
-        subprocess,
-        "run",
-        lambda *_a, **_kw: (_ for _ in ()).throw(
-            subprocess.TimeoutExpired(["worker"], 900)
-        ),
-    )
+    timeout_script = tmp_path / "timeout-worker.sh"
+    timeout_script.write_text("#!/bin/sh\nsleep 5\n", encoding="utf-8")
+    timeout_script.chmod(0o755)
+    monkeypatch.setattr(job_executor.sys, "executable", str(timeout_script))
+    monkeypatch.setattr(settings, "SWING_WEB_LOCAL_BACKTEST_TIMEOUT_SECONDS", 0.25)
     job_worker.process_job(job_timeout.id, "worker-timeout")
     job_timeout.refresh_from_db()
     assert job_timeout.status == "FAILED"
     assert job_timeout.error_code == "LOCAL_ENGINE_TIMEOUT"
     assert job_timeout.result_summary == {}
 
-    # Verify subprocess.run was called with scrubbed env/no shell/explicit
-    # timeout bounds and reject oversized stdout.
+    # Pre-spawn validation rejects out-of-domain bounds before launching.
     request_payload = {
         "schema": job_executor.LOCAL_ENGINE_REQUEST_SCHEMA,
         "job_id": str(job_timeout.id),
         "run_revision": "local-engine-worker@v1",
         "parameters": params,
+        "data_root": str(tmp_path),
     }
-    captured: dict[str, Any] = {}
-
-    def fake_run(*args: Any, **kwargs: Any) -> Any:
-        captured.update(kwargs)
-        captured["command"] = args[0]
-        return SimpleNamespace(
-            returncode=0,
-            stdout=(
-                json.dumps(
-                    _job_wrapper(
-                        [_envelope("BASELINE_R4", job_id=str(job_timeout.id))],
-                        job_id=str(job_timeout.id),
-                    )
-                ).encode("utf-8")
-            ),
-            stderr=b"",
+    for bad_parameters, expected_code in (
+        ({**params, "from_date": START_DATE}, "LOCAL_ENGINE_UNSUPPORTED_WINDOW"),
+        (
+            {**params, "starting_cash_inr": 2_500_000},
+            "LOCAL_ENGINE_UNSUPPORTED_CAPITAL",
+        ),
+        ({**params, "cost_bps": 30}, "LOCAL_ENGINE_UNSUPPORTED_COST_BPS"),
+    ):
+        with pytest.raises(job_executor.LocalEngineError) as exc_info:
+            job_executor._run_local_engine_subprocess(
+                {**request_payload, "parameters": bad_parameters}
+            )
+        assert exc_info.value.code == expected_code
+    with pytest.raises(job_executor.LocalEngineError) as exc_info:
+        job_executor._run_local_engine_subprocess(
+            {key: value for key, value in request_payload.items() if key != "data_root"}
         )
+    assert exc_info.value.code == "LOCAL_ENGINE_DATA_ROOT_REQUIRED"
 
-    monkeypatch.setattr(subprocess, "run", fake_run)
+    # Scrub environment keys and reject oversized stdout from a real child.
+    env = job_executor._scrubbed_worker_env()
+    assert set(env) == {
+        "PATH",
+        "PYTHONPATH",
+        "PYTHONIOENCODING",
+        "PYTHONDONTWRITEBYTECODE",
+        "LC_ALL",
+        "LANG",
+        "TMPDIR",
+        "POLARS_MAX_THREADS",
+        "OMP_NUM_THREADS",
+        "SWING_WEB_LOCAL_BACKTEST_ENGINE_ROOT",
+    }
+    assert "HOME" not in env
+    assert "DJANGO_SECRET_KEY" not in env
+    assert "POSTGRES_PASSWORD" not in env
+    assert "SWING_WEB_REDIS_URL" not in env
+    assert os.path.isabs(env["SWING_WEB_LOCAL_BACKTEST_ENGINE_ROOT"])
+    assert env["SWING_WEB_LOCAL_BACKTEST_ENGINE_ROOT"] == str(
+        job_executor._engine_root()
+    )
+    env_paths = env["PYTHONPATH"].split(os.pathsep)
+    assert env_paths[-1] == str(job_executor.WEB_ROOT)
+    assert env_paths[-2].endswith(os.path.join("research", "rotation_challenger"))
+
+    success_script = tmp_path / "success-worker.sh"
+    wrapper = _job_wrapper(
+        [
+            _canonical_envelope(
+                "BASELINE_R4",
+                job_id=str(job_timeout.id),
+                run_revision="local-engine-worker@v1",
+                parameters=params,
+            )
+        ],
+        job_id=str(job_timeout.id),
+    )
+    success_script.write_text(
+        "#!/bin/sh\ncat >/dev/null\nprintf '%s' '" + json.dumps(wrapper) + "'\n",
+        encoding="utf-8",
+    )
+    success_script.chmod(0o755)
+    monkeypatch.setattr(job_executor.sys, "executable", str(success_script))
+    monkeypatch.setattr(settings, "SWING_WEB_LOCAL_BACKTEST_TIMEOUT_SECONDS", 5.0)
     result = job_executor._run_local_engine_subprocess(request_payload)
     assert json.loads(result.decode("utf-8"))["execution_mode"] == "LOCAL_ENGINE"
-    assert captured["shell"] is False
-    assert captured["timeout"] == pytest.approx(900.0)
-    assert "DJANGO_SECRET_KEY" not in captured["env"]
-    assert "POSTGRES_PASSWORD" not in captured["env"]
-    assert "SWING_WEB_REDIS_URL" not in captured["env"]
-    assert captured["command"][0] == sys.executable
-    assert captured["command"][-1] == "research_browser.local_engine_worker"
-
-    monkeypatch.setattr(
-        subprocess,
-        "run",
-        lambda *_a, **_kw: SimpleNamespace(
-            returncode=0,
-            stdout=b"x" * (int(settings.SWING_WEB_LOCAL_BACKTEST_MAX_STDOUT_BYTES) + 1),
-            stderr=b"",
-        ),
+    assert (
+        job_executor._run_local_engine_subprocess(
+            request_payload, poll_interval=0.01, heartbeat_interval=0.05
+        )
+        == result
     )
+
+    flood_script = tmp_path / "flood-worker.sh"
+    flood_script.write_text(
+        "#!/bin/sh\ncat >/dev/null\nprintf '%0200d' 0\n",
+        encoding="utf-8",
+    )
+    flood_script.chmod(0o755)
+    monkeypatch.setattr(job_executor.sys, "executable", str(flood_script))
+    monkeypatch.setattr(settings, "SWING_WEB_LOCAL_BACKTEST_MAX_STDOUT_BYTES", 64)
     with pytest.raises(job_executor.LocalEngineError) as exc_info:
-        job_executor._run_local_engine_subprocess(request_payload)
+        job_executor._run_local_engine_subprocess(request_payload, poll_interval=0.01)
     assert exc_info.value.code == "LOCAL_ENGINE_OUTPUT_TOO_LARGE"
+    monkeypatch.setattr(
+        settings,
+        "SWING_WEB_LOCAL_BACKTEST_MAX_STDOUT_BYTES",
+        8_000_000,
+    )
 
     # Stale worker lease after runner returns must reject before persistence.
     job_stale = _new_job(params)
 
     def stealing_runner(request: dict[str, Any]) -> dict[str, Any]:
         ResearchJob.objects.filter(pk=job_stale.id).update(worker_id="stolen-worker")
-        return _envelope(
+        return _canonical_envelope(
             "BASELINE_R4",
             job_id=request["job_id"],
             run_revision=request["run_revision"],
@@ -1001,7 +1195,7 @@ def test_local_engine_job_execution_envelope_views_lease_and_timeout(  # noqa: C
 
     def cancelling_runner(request: dict[str, Any]) -> dict[str, Any]:
         ResearchJob.objects.filter(pk=job_cancel.id).update(cancel_requested=True)
-        return _envelope(
+        return _canonical_envelope(
             "BASELINE_R4",
             job_id=request["job_id"],
             run_revision=request["run_revision"],

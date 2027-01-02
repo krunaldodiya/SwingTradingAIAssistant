@@ -907,6 +907,14 @@ export type BacktestDateBounds = {
   max_span_days: number;
 };
 
+export type BacktestLocalEngineOptions = {
+  from_date: string;
+  to_date: string;
+  starting_cash_inr: number;
+  cost_bps: number[];
+  profiles: string[];
+};
+
 export type BacktestFormOptions = {
   profiles: string[];
   max_profiles: number;
@@ -922,6 +930,7 @@ export type BacktestFormOptions = {
   execution_mode: string;
   local_engine_enabled?: boolean;
   local_engine_wired?: boolean;
+  local_engine?: BacktestLocalEngineOptions;
 };
 
 export type PaperMetrics = {

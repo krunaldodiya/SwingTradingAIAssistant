@@ -890,6 +890,13 @@ describe('Phase 7D/7E/7F pages', () => {
         default_cash_inr: 1000000,
         default_cost_bps: 25,
         execution_mode: 'SANDBOXED_FIXTURE',
+        local_engine: {
+          from_date: '2015-01-01',
+          to_date: '2026-12-14',
+          starting_cash_inr: 1000000,
+          cost_bps: [25, 50],
+          profiles: ['BASELINE_R4', 'GATE_RANK_NOVOL_PLUS_RETAIN', 'NOVOL25_RETAIN'],
+        },
       },
     };
     render(<Backtests />);
@@ -976,7 +983,7 @@ describe('Phase 7D/7E/7F pages', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  test('backtests page displays LOCAL_ENGINE fail-closed badge', () => {
+  test('backtests page shows LOCAL_ENGINE domain, disabled profiles and actionable validation', () => {
     state.props = {
       ...base,
       jobs: [],
@@ -984,7 +991,12 @@ describe('Phase 7D/7E/7F pages', () => {
       retainedStatus: 'AVAILABLE',
       retainedReason: null,
       options: {
-        profiles: ['BASELINE_R4'],
+        profiles: [
+          'BASELINE_R4',
+          'GATE_RANK_NOVOL_PLUS_RETAIN',
+          'NOVOL25_RETAIN',
+          'NOVOL15_CLENOW10_BREADTH42_CAP30',
+        ],
         max_profiles: 4,
         cash_presets: [1000000, 2500000],
         cash_bounds: { min: 50000, max: 100000000 },
@@ -1001,15 +1013,75 @@ describe('Phase 7D/7E/7F pages', () => {
         default_cost_bps: 25,
         execution_mode: 'LOCAL_ENGINE',
         local_engine_enabled: true,
-        local_engine_wired: false,
+        local_engine_wired: true,
+        local_engine: {
+          from_date: '2015-01-01',
+          to_date: '2026-12-14',
+          starting_cash_inr: 1000000,
+          cost_bps: [25, 50],
+          profiles: ['BASELINE_R4', 'GATE_RANK_NOVOL_PLUS_RETAIN', 'NOVOL25_RETAIN'],
+        },
       },
     };
     render(<Backtests />);
     expect(screen.getAllByText('LOCAL_ENGINE').length).toBeGreaterThan(0);
     expect(
-      screen.getByText(/LOCAL_ENGINE is selected but is not wired in this build/),
+      screen.getByText(/LOCAL_ENGINE is selected: validated historical replays run/),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /NOVOL25_RETAIN \(GATE_RANK_NOVOL_PLUS_RETAIN\) is shadow-tracked research with promotion: none, not a promoted default\./,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/LOCAL_ENGINE_NOT_WIRED/)).not.toBeInTheDocument();
     expect(screen.queryByText(/SANDBOXED_FIXTURE replay only/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('checkbox', { name: /NOVOL15_CLENOW10_BREADTH42_CAP30/ }),
+    ).toBeDisabled();
+    expect(screen.getAllByText('Not available in LOCAL_ENGINE').length).toBe(1);
+    expect(screen.getByRole('button', { name: '₹25,00,000' })).toBeDisabled();
+    expect(screen.getByLabelText('Starting capital (₹)')).toHaveAttribute('min', '1000000');
+    expect(screen.getByLabelText('Starting capital (₹)')).toHaveAttribute('max', '1000000');
+    expect(screen.getByLabelText('Round-trip cost (bps)')).toHaveAttribute('min', '25');
+    expect(screen.getByLabelText('Round-trip cost (bps)')).toHaveAttribute('max', '50');
+    expect(
+      screen.getByText(/Supported LOCAL_ENGINE cost presets: 25 or 50 bps/),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('From date'), {
+      target: { value: '2024-01-01' },
+    });
+    fireEvent.change(screen.getByLabelText('To date'), {
+      target: { value: '2026-12-14' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Run backtest' }));
+    expect(
+      screen.getByText(
+        'LOCAL_ENGINE supports From date 2015-01-01 and To date 2026-12-14 only.',
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('From date'), {
+      target: { value: '2015-01-01' },
+    });
+    fireEvent.change(screen.getByLabelText('Starting capital (₹)'), {
+      target: { value: '2500000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Run backtest' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'LOCAL_ENGINE supports starting capital ₹10,00,000.00 only.',
+    );
+
+    fireEvent.change(screen.getByLabelText('Starting capital (₹)'), {
+      target: { value: '1000000' },
+    });
+    fireEvent.change(screen.getByLabelText('Round-trip cost (bps)'), {
+      target: { value: '30' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Run backtest' }));
+    expect(
+      screen.getByText('LOCAL_ENGINE supports round-trip cost presets 25 or 50 bps.'),
+    ).toBeInTheDocument();
   });
 
   test('backtest detail renders canonical metrics, monthly drawdowns, profile switching, null reasons and searchable ledger', () => {

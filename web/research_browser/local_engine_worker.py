@@ -13,9 +13,11 @@ import sys
 
 sys.dont_write_bytecode = True
 
+import contextlib
 import hashlib
 import json
 import math
+import os
 from collections import defaultdict
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -25,22 +27,87 @@ from typing import Any
 from .engine_benchmark import current_peak_rss_kb, elapsed_ms, make_benchmark_telemetry
 from .evaluation_source import (
     BACKTEST_PERFORMANCE_SCHEMA,
+    LOCAL_ENGINE_ERROR_SCHEMA,
     LOCAL_ENGINE_JOB_SCHEMA,
     LOCAL_ENGINE_REQUEST_SCHEMA,
+    LOCAL_ENGINE_SLICE1_CAPITAL_INR,
+    LOCAL_ENGINE_SLICE1_WINDOW_END,
+    LOCAL_ENGINE_SLICE1_WINDOW_START,
+    LOCAL_ENGINE_SUPPORTED_COST_BPS,
+    BacktestProfileError,
     build_backtest_engine_envelope,
     resolve_backtest_profile,
     validate_backtest_engine_report,
 )
 
-WINDOW_START = date(2015, 1, 1)
-WINDOW_END = date(2026, 12, 14)
+PYTHON_REFERENCE_KERNEL_VERSION = "python-reference-local@v1"
+WORKER_ENGINE_VERSION = "local-engine-worker@v1"
+WINDOW_START = date.fromisoformat(LOCAL_ENGINE_SLICE1_WINDOW_START)
+WINDOW_END = date.fromisoformat(LOCAL_ENGINE_SLICE1_WINDOW_END)
 EXPECTED_SESSIONS = 2961
-SUPPORTED_CAPITAL_INR = 1_000_000
-SUPPORTED_COST_BPS = (25, 50)
+SUPPORTED_CAPITAL_INR = LOCAL_ENGINE_SLICE1_CAPITAL_INR
+SUPPORTED_COST_BPS = LOCAL_ENGINE_SUPPORTED_COST_BPS
+
+VALIDATION_ERROR_CODES = frozenset(
+    {
+        "LOCAL_ENGINE_INVALID_PARAMETERS",
+        "LOCAL_ENGINE_UNSUPPORTED_WINDOW",
+        "LOCAL_ENGINE_UNSUPPORTED_CAPITAL",
+        "LOCAL_ENGINE_UNSUPPORTED_COST_BPS",
+        "LOCAL_ENGINE_UNSUPPORTED_PROFILE",
+        "LOCAL_ENGINE_DUPLICATE_PROFILE",
+        "LOCAL_ENGINE_DATA_ROOT_REQUIRED",
+    }
+)
+DATA_ERROR_CODES = frozenset(
+    {
+        "LOCAL_ENGINE_DATA_UNAVAILABLE",
+        "LOCAL_ENGINE_WORKER_FAILED",
+    }
+)
+WORKER_ERROR_CODES = VALIDATION_ERROR_CODES | DATA_ERROR_CODES
+
+
+class WorkerRequestError(Exception):
+    """Sanitized worker failure carrying a closed code and exit status."""
+
+    def __init__(self, code: str) -> None:
+        if code not in WORKER_ERROR_CODES:
+            code = "LOCAL_ENGINE_WORKER_FAILED"
+        self.code = code
+        self.exit_status = 2 if code in VALIDATION_ERROR_CODES else 3
+        super().__init__(code)
 
 
 def _repo_root() -> Path:
+    configured = os.environ.get("SWING_WEB_LOCAL_BACKTEST_ENGINE_ROOT", "").strip()
+    if configured:
+        candidate = Path(configured).resolve()
+        if candidate.is_dir():
+            return candidate
     return Path(__file__).resolve().parents[2]
+
+
+def _configure_engine_path(root: Path) -> None:
+    for path in (root, root / "src", root / "research" / "rotation_challenger"):
+        text = str(path)
+        if text not in sys.path:
+            sys.path.insert(0, text)
+
+
+def _configure_engine_data_root(data_root: Path) -> Path:
+    resolved = data_root.resolve()
+    # HOME is pointed at data_root.parent for frozen Path.home()-based helpers;
+    # the explicit delivery_notice_supplement.ROOT and
+    # selective_corrected_comparison.DATA_ROOT rebinding below covers every
+    # context read (verified zero Path.home() reads on the context path).
+    os.environ["HOME"] = str(resolved.parent)
+    import delivery_notice_supplement  # noqa: PLC0415  # type: ignore[import-not-found]
+    import selective_corrected_comparison  # noqa: PLC0415  # type: ignore[import-not-found]
+
+    delivery_notice_supplement.ROOT = resolved
+    selective_corrected_comparison.DATA_ROOT = resolved
+    return resolved
 
 
 def _stdin_json() -> dict[str, Any]:
@@ -70,21 +137,21 @@ def _stdin_json() -> dict[str, Any]:
 
 def _validate_request(  # noqa: C901
     payload: dict[str, Any],
-) -> tuple[dict[str, Any], str, str, str | None]:
+) -> tuple[dict[str, Any], str, str, str]:
     if payload.get("schema") != LOCAL_ENGINE_REQUEST_SCHEMA:
-        raise ValueError("unsupported worker request schema")
+        raise WorkerRequestError("LOCAL_ENGINE_INVALID_PARAMETERS")
     allowed = {"schema", "job_id", "run_revision", "parameters", "data_root"}
     if set(payload) - allowed:
-        raise ValueError("unexpected worker request field")
+        raise WorkerRequestError("LOCAL_ENGINE_INVALID_PARAMETERS")
     job_id = payload.get("job_id")
     run_revision = payload.get("run_revision")
     parameters = payload.get("parameters")
     if type(job_id) is not str or not 1 <= len(job_id) <= 64:
-        raise ValueError("invalid job_id")
+        raise WorkerRequestError("LOCAL_ENGINE_INVALID_PARAMETERS")
     if type(run_revision) is not str or not 1 <= len(run_revision) <= 128:
-        raise ValueError("invalid run_revision")
+        raise WorkerRequestError("LOCAL_ENGINE_INVALID_PARAMETERS")
     if not isinstance(parameters, dict):
-        raise ValueError("invalid parameters")
+        raise WorkerRequestError("LOCAL_ENGINE_INVALID_PARAMETERS")
     required = {
         "profiles",
         "from_date",
@@ -93,40 +160,48 @@ def _validate_request(  # noqa: C901
         "cost_bps",
     }
     if set(parameters) != required:
-        raise ValueError("invalid parameter shape")
+        raise WorkerRequestError("LOCAL_ENGINE_INVALID_PARAMETERS")
     profiles = parameters["profiles"]
     if not isinstance(profiles, list) or not 1 <= len(profiles) <= 4:
-        raise ValueError("invalid profiles")
+        raise WorkerRequestError("LOCAL_ENGINE_INVALID_PARAMETERS")
     seen_canonical: set[str] = set()
     for profile in profiles:
         if type(profile) is not str:
-            raise ValueError("invalid profiles")
-        entry = resolve_backtest_profile(profile)
+            raise WorkerRequestError("LOCAL_ENGINE_INVALID_PARAMETERS")
+        try:
+            entry = resolve_backtest_profile(profile)
+        except BacktestProfileError:
+            raise WorkerRequestError("LOCAL_ENGINE_UNSUPPORTED_PROFILE") from None
         canonical = entry["canonical_profile"]
         if canonical is None or not entry["local_engine_supported"]:
-            raise ValueError(f"UNSUPPORTED_PROFILE:{profile}")
+            raise WorkerRequestError("LOCAL_ENGINE_UNSUPPORTED_PROFILE")
         if canonical in seen_canonical:
-            raise ValueError("duplicate canonical profile")
+            raise WorkerRequestError("LOCAL_ENGINE_DUPLICATE_PROFILE")
         seen_canonical.add(canonical)
     if (
         parameters["from_date"] != WINDOW_START.isoformat()
         or parameters["to_date"] != WINDOW_END.isoformat()
     ):
-        raise ValueError("LOCAL_ENGINE_UNSUPPORTED_WINDOW")
+        raise WorkerRequestError("LOCAL_ENGINE_UNSUPPORTED_WINDOW")
     if (
         type(parameters["starting_cash_inr"]) is not int
         or parameters["starting_cash_inr"] != SUPPORTED_CAPITAL_INR
     ):
-        raise ValueError("LOCAL_ENGINE_UNSUPPORTED_CAPITAL")
+        raise WorkerRequestError("LOCAL_ENGINE_UNSUPPORTED_CAPITAL")
     if (
         type(parameters["cost_bps"]) is not int
         or parameters["cost_bps"] not in SUPPORTED_COST_BPS
     ):
-        raise ValueError("LOCAL_ENGINE_UNSUPPORTED_COST_BPS")
+        raise WorkerRequestError("LOCAL_ENGINE_UNSUPPORTED_COST_BPS")
     data_root = payload.get("data_root")
-    if data_root is not None and (type(data_root) is not str or len(data_root) > 1024):
-        raise ValueError("invalid data_root")
-    return parameters, job_id, run_revision, data_root
+    if (
+        type(data_root) is not str
+        or not data_root.strip()
+        or len(data_root) > 1024
+        or "\x00" in data_root
+    ):
+        raise WorkerRequestError("LOCAL_ENGINE_DATA_ROOT_REQUIRED")
+    return parameters, job_id, run_revision, data_root.strip()
 
 
 def _digest_json(payload: Any) -> str:
@@ -145,33 +220,69 @@ def _timestamps(days: list[date]) -> tuple[str, str]:
 
 
 def _monthly_drawdowns(days: list[date], curve: list[float]) -> list[dict[str, Any]]:
-    navs = curve[1:]
-    if len(days) != len(navs):
+    """Derive canonical monthly drawdown rows from daily close-mark NAVs.
+
+    ``curve`` is ``[NAV_0, *daily_navs]`` with length ``len(days) + 1``.
+    """
+    if len(curve) != len(days) + 1:
         raise ValueError("curve/day mismatch")
-    rows: list[dict[str, Any]] = []
-    by_month: dict[str, list[tuple[date, float]]] = defaultdict(list)
-    for day, nav in zip(days, navs, strict=True):
-        by_month[day.strftime("%Y-%m")].append((day, float(nav)))
-    peak = float(curve[0])
-    running_dd: dict[date, float] = {}
-    for day, nav in zip(days, navs, strict=True):
-        peak = max(peak, float(nav))
-        running_dd[day] = 100.0 * (float(nav) / peak - 1.0)
+    if any(left >= right for left, right in zip(days, days[1:], strict=False)):
+        raise ValueError("drawdown session dates must be strictly increasing")
+    nav0 = float(curve[0])
+    navs = [float(value) for value in curve[1:]]
+    nav_by_day = dict(zip(days, navs, strict=True))
+    running_peak_nav = nav0
+    running_peak_day: date | None = None
+    by_month: dict[str, list[tuple[date, float, date | None, int]]] = defaultdict(list)
+    for index, (day, nav) in enumerate(zip(days, navs, strict=True)):
+        if nav > running_peak_nav:
+            running_peak_nav = nav
+            running_peak_day = day
+        drawdown = 100.0 * (nav / running_peak_nav - 1.0)
+        by_month[day.strftime("%Y-%m")].append((day, drawdown, running_peak_day, index))
     months = sorted(by_month)
-    for index, month in enumerate(months):
+    rows: list[dict[str, Any]] = []
+    for month_index, month in enumerate(months):
         entries = by_month[month]
-        first_day = entries[0][0]
-        last_day = entries[-1][0]
-        worst = min(running_dd[day] for day, _ in entries)
+        worst_dd = min(entry[1] for entry in entries)
+        trough_day, trough_dd, peak_day, trough_index = next(
+            entry for entry in entries if entry[1] == worst_dd
+        )
+        if worst_dd == 0.0:
+            first_day = entries[0][0].isoformat()
+            peak_date = first_day
+            trough_date = first_day
+            recovery_date = first_day
+        else:
+            trough_date = trough_day.isoformat()
+            if peak_day is not None:
+                peak_date = peak_day.isoformat()
+                recovery_threshold = nav_by_day[peak_day]
+            else:
+                # Governing peak is initial capital (NAV_0): the retained
+                # backtest-performance@v1 fixture convention reports the trough
+                # date as peak_date and recovers to that reported date's NAV.
+                peak_date = trough_date
+                recovery_threshold = nav_by_day[trough_day]
+            recovery_date = None
+            for later_index in range(trough_index + 1, len(days)):
+                if navs[later_index] >= recovery_threshold:
+                    recovery_date = days[later_index].isoformat()
+                    break
+        last_dd = entries[-1][1]
         rows.append(
             {
                 "month": month,
-                "peak_date": first_day.isoformat(),
-                "trough_date": last_day.isoformat(),
-                "recovery_date": None,
-                "peak_to_trough_drawdown_pct": float(worst),
-                "end_of_month_drawdown_pct": float(running_dd[last_day]),
-                "partial": index == 0 or index == len(months) - 1,
+                "peak_date": peak_date,
+                "trough_date": trough_date,
+                "recovery_date": recovery_date,
+                "peak_to_trough_drawdown_pct": (
+                    0.0 if trough_dd == 0.0 else round(trough_dd, 6)
+                ),
+                "end_of_month_drawdown_pct": (
+                    0.0 if last_dd == 0.0 else round(last_dd, 6)
+                ),
+                "partial": month_index == 0 or month_index == len(months) - 1,
                 "evaluated_sessions": len(entries),
             }
         )
@@ -365,6 +476,9 @@ def _unfilled_signal_rows(replay: Any) -> list[dict[str, Any]]:
         if side == "BUY":
             fills_by_key[(day.isoformat(), str(sleeve), str(symbol))] += int(qty)
     events = list(getattr(replay, "selection_events", []) or [])
+    days = list(getattr(replay, "days", []) or [])
+    # Match base days.index(day) semantics: first occurrence wins on duplicates.
+    day_index = dict(zip(reversed(days), reversed(range(len(days))), strict=True))
     rows: list[dict[str, Any]] = []
     for event in events:
         review = event.get("review")
@@ -374,10 +488,10 @@ def _unfilled_signal_rows(replay: Any) -> list[dict[str, Any]]:
         if not isinstance(review, date) or not isinstance(requested, dict):
             continue
         next_day = None
-        if hasattr(replay, "days") and review in replay.days:
-            idx = replay.days.index(review)
-            if idx + 1 < len(replay.days):
-                next_day = replay.days[idx + 1]
+        if review in day_index:
+            idx = day_index[review]
+            if idx + 1 < len(days):
+                next_day = days[idx + 1]
         for symbol in sorted(requested):
             requested_qty = int(requested.get(symbol, 0) or 0)
             reserved_qty = int(reserved.get(symbol, 0) or 0)
@@ -429,19 +543,25 @@ def _build_web_report(
     provenance = dict(contract.get("provenance") or {})
     provenance["metric_contract_version"] = BACKTEST_PERFORMANCE_SCHEMA
     series = contract.get("series")
+    if not isinstance(series, dict):
+        raise ValueError("performance contract missing canonical series")
     days = list(replay.days)
-    if isinstance(series, dict):
-        provenance.setdefault(
-            "requested_window", [days[0].isoformat(), days[-1].isoformat()]
-        )
-        provenance["effective_window"] = [
-            series["session_dates"][0],
-            series["session_dates"][-1],
-        ]
-        provenance.setdefault("first_evaluated_date", series["session_dates"][0])
-        provenance.setdefault("last_evaluated_date", series["session_dates"][-1])
-        provenance.setdefault("start_date", series["session_dates"][0])
-        provenance.setdefault("end_date", series["session_dates"][-1])
+    series_days = [date.fromisoformat(item) for item in series["session_dates"]]
+    monthly_curve = [
+        float(series["starting_capital_inr"]),
+        *(float(value) for value in series["nav_inr"]),
+    ]
+    provenance.setdefault(
+        "requested_window", [days[0].isoformat(), days[-1].isoformat()]
+    )
+    provenance["effective_window"] = [
+        series["session_dates"][0],
+        series["session_dates"][-1],
+    ]
+    provenance.setdefault("first_evaluated_date", series["session_dates"][0])
+    provenance.setdefault("last_evaluated_date", series["session_dates"][-1])
+    provenance.setdefault("start_date", series["session_dates"][0])
+    provenance.setdefault("end_date", series["session_dates"][-1])
     provenance.setdefault(
         "day_count_convention",
         "account_cagr_365.25_inclusive_calendar_days; daily_risk_252_sessions_per_year",
@@ -480,7 +600,7 @@ def _build_web_report(
         "calendar": "NSE verified historical session calendar",
         "actual_sessions": len(days),
         "indicator_warmup_sessions": 0,
-        "starting_cash_inr": int(round(float(replay.curve[0]))),
+        "starting_cash_inr": int(round(float(series["starting_capital_inr"]))),
         "cost_bps": int(cost_bps),
         "accounting_policy": "FIFO_ADJUSTED_PRICE_DELIVERY_TARIFF",
         "input_fingerprints": [
@@ -496,7 +616,7 @@ def _build_web_report(
         "metrics": metrics,
         "unavailable": dict(contract.get("unavailable") or {}),
         "series": series,
-        "monthly_drawdowns": _monthly_drawdowns(days, list(replay.curve)),
+        "monthly_drawdowns": _monthly_drawdowns(series_days, monthly_curve),
         "benchmark_relative": benchmark_relative,
         "benchmark_unavailable_reason": benchmark_reason,
         "period_returns": contract["period_returns"],
@@ -514,30 +634,44 @@ def _build_web_report(
     return report
 
 
+def _build_context(data_root: Path) -> Any:
+    import rotation_allocations as allocation  # noqa: PLC0415  # type: ignore[import-not-found]
+
+    return allocation.corrected_context(data_root)
+
+
+def _is_directory(path: Path) -> bool:
+    try:
+        return path.is_dir()
+    except OSError:
+        return False
+
+
 def run(payload: dict[str, Any], *, query_ms: float) -> dict[str, Any]:
     parameters, job_id, run_revision, raw_data_root = _validate_request(payload)
+    data_root = Path(raw_data_root)
+    if not _is_directory(data_root):
+        raise WorkerRequestError("LOCAL_ENGINE_DATA_UNAVAILABLE")
     root = _repo_root()
-    for path in (root, root / "src", root / "research" / "rotation_challenger"):
-        if str(path) not in sys.path:
-            sys.path.insert(0, str(path))
-    import polars_backtest_kernel as kernel  # noqa: PLC0415  # type: ignore[import-not-found]
+    _configure_engine_path(root)
+    resolved_data_root = _configure_engine_data_root(data_root)
     import reference_parity_runner as runner  # noqa: PLC0415  # type: ignore[import-not-found]
     import rotation_allocations as allocation  # noqa: PLC0415  # type: ignore[import-not-found]
 
-    data_root = (
-        Path(raw_data_root)
-        if raw_data_root is not None
-        else Path.home() / "SwingTradingAIAssistantData"
-    )
     cost_bps = int(parameters["cost_bps"])
     engine_started = perf_counter()
-    context = allocation.corrected_context(data_root)
+    try:
+        context = _build_context(resolved_data_root)
+    except WorkerRequestError:
+        raise
+    except (OSError, ValueError, KeyError):
+        raise WorkerRequestError("LOCAL_ENGINE_DATA_UNAVAILABLE") from None
     if (
         len(context.days) != EXPECTED_SESSIONS
         or context.days[0] != WINDOW_START
         or context.days[-1] != WINDOW_END
     ):
-        raise ValueError("unexpected corrected panel replay window")
+        raise WorkerRequestError("LOCAL_ENGINE_DATA_UNAVAILABLE")
     metrics, flags, diagnostics, ref_curve = allocation.compute_daily_reference(
         context, cost_bps
     )
@@ -563,7 +697,7 @@ def run(payload: dict[str, Any], *, query_ms: float) -> dict[str, Any]:
                 cost_bps=cost_bps,
             )
         else:
-            raise ValueError(f"UNSUPPORTED_PROFILE:{requested_profile}")
+            raise WorkerRequestError("LOCAL_ENGINE_UNSUPPORTED_PROFILE")
         report = _build_web_report(
             context,
             replay,
@@ -595,8 +729,8 @@ def run(payload: dict[str, Any], *, query_ms: float) -> dict[str, Any]:
             universe="NIFTY_500",
             input_digests=digests,
             run_revision=run_revision,
-            engine_version="local-engine-worker@v1",
-            kernel_version=kernel.KERNEL_VERSION,
+            engine_version=WORKER_ENGINE_VERSION,
+            kernel_version=PYTHON_REFERENCE_KERNEL_VERSION,
             job_id=job_id,
             job_parameters=parameters,
             benchmark=make_benchmark_telemetry(cold=None, warm=None),
@@ -626,61 +760,90 @@ def run(payload: dict[str, Any], *, query_ms: float) -> dict[str, Any]:
     }
 
 
+def _emit_error(stream: Any, code: str, exit_status: int) -> int:
+    if code not in WORKER_ERROR_CODES:
+        code = "LOCAL_ENGINE_WORKER_FAILED"
+        exit_status = 3
+    encoded = (
+        json.dumps(
+            {"code": code, "schema": LOCAL_ENGINE_ERROR_SCHEMA},
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        + "\n"
+    )
+    with contextlib.suppress(Exception):
+        sys.stderr.write(f"{code}\n")
+        sys.stderr.flush()
+    stream.write(encoded)
+    stream.flush()
+    return exit_status
+
+
 def main() -> int:
     started = perf_counter()
+    real_stdout = sys.stdout
     try:
-        payload = _stdin_json()
-        query_ms = elapsed_ms(started)
-        output = run(payload, query_ms=query_ms)
-        # Measure serialization explicitly and seal it into each envelope's
-        # benchmark block before emitting the final immutable stdout JSON.
-        serialize_started = perf_counter()
-        _ = json.dumps(
-            output,
-            sort_keys=True,
-            separators=(",", ":"),
-            allow_nan=False,
-            ensure_ascii=True,
-        )
-        serialization_ms = elapsed_ms(serialize_started)
-        total_observed = elapsed_ms(started)
-        for report in output["reports"]:
-            benchmark = report["benchmark"]
-            cold = dict(benchmark["cold"])
-            cold["serialization_ms"] = serialization_ms
-            cold["total_ms"] = max(float(cold.get("total_ms") or 0.0), total_observed)
-            report["benchmark"] = make_benchmark_telemetry(
-                cold={
-                    key: cold.get(key)
-                    for key in (
-                        "query_ms",
-                        "hash_ms",
-                        "features_ms",
-                        "rank_ms",
-                        "simulation_ms",
-                        "serialization_ms",
-                        "total_ms",
-                    )
-                },
-                warm=None,
-                cold_peak_rss_kb=int(benchmark["peak_rss_kb"]),
+        with contextlib.redirect_stdout(sys.stderr):
+            try:
+                payload = _stdin_json()
+            except ValueError:
+                raise WorkerRequestError("LOCAL_ENGINE_INVALID_PARAMETERS") from None
+            query_ms = elapsed_ms(started)
+            output = run(payload, query_ms=query_ms)
+            # Measure serialization explicitly and seal it into each envelope's
+            # benchmark block before emitting the final immutable stdout JSON.
+            serialize_started = perf_counter()
+            _ = json.dumps(
+                output,
+                sort_keys=True,
+                separators=(",", ":"),
+                allow_nan=False,
+                ensure_ascii=True,
             )
-            validate_backtest_engine_report(report)
-        encoded = json.dumps(
-            output,
-            sort_keys=True,
-            separators=(",", ":"),
-            allow_nan=False,
-            ensure_ascii=True,
-        )
-        sys.stdout.write(encoded)
-        sys.stdout.flush()
-        return 0
-    except Exception as exc:  # noqa: BLE001 - report sanitized failure only
-        message = f"{type(exc).__name__}: {exc}"[:240]
-        sys.stderr.write(message.replace(str(Path.home()), "<home>"))
-        sys.stderr.flush()
-        return 1
+            serialization_ms = elapsed_ms(serialize_started)
+            total_observed = elapsed_ms(started)
+            for report in output["reports"]:
+                benchmark = report["benchmark"]
+                cold = dict(benchmark["cold"])
+                cold["serialization_ms"] = serialization_ms
+                cold["total_ms"] = max(
+                    float(cold.get("total_ms") or 0.0), total_observed
+                )
+                report["benchmark"] = make_benchmark_telemetry(
+                    cold={
+                        key: cold.get(key)
+                        for key in (
+                            "query_ms",
+                            "hash_ms",
+                            "features_ms",
+                            "rank_ms",
+                            "simulation_ms",
+                            "serialization_ms",
+                            "total_ms",
+                        )
+                    },
+                    warm=None,
+                    cold_peak_rss_kb=int(benchmark["peak_rss_kb"]),
+                )
+                validate_backtest_engine_report(report)
+            encoded = (
+                json.dumps(
+                    output,
+                    sort_keys=True,
+                    separators=(",", ":"),
+                    allow_nan=False,
+                    ensure_ascii=True,
+                )
+                + "\n"
+            )
+    except WorkerRequestError as exc:
+        return _emit_error(real_stdout, exc.code, exc.exit_status)
+    except Exception:  # noqa: BLE001 - report sanitized closed code only
+        return _emit_error(real_stdout, "LOCAL_ENGINE_WORKER_FAILED", 3)
+    real_stdout.write(encoded)
+    real_stdout.flush()
+    return 0
 
 
 if __name__ == "__main__":

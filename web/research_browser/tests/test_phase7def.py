@@ -824,8 +824,8 @@ def test_backtest_local_engine_flag_modes_and_fail_closed_forgery(
     user = _make_user()
     params = {
         "profiles": ["BASELINE_R4"],
-        "from_date": "2026-01-01",
-        "to_date": "2026-12-31",
+        "from_date": "2015-01-01",
+        "to_date": "2026-12-14",
         "starting_cash_inr": 1_000_000,
         "cost_bps": 25,
     }
@@ -885,10 +885,44 @@ def test_backtest_local_engine_flag_modes_and_fail_closed_forgery(
     assert rejected.status_code == 400
     assert rejected.json()["reason"] == "UNSUPPORTED_PROFILE"
 
+    # Slice 1 local domain rejects non-canonical window/capital/cost with
+    # explicit actionable validation errors (never an opaque worker failure).
+    for bad_params, expected_message in (
+        (
+            {**params, "from_date": "2025-01-01", "to_date": "2026-12-31"},
+            "LOCAL_ENGINE in this build supports from_date 2015-01-01 and to_date 2026-12-14.",
+        ),
+        (
+            {**params, "starting_cash_inr": 2_500_000},
+            "LOCAL_ENGINE in this build supports starting_cash_inr 1000000.",
+        ),
+        (
+            {**params, "cost_bps": 30},
+            "LOCAL_ENGINE supports cost_bps 25 or 50.",
+        ),
+    ):
+        with pytest.raises(jobs.JobValidationError) as exc_info:
+            jobs.preview_job(
+                user, {"operation": "backtest_run", "parameters": bad_params}
+            )
+        assert exc_info.value.code == "INVALID_PARAMETERS"
+        assert exc_info.value.message == expected_message
+
     page = client.get("/backtests/")
     props = _props(page)
     assert props["options"]["execution_mode"] == "LOCAL_ENGINE"
     assert props["options"]["local_engine_wired"] is True
+    assert props["options"]["local_engine"] == {
+        "from_date": "2015-01-01",
+        "to_date": "2026-12-14",
+        "starting_cash_inr": 1_000_000,
+        "cost_bps": [25, 50],
+        "profiles": [
+            "BASELINE_R4",
+            "GATE_RANK_NOVOL_PLUS_RETAIN",
+            "NOVOL25_RETAIN",
+        ],
+    }
     assert len(props["options"]["profile_registry"]) == 8
 
 
