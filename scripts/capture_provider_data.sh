@@ -25,6 +25,9 @@ RAW=${SWING_CAPTURE_RAW_SCRIPT:-$REPO/scripts/capture_bharatstock_current.py}
 ADJUSTED_COHORTS=${SWING_CAPTURE_ADJUSTED_SCRIPT:-$REPO/scripts/capture_adjusted_cohorts.py}
 DOWNLOADER=${SWING_CAPTURE_DOWNLOADER:-$REPO/.venv/bin/equity-data-download}
 START_DAYS=${SWING_CAPTURE_START_DAYS:-39}
+# Exit 65 after writing the receipt on deterministic adjusted plan validation
+# failure (planner exit 2, capture_invalid: ...). Preflight never retries 65.
+ADJ_PLAN_INVALID_EXIT=65
 LOG=${SWING_LOG_DIR:-$STORE/daily-scan}
 STAMP=${SWING_DATE_OVERRIDE:-$(TZ=Asia/Kolkata date +%F)}
 SCAN_UNIVERSE=${SWING_SCAN_UNIVERSE:-nifty500}
@@ -153,12 +156,18 @@ ADJ_PLAN_JSON="$LOG/capture-adjusted-plan-$STAMP.json"
 ADJ_PLAN_TSV="$LOG/capture-adjusted-plan-$STAMP.tsv"
 ADJ_ERR="$LOG/capture-adjusted-$STAMP.err"
 ADJ_ERROR=""
+ADJ_PLAN_NONRETRYABLE=0
 : > "$ADJ_PLAN_TSV"
 : > "$ADJ_RESULTS"
-if ! "$PYTHON" "$ADJUSTED_COHORTS" plan --storage-root "$STORE" --universe "$SCAN_UNIVERSE" \
-    --stamp "$STAMP" --stage-start "$START" --provider "$PROVIDER" \
-    --json-out "$ADJ_PLAN_JSON" --format tsv > "$ADJ_PLAN_TSV" 2>> "$ADJ_ERR"; then
+plan_code=0
+"$PYTHON" "$ADJUSTED_COHORTS" plan --storage-root "$STORE" --universe "$SCAN_UNIVERSE" \
+  --stamp "$STAMP" --stage-start "$START" --provider "$PROVIDER" \
+  --json-out "$ADJ_PLAN_JSON" --format tsv > "$ADJ_PLAN_TSV" 2>> "$ADJ_ERR" || plan_code=$?
+if [ "$plan_code" -ne 0 ]; then
   ADJ_ERROR="ADJUSTED_PLAN_FAILED"
+  if [ "$plan_code" -eq 2 ]; then
+    ADJ_PLAN_NONRETRYABLE=1
+  fi
 fi
 
 ADJ_BUDGET=$("$PYTHON" - <<'PY'
@@ -577,5 +586,8 @@ receipt_code=$?
 
 [ "$adj_stage_code" -eq 0 ] || exit 2
 [ "$receipt_code" -eq 0 ] || exit 2
+if [ "$ADJ_PLAN_NONRETRYABLE" -eq 1 ]; then
+  exit "$ADJ_PLAN_INVALID_EXIT"
+fi
 [ "$RECEIPT_STATUS" = "1" ] || exit 1
 exit 0

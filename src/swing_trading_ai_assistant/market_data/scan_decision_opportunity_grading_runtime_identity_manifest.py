@@ -14,7 +14,7 @@ SCAN_DECISION_OPPORTUNITY_GRADING_RUNTIME_SOURCE_SHA256_V1: Final[dict[str, str]
     "src/swing_trading_ai_assistant/market_data/runtime_source_verifier.py": "834fb3261a269b35e582d91b7c497be276bd102078bb9d71816fe2f77a4c721a",
     "src/swing_trading_ai_assistant/market_data/signal_decisions_v3_cli.py": "351f76b1b0549487eaf742ebfd292999656803b42f02510eb9e69bb8d745bfff",
     "src/swing_trading_ai_assistant/market_data/stock_observations.py": "dde64fa0447083acbdbffac15965ee4067879b96e377c5d6f98a706e2f15525d",
-    "src/swing_trading_ai_assistant/market_data/current_stock_research.py": "8ba2dd95ba465509b801f250d0ccde2a436c293b464711f76eb1580d425ba0e0",
+    "src/swing_trading_ai_assistant/market_data/current_stock_research.py": "d5c2ba7efe04bdf6cdfbbf7bc51b61d9d8cf6424e97ca81ad4f5726cb0af81ee",
     "src/swing_trading_ai_assistant/market_data/signal_decisions_scan_v3.py": "8ad3b454fca36b8e4cb361579e4fdd056d242755aafb4b9069a64d50f4c196cf",
-    "src/swing_trading_ai_assistant/market_data/signal_decisions_scan_v3_runtime_identity_manifest.py": "6ab2dfa8e3e70c874d5b700862e344d771d8869aa22a2b037b15ba3c0c45a9b6",
+    "src/swing_trading_ai_assistant/market_data/signal_decisions_scan_v3_runtime_identity_manifest.py": "f4a0abf5d7aac7321895fdd6d6e0ce7fef5421fa7451c99f353201029a462482",
 }

@@ -6,7 +6,7 @@ import hashlib
 import json
 import re
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, localcontext
@@ -147,11 +147,127 @@ class _AdmittedObservation:
     provider: str
 
 
-def _retained_schedules(  # noqa: C901 - explicit retained-schedule boundary
+_UNRESOLVED_REASON_PREFIX: Final = "UNRESOLVED_"
+_STRICT_DATE: Final = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\Z")
+
+
+class SessionDates(frozenset[date]):
+    """Session date frozenset carrying uncorroborated unresolved dates.
+
+    Behaves identically to a plain ``frozenset`` for membership, length,
+    equality, hashing, and tuple unpacking while exposing ``unresolved`` for
+    date-local fail-closed consumers.
+    """
+
+    unresolved: frozenset[date]
+
+    def __new__(
+        cls,
+        items: Iterable[date] = (),
+        *,
+        unresolved: Iterable[date] = (),
+    ) -> SessionDates:
+        # frozenset.__new__ typeshed overload declares Iterable[Unknown] and
+        # rejects positional items; runtime CPython frozenset new requires them.
+        obj = cast(SessionDates, frozenset.__new__(cls, items))  # pyright: ignore[reportCallIssue, reportUnknownMemberType]
+        obj.unresolved = frozenset(unresolved)
+        return obj
+
+    def __init__(
+        self,
+        items: Iterable[date] = (),
+        *,
+        unresolved: Iterable[date] = (),
+    ) -> None:
+        # Contents are created once in __new__; do not re-run frozenset init.
+        return
+
+
+def _schedule_boundary_date(value: object) -> date | None:
+    if type(value) is not str or _STRICT_DATE.fullmatch(value) is None:
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def _classified_window_day(
+    item: object, covered_from: date, covered_to: date
+) -> date | None:
+    if type(item) is not dict:
+        return None
+    day = _schedule_boundary_date(cast(dict[str, object], item).get("trade_date"))
+    if day is None or not covered_from <= day <= covered_to:
+        return None
+    return day
+
+
+def _partition_schedule_window(  # noqa: C901 - explicit disjoint partition gate
+    raw_sessions: list[object],
+    raw_closures: list[object],
+    covered_from: date,
+    covered_to: date,
+) -> tuple[set[date], dict[date, str]] | None:
+    """Return ``(trade_dates, unresolved_reasons)`` for an exhaustive partition.
+
+    ``trade_dates``, non-unresolved closures, and ``unresolved_reasons`` must be
+    pairwise disjoint and classify every calendar day in
+    ``[covered_from, covered_to]``; otherwise the whole schedule is malformed.
+    """
+    trade_dates: set[date] = set()
+    closed_dates: set[date] = set()
+    unresolved: dict[date, str] = {}
+    for item in raw_sessions:
+        day = _classified_window_day(item, covered_from, covered_to)
+        if day is None:
+            return None
+        trade_dates.add(day)
+    for item in raw_closures:
+        day = _classified_window_day(item, covered_from, covered_to)
+        if day is None:
+            return None
+        reason = cast(dict[str, object], item).get("reason")
+        if type(reason) is not str or not reason:
+            return None
+        if reason.startswith(_UNRESOLVED_REASON_PREFIX):
+            unresolved[day] = reason
+        else:
+            closed_dates.add(day)
+    if (
+        trade_dates & closed_dates
+        or trade_dates & unresolved.keys()
+        or closed_dates & unresolved.keys()
+    ):
+        return None
+    classified_count = len(trade_dates) + len(closed_dates) + len(unresolved)
+    if classified_count != (covered_to - covered_from).days + 1:
+        return None
+    return trade_dates, unresolved
+
+
+def _corroborate_special_session_dates(
+    storage_root: Path, unresolved_map: Mapping[date, str]
+) -> frozenset[date]:
+    """Corroborate exact UNRESOLVED_SPECIAL_SESSION dates via official bhavcopy."""
+    return frozenset(
+        day
+        for day, reason in unresolved_map.items()
+        if reason == "UNRESOLVED_SPECIAL_SESSION"
+        and nse_raw_session_published(storage_root, day)
+    )
+
+
+def _retained_schedules(  # noqa: C901 - explicit retained-schedule validation boundary
     storage_root: Path,
-) -> tuple[tuple[datetime, str, date, date, frozenset[date]], ...]:
-    """Read fully classified, digest-verified NSE schedules, oldest first."""
-    schedules: list[tuple[datetime, str, date, date, frozenset[date]]] = []
+) -> tuple[tuple[datetime, str, date, date, SessionDates], ...]:
+    """Read digest-verified NSE schedules as 5-tuples with date-local unresolved.
+
+    Returns ``(as_of, digest, covered_from, covered_to, sessions)`` sorted by
+    ``(as_of, digest)``. ``sessions`` is a ``SessionDates`` frozenset subclass
+    whose ``unresolved`` attribute holds remaining uncorroborated dates.
+    """
+    schedules: list[tuple[datetime, str, date, date, SessionDates]] = []
     for path in sorted((storage_root / "calendar-schedules" / "sha256").glob("*.json")):
         digest = path.stem
         if re.fullmatch(r"[0-9a-f]{64}", digest) is None:
@@ -178,65 +294,47 @@ def _retained_schedules(  # noqa: C901 - explicit retained-schedule boundary
             or value.get("timezone") != "Asia/Kolkata"
         ):
             continue
-        try:
-            covered_from = date.fromisoformat(str(value["covered_from"]))
-            covered_to = date.fromisoformat(str(value["covered_to"]))
-            as_of = datetime.fromisoformat(str(value["as_of"]).replace("Z", "+00:00"))
-        except (KeyError, TypeError, ValueError):
-            continue
+        covered_from = _schedule_boundary_date(value.get("covered_from"))
+        covered_to = _schedule_boundary_date(value.get("covered_to"))
+        as_of_text = value.get("as_of")
         if (
-            as_of.tzinfo is None
-            or as_of.utcoffset() != timedelta(0)
+            covered_from is None
+            or covered_to is None
+            or type(as_of_text) is not str
             or covered_from > covered_to
         ):
+            continue
+        try:
+            as_of = datetime.fromisoformat(as_of_text.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if as_of.tzinfo is None or as_of.utcoffset() != timedelta(0):
             continue
         sessions = value.get("sessions")
         closures = value.get("closures")
         if type(sessions) is not list or type(closures) is not list:
             continue
-        trade_dates: set[date] = set()
-        closed_dates: set[date] = set()
-        invalid = False
-        raw_sessions = cast(list[object], sessions)
-        raw_closures = cast(list[object], closures)
-        for raw_item, destination in (
-            (raw_sessions, trade_dates),
-            (raw_closures, closed_dates),
-        ):
-            for item in raw_item:
-                if type(item) is not dict:
-                    invalid = True
-                    break
-                try:
-                    classified = date.fromisoformat(
-                        str(cast(dict[str, object], item)["trade_date"])
-                    )
-                except (KeyError, TypeError, ValueError):
-                    invalid = True
-                    break
-                if not covered_from <= classified <= covered_to:
-                    invalid = True
-                    break
-                if destination is closed_dates:
-                    reason = cast(dict[str, object], item).get("reason")
-                    if (
-                        type(reason) is not str
-                        or not reason
-                        or reason.startswith("UNRESOLVED_")
-                    ):
-                        invalid = True
-                        break
-                destination.add(classified)
-            if invalid:
-                break
-        if invalid or trade_dates & closed_dates:
+        partition = _partition_schedule_window(
+            cast(list[object], sessions),
+            cast(list[object], closures),
+            covered_from,
+            covered_to,
+        )
+        if partition is None:
             continue
-        # A usable schedule classifies every date in its coverage; an omitted
-        # date is not silently treated as a closure.
-        if len(trade_dates) + len(closed_dates) != (covered_to - covered_from).days + 1:
-            continue
+        trade_dates, unresolved_map = partition
+        corroborated = _corroborate_special_session_dates(storage_root, unresolved_map)
         schedules.append(
-            (as_of, digest, covered_from, covered_to, frozenset(trade_dates))
+            (
+                as_of,
+                digest,
+                covered_from,
+                covered_to,
+                SessionDates(
+                    trade_dates | corroborated,
+                    unresolved=set(unresolved_map) - corroborated,
+                ),
+            )
         )
     schedules.sort(key=lambda item: (item[0], item[1]))
     return tuple(schedules)
@@ -253,6 +351,7 @@ def _compose_expected_sessions(
     if not schedules:
         raise ValueError("retained NSE schedule does not cover the requested range")
     covered: dict[date, bool] = {}
+    is_unresolved: dict[date, bool] = {}
     for _as_of, _digest, covered_from, covered_to, sessions in schedules:
         lower = max(start, covered_from)
         upper = min(end, covered_to)
@@ -261,13 +360,23 @@ def _compose_expected_sessions(
         for ordinal in range(lower.toordinal(), upper.toordinal() + 1):
             current = date.fromordinal(ordinal)
             covered[current] = current in sessions
+            is_unresolved[current] = current in sessions.unresolved
+    ordinals = range(start.toordinal(), end.toordinal() + 1)
     absent = [
         date.fromordinal(ordinal)
-        for ordinal in range(start.toordinal(), end.toordinal() + 1)
+        for ordinal in ordinals
         if date.fromordinal(ordinal) not in covered
     ]
     if absent:
         raise ValueError("retained NSE schedule does not cover the requested range")
+    unresolved_in_range = sorted(
+        date.fromordinal(ordinal)
+        for ordinal in range(start.toordinal(), end.toordinal() + 1)
+        if is_unresolved.get(date.fromordinal(ordinal), False)
+    )
+    if unresolved_in_range:
+        first = unresolved_in_range[0].isoformat()
+        raise ValueError(f"retained NSE schedule has unresolved date {first}")
     ordered = tuple(sorted(session for session, open_ in covered.items() if open_))
     if require_end and (not ordered or ordered[-1] != end):
         raise ValueError("retained NSE schedule does not include the end session")
@@ -291,9 +400,9 @@ def nse_raw_session_published(storage_root: Path, session: date) -> bool:
     """True only for a complete retained official NSE bhavcopy session."""
     try:
         provider = NseBhavcopyProvider(storage_root=storage_root, as_of=session)
-    except (OSError, ValueError):
+        return provider.cached_session_published(session)
+    except Exception:  # noqa: BLE001 - corrupt raw cache fails closed as unpublished
         return False
-    return provider.cached_session_published(session)
 
 
 def _validate_recent_nse_history(

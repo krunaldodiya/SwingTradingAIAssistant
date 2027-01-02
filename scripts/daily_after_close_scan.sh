@@ -472,6 +472,9 @@ CAPTURE_PREFLIGHT_BUDGET=${SWING_CAPTURE_PREFLIGHT_BUDGET:-2700}
 CAPTURE_POLL_SECONDS=${SWING_CAPTURE_POLL_SECONDS:-10}
 CAPTURE_TIMEOUT=${SWING_CAPTURE_TIMEOUT:-1200}
 CAPTURE_KILL_AFTER=${SWING_CAPTURE_KILL_AFTER:-30}
+# Deterministic adjusted plan validation failure from capture_provider_data.sh
+# (ADJ_PLAN_INVALID_EXIT). Never retried; fails closed via CAPTURE_INCOMPLETE.
+CAPTURE_PLAN_INVALID_EXIT=65
 CAPTURE_LOG="$LOG/capture-preflight-$STAMP.log"
 
 capture_receipt_complete() {
@@ -671,6 +674,11 @@ if [ -z "$CAPTURE_BUSY" ]; then
     preflight_code=$?
     echo "$(date -Is) capture preflight: exit_code=$preflight_code" \
       >> "$CAPTURE_LOG"
+    if [ "$preflight_code" -eq "$CAPTURE_PLAN_INVALID_EXIT" ]; then
+      echo "$(date -Is) capture preflight: non-retryable plan validation failure (exit $preflight_code); failing closed without retry" \
+        >> "$CAPTURE_LOG"
+      break
+    fi
     if capture_receipt_complete; then
       CAPTURE_STATE=COMPLETE
       echo "$(date -Is) capture preflight: receipt complete after capture" \

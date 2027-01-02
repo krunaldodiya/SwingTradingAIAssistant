@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import copy
 import gzip
+import hashlib
 import json
 import os
 import sys
+import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass, fields, replace
 from datetime import UTC, date, datetime, timedelta
@@ -1112,6 +1114,7 @@ def test_v2_default_calendar_window_is_40_days_for_single_session_question(
         clock: Callable[[], datetime],
         coverage_from: date,
         as_of: datetime,
+        storage_root: Path | None = None,
     ) -> CurrentCalendarEvidenceBundleV1:
         coverage_starts.append(coverage_from)
         return original_acquire(
@@ -1119,6 +1122,7 @@ def test_v2_default_calendar_window_is_40_days_for_single_session_question(
             clock=clock,
             coverage_from=coverage_from,
             as_of=as_of,
+            storage_root=storage_root,
         )
 
     monkeypatch.setattr(
@@ -4304,3 +4308,255 @@ def test_capture_window_rejects_an_unknown_provider(
             provider="upstox",
             refresh=True,
         )
+
+
+def _special_epoch_ms(day: date, hour: int, minute: int) -> int:
+    local = datetime(
+        day.year, day.month, day.day, hour, minute, tzinfo=ZoneInfo("Asia/Kolkata")
+    )
+    return int(local.timestamp()) * 1000
+
+
+def _special_2027_calendar_sources(coverage_to: date) -> _OfficialSources:
+    base_sources = _OfficialSources()
+
+    class _SpecialSources(_OfficialSources):
+        def get(self, url: str, headers: dict[str, str]) -> HttpResponse:
+            body: bytes | None = None
+            if url == UPSTOX_HOLIDAYS_URL:
+                body = json.dumps(
+                    {
+                        "status": "success",
+                        "data": [
+                            {
+                                "date": "2027-01-01",
+                                "description": "Special session",
+                                "holiday_type": "SPECIAL_TIMING",
+                                "closed_exchanges": [],
+                                "open_exchanges": [
+                                    {
+                                        "exchange": "NSE",
+                                        "start_time": _special_epoch_ms(
+                                            date(2027, 1, 1), 10, 0
+                                        ),
+                                        "end_time": _special_epoch_ms(
+                                            date(2027, 1, 1), 14, 0
+                                        ),
+                                    }
+                                ],
+                            }
+                        ],
+                    }
+                ).encode()
+            elif url in (
+                nse_holiday_master_url_v1(2026),
+                nse_holiday_master_url_v1(2027),
+            ):
+                year = 2026 if url.endswith("2026") else 2027
+                closed = date(2026, 8, 15) if year == 2026 else date(2027, 1, 26)
+                payload: dict[str, list[object]] = {
+                    segment: []
+                    for segment in (
+                        "CBM",
+                        "CD",
+                        "CM",
+                        "CMOT",
+                        "COM",
+                        "EGR",
+                        "FO",
+                        "IRD",
+                        "MF",
+                        "NDM",
+                        "NTRP",
+                        "SLBS",
+                    )
+                }
+                payload["CM"] = [
+                    {
+                        "tradingDate": closed.strftime("%d-%b-%Y"),
+                        "weekDay": closed.strftime("%A"),
+                        "description": "Official holiday",
+                        "morning_session": None,
+                        "evening_session": None,
+                    }
+                ]
+                body = json.dumps(payload).encode()
+            elif "/v2/market/timings/" in url:
+                day = date.fromisoformat(url.rsplit("/", 1)[-1])
+                rows = []
+                if day.weekday() < 5:
+                    rows.append(
+                        {
+                            "exchange": "NSE",
+                            "start_time": _special_epoch_ms(day, 9, 15),
+                            "end_time": _special_epoch_ms(day, 15, 30),
+                        }
+                    )
+                body = json.dumps({"status": "success", "data": rows}).encode()
+            if body is None:
+                return base_sources.get(url, headers)
+            self.requests.append(url)
+            return HttpResponse(
+                200,
+                body,
+                HttpResponseHeaders.from_items((("Content-Type", "application/json"),)),
+                request_url=url,
+                response_url=url,
+            )
+
+    del coverage_to
+    return _SpecialSources()
+
+
+def _write_special_jan1_bhavcopy(root: Path) -> None:
+    session = date(2027, 1, 1)
+    lines = [
+        "TradDt,BizDt,Sgmt,Src,FinInstrmTp,FinInstrmId,ISIN,TckrSymb,SctySrs,"
+        "OpnPric,HghPric,LwPric,ClsPric,LastPric,PrvsClsgPric,TtlTradgVol,"
+        "TtlTrfVal,TtlNbOfTxsExctd",
+        f"{session},{session},CM,NSE,STK,1,INE002A01018,RELIANCE,EQ,"
+        "100,101,99,100.5,100.5,100,1000,1000000,10",
+    ]
+    buffer = BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(
+            f"BhavCopy_NSE_CM_0_0_0_{session:%Y%m%d}_F_0000.csv",
+            "\n".join(lines) + "\n",
+        )
+    body = buffer.getvalue()
+    sha = hashlib.sha256(body).hexdigest()
+    directory = (
+        root
+        / "bhavcopy-raw"
+        / "source=nse-cm"
+        / "format=udiff"
+        / f"session={session.isoformat()}"
+    )
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / f"{sha}.zip").write_bytes(body)
+    (directory / f"{sha}.json").write_text(
+        json.dumps(
+            {
+                "schema": "nse-bhavcopy-raw@v1",
+                "session": session.isoformat(),
+                "format": "udiff",
+                "sha256": sha,
+            }
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    "clock_value",
+    [
+        datetime(
+            2027, 1, 1, 11, 0, tzinfo=UTC
+        ),  # Friday 1 Jan 16:30 IST after special close
+        datetime(2027, 1, 2, 4, 0, tzinfo=UTC),  # Saturday 2 Jan 09:30 IST recovery run
+    ],
+)
+def test_v2_live_calendar_corroborates_jan1_special_session_into_structure_window(
+    tmp_path: Path, clock_value: datetime
+) -> None:
+    from swing_trading_ai_assistant.market_data.signal_decisions_scan_v3 import (  # noqa: PLC0415
+        _structure_session,
+    )
+
+    root = tmp_path / "store"
+    root.mkdir(mode=0o700)
+    init_lease = StorageRootLease.try_acquire(root)
+    assert init_lease.lease is not None
+    init_lease.lease.close()
+    _write_special_jan1_bhavcopy(root)
+    clock = _Clock(value=clock_value)
+    coverage_to = clock_value.astimezone(ZoneInfo("Asia/Kolkata")).date()
+    coverage_from = coverage_to - timedelta(days=39)
+    sources = _special_2027_calendar_sources(coverage_to)
+    prices = _Prices(clock)
+    prices.full_history = True
+    prices.closed_days = {
+        coverage_from + timedelta(days=offset)
+        for offset in range((coverage_to - coverage_from).days + 1)
+        if (coverage_from + timedelta(days=offset)).weekday() >= 5
+    }
+
+    result = research_current_stock_v2(
+        "PNB",
+        root,
+        question="CURRENT_STRUCTURE",
+        refresh=True,
+        clock=clock,
+        calendar_transport=sources,
+        snapshot_transport=sources,
+        price_client=cast(BharatStockClient, prices),
+        reuse_captured_terminal=True,
+    )
+
+    assert result.status == "READY", (result.stage, result.code, result.limitations)
+    assert result.code != "CALENDAR_UNRESOLVED"
+    assert all(
+        not item.startswith("calendar_unresolved:") for item in result.limitations
+    )
+    assert _structure_session(result.packet) == date(2027, 1, 1)
+
+
+def test_v2_live_calendar_without_bhavcopy_still_blocks_jan1_as_unresolved(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "store-unc"
+    root.mkdir(mode=0o700)
+    init_lease = StorageRootLease.try_acquire(root)
+    assert init_lease.lease is not None
+    init_lease.lease.close()
+    clock_value = datetime(2027, 1, 1, 11, 0, tzinfo=UTC)
+    clock = _Clock(value=clock_value)
+    sources = _special_2027_calendar_sources(date(2027, 1, 1))
+    prices = _Prices(clock)
+    prices.full_history = True
+
+    result = research_current_stock_v2(
+        "PNB",
+        root,
+        question="CURRENT_STRUCTURE",
+        refresh=True,
+        clock=clock,
+        calendar_transport=sources,
+        snapshot_transport=sources,
+        price_client=cast(BharatStockClient, prices),
+        reuse_captured_terminal=True,
+    )
+
+    assert result.status != "READY"
+    assert result.stage == "calendar"
+    assert result.code == "CALENDAR_UNRESOLVED"
+    assert any(
+        "calendar_unresolved:2027-01-01:UNRESOLVED_SPECIAL_SESSION" in item
+        for item in result.limitations
+    )
+
+
+def test_v1_live_calendar_corroborates_jan1_special_session(tmp_path: Path) -> None:
+    root = tmp_path / "store-v1"
+    root.mkdir(mode=0o700)
+    init_lease = StorageRootLease.try_acquire(root)
+    assert init_lease.lease is not None
+    init_lease.lease.close()
+    _write_special_jan1_bhavcopy(root)
+    clock_value = datetime(2027, 1, 1, 11, 0, tzinfo=UTC)
+    clock = _Clock(value=clock_value)
+    sources = _special_2027_calendar_sources(date(2027, 1, 1))
+    prices = _Prices(clock)
+
+    result = research_current_stock_v1(
+        "PNB",
+        root,
+        refresh=True,
+        clock=clock,
+        calendar_transport=sources,
+        snapshot_transport=sources,
+        price_client=cast(BharatStockClient, prices),
+    )
+
+    assert result.stage != "calendar", (result.stage, result.code)
+    assert date(2027, 1, 1) in result.selected_sessions
+    assert date(2026, 12, 31) in result.selected_sessions

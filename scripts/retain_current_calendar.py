@@ -82,6 +82,7 @@ def main(argv: list[str] | None = None) -> int:
             clock=lambda: datetime.now(UTC),
             coverage_from=coverage_from,
             as_of=deadline,
+            storage_root=root,
         )
     except Exception:  # noqa: BLE001 - sanitized acquisition boundary
         sys.stderr.write("calendar_unavailable: official schedule unavailable\n")

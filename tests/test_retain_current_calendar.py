@@ -229,3 +229,22 @@ def test_preopen_only_checks_both_sides_of_retention(
     )
     assert bool(saved) == (acquired < 0)
     assert bool(capsys.readouterr().out) == (code == 0)
+
+
+def test_preflight_passes_storage_root_for_bhavcopy_corroboration(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    captured: dict[str, object] = {}
+
+    def acquire(**kwargs: object) -> SimpleNamespace:
+        captured.update(kwargs)
+        raise RuntimeError("stop after inspecting call arguments")
+
+    monkeypatch.setattr(
+        calendar_script, "acquire_current_calendar_evidence_v1", acquire
+    )
+    root = _root(tmp_path)
+    result = calendar_script.main(["--storage-root", str(root)])
+
+    assert result == 3
+    assert captured.get("storage_root") == root

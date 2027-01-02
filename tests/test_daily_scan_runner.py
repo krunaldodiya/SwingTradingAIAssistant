@@ -2390,3 +2390,94 @@ def test_review_mode_rejects_missing_log_under_symlinked_ancestor(
     assert result.returncode == 75
     assert "unsafe_log_directory" in result.stderr
     assert not missing_log.exists()
+
+
+def _run_preflight_with_fake_capture(
+    tmp_path: Path, *, capture_exit: int, budget: str, poll: str, timeout_s: str
+) -> tuple[subprocess.CompletedProcess[str], float, int, str, Path]:
+    script, log, source, doppler, stub_log, root = _preflight_fixture(tmp_path)
+    (root / "ledger" / "entries" / "2026").mkdir(parents=True, exist_ok=True)
+    fake_capture = root / "fake-capture.sh"
+    fake_capture.write_text(
+        "#!/usr/bin/env bash\n"
+        'echo "call" >> "$FAKE_CAPTURE_CALLS"\n'
+        f"exit {capture_exit}\n"
+    )
+    fake_capture.chmod(0o755)
+    calls_file = root / "fake-capture-calls.txt"
+    env = os.environ | {
+        "SWING_STORAGE_ROOT": str(root),
+        "SWING_LOG_DIR": str(log),
+        "SWING_DATE_OVERRIDE": "2026-10-23",
+        "SWING_ALLOW_OVERWRITE": "1",
+        "SWING_REPO": str(script.parents[1]),
+        "SWING_ENSURE_ENVIRONMENT": "0",
+        "DOPPLER_BIN": str(doppler),
+        "STUB_LOG": str(stub_log),
+        "STUB_SOURCE": str(source),
+        "SWING_LEDGER_ROOT": str(root / "ledger"),
+        "SWING_RCLONE_BIN": "/bin/true",
+        **_capture_env(root, log),
+        "SWING_CAPTURE_COMMAND": str(fake_capture),
+        "SWING_CAPTURE_PREFLIGHT_BUDGET": budget,
+        "SWING_CAPTURE_POLL_SECONDS": poll,
+        "SWING_CAPTURE_TIMEOUT": timeout_s,
+        "SWING_CAPTURE_KILL_AFTER": "1",
+        "FAKE_CAPTURE_CALLS": str(calls_file),
+    }
+    started = time.monotonic()
+    result = subprocess.run(  # noqa: S603 - trusted repository test script
+        [str(script)],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
+    elapsed = time.monotonic() - started
+    count = len(calls_file.read_text().splitlines()) if calls_file.exists() else 0
+    return result, elapsed, count, stub_log.read_text(), log
+
+
+def test_preflight_nonretryable_65_stops_after_one_call_and_exits_75_fast(
+    tmp_path: Path,
+) -> None:
+    result, elapsed, calls, doppler_calls, log = _run_preflight_with_fake_capture(
+        tmp_path,
+        capture_exit=65,
+        budget="60",
+        poll="5",
+        timeout_s="30",
+    )
+
+    assert result.returncode == 75, (result.stdout, result.stderr)
+    assert calls == 1
+    assert elapsed < 20.0, f"preflight waited too long on exit 65: {elapsed:.1f}s"
+    assert "scan " not in doppler_calls
+    assert not (log / "scan-2026-10-23.json").exists()
+    preflight_log = (log / "capture-preflight-2026-10-23.log").read_text()
+    scan_err = (log / "scan-2026-10-23.err").read_text()
+    assert "exit_code=65" in preflight_log
+    assert "CAPTURE_INCOMPLETE" in preflight_log
+    assert "CAPTURE_INCOMPLETE" in scan_err
+    assert "scan_not_started=receipt" in scan_err
+
+
+def test_preflight_transient_exit_1_still_retries_within_budget(
+    tmp_path: Path,
+) -> None:
+    result, elapsed, calls, doppler_calls, log = _run_preflight_with_fake_capture(
+        tmp_path,
+        capture_exit=1,
+        budget="4",
+        poll="1",
+        timeout_s="2",
+    )
+
+    assert result.returncode == 75, (result.stdout, result.stderr)
+    assert calls >= 2, f"transient exit 1 must still be retried, got {calls} call(s)"
+    assert elapsed < 25.0
+    assert "scan " not in doppler_calls
+    assert not (log / "scan-2026-10-23.json").exists()
+    assert "exit_code=1" in (log / "capture-preflight-2026-10-23.log").read_text()
+    assert "CAPTURE_INCOMPLETE" in (log / "scan-2026-10-23.err").read_text()
