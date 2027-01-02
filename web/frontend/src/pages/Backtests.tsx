@@ -94,21 +94,28 @@ export default function Backtests() {
   const { jobs: initialJobs, truncated, options, retainedStatus, retainedReason, ...base } =
     props;
   const maxProfiles = options.max_profiles || 4;
+  const executionMode = options.execution_mode || 'SANDBOXED_FIXTURE';
+  const localEngineSelected = executionMode === 'LOCAL_ENGINE';
+  const localEngineBounds = options.local_engine;
   const availableProfiles = options.profiles.filter(
     (value) => !value.toLowerCase().includes('v5'),
   );
+  const localEngineProfiles = localEngineBounds?.profiles ?? availableProfiles;
+  const selectableProfiles = localEngineSelected
+    ? availableProfiles.filter((value) => localEngineProfiles.includes(value))
+    : availableProfiles;
   const initialProfiles = (
     options.default_profiles?.length
       ? options.default_profiles
       : [options.default_profile]
   )
-    .filter((value) => availableProfiles.includes(value))
+    .filter((value) => selectableProfiles.includes(value))
     .slice(0, maxProfiles);
   const [jobs, setJobs] = useState<JobRecord[]>(initialJobs);
   const [selectedProfiles, setSelectedProfiles] = useState<string[]>(
     initialProfiles.length > 0
       ? initialProfiles
-      : [availableProfiles[0]].filter(Boolean),
+      : [selectableProfiles[0]].filter(Boolean),
   );
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
@@ -119,8 +126,6 @@ export default function Backtests() {
   const [notice, setNotice] = useState<string | null>(null);
   const [createdJobId, setCreatedJobId] = useState<string | null>(null);
   const [duplicateJob, setDuplicateJob] = useState<JobReference | null>(null);
-  const executionMode = options.execution_mode || 'SANDBOXED_FIXTURE';
-  const localEngineSelected = executionMode === 'LOCAL_ENGINE';
 
   function clearMessages() {
     setError(null);
@@ -131,6 +136,9 @@ export default function Backtests() {
 
   function toggleProfile(value: string) {
     clearMessages();
+    if (localEngineSelected && !localEngineProfiles.includes(value)) {
+      return;
+    }
     if (selectedProfiles.includes(value)) {
       if (selectedProfiles.length <= 1) {
         setError('Select at least one profile.');
@@ -147,6 +155,13 @@ export default function Backtests() {
   }
 
   function selectPresetCash(value: number) {
+    if (
+      localEngineSelected &&
+      localEngineBounds &&
+      value !== localEngineBounds.starting_cash_inr
+    ) {
+      return;
+    }
     clearMessages();
     setStartingCash(String(value));
   }
@@ -165,6 +180,15 @@ export default function Backtests() {
       return {
         parameters: null,
         message: 'One or more selected profiles are not available in this simulator.',
+      };
+    }
+    if (
+      localEngineSelected &&
+      selectedProfiles.some((value) => !localEngineProfiles.includes(value))
+    ) {
+      return {
+        parameters: null,
+        message: 'One or more selected profiles are not supported in LOCAL_ENGINE mode.',
       };
     }
     const fromMs = dateMillis(fromDate);
@@ -193,6 +217,16 @@ export default function Backtests() {
         message: `Date range exceeds the bounded ${options.date_bounds.max_span_days}-day span.`,
       };
     }
+    if (
+      localEngineSelected &&
+      localEngineBounds &&
+      (fromDate !== localEngineBounds.from_date || toDate !== localEngineBounds.to_date)
+    ) {
+      return {
+        parameters: null,
+        message: `LOCAL_ENGINE supports From date ${localEngineBounds.from_date} and To date ${localEngineBounds.to_date} only.`,
+      };
+    }
     const cash = parseWholeNumber(startingCash);
     if (
       cash === null ||
@@ -204,6 +238,16 @@ export default function Backtests() {
         message: `Starting capital must be a whole INR amount between ${formatInr(options.cash_bounds.min) ?? options.cash_bounds.min} and ${formatInr(options.cash_bounds.max) ?? options.cash_bounds.max}.`,
       };
     }
+    if (
+      localEngineSelected &&
+      localEngineBounds &&
+      cash !== localEngineBounds.starting_cash_inr
+    ) {
+      return {
+        parameters: null,
+        message: `LOCAL_ENGINE supports starting capital ${formatInr(localEngineBounds.starting_cash_inr) ?? localEngineBounds.starting_cash_inr} only.`,
+      };
+    }
     const cost = parseWholeNumber(costBps);
     if (
       cost === null ||
@@ -213,6 +257,16 @@ export default function Backtests() {
       return {
         parameters: null,
         message: `Round-trip cost must be a whole number between ${options.cost_bps_min} and ${options.cost_bps_max} bps.`,
+      };
+    }
+    if (
+      localEngineSelected &&
+      localEngineBounds &&
+      !localEngineBounds.cost_bps.includes(cost)
+    ) {
+      return {
+        parameters: null,
+        message: `LOCAL_ENGINE supports round-trip cost presets ${localEngineBounds.cost_bps.join(' or ')} bps.`,
       };
     }
     return {
@@ -276,7 +330,9 @@ export default function Backtests() {
           ...current.filter((item) => item.id !== created.id),
         ]);
         setNotice(
-          `Backtest job queued. Execution remains ${preview.execution_mode || executionMode} replay only.`,
+          localEngineSelected
+            ? `Backtest job queued. Execution mode is ${preview.execution_mode || executionMode}; no fixture fallback.`
+            : `Backtest job queued. Execution remains ${preview.execution_mode || executionMode} replay only.`,
         );
         setCreatedJobId(created.id);
       } else if (createResult.status === 409) {
@@ -311,7 +367,11 @@ export default function Backtests() {
           kicker="Reproducible historical evaluation"
           active="backtests"
           base={base}
-          subtitle="Queue a bounded multi-profile backtest through the CSRF and duplicate-protected job API, then compare immutable canonical backtest-performance@v1 reports. This web slice replays a retained SANDBOXED_FIXTURE only — it never pretends live engine execution or provider activity."
+          subtitle={
+            localEngineSelected
+              ? 'Queue a bounded local engine historical replay on the verified local corrected Nifty 500 panel. LOCAL_ENGINE runs in an isolated local worker, returns canonical backtest-performance@v1 engine reports, and never falls back to fixture output or provider activity.'
+              : 'Queue a bounded multi-profile backtest through the CSRF and duplicate-protected job API, then compare immutable canonical backtest-performance@v1 reports. This web slice replays a retained SANDBOXED_FIXTURE only — it never pretends live engine execution or provider activity.'
+          }
         />
         <main className="workspace-main" id="backtests-main" tabIndex={-1}>
           {retainedStatus !== 'AVAILABLE' ? (
@@ -321,8 +381,16 @@ export default function Backtests() {
             </p>
           ) : localEngineSelected ? (
             <p className="fixture-banner" role="note">
-              LOCAL_ENGINE is selected but is not wired in this build; requests fail closed
-              with LOCAL_ENGINE_NOT_WIRED and never fall back to fixture output.
+              LOCAL_ENGINE is selected: validated historical replays run in an isolated local
+              engine worker and return canonical backtest-performance@v1 engine reports with no
+              fixture fallback and no provider or broker activity. Supported here: profiles{' '}
+              {localEngineProfiles.join(', ')} (NOVOL25_RETAIN resolves to
+              GATE_RANK_NOVOL_PLUS_RETAIN), window{' '}
+              {localEngineBounds?.from_date ?? '2015-01-01'} to{' '}
+              {localEngineBounds?.to_date ?? '2026-12-14'}, starting capital{' '}
+              {formatInr(localEngineBounds?.starting_cash_inr) ?? '₹10,00,000.00'}, round-trip
+              cost presets {(localEngineBounds?.cost_bps ?? [25, 50]).join(' or ')} bps.
+              Unsupported profiles stay disabled and are rejected explicitly.
             </p>
           ) : (
             <p className="snapshot-note" role="note">
@@ -355,9 +423,9 @@ export default function Backtests() {
               <div>
                 <h2>Run a bounded multi-profile backtest</h2>
                 <p>
-                  Inclusive ISO dates with a bounded span, one or more registered profiles
-                  excluding V5, custom bounded initial capital or ₹10L/₹25L presets, and
-                  bounded round-trip cost. Duplicate identical requests are rejected.
+                  {localEngineSelected
+                    ? 'LOCAL_ENGINE runs the isolated local engine over the verified local panel with the supported profiles, window, starting capital and cost presets below. Duplicate identical requests are rejected.'
+                    : 'Inclusive ISO dates with a bounded span, one or more registered profiles excluding V5, custom bounded initial capital or ₹10L/₹25L presets, and bounded round-trip cost. Duplicate identical requests are rejected.'}
                 </p>
               </div>
               <span className="mode-badge">{executionMode}</span>
@@ -366,20 +434,30 @@ export default function Backtests() {
               <fieldset className="field profile-picker">
                 <legend>Profiles</legend>
                 <p className="subline">
-                  Select 1 to {maxProfiles} registered profiles ({selectedProfiles.length}{' '}
-                  selected). V5 is excluded.
+                  Select 1 to {maxProfiles}{' '}
+                  {localEngineSelected
+                    ? 'LOCAL_ENGINE-supported profiles'
+                    : 'registered profiles'}{' '}
+                  ({selectedProfiles.length} selected). V5 is excluded.
+                  {localEngineSelected ? ' Unsupported profiles are disabled in LOCAL_ENGINE mode.' : ''}
                 </p>
                 <div className="checkbox-grid">
                   {availableProfiles.map((value) => {
                     const checked = selectedProfiles.includes(value);
+                    const disabled =
+                      localEngineSelected && !localEngineProfiles.includes(value);
                     return (
                       <label key={value} className="confirm-check profile-check">
                         <input
                           type="checkbox"
                           checked={checked}
+                          disabled={disabled}
                           onChange={() => toggleProfile(value)}
                         />
                         <span>{value}</span>
+                        {disabled ? (
+                          <span className="subline">Not available in LOCAL_ENGINE</span>
+                        ) : null}
                       </label>
                     );
                   })}
@@ -391,8 +469,16 @@ export default function Backtests() {
                   id="backtest-from-date"
                   name="from_date"
                   type="date"
-                  min={options.date_bounds.min_date}
-                  max={options.date_bounds.max_date}
+                  min={
+                    localEngineSelected && localEngineBounds
+                      ? localEngineBounds.from_date
+                      : options.date_bounds.min_date
+                  }
+                  max={
+                    localEngineSelected && localEngineBounds
+                      ? localEngineBounds.to_date
+                      : options.date_bounds.max_date
+                  }
                   value={fromDate}
                   onChange={(event) => {
                     clearMessages();
@@ -406,8 +492,16 @@ export default function Backtests() {
                   id="backtest-to-date"
                   name="to_date"
                   type="date"
-                  min={options.date_bounds.min_date}
-                  max={options.date_bounds.max_date}
+                  min={
+                    localEngineSelected && localEngineBounds
+                      ? localEngineBounds.from_date
+                      : options.date_bounds.min_date
+                  }
+                  max={
+                    localEngineSelected && localEngineBounds
+                      ? localEngineBounds.to_date
+                      : options.date_bounds.max_date
+                  }
                   value={toDate}
                   onChange={(event) => {
                     clearMessages();
@@ -421,8 +515,16 @@ export default function Backtests() {
                   id="backtest-starting-cash"
                   name="starting_cash_inr"
                   type="number"
-                  min={options.cash_bounds.min}
-                  max={options.cash_bounds.max}
+                  min={
+                    localEngineSelected && localEngineBounds
+                      ? localEngineBounds.starting_cash_inr
+                      : options.cash_bounds.min
+                  }
+                  max={
+                    localEngineSelected && localEngineBounds
+                      ? localEngineBounds.starting_cash_inr
+                      : options.cash_bounds.max
+                  }
                   step={1}
                   value={startingCash}
                   onChange={(event) => {
@@ -440,6 +542,11 @@ export default function Backtests() {
                         Number(startingCash) === value ? ' is-active' : ''
                       }`}
                       aria-pressed={Number(startingCash) === value}
+                      disabled={
+                        localEngineSelected &&
+                        !!localEngineBounds &&
+                        value !== localEngineBounds.starting_cash_inr
+                      }
                       onClick={() => selectPresetCash(value)}
                     >
                       ₹{formatCount(value) ?? value}
@@ -447,8 +554,9 @@ export default function Backtests() {
                   ))}
                 </fieldset>
                 <span className="subline">
-                  Allowed: {formatInr(options.cash_bounds.min) ?? options.cash_bounds.min}{' '}
-                  to {formatInr(options.cash_bounds.max) ?? options.cash_bounds.max}
+                  {localEngineSelected && localEngineBounds
+                    ? `LOCAL_ENGINE supports starting capital ${formatInr(localEngineBounds.starting_cash_inr) ?? localEngineBounds.starting_cash_inr} only.`
+                    : `Allowed: ${formatInr(options.cash_bounds.min) ?? options.cash_bounds.min} to ${formatInr(options.cash_bounds.max) ?? options.cash_bounds.max}`}
                 </span>
               </div>
               <div className="field">
@@ -457,8 +565,16 @@ export default function Backtests() {
                   id="backtest-cost-bps"
                   name="cost_bps"
                   type="number"
-                  min={options.cost_bps_min}
-                  max={options.cost_bps_max}
+                  min={
+                    localEngineSelected && localEngineBounds
+                      ? Math.min(...localEngineBounds.cost_bps)
+                      : options.cost_bps_min
+                  }
+                  max={
+                    localEngineSelected && localEngineBounds
+                      ? Math.max(...localEngineBounds.cost_bps)
+                      : options.cost_bps_max
+                  }
                   step={1}
                   value={costBps}
                   onChange={(event) => {
@@ -466,6 +582,12 @@ export default function Backtests() {
                     setCostBps(event.target.value);
                   }}
                 />
+                {localEngineSelected && localEngineBounds ? (
+                  <span className="subline">
+                    Supported LOCAL_ENGINE cost presets:{' '}
+                    {localEngineBounds.cost_bps.join(' or ')} bps
+                  </span>
+                ) : null}
               </div>
               <div className="jobs-form-action">
                 <button type="submit" className="button button-primary" disabled={busy}>
@@ -475,9 +597,10 @@ export default function Backtests() {
             </form>
             <p className="jobs-operation-note">
               Default profiles {options.default_profiles?.join(', ') || options.default_profile}{' '}
-              · V5 excluded · bounded 15-year history and custom capital · no inherited
-              holdings · fixture reports replay retained synthetic values and never
-              recalculate metrics in the browser · no live provider or broker connection.
+              · V5 excluded ·{' '}
+              {localEngineSelected
+                ? 'LOCAL_ENGINE runs the isolated local engine worker over the verified local panel and returns engine-owned canonical reports · no fixture fallback · no inherited holdings · no live provider or broker connection.'
+                : 'bounded 15-year history and custom capital · no inherited holdings · fixture reports replay retained synthetic values and never recalculate metrics in the browser · no live provider or broker connection.'}
             </p>
             {error ? (
               <p className="form-error" role="alert">

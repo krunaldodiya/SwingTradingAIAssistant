@@ -12,9 +12,10 @@ from __future__ import annotations
 import contextlib
 import json
 import os
-import resource
+import signal
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -27,8 +28,13 @@ from .evaluation_source import (
     BACKTEST_ENGINE_SCHEMA_ALIASES,
     BACKTEST_PERFORMANCE_SCHEMA,
     BACKTEST_SCHEMA,
+    LOCAL_ENGINE_ERROR_SCHEMA,
     LOCAL_ENGINE_JOB_SCHEMA,
     LOCAL_ENGINE_REQUEST_SCHEMA,
+    LOCAL_ENGINE_SLICE1_CAPITAL_INR,
+    LOCAL_ENGINE_SLICE1_WINDOW_END,
+    LOCAL_ENGINE_SLICE1_WINDOW_START,
+    LOCAL_ENGINE_SUPPORTED_COST_BPS,
     BacktestProfileError,
     load_backtest_performance_suite,
     load_backtest_report,
@@ -132,6 +138,10 @@ _LOCAL_ENGINE_ERROR_MESSAGES: dict[str, str] = {
         "Isolated local engine worker exceeded its execution timeout; "
         "no fixture fallback was executed."
     ),
+    "LOCAL_ENGINE_RSS_LIMIT": (
+        "Isolated local engine worker exceeded its memory limit; "
+        "no fixture fallback was executed."
+    ),
     "LOCAL_ENGINE_OUTPUT_TOO_LARGE": (
         "Isolated local engine worker output exceeded the bounded stdout limit; "
         "no fixture fallback was executed."
@@ -142,6 +152,30 @@ _LOCAL_ENGINE_ERROR_MESSAGES: dict[str, str] = {
     ),
     "LOCAL_ENGINE_CORRUPT_OUTPUT": (
         "Isolated local engine worker output was malformed; "
+        "no fixture fallback was executed."
+    ),
+    "LOCAL_ENGINE_DATA_ROOT_REQUIRED": (
+        "Local engine data root is required for LOCAL_ENGINE execution; "
+        "no fixture fallback was executed."
+    ),
+    "LOCAL_ENGINE_DATA_UNAVAILABLE": (
+        "Local engine data root is unavailable or unusable; "
+        "no fixture fallback was executed."
+    ),
+    "LOCAL_ENGINE_DUPLICATE_PROFILE": (
+        "Backtest request contains duplicate local engine profiles; "
+        "no fixture fallback was executed."
+    ),
+    "LOCAL_ENGINE_UNSUPPORTED_WINDOW": (
+        "Requested date window is not supported for LOCAL_ENGINE execution; "
+        "no fixture fallback was executed."
+    ),
+    "LOCAL_ENGINE_UNSUPPORTED_CAPITAL": (
+        "Requested starting capital is not supported for LOCAL_ENGINE execution; "
+        "no fixture fallback was executed."
+    ),
+    "LOCAL_ENGINE_UNSUPPORTED_COST_BPS": (
+        "Requested cost assumption is not supported for LOCAL_ENGINE execution; "
         "no fixture fallback was executed."
     ),
     "LOCAL_ENGINE_REPORT_INVALID": (
@@ -235,16 +269,54 @@ def _coverage_refresh_summary() -> dict[str, Any]:
     }
 
 
+def _engine_root() -> Path:
+    configured = os.environ.get("SWING_WEB_LOCAL_BACKTEST_ENGINE_ROOT", "").strip()
+    if configured:
+        return Path(configured)
+    return WEB_ROOT.parent
+
+
 def _scrubbed_worker_env() -> dict[str, str]:
     """Minimal environment for the isolated worker; no secrets or DB URLs."""
+    engine_root = _engine_root()
+    pythonpath = os.pathsep.join(
+        (
+            str(engine_root),
+            str(engine_root / "src"),
+            str(engine_root / "research" / "rotation_challenger"),
+            str(WEB_ROOT),
+        )
+    )
     return {
         "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
-        "PYTHONPATH": str(WEB_ROOT),
+        "PYTHONPATH": pythonpath,
         "PYTHONIOENCODING": "utf-8",
         "PYTHONDONTWRITEBYTECODE": "1",
         "LC_ALL": "C.UTF-8",
         "LANG": "C.UTF-8",
+        "TMPDIR": str(os.environ.get("TMPDIR") or "/tmp"),  # noqa: S108
+        "POLARS_MAX_THREADS": "2",
+        "OMP_NUM_THREADS": "2",
     }
+
+
+def validate_local_engine_subprocess_parameters(
+    parameters: Mapping[str, Any],
+) -> None:
+    """Reject out-of-domain local engine bounds before spawning a worker."""
+    if not isinstance(parameters, Mapping):
+        raise _local_error("LOCAL_ENGINE_INVALID_PARAMETERS")
+    if (
+        parameters.get("from_date") != LOCAL_ENGINE_SLICE1_WINDOW_START
+        or parameters.get("to_date") != LOCAL_ENGINE_SLICE1_WINDOW_END
+    ):
+        raise _local_error("LOCAL_ENGINE_UNSUPPORTED_WINDOW")
+    capital = parameters.get("starting_cash_inr")
+    if type(capital) is not int or capital != LOCAL_ENGINE_SLICE1_CAPITAL_INR:
+        raise _local_error("LOCAL_ENGINE_UNSUPPORTED_CAPITAL")
+    cost_bps = parameters.get("cost_bps")
+    if type(cost_bps) is not int or cost_bps not in LOCAL_ENGINE_SUPPORTED_COST_BPS:
+        raise _local_error("LOCAL_ENGINE_UNSUPPORTED_COST_BPS")
 
 
 def _parse_strict_json(raw: bytes | str) -> Any:
@@ -277,22 +349,91 @@ def _parse_strict_json(raw: bytes | str) -> Any:
     )
 
 
-def _worker_resource_limits(max_rss_kb: int, timeout_seconds: float):  # type: ignore[no-untyped-def]
-    def _apply() -> None:
-        if max_rss_kb > 0:
-            limit = int(max_rss_kb) * 1024
-            with contextlib.suppress(ValueError, OSError):
-                resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
-        if timeout_seconds > 0:
-            cpu = max(1, int(timeout_seconds) + 1)
-            with contextlib.suppress(ValueError, OSError):
-                resource.setrlimit(resource.RLIMIT_CPU, (cpu, cpu))
+def _process_rss_kb(pid: int) -> int | None:
+    try:
+        with Path(f"/proc/{pid}/status").open(
+            "r", encoding="ascii", errors="ignore"
+        ) as stream:
+            for line in stream:
+                if line.startswith("VmRSS:"):
+                    parts = line.split()
+                    if len(parts) >= 2 and parts[1].isdigit():
+                        return int(parts[1])
+                    return None
+    except OSError:
+        return None
+    return None
 
-    return _apply
+
+def _terminate_worker_process(proc: subprocess.Popen[bytes]) -> None:
+    if proc.poll() is None:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (OSError, ProcessLookupError, PermissionError):
+            with contextlib.suppress(OSError):
+                proc.kill()
+    with contextlib.suppress(subprocess.TimeoutExpired, OSError):
+        proc.wait(timeout=5)
 
 
-def _run_local_engine_subprocess(request: dict[str, Any]) -> bytes:
+def _start_stdout_reader(
+    stream: Any, max_stdout_bytes: int
+) -> tuple[threading.Thread, list[bytes], threading.Event]:
+    chunks: list[bytes] = []
+    overflow = threading.Event()
+
+    def _drain() -> None:
+        total = 0
+        try:
+            while True:
+                chunk = stream.read1(65_536)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > max_stdout_bytes:
+                    overflow.set()
+                else:
+                    chunks.append(chunk)
+        except (OSError, ValueError):
+            return
+
+    reader = threading.Thread(target=_drain, daemon=True)
+    reader.start()
+    return reader, chunks, overflow
+
+
+def _worker_error_code(stdout: bytes) -> str:
+    if not stdout:
+        return "LOCAL_ENGINE_WORKER_FAILED"
+    try:
+        payload = _parse_strict_json(stdout)
+    except (UnicodeError, ValueError, TypeError, json.JSONDecodeError):
+        return "LOCAL_ENGINE_WORKER_FAILED"
+    if not isinstance(payload, dict) or set(payload) != {"code", "schema"}:
+        return "LOCAL_ENGINE_WORKER_FAILED"
+    if payload.get("schema") != LOCAL_ENGINE_ERROR_SCHEMA:
+        return "LOCAL_ENGINE_WORKER_FAILED"
+    code = payload.get("code")
+    if type(code) is not str or code not in _LOCAL_ENGINE_ERROR_MESSAGES:
+        return "LOCAL_ENGINE_WORKER_FAILED"
+    return code
+
+
+def _run_local_engine_subprocess(  # noqa: C901 - bounded supervised worker loop
+    request: dict[str, Any],
+    *,
+    progress_callback: ProgressCallback | None = None,
+    poll_interval: float = 0.1,
+    heartbeat_interval: float | None = None,
+) -> bytes:
     """Run the isolated engine worker with explicit bounds and scrubbed env."""
+    parameters = request.get("parameters")
+    if not isinstance(parameters, Mapping):
+        raise _local_error("LOCAL_ENGINE_INVALID_PARAMETERS")
+    validate_local_engine_subprocess_parameters(parameters)
+    data_root = request.get("data_root")
+    if type(data_root) is not str or not data_root.strip():
+        raise _local_error("LOCAL_ENGINE_DATA_ROOT_REQUIRED")
     timeout_seconds = float(
         getattr(settings, "SWING_WEB_LOCAL_BACKTEST_TIMEOUT_SECONDS", 900)
     )
@@ -300,7 +441,7 @@ def _run_local_engine_subprocess(request: dict[str, Any]) -> bytes:
         getattr(settings, "SWING_WEB_LOCAL_BACKTEST_MAX_STDOUT_BYTES", 8_000_000)
     )
     max_rss_kb = int(
-        getattr(settings, "SWING_WEB_LOCAL_BACKTEST_MAX_RSS_KB", 6_000_000)
+        getattr(settings, "SWING_WEB_LOCAL_BACKTEST_MAX_RSS_KB", 7_340_032)
     )
     if timeout_seconds <= 0 or max_stdout_bytes <= 0 or max_rss_kb <= 0:
         raise _local_error("LOCAL_ENGINE_DISABLED")
@@ -311,41 +452,96 @@ def _run_local_engine_subprocess(request: dict[str, Any]) -> bytes:
         allow_nan=False,
     ).encode("utf-8")
     command = [sys.executable, "-m", "research_browser.local_engine_worker"]
-    preexec = _worker_resource_limits(max_rss_kb, timeout_seconds)
     try:
-        completed = subprocess.run(  # noqa: S603 - fixed interpreter/module argv
+        proc = subprocess.Popen(  # noqa: S603 - fixed interpreter/module argv
             command,
-            input=payload,
-            capture_output=True,
-            timeout=timeout_seconds,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
             env=_scrubbed_worker_env(),
             cwd=str(WEB_ROOT),
             shell=False,
-            check=False,
-            preexec_fn=preexec if os.name == "posix" else None,
+            start_new_session=True,
         )
-    except subprocess.TimeoutExpired:
-        raise _local_error("LOCAL_ENGINE_TIMEOUT") from None
     except OSError:
         raise _local_error("LOCAL_ENGINE_WORKER_FAILED") from None
-    stdout = completed.stdout if isinstance(completed.stdout, bytes) else b""
-    stderr = completed.stderr if isinstance(completed.stderr, bytes) else b""
-    if len(stdout) > max_stdout_bytes:
-        raise _local_error("LOCAL_ENGINE_OUTPUT_TOO_LARGE")
-    if completed.returncode != 0:
-        # Never echo raw stderr/tracebacks/private paths into persisted state.
-        _ = stderr
+    if proc.stdin is None or proc.stdout is None:
+        _terminate_worker_process(proc)
         raise _local_error("LOCAL_ENGINE_WORKER_FAILED")
-    if not stdout:
-        raise _local_error("LOCAL_ENGINE_CORRUPT_OUTPUT")
-    return stdout
+    reader, chunks, overflow = _start_stdout_reader(proc.stdout, max_stdout_bytes)
+    started = time.monotonic()
+    deadline = started + timeout_seconds
+    lease_seconds = float(getattr(settings, "SWING_WEB_JOB_LEASE_SECONDS", 30))
+    heartbeat = (
+        min(10.0, max(1.0, lease_seconds / 3.0))
+        if heartbeat_interval is None
+        else max(0.0, float(heartbeat_interval))
+    )
+    last_heartbeat = started
+    poll = max(0.0, float(poll_interval))
+    try:
+        try:
+            proc.stdin.write(payload)
+            proc.stdin.flush()
+        except (BrokenPipeError, OSError):
+            pass
+        finally:
+            with contextlib.suppress(OSError):
+                proc.stdin.close()
+        while True:
+            if overflow.is_set():
+                raise _local_error("LOCAL_ENGINE_OUTPUT_TOO_LARGE")
+            returncode = proc.poll()
+            if returncode is not None:
+                break
+            now = time.monotonic()
+            if now >= deadline:
+                raise _local_error("LOCAL_ENGINE_TIMEOUT")
+            rss_kb = _process_rss_kb(proc.pid)
+            if rss_kb is not None and rss_kb > max_rss_kb:
+                raise _local_error("LOCAL_ENGINE_RSS_LIMIT")
+            if (
+                progress_callback is not None
+                and heartbeat > 0.0
+                and now - last_heartbeat >= heartbeat
+            ):
+                progress_callback(50, "Running isolated local engine worker")
+                last_heartbeat = time.monotonic()
+            sleep_for = min(poll, max(0.0, deadline - time.monotonic()))
+            if poll > 0.0 and sleep_for > 0.0:
+                time.sleep(sleep_for)
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            proc.wait(timeout=5)
+        reader.join(timeout=5)
+        if overflow.is_set():
+            raise _local_error("LOCAL_ENGINE_OUTPUT_TOO_LARGE")
+        stdout = b"".join(chunks)
+        if returncode != 0:
+            raise _local_error(_worker_error_code(stdout))
+        if not stdout:
+            raise _local_error("LOCAL_ENGINE_CORRUPT_OUTPUT")
+        if len(stdout) > max_stdout_bytes:
+            raise _local_error("LOCAL_ENGINE_OUTPUT_TOO_LARGE")
+        return stdout
+    except BaseException:
+        _terminate_worker_process(proc)
+        raise
+    finally:
+        reader.join(timeout=5)
+        for stream in (proc.stdout, proc.stdin):
+            with contextlib.suppress(OSError):
+                stream.close()
 
 
-def _invoke_local_engine_runner(request: dict[str, Any]) -> Any:
+def _invoke_local_engine_runner(
+    request: dict[str, Any],
+    *,
+    progress_callback: ProgressCallback | None = None,
+) -> Any:
     runner = LOCAL_ENGINE_RUNNER
     if runner is not None:
         return runner(request)
-    return _run_local_engine_subprocess(request)
+    return _run_local_engine_subprocess(request, progress_callback=progress_callback)
 
 
 def _expected_engine_bindings(
@@ -532,9 +728,13 @@ def run_local_engine_job(  # noqa: C901
     for percent, message in _LOCAL_ENGINE_STEPS[:2]:
         _progress(progress_callback, percent, message)
 
-    active_runner = runner if runner is not None else _invoke_local_engine_runner
     try:
-        raw_output = active_runner(request)
+        if runner is not None:
+            raw_output = runner(request)
+        else:
+            raw_output = _invoke_local_engine_runner(
+                request, progress_callback=progress_callback
+            )
     except LocalEngineError:
         raise
     except (JobCancelled, JobLeaseLost):

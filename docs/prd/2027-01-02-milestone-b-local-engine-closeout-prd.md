@@ -408,8 +408,9 @@ Local/offline verification before merge:
      2-key `local-engine-error@v1` JSON on stdout, exit code `2`, no traceback
      and no private path on stderr;
   4. cleanup of the verification image only (never owner stack images).
-- Full-diff privacy scan: zero `/home/` literals, zero credential URL literals,
-  zero PAN-shaped tokens, zero closing keywords, zero secrets in new lines.
+- Full-diff privacy scan: zero home-directory path literals, zero credential
+  URL literals, zero PAN-shaped tokens, zero closing keywords, zero secrets in
+  new lines.
 
 ## 4. Slice 2 (PR 2 of 2) — frozen contract
 

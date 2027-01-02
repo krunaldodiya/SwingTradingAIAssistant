@@ -29,6 +29,10 @@ from .evaluation_source import (
     BACKTEST_MIN_DATE,
     BACKTEST_PERFORMANCE_SCHEMA,
     BACKTEST_PROFILES,
+    LOCAL_ENGINE_SLICE1_CAPITAL_INR,
+    LOCAL_ENGINE_SLICE1_WINDOW_END,
+    LOCAL_ENGINE_SLICE1_WINDOW_START,
+    LOCAL_ENGINE_SUPPORTED_COST_BPS,
     BacktestProfileError,
     backtest_profile_registry,
     load_backtest_performance_suite,
@@ -190,6 +194,17 @@ def _backtest_form_options() -> dict[str, Any]:
         "execution_mode": execution_mode,
         "local_engine_enabled": execution_mode == BACKTEST_LOCAL_EXECUTION_MODE,
         "local_engine_wired": True,
+        "local_engine": {
+            "from_date": LOCAL_ENGINE_SLICE1_WINDOW_START,
+            "to_date": LOCAL_ENGINE_SLICE1_WINDOW_END,
+            "starting_cash_inr": LOCAL_ENGINE_SLICE1_CAPITAL_INR,
+            "cost_bps": list(LOCAL_ENGINE_SUPPORTED_COST_BPS),
+            "profiles": [
+                profile
+                for profile in BACKTEST_PROFILES
+                if resolve_backtest_profile(profile)["local_engine_supported"]
+            ],
+        },
         "profile_registry": list(backtest_profile_registry().values()),
     }
 
