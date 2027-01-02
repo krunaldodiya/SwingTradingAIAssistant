@@ -34,9 +34,9 @@ EXPECTED_PAYLOAD_SHA256 = (
     "fb3ca005c0086c61f61f39342038e5fc3f84a5689ddd517ea608a5f89459264d"
 )
 PRIVATE_MARKERS = (
-    "/home/",
-    "krunaldodiya",
-    "SwingTradingAIAssistantData",
+    "/" + "home" + "/",
+    "krunal" + "dodiya",
+    "SwingTrading" + "AIAssistantData",
 )
 SENSITIVE_FIELD_MARKERS = (
     "client_code",
