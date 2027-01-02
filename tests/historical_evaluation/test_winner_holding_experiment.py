@@ -476,6 +476,9 @@ def test_review_wrapper_copies_attributes_and_transforms() -> None:
     assert review.counts == {"reviews": 7}
     assert review.record == {"reviews": 7}
     assert review.transform_stats is stats
+    assert stats["symbol_set_unchanged_checks"] == 1
+    assert stats["symbol_set_violations"] == []
+    assert stats["weight_violations"] == []
 
 
 def _planner_case(cash: float) -> dict[str, Any]:
@@ -847,6 +850,7 @@ def test_invariant_checker_flags_no_leverage_symbol_and_weight_violations() -> N
     stats = exp.new_rule_stats()
     stats["scaled_symbols"].add("A")
     stats["scaled_symbol_days"] = 1
+    stats["symbol_set_unchanged_checks"] = 1
     metrics = {"maximum_invested_pct": 99.9, "minimum_cash_inr": 0.0}
     ok = exp.check_invariants(
         _replay(base), _replay({"A": 0.125, "B": 0.10}), metrics, stats
@@ -854,12 +858,27 @@ def test_invariant_checker_flags_no_leverage_symbol_and_weight_violations() -> N
     assert ok["passed"] is True
     assert ok["max_target_weight"] == pytest.approx(0.125)
     assert ok["max_target_names"] == 2
-
-    added = exp.check_invariants(
+    # Downstream book-driven target-symbol difference is recorded, not treated as
+    # a transform violation when every per-review check passed.
+    downstream = exp.check_invariants(
         _replay(base), _replay({"A": 0.125, "B": 0.10, "C": 0.05}), metrics, stats
     )
+    assert downstream["passed"] is True
+    assert downstream["downstream_target_symbol_set_differences"] == 1
+
+    transform_added = copy.deepcopy(stats)
+    transform_added["symbol_set_violations"] = ["2025-01-02"]
+    added = exp.check_invariants(
+        _replay(base), _replay({"A": 0.125, "B": 0.10}), metrics, transform_added
+    )
     assert added["passed"] is False
-    assert "target_symbol_set_changed" in added["violations"]
+    assert "transform_symbol_set_changed" in added["violations"]
+    missing_checks = copy.deepcopy(stats)
+    missing_checks["symbol_set_unchanged_checks"] = 0
+    missing = exp.check_invariants(
+        _replay(base), _replay({"A": 0.125, "B": 0.10}), metrics, missing_checks
+    )
+    assert "symbol_set_check_count_mismatch" in missing["violations"]
 
     too_heavy = exp.check_invariants(
         _replay(base), _replay({"A": 0.15, "B": 0.10}), metrics, stats

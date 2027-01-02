@@ -199,6 +199,9 @@ def new_rule_stats() -> dict[str, Any]:
         "trend_failed": 0,
         "scaled_weight_sum": 0.0,
         "scaled_increment_weight_sum": 0.0,
+        "symbol_set_unchanged_checks": 0,
+        "symbol_set_violations": [],
+        "weight_violations": [],
     }
 
 
@@ -234,6 +237,9 @@ def summarize_rule_stats(stats: Mapping[str, Any]) -> dict[str, Any]:
         "scaled_increment_weight_sum": float(
             stats.get("scaled_increment_weight_sum", 0.0)
         ),
+        "symbol_set_unchanged_checks": int(stats.get("symbol_set_unchanged_checks", 0)),
+        "symbol_set_violations": len(stats.get("symbol_set_violations", ())),
+        "weight_violations": len(stats.get("weight_violations", ())),
     }
 
 
@@ -517,7 +523,25 @@ def build_rule_review(
         day: date, book: dict[str, int], weights: dict[str, float]
     ) -> dict[str, float]:
         base_result = dict(base_review(day, book, weights) or {})
-        return apply_winner_scaling(base_result, book, day, context, index, stats)
+        result = apply_winner_scaling(base_result, book, day, context, index, stats)
+        stats["symbol_set_unchanged_checks"] = (
+            int(stats.get("symbol_set_unchanged_checks", 0)) + 1
+        )
+        if set(result) != set(base_result):
+            violations = stats.setdefault("symbol_set_violations", [])
+            if isinstance(violations, list):
+                violations.append(day.isoformat())
+        if any(
+            not isinstance(weight, (int, float))
+            or not math.isfinite(float(weight))
+            or float(weight) <= 0
+            or float(weight) > MAX_SLEEVE_WEIGHT + 1e-12
+            for weight in result.values()
+        ):
+            violations = stats.setdefault("weight_violations", [])
+            if isinstance(violations, list):
+                violations.append(day.isoformat())
+        return result
 
     review.counts = getattr(base_review, "counts", None)  # type: ignore[attr-defined]
     review.record = getattr(base_review, "record", None)  # type: ignore[attr-defined]
@@ -1029,6 +1053,7 @@ def check_invariants(  # noqa: C901 - explicit replay invariant audit
         violations.append("review_target_row_count_changed")
     max_weight = 0.0
     max_names = 0
+    downstream_symbol_set_differences = 0
     for c_row, a_row in zip(control_rows, arm_rows, strict=False):
         if c_row.get("day") != a_row.get("day"):
             violations.append("review_day_alignment_changed")
@@ -1036,8 +1061,11 @@ def check_invariants(  # noqa: C901 - explicit replay invariant audit
         c_weights = c_row.get("target_weights", {})
         a_weights = a_row.get("target_weights", {})
         if set(c_weights) != set(a_weights):
-            violations.append("target_symbol_set_changed")
-            break
+            # Sizing changes can alter downstream cash/fills and therefore the
+            # frozen review's own book-dependent retention choices.  The rule
+            # transform invariant itself is audited per review call against its
+            # own base control result via stats["symbol_set_unchanged_checks"].
+            downstream_symbol_set_differences += 1
         if len(a_weights) > 10:
             violations.append("target_name_limit_exceeded")
             break
@@ -1049,6 +1077,12 @@ def check_invariants(  # noqa: C901 - explicit replay invariant audit
             if weight <= 0 or weight > MAX_SLEEVE_WEIGHT + 1e-12:
                 violations.append("target_weight_out_of_bounds")
             max_weight = max(max_weight, float(weight))
+    if int(stats.get("symbol_set_unchanged_checks", 0)) != len(arm_rows):
+        violations.append("symbol_set_check_count_mismatch")
+    if stats.get("symbol_set_violations"):
+        violations.append("transform_symbol_set_changed")
+    if stats.get("weight_violations"):
+        violations.append("transform_weight_out_of_bounds")
     for key, limit in (
         ("maximum_invested_pct", 100.0 + 1e-9),
         ("maximum_exposure_pct", 100.0 + 1e-9),
@@ -1073,6 +1107,10 @@ def check_invariants(  # noqa: C901 - explicit replay invariant audit
         "violations": sorted(set(violations)),
         "max_target_weight": max_weight,
         "max_target_names": max_names,
+        "downstream_target_symbol_set_differences": downstream_symbol_set_differences,
+        "transform_symbol_set_unchanged_checks": int(
+            stats.get("symbol_set_unchanged_checks", 0)
+        ),
         "maximum_invested_pct": arm_metrics.get("maximum_invested_pct"),
         "minimum_cash_inr": arm_metrics.get("minimum_cash_inr"),
         "review_rows_checked": min(len(control_rows), len(arm_rows)),
