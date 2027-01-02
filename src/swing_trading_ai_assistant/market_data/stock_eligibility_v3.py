@@ -400,9 +400,9 @@ def nse_raw_session_published(storage_root: Path, session: date) -> bool:
     """True only for a complete retained official NSE bhavcopy session."""
     try:
         provider = NseBhavcopyProvider(storage_root=storage_root, as_of=session)
-    except (OSError, ValueError):
+        return provider.cached_session_published(session)
+    except Exception:  # noqa: BLE001 - corrupt raw cache fails closed as unpublished
         return False
-    return provider.cached_session_published(session)
 
 
 def _validate_recent_nse_history(

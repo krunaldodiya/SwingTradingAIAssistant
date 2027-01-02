@@ -17,6 +17,7 @@ import re
 import stat
 import tempfile
 import zipfile
+import zlib
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
@@ -521,7 +522,7 @@ class NseBhavcopyProvider:
         format_name: Literal["legacy", "udiff"] = "udiff" if use_udiff else "legacy"
         try:
             archive = zipfile.ZipFile(io.BytesIO(body))
-        except (zipfile.BadZipFile, OSError):
+        except (zipfile.BadZipFile, EOFError, OSError, ValueError, zlib.error):
             raise DailyProviderError("SOURCE_INVALID") from None
         with archive:
             names = [
@@ -545,7 +546,15 @@ class NseBhavcopyProvider:
                 raw = archive.read(info)
             except DailyProviderError:
                 raise
-            except (KeyError, OSError, RuntimeError):
+            except (
+                KeyError,
+                OSError,
+                RuntimeError,
+                EOFError,
+                ValueError,
+                zipfile.BadZipFile,
+                zlib.error,
+            ):
                 raise DailyProviderError("SOURCE_INVALID") from None
         if not raw or len(raw) > _MAX_CSV_BYTES:
             raise DailyProviderError("SOURCE_INVALID")
@@ -554,7 +563,10 @@ class NseBhavcopyProvider:
         except UnicodeDecodeError:
             raise DailyProviderError("SOURCE_INVALID") from None
         reader = csv.DictReader(io.StringIO(text))
-        fieldnames = reader.fieldnames
+        try:
+            fieldnames = reader.fieldnames
+        except csv.Error:
+            raise DailyProviderError("SOURCE_INVALID") from None
         header: frozenset[str] = frozenset()
         if fieldnames is not None:
             header = frozenset(str(name) for name in fieldnames)
@@ -901,7 +913,16 @@ class NseBhavcopyProvider:
                 continue
             try:
                 source = self._parse_session(session, body)
-            except DailyProviderError:
+            except (
+                DailyProviderError,
+                csv.Error,
+                EOFError,
+                OSError,
+                ValueError,
+                RuntimeError,
+                zipfile.BadZipFile,
+                zlib.error,
+            ):
                 continue
             return source
         return None
@@ -912,7 +933,15 @@ class NseBhavcopyProvider:
             return False
         try:
             source = self._read_cached_session(session)
-        except (OSError, ValueError):
+        except (
+            OSError,
+            ValueError,
+            EOFError,
+            RuntimeError,
+            zipfile.BadZipFile,
+            zlib.error,
+            csv.Error,
+        ):
             return False
         return source is not None and bool(source.rows)
 

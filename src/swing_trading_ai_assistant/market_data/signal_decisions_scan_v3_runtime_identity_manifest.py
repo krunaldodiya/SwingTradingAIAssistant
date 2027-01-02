@@ -5,14 +5,14 @@ from typing import Final
 SIGNAL_DECISIONS_SCAN_RUNTIME_SOURCE_SHA256_V3: Final[dict[str, str]] = {
     "src/swing_trading_ai_assistant/market_data/signal_decisions_scan_v3.py": "8ad3b454fca36b8e4cb361579e4fdd056d242755aafb4b9069a64d50f4c196cf",
     "src/swing_trading_ai_assistant/market_data/historical_nifty_universe.py": "a296e7631262cf6ece772770518c6154c8b8bb272387ca0a5666720a06226c2b",
-    "src/swing_trading_ai_assistant/market_data/stock_eligibility_v3.py": "3c9317d91fef5b8ad0fc2348f33fe5ddfd8aa7e0ee817b35820f450ade904333",
+    "src/swing_trading_ai_assistant/market_data/stock_eligibility_v3.py": "0838c46c7009ec1628d851296b2465e23a7376cb49a9bb25c78562cd6e5049c5",
     "src/swing_trading_ai_assistant/market_data/signal_decisions_v3.py": "7633109181c30fddbba64996c898274a855d0218798ec2f909fffabe30d99fcb",
     "src/swing_trading_ai_assistant/market_data/scanner_observation_pair_state_v1.py": "fcf1bc0f2b370a73baa3e1f7d0dd5fc8c826b0f84dc2104211201ec4285ebcdb",
     "src/swing_trading_ai_assistant/market_data/stock_observations.py": "dde64fa0447083acbdbffac15965ee4067879b96e377c5d6f98a706e2f15525d",
     "src/swing_trading_ai_assistant/market_data/current_stock_research_v2.py": "c374b59eab1732703ba579eca67bb0a899f40ba2d2da816fa6983437370897cf",
     "src/swing_trading_ai_assistant/market_data/runtime_source_verifier.py": "834fb3261a269b35e582d91b7c497be276bd102078bb9d71816fe2f77a4c721a",
     "src/swing_trading_ai_assistant/market_data/nse_capture.py": "3f0081b931a1822e1ec26b8a090f2e0ae052c9670a05ec2628b511aa4c3a7a14",
-    "src/swing_trading_ai_assistant/market_data/nse_bhavcopy.py": "d8dbc00bfcb075301d27a53e0019c75fa70ffdaeaa3def900df4075fc217c6fe",
+    "src/swing_trading_ai_assistant/market_data/nse_bhavcopy.py": "b8b1724c989518775e005f6a9fc1e06642cf09ceec625a29b4d3f4052354e2d2",
     "src/swing_trading_ai_assistant/historical_evaluation/fresh_universe.py": "95e7a9f8aa9070e7905a746819b6581e34c0b4af51a66999f6a38f025122d575",
     "src/swing_trading_ai_assistant/market_data/daily_candle_provider.py": "a3ad0a7dddf55e34d2a37337183d5c9f1b0c925be1ab087d34bf9b332db71925",
 }

@@ -243,7 +243,7 @@ def _corroborate_unresolved_days(
             provider = NseBhavcopyProvider(storage_root=storage_root, as_of=day)
             if provider.cached_session_published(day):
                 corroborated.add(day)
-        except (OSError, ValueError):
+        except Exception:  # noqa: BLE001, S112 - corrupt cache date stays unresolved
             continue
     return frozenset(corroborated)
 

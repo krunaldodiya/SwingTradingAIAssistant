@@ -1026,3 +1026,246 @@ _BASE_MANIFEST_JSON = (
     'ys":["SATURDAY","SUNDAY"]},"runtime_code_identity_sha256":"12223fb93261122ef1fc06d16cef2b457d5c192d68b0cd14a8e1767352403'
     '691","timezone":"Asia/Kolkata"}'
 )
+
+
+# --- Security round-1 hardening regressions (B1 corrupt zip, B2 deep JSON) ---
+
+
+def _write_cache_zip_bytes(root: Path, session: date, payload: bytes) -> None:
+    directory = (
+        root
+        / "bhavcopy-raw"
+        / "source=nse-cm"
+        / "format=udiff"
+        / f"session={session.isoformat()}"
+    )
+    directory.mkdir(parents=True, exist_ok=True)
+    sha = hashlib.sha256(payload).hexdigest()
+    (directory / f"{sha}.zip").write_bytes(payload)
+    (directory / f"{sha}.json").write_text(
+        json.dumps(
+            {
+                "schema": "nse-bhavcopy-raw@v1",
+                "session": session.isoformat(),
+                "format": "udiff",
+                "sha256": sha,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+
+def _corrupt_official_zip(session: date, mode: str) -> bytes:
+    import struct  # noqa: PLC0415 - test fixture header offset only
+
+    valid = _official_zip(session)
+    raw = bytearray(valid)
+    with zipfile.ZipFile(io.BytesIO(valid)) as archive:
+        info = archive.infolist()[0]
+    if mode == "flipped_deflate":
+        offset = info.header_offset
+        name_len = struct.unpack_from("<H", raw, offset + 26)[0]
+        extra_len = struct.unpack_from("<H", raw, offset + 28)[0]
+        data_start = offset + 30 + name_len + extra_len
+        # Raw deflate first two bits BFINAL=1, BTYPE=11 (reserved invalid block):
+        # deterministic zlib.error before any CRC check, with zip layout intact.
+        raw[data_start] = 0xFF
+        raw[data_start + 1] = 0xFF
+    elif mode == "corrupt_crc":
+        central = valid.find(b"PK\x01\x02")
+        assert central >= 0
+        raw[central + 16] ^= 0xFF
+    elif mode == "truncated_zip":
+        return valid[: int(len(valid) * 0.6)]
+    else:
+        raise ValueError(mode)
+    return bytes(raw)
+
+
+@pytest.mark.parametrize("mode", ["flipped_deflate", "corrupt_crc", "truncated_zip"])
+def test_b1_corrupt_bhavcopy_cache_fails_closed_in_provider_and_both_readers(
+    tmp_path: Path, mode: str
+) -> None:
+    from swing_trading_ai_assistant.market_data.nse_bhavcopy import (  # noqa: PLC0415
+        NseBhavcopyProvider,
+    )
+
+    root = tmp_path / f"store-{mode}"
+    root.mkdir(mode=0o700)
+    root.chmod(0o700)
+    corrupt_day = date(2027, 1, 1)
+    good_day = date(2026, 12, 31)
+    _write_cache_zip_bytes(root, corrupt_day, _corrupt_official_zip(corrupt_day, mode))
+    _raw_session(root, good_day)
+    _write_schedule(
+        root,
+        _window_payload(
+            "2026-12-30",
+            "2027-01-04",
+            {
+                good_day.isoformat(): "UNRESOLVED_SPECIAL_SESSION",
+                corrupt_day.isoformat(): "UNRESOLVED_SPECIAL_SESSION",
+            },
+        ),
+    )
+
+    provider = NseBhavcopyProvider(storage_root=root, as_of=corrupt_day)
+    assert provider.cached_session_published(corrupt_day) is False
+    assert provider.cached_session_published(good_day) is True
+    assert eligibility.nse_raw_session_published(root, corrupt_day) is False
+    assert eligibility.nse_raw_session_published(root, good_day) is True
+
+    retained = eligibility._retained_schedules(root)  # pyright: ignore[reportPrivateUsage]
+    loaded = freshness._load_schedules(root)
+    assert len(retained) == 1
+    assert len(retained[0]) == 5
+    assert _plain_5(tuple(loaded)) == _plain_5(tuple(retained))
+    sessions = retained[0][4]
+    assert good_day in sessions
+    assert corrupt_day not in sessions
+    assert getattr(sessions, "unresolved", frozenset()) == frozenset({corrupt_day})
+
+    with pytest.raises(ValueError, match="unresolved date 2027-01-01"):
+        eligibility.nse_expected_sessions(
+            root, date(2026, 12, 30), date(2027, 1, 4), require_end=False
+        )
+    assert eligibility.nse_expected_sessions(
+        root, date(2026, 12, 31), date(2026, 12, 31), require_end=True
+    ) == (good_day,)
+    assert (
+        freshness._calendar_day_status(loaded, corrupt_day, date(2027, 1, 4))
+        == "UNKNOWN"
+    )
+    assert (
+        freshness._calendar_day_status(loaded, good_day, date(2027, 1, 4)) == "TRADING"
+    )
+
+    proc = _calendar_status_cli(
+        root, "2027-01-01", python_bin="python3", with_pythonpath=False
+    )
+    assert proc.returncode == 0
+    assert proc.stdout.strip() == "UNKNOWN"
+    assert proc.stderr == ""
+
+
+@pytest.mark.parametrize("mode", ["flipped_deflate", "corrupt_crc", "truncated_zip"])
+def test_b1_corrupt_bhavcopy_zip_composition_stays_unresolved_with_base_manifest(
+    tmp_path: Path, mode: str
+) -> None:
+    root = tmp_path / f"compose-{mode}"
+    plain_root = tmp_path / f"plain-{mode}"
+    root.mkdir(mode=0o700)
+    root.chmod(0o700)
+    plain_root.mkdir(mode=0o700)
+    plain_root.chmod(0o700)
+    _write_cache_zip_bytes(
+        root, _SPECIAL_DAY, _corrupt_official_zip(_SPECIAL_DAY, mode)
+    )
+
+    assert cea._official_bhavcopy_corroboration(root, _SPECIAL_DAY) == (False, "")  # pyright: ignore[reportPrivateUsage]
+
+    bundle = _acquire_special(storage_root=root)
+    plain_bundle = _acquire_special(storage_root=plain_root)
+    unc_bundle = _acquire_special(storage_root=None)
+
+    schedule = bundle.schedule
+    assert all(s.trade_date != _SPECIAL_DAY for s in schedule.sessions)
+    closures = [c for c in schedule.closures if c.trade_date == _SPECIAL_DAY]
+    assert len(closures) == 1
+    assert closures[0].reason == "UNRESOLVED_SPECIAL_SESSION"
+    assert bundle.source_manifest_bytes == plain_bundle.source_manifest_bytes
+    assert bundle.source_manifest_bytes == unc_bundle.source_manifest_bytes
+    assert "official_bhavcopy_corroboration" not in json.loads(
+        bundle.source_manifest_bytes
+    )
+    assert bundle.schedule == unc_bundle.schedule
+    assert cea.validate_current_calendar_evidence_bundle_v1(bundle) is True
+
+
+def _deep_json_payload(depth: int, kind: str) -> bytes:
+    if kind == "array":
+        return b"[" * depth + b"]" * depth
+    return b'{"a":' * depth + b"1" + b"}" * depth
+
+
+@pytest.mark.parametrize("depth", [1000, 5000])
+@pytest.mark.parametrize("kind", ["array", "object"])
+def test_b2_deeply_nested_manifest_json_replay_helper_raises_value_error(
+    depth: int, kind: str
+) -> None:
+    payload = _deep_json_payload(depth, kind)
+    with pytest.raises(ValueError):
+        cea._corroboration_replay_from_manifest(payload)  # pyright: ignore[reportPrivateUsage]
+
+
+def test_b2_deeply_nested_manifest_json_public_bundle_parser_and_validators_fail_closed(
+    tmp_path: Path,
+) -> None:
+    import base64  # noqa: PLC0415
+    from dataclasses import replace  # noqa: PLC0415
+
+    from swing_trading_ai_assistant.market_data.schedule_evidence import (  # noqa: PLC0415
+        schedule_digest,
+    )
+
+    root = tmp_path / "b2-store"
+    root.mkdir(mode=0o700)
+    root.chmod(0o700)
+    _raw_session(root, _SPECIAL_DAY)
+    bundle = _acquire_special(storage_root=root)
+
+    for deep_manifest in (
+        _deep_json_payload(5000, "array"),
+        _deep_json_payload(20000, "array"),
+        _deep_json_payload(3000, "object"),
+    ):
+        release = "composed-calendar@v1=" + hashlib.sha256(deep_manifest).hexdigest()
+        new_schedule = replace(bundle.schedule, source_release=release)
+        outer = json.loads(bundle.canonical_json_bytes())
+        outer["source_manifest_b64"] = base64.b64encode(deep_manifest).decode("ascii")
+        outer["source_manifest_sha256"] = hashlib.sha256(deep_manifest).hexdigest()
+        outer["schedule_b64"] = base64.b64encode(
+            canonical_schedule_bytes(new_schedule)
+        ).decode("ascii")
+        outer["schedule_evidence_sha256"] = schedule_digest(new_schedule)
+        forged_raw = json.dumps(
+            outer, ensure_ascii=True, sort_keys=True, separators=(",", ":")
+        ).encode()
+
+        with pytest.raises(ValueError, match="invalid current calendar evidence"):
+            cea.parse_current_calendar_evidence_v1(forged_raw)
+
+        fake = SimpleNamespace(
+            observations=bundle.observations,
+            schedule=bundle.schedule,
+            source_manifest_bytes=deep_manifest,
+            source_manifest_sha256=hashlib.sha256(deep_manifest).hexdigest(),
+            schedule_evidence_sha256=bundle.schedule_evidence_sha256,
+            runtime_code_identity_sha256=bundle.runtime_code_identity_sha256,
+        )
+        assert cea._calendar_bundle_components_are_exact_v1(fake) is False  # pyright: ignore[reportPrivateUsage,arg-type]
+
+    # Deeply nested top-level bundle JSON also maps to documented ValueError.
+    with pytest.raises(ValueError, match="invalid current calendar evidence"):
+        cea.parse_current_calendar_evidence_v1(_deep_json_payload(5000, "array"))
+
+
+def test_b2_replay_helper_rejects_extra_block_keys_directly() -> None:
+    raw = json.dumps(
+        {
+            "official_bhavcopy_corroboration": {
+                "policy": "OFFICIAL_NSE_BHAVCOPY_PUBLICATION@v1",
+                "sessions": [
+                    {
+                        "trade_date": "2027-01-01",
+                        "open_at": "2027-01-01T03:45:00+00:00",
+                        "close_at": "2027-01-01T10:00:00+00:00",
+                        "bhavcopy_sha256": "a" * 64,
+                    }
+                ],
+                "unexpected": True,
+            }
+        }
+    ).encode()
+    with pytest.raises(ValueError):
+        cea._corroboration_replay_from_manifest(raw)  # pyright: ignore[reportPrivateUsage]

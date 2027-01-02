@@ -3,7 +3,7 @@
 from typing import Final
 
 CURRENT_EVIDENCE_ACQUISITION_RUNTIME_SOURCE_SHA256_V1: Final = {
-    "src/swing_trading_ai_assistant/market_data/current_evidence_acquisition.py": "00198924360bbfda2b968f0960957d4860a1bc9df593bfd673c7cddfbb25e6ce",
+    "src/swing_trading_ai_assistant/market_data/current_evidence_acquisition.py": "b2d688797634ad2fdcfed1112c94ce1308cce65d087ad6276eb3a8c2174fd2dc",
     "src/swing_trading_ai_assistant/market_data/current_event_notice.py": "0bf3a93e1b777a5d0062b99814681f02b0d9e206448e46f7edcb8fbebff12fef",
     "src/swing_trading_ai_assistant/market_data/current_industry_classification.py": "04df27c6fe19c43dd448c42e6e7ea9a38a0ccda67c6a7ad2fd6e8209de02381c",
     "src/swing_trading_ai_assistant/market_data/http.py": "ef5becb9960502f2808c3353099fc285de4d908d2eae7da65816266e2d02cd6e",

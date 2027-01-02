@@ -912,6 +912,7 @@ def _calendar_bundle_components_are_exact_v1(
     except (
         AttributeError,
         CurrentEvidenceAcquisitionError,
+        RecursionError,
         TypeError,
         ValueError,
     ):
@@ -927,7 +928,7 @@ def validate_current_calendar_evidence_bundle_v1(value: object) -> bool:
             == current_evidence_acquisition_runtime_code_identity_v1()
             and _validate_retained_calendar_bundle_v1(value)
         )
-    except (AttributeError, TypeError, ValueError):
+    except (AttributeError, RecursionError, TypeError, ValueError):
         return False
 
 
@@ -939,7 +940,7 @@ def _validate_retained_calendar_bundle_v1(value: object) -> bool:
             and _evidence_bundle_registered(value, _calendar_bundle_binding(value))
             and _calendar_bundle_components_are_exact_v1(value)
         )
-    except (AttributeError, TypeError, ValueError):
+    except (AttributeError, RecursionError, TypeError, ValueError):
         return False
 
 
@@ -1446,7 +1447,7 @@ def _official_bhavcopy_corroboration(storage_root: Path, day: date) -> tuple[boo
 
         provider = NseBhavcopyProvider(storage_root=storage_root, as_of=day)
         source = provider._read_cached_session(day)  # pyright: ignore[reportPrivateUsage]
-    except (ImportError, OSError, ValueError):
+    except Exception:  # noqa: BLE001 - corrupt cache fails closed as not published
         return (False, "")
     if source is None or not source.rows:
         return (False, "")
@@ -1457,7 +1458,10 @@ def _corroboration_replay_from_manifest(  # noqa: C901 - strict manifest corrobo
     source_manifest_bytes: bytes,
 ) -> dict[date, str] | None:
     """Extract recorded bhavcopy digests for deterministic bundle replay."""
-    parsed: object = json.loads(source_manifest_bytes)
+    try:
+        parsed: object = json.loads(source_manifest_bytes)
+    except (ValueError, RecursionError):
+        raise ValueError("invalid calendar manifest") from None
     if type(parsed) is not dict:
         raise ValueError("invalid calendar manifest")
     value = cast(dict[str, object], parsed)
@@ -1468,7 +1472,8 @@ def _corroboration_replay_from_manifest(  # noqa: C901 - strict manifest corrobo
         raise ValueError("invalid calendar corroboration")
     block_map = cast(dict[str, object], block)
     if (
-        block_map.get("policy") != "OFFICIAL_NSE_BHAVCOPY_PUBLICATION@v1"
+        set(block_map) != {"policy", "sessions"}
+        or block_map.get("policy") != "OFFICIAL_NSE_BHAVCOPY_PUBLICATION@v1"
         or type(block_map.get("sessions")) is not list
     ):
         raise ValueError("invalid calendar corroboration")
@@ -2618,6 +2623,7 @@ def parse_current_calendar_evidence_v1(
         return result
     except (
         CurrentEvidenceAcquisitionError,
+        RecursionError,
         TypeError,
         UnicodeDecodeError,
         ValueError,
