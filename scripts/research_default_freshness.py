@@ -192,6 +192,62 @@ def _normalize_missing_inputs(values: object) -> list[str]:
     )
 
 
+class SessionDates(frozenset):
+    """Frozenset of session dates carrying uncorroborated unresolved dates."""
+
+    unresolved: frozenset
+
+    def __new__(cls, items=(), *, unresolved=()):
+        obj = frozenset.__new__(cls, items)
+        obj.unresolved = frozenset(unresolved)
+        return obj
+
+    def __init__(self, items=(), *, unresolved=()):
+        return
+
+
+def _corroborate_unresolved_days(
+    storage_root: Path, unresolved_map: dict[date, str]
+) -> frozenset[date]:
+    """Corroborate exact UNRESOLVED_SPECIAL_SESSION dates via official bhavcopy.
+
+    ``stock_eligibility_v3.nse_raw_session_published`` wraps the exact same
+    ``NseBhavcopyProvider(storage_root=..., as_of=day).cached_session_published``
+    check, but importing ``stock_eligibility_v3`` transitively imports ``duckdb``
+    which is unavailable under stdlib-only early-preflight ``python3``. The
+    ``nse_bhavcopy`` module itself is standard-library-only.
+    """
+    candidates = [
+        day
+        for day, reason in unresolved_map.items()
+        if reason == "UNRESOLVED_SPECIAL_SESSION"
+    ]
+    if not candidates:
+        return frozenset()
+    src_dir = str(Path(__file__).resolve().parents[1] / "src")
+    inserted = src_dir not in sys.path
+    if inserted:
+        sys.path.insert(0, src_dir)
+    try:
+        from swing_trading_ai_assistant.market_data.nse_bhavcopy import (  # noqa: PLC0415 - lazy stdlib provider import
+            NseBhavcopyProvider,
+        )
+    except ImportError:
+        return frozenset()
+    finally:
+        if inserted and src_dir in sys.path:
+            sys.path.remove(src_dir)
+    corroborated: set[date] = set()
+    for day in candidates:
+        try:
+            provider = NseBhavcopyProvider(storage_root=storage_root, as_of=day)
+            if provider.cached_session_published(day):
+                corroborated.add(day)
+        except (OSError, ValueError):
+            continue
+    return frozenset(corroborated)
+
+
 class FreshnessError(RuntimeError):
     """Typed, sanitized failure raised by the freshness boundary."""
 
@@ -665,7 +721,12 @@ def _calendar_day_status(schedules: tuple[Any, ...], day: date, cutoff: date) ->
         if latest is not None and stamp < latest:
             break
         if start <= day <= end:
-            candidate = "TRADING" if day in sessions else "CLOSED"
+            unresolved = getattr(sessions, "unresolved", frozenset())
+            candidate = (
+                "UNKNOWN"
+                if day in unresolved
+                else ("TRADING" if day in sessions else "CLOSED")
+            )
             if latest is not None and candidate != state:
                 return "CONFLICT"
             latest, state = stamp, candidate
@@ -1034,10 +1095,15 @@ def _fixed_payload(*, legacy_key: str) -> dict[str, Any]:
 
 
 def _load_schedules(storage_root: Path) -> tuple[Any, ...]:  # noqa: C901 - closed schedule validation
-    """Read digest-verified retained NSE schedules without walking the root.
+    """Read digest-verified retained NSE schedules with date-local unresolved dates.
 
-    This mirrors the repository's trusted ``_retained_schedules`` validation
-    boundary while remaining standard-library-only for early preflight runs.
+    Uses the same raw partition, full-classification, and exact
+    ``UNRESOLVED_SPECIAL_SESSION`` official-bhavcopy corroboration rules as
+    ``stock_eligibility_v3._retained_schedules`` while
+    keeping this script's standard-library-only module import and lstat/no-follow
+    safety checks for early preflight runs. Each record is a 5-tuple
+    ``(as_of, digest, covered_from, covered_to, sessions)`` sorted oldest first
+    by ``(as_of, digest)`` whose ``sessions`` frozenset carries ``.unresolved``.
     """
     _require_absolute(storage_root)
     calendar_dir = storage_root / "calendar-schedules"
@@ -1053,7 +1119,7 @@ def _load_schedules(storage_root: Path) -> tuple[Any, ...]:  # noqa: C901 - clos
             or info.st_uid != os.geteuid()
         ):
             return ()
-    schedules: list[tuple[datetime, str, date, date, frozenset[date]]] = []
+    schedules: list[Any] = []
     try:
         paths = sorted(directory.glob("*.json"))
     except OSError:
@@ -1109,38 +1175,60 @@ def _load_schedules(storage_root: Path) -> tuple[Any, ...]:  # noqa: C901 - clos
             continue
         trade_dates: set[date] = set()
         closed_dates: set[date] = set()
+        unresolved_map: dict[date, str] = {}
         invalid = False
-        for raw_items, destination in (
-            (sessions, trade_dates),
-            (closures, closed_dates),
-        ):
-            for item in raw_items:
-                item_map = _as_dict(item)
-                if item_map is None:
-                    invalid = True
-                    break
-                classified = _parse_date(item_map.get("trade_date"))
-                if classified is None or not covered_from <= classified <= covered_to:
-                    invalid = True
-                    break
-                if destination is closed_dates:
-                    reason = item_map.get("reason")
-                    if (
-                        not isinstance(reason, str)
-                        or not reason
-                        or reason.startswith("UNRESOLVED_")
-                    ):
-                        invalid = True
-                        break
-                destination.add(classified)
-            if invalid:
+        for item in sessions:
+            item_map = _as_dict(item)
+            classified = (
+                None if item_map is None else _parse_date(item_map.get("trade_date"))
+            )
+            if classified is None or not covered_from <= classified <= covered_to:
+                invalid = True
                 break
-        if invalid or trade_dates & closed_dates:
+            trade_dates.add(classified)
+        if invalid:
             continue
-        if len(trade_dates) + len(closed_dates) != (covered_to - covered_from).days + 1:
+        for item in closures:
+            item_map = _as_dict(item)
+            classified = (
+                None if item_map is None else _parse_date(item_map.get("trade_date"))
+            )
+            reason = None if item_map is None else item_map.get("reason")
+            if (
+                classified is None
+                or not covered_from <= classified <= covered_to
+                or not isinstance(reason, str)
+                or not reason
+            ):
+                invalid = True
+                break
+            if reason.startswith("UNRESOLVED_"):
+                unresolved_map[classified] = reason
+            else:
+                closed_dates.add(classified)
+        if invalid:
             continue
+        if (
+            trade_dates & closed_dates
+            or trade_dates & unresolved_map.keys()
+            or closed_dates & unresolved_map.keys()
+        ):
+            continue
+        classified_count = len(trade_dates) + len(closed_dates) + len(unresolved_map)
+        if classified_count != (covered_to - covered_from).days + 1:
+            continue
+        corroborated = _corroborate_unresolved_days(storage_root, unresolved_map)
         schedules.append(
-            (as_of, digest, covered_from, covered_to, frozenset(trade_dates))
+            (
+                as_of,
+                digest,
+                covered_from,
+                covered_to,
+                SessionDates(
+                    trade_dates | corroborated,
+                    unresolved=set(unresolved_map) - corroborated,
+                ),
+            )
         )
     schedules.sort(key=lambda item: (item[0], item[1]))
     return tuple(schedules)

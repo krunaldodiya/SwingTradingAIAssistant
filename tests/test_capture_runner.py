@@ -14,6 +14,8 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import cast
 
+import pytest
+
 from swing_trading_ai_assistant.market_data.historical_nifty_universe import (
     build_historic_nifty_universe,
     retain_historic_nifty_universe,
@@ -812,3 +814,301 @@ def test_verified_member_absence_is_not_requested_as_an_adjusted_print():
     assert planner._nse_missing((key,), {key: {ambiguous, present}}, expected, records)[
         1
     ] == {key: unverified}
+
+
+def _window_schedule_with_unresolved(
+    store: Path, unresolved_day: str, reason: str
+) -> None:
+    start = date.fromisoformat(STAGE_START)
+    end = date.fromisoformat(STAMP)
+    sessions: list[dict[str, str]] = []
+    closures: list[dict[str, str]] = []
+    ordinal = start.toordinal()
+    while ordinal <= end.toordinal():
+        day = date.fromordinal(ordinal)
+        label = day.isoformat()
+        if label == unresolved_day:
+            closures.append({"trade_date": label, "reason": reason})
+        elif day.weekday() < 5:
+            sessions.append({"trade_date": label})
+        else:
+            closures.append({"trade_date": label, "reason": "WEEKEND"})
+        ordinal += 1
+    payload = {
+        "as_of": "2026-11-14T00:00:00Z",
+        "closures": closures,
+        "covered_from": STAGE_START,
+        "covered_to": STAMP,
+        "schema_version": 3,
+        "sessions": sessions,
+        "source": "nse-upstox-composed-calendar",
+        "source_release": "composed-calendar@v1=" + "a" * 64,
+        "timezone": "Asia/Kolkata",
+    }
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    digest = hashlib.sha256(raw).hexdigest()
+    directory = store / "calendar-schedules" / "sha256"
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / f"{digest}.json").write_bytes(raw)
+
+
+def _official_bhavcopy_zip(session: date) -> bytes:
+    import zipfile  # noqa: PLC0415 - test fixture only
+
+    lines = [
+        "TradDt,BizDt,Sgmt,Src,FinInstrmTp,FinInstrmId,ISIN,TckrSymb,SctySrs,"
+        "OpnPric,HghPric,LwPric,ClsPric,LastPric,PrvsClsgPric,TtlTradgVol,"
+        "TtlTrfVal,TtlNbOfTxsExctd",
+        f"{session},{session},CM,NSE,STK,1,INE002A01018,RELIANCE,EQ,"
+        "100,101,99,100.5,100.5,100,1000,1000000,10",
+    ]
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(
+            f"BhavCopy_NSE_CM_0_0_0_{session:%Y%m%d}_F_0000.csv",
+            "\n".join(lines) + "\n",
+        )
+    return buffer.getvalue()
+
+
+def _retain_raw_bhavcopy(store: Path, session: date) -> None:
+    directory = (
+        store
+        / "bhavcopy-raw"
+        / "source=nse-cm"
+        / "format=udiff"
+        / f"session={session.isoformat()}"
+    )
+    directory.mkdir(parents=True, exist_ok=True)
+    body = _official_bhavcopy_zip(session)
+    sha = hashlib.sha256(body).hexdigest()
+    (directory / f"{sha}.zip").write_bytes(body)
+    (directory / f"{sha}.json").write_text(
+        json.dumps(
+            {
+                "schema": "nse-bhavcopy-raw@v1",
+                "session": session.isoformat(),
+                "format": "udiff",
+                "sha256": sha,
+            }
+        )
+    )
+
+
+def test_adjusted_plan_cli_exit_codes_for_value_key_and_unexpected(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    root = tmp_path / "store"
+    root.mkdir()
+    base_args = [
+        "plan",
+        "--storage-root",
+        str(root),
+        "--stamp",
+        STAMP,
+        "--stage-start",
+        STAGE_START,
+    ]
+
+    # Real deterministic ValueError: stage start after stamp.
+    code = planner.main(
+        [
+            "plan",
+            "--storage-root",
+            str(root),
+            "--stamp",
+            STAGE_START,
+            "--stage-start",
+            STAMP,
+        ]
+    )
+    assert code == 2
+    assert capsys.readouterr().err.startswith("capture_invalid: ")
+
+    def raise_key(*_args: object, **_kwargs: object) -> object:
+        raise KeyError("universe")
+
+    monkeypatch.setattr(planner, "plan", raise_key)
+    assert planner.main(base_args) == 2
+    assert capsys.readouterr().err.startswith("capture_invalid: ")
+
+    def raise_runtime(*_args: object, **_kwargs: object) -> object:
+        raise RuntimeError("unexpected planner failure")
+
+    monkeypatch.setattr(planner, "plan", raise_runtime)
+    with pytest.raises(RuntimeError, match="unexpected planner failure"):
+        planner.main(base_args)
+
+    # Non-plan KeyError behavior is unchanged (not converted to exit 2).
+    monkeypatch.setattr(planner, "verify", raise_key)
+    with pytest.raises(KeyError):
+        planner.main(
+            [
+                "verify",
+                "--storage-root",
+                str(root),
+                "--stamp",
+                STAMP,
+                "--cohort-index",
+                "0",
+            ]
+        )
+
+
+def test_real_adjusted_plan_cli_exits_2_on_uncorroborated_and_0_on_corroborated(
+    tmp_path: Path,
+) -> None:
+    store = tmp_path / "store"
+    _governed_snapshot(store)
+    _window_schedule_with_unresolved(store, "2026-11-13", "UNRESOLVED_SPECIAL_SESSION")
+    script = _ROOT / "scripts" / "capture_adjusted_cohorts.py"
+    env = os.environ | {"PYTHONPATH": str(_ROOT / "src")}
+
+    failed = subprocess.run(  # noqa: S603 - trusted repository script
+        [
+            sys.executable,
+            str(script),
+            "plan",
+            "--storage-root",
+            str(store),
+            "--stamp",
+            STAMP,
+            "--stage-start",
+            STAGE_START,
+            "--provider",
+            "nse-bhavcopy",
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    assert failed.returncode == 2, failed.stderr
+    assert failed.stderr.startswith("capture_invalid: "), failed.stderr
+
+    _retain_raw_bhavcopy(store, date(2026, 11, 13))
+    eligibility_cache_clear()
+    passed = subprocess.run(  # noqa: S603 - trusted repository script
+        [
+            sys.executable,
+            str(script),
+            "plan",
+            "--storage-root",
+            str(store),
+            "--stamp",
+            STAMP,
+            "--stage-start",
+            STAGE_START,
+            "--provider",
+            "nse-bhavcopy",
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    assert passed.returncode == 0, passed.stderr
+    payload = json.loads(passed.stdout)
+    assert payload["schema"] == "adjusted-cohort-plan@v1"
+    assert payload["status"] in {"PENDING", "SKIPPED"}
+
+
+def eligibility_cache_clear() -> None:
+    from swing_trading_ai_assistant.market_data import (  # noqa: PLC0415
+        stock_eligibility_v3,
+    )
+
+    stock_eligibility_v3._compose_expected_sessions.cache_clear()  # pyright: ignore[reportPrivateUsage]
+
+
+@pytest.mark.parametrize(
+    ("plan_exit", "expected_capture_exit"),
+    [(2, 65), (1, 1)],
+)
+def test_capture_runner_maps_plan_exit_2_to_nonretryable_65_only(
+    tmp_path: Path, plan_exit: int, expected_capture_exit: int
+) -> None:
+    raw, downloader, doppler = _fixture(tmp_path)
+    stub_planner = tmp_path / "stub_adjusted_cohorts.py"
+    stub_planner.write_text(
+        "import os, sys\n"
+        "if sys.argv[1] == 'members':\n"
+        "    real = os.environ['REAL_PLANNER']\n"
+        "    os.execv(sys.executable, [sys.executable, real, *sys.argv[1:]])\n"
+        "if sys.argv[1] == 'plan':\n"
+        "    code = int(os.environ['STUB_PLAN_CODE'])\n"
+        "    if code == 2:\n"
+        "        sys.stderr.write('capture_invalid: synthetic invalid plan\\n')\n"
+        "    else:\n"
+        "        sys.stderr.write('transient planner failure\\n')\n"
+        "    raise SystemExit(code)\n"
+        "raise SystemExit(1)\n"
+    )
+
+    result = _run(
+        tmp_path,
+        raw,
+        downloader,
+        doppler,
+        extra_env={
+            "SWING_CAPTURE_ADJUSTED_SCRIPT": str(stub_planner),
+            "REAL_PLANNER": str(_ROOT / "scripts" / "capture_adjusted_cohorts.py"),
+            "STUB_PLAN_CODE": str(plan_exit),
+        },
+    )
+
+    assert result.returncode == expected_capture_exit, (
+        result.stdout,
+        result.stderr,
+    )
+    receipt = _receipt(tmp_path)
+    assert receipt["schema"] == "provider-capture@v3"
+    assert receipt["status"] == "INCOMPLETE"
+    adjusted = cast(dict[str, object], receipt["adjusted"])
+    assert adjusted["status"] == "INCOMPLETE"
+    assert adjusted["error"] == "ADJUSTED_PLAN_FAILED"
+    stage = json.loads(
+        (tmp_path / "log" / f"capture-adjusted-stage-{STAMP}.json").read_text()
+    )
+    assert stage["schema"] == "adjusted-capture-stage@v2"
+    assert stage["error"] == "ADJUSTED_PLAN_FAILED"
+    assert _calls(tmp_path) == []
+    assert "plan_error_code" not in receipt
+    assert "plan_error_code" not in stage
+
+
+def test_capture_runner_real_uncorroborated_plan_exits_65_without_downloader(
+    tmp_path: Path,
+) -> None:
+    raw, downloader, doppler = _fixture(tmp_path)
+    store = tmp_path / "store"
+    _window_schedule_with_unresolved(store, "2026-11-13", "UNRESOLVED_MISSING_TIMING")
+    calendar_stub = tmp_path / "retain_calendar_stub.py"
+    calendar_stub.write_text("print('{}')\n")
+    eligibility_cache_clear()
+
+    result = _run(
+        tmp_path,
+        raw,
+        downloader,
+        doppler,
+        extra_env={
+            "SWING_CAPTURE_PROVIDER": "nse-bhavcopy",
+            "SWING_CAPTURE_CALENDAR_SCRIPT": str(calendar_stub),
+        },
+    )
+
+    assert result.returncode == 65, (result.stdout, result.stderr)
+    receipt = _receipt(tmp_path)
+    assert receipt["status"] == "INCOMPLETE"
+    assert cast(dict[str, object], receipt["adjusted"])["error"] == (
+        "ADJUSTED_PLAN_FAILED"
+    )
+    adj_err = (tmp_path / "log" / f"capture-adjusted-{STAMP}.err").read_text()
+    assert "capture_invalid: retained NSE schedule has unresolved date" in adj_err
+    assert "2026-11-13" in adj_err
+    assert _calls(tmp_path) == []

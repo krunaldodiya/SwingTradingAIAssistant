@@ -360,6 +360,7 @@ def _acquire_context(  # noqa: C901 - explicit integrity-first orchestration sta
             clock=window.now,
             coverage_from=selected.astimezone(_IST).date() - timedelta(days=39),
             as_of=effect_deadline,
+            storage_root=root,
         )
         window.ensure_live()
         store = ScheduleEvidenceStore(root, lease)

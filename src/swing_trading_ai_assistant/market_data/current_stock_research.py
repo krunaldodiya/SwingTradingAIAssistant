@@ -426,6 +426,7 @@ def _research_current_stock(
                 coverage_from=selection.astimezone(_IST).date()
                 - timedelta(days=_LOOKBACK_DAYS - 1),
                 as_of=window.deadline,
+                storage_root=root,
             )
             window.ensure_live()
             retained = ScheduleEvidenceStore(root, lease).retain(calendar.schedule)
