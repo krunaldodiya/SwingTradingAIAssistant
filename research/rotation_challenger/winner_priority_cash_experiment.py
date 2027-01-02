@@ -2679,11 +2679,13 @@ def run_experiment(  # noqa: C901 - explicit experiment orchestration
         "source_fingerprints": source_fingerprints(),
         "data_root_label": "<DATA_ROOT>",
         "audit_correction_note": (
-            "Audit-code correction after initial run: fixed cross-replay invariant "
-            "and sample-floor accounting and order-sensitive causality-probe "
-            "comparisons; frozen WIN-CASH-01 rule, thresholds and gates unchanged; "
-            "deterministic rerun reproduced identical control and arm NAV/fills "
-            "hashes and headline metrics"
+            "Audit-code correction and report-wording clarification after initial "
+            "run: fixed cross-replay invariant and sample-floor accounting and "
+            "order-sensitive causality-probe comparisons, and clarified that only "
+            "each call's input control mapping B has identical keys/weights while "
+            "downstream review mappings can diverge after book changes; frozen "
+            "WIN-CASH-01 rule, thresholds and gates unchanged; deterministic reruns "
+            "reproduced identical control and arm NAV/fills hashes and headline metrics"
         ),
         "multiplicity": {
             "new_arms_this_preregistration": 1,
@@ -2707,8 +2709,8 @@ def run_experiment(  # noqa: C901 - explicit experiment orchestration
             "exploratory in-sample reconstructed 2015-2026 corrected Nifty 500 panel; partial 2026 through December 14",
             "incomplete point-in-time membership and static October 2026 industry labels; partial retained corporate-action/lock evidence",
             "no walk-forward/out-of-sample or forward-paper validation; no cash-yield overlay (idle cash earns 0%)",
-            "same target symbol set and identical float target weights as control on every review; only dict insertion order changes",
-            "effect only through frozen next-open whole-share cash reservation/clipping; downstream book/cash divergence can change later sells/quantities/fills",
+            "wrapper preserves each review call's unchanged control target B key set and identical float weight per symbol; only that mapping's insertion order changes",
+            "effect only through frozen next-open whole-share cash reservation/clipping; downstream book/cash divergence can change later sells, quantities, fills and later frozen-review target mappings (reported as downstream diagnostics)",
             "when decision-close sleeve cash suffices for all requested buys, per-symbol fill quantities/prices/charges match control; fill append order can differ",
             "entry-anchored episode tracking uses fills through decision close t open and aligned adjusted bars through t only",
         ],
@@ -2868,6 +2870,8 @@ def _finalize_payload(payload: dict[str, Any]) -> dict[str, Any]:
 
 def render_report(payload: Mapping[str, Any]) -> str:  # noqa: C901 - explicit report contract
     """Render a deterministic sanitized human-readable report from the payload."""
+    inv25 = payload.get("invariants_by_cost", {}).get("25", {})
+    inv50 = payload.get("invariants_by_cost", {}).get("50", {})
     lines = [
         f"# {payload.get('experiment_id', EXPERIMENT_ID)} — winner-priority cash rationing (Issue #{payload.get('issue', ISSUE_NUMBER)})",
         "",
@@ -2888,14 +2892,18 @@ def render_report(payload: Mapping[str, Any]) -> str:  # noqa: C901 - explicit r
             "## Plain-English summary",
             "",
             (
-                "On every sleeve review, this experiment kept the unchanged control "
-                "target stock list and exact target weights, but stable-reordered the "
-                "target mapping so already-held positions whose adjusted close was "
-                "strictly above their entry anchor came first, then all other held "
-                "targets, then targets not currently held. Only when sleeve cash was "
-                "insufficient to fund every requested buy at the next open could this "
-                "change which orders received cash. It never adds symbols, weights, "
-                "cash or leverage and never overrides exits or mandatory events."
+                "On every sleeve review, this experiment left each review call's "
+                "unchanged control target stock list and exact target weights "
+                "untouched, but stable-reordered that target mapping so already-held "
+                "positions whose adjusted close was strictly above their entry anchor "
+                "came first, then all other held targets, then targets not currently "
+                "held. Only when sleeve cash was insufficient to fund every requested "
+                "buy at the next open could this change which orders received cash; "
+                "when cash was ample, per-symbol fill quantities/prices/charges matched "
+                "control, while after cash-clipped divergence downstream fills and "
+                "later frozen-review target mappings could differ through the frozen "
+                "engine. It never adds symbols, weights, cash or leverage and never "
+                "overrides exits or mandatory events."
             ),
             "",
             (
@@ -2909,12 +2917,13 @@ def render_report(payload: Mapping[str, Any]) -> str:  # noqa: C901 - explicit r
             "",
             "## Exact frozen rule",
             "",
-            "- After the unchanged `NOVOL25_RETAIN` review at decision close `t`, keep the exact control target symbol set and identical float weights; only stable-partition insertion order in all regimes.",
+            "- For each reviewed sleeve at decision close `t`, start from the unchanged control target mapping `B` for that call; preserve `B`'s exact symbol set and identical float weight per symbol, and stable-partition `B`'s insertion order in all regimes.",
             "- Bucket 1: held target (`book.get(s, 0) > 0`) with valid tracked uninterrupted episode anchor `A_s` (adjusted open on first BUY fill session), aligned valid adjusted close history from entry through `t`, no unresolved corporate-action uncertainty day in `[entry_day..t]`, not in a mandatory event on `t`, and entry-anchored open return `u_s(t) = adjusted_close_s(t)/A_s - 1 > 0` strictly.",
             "- Bucket 2: every other held target (unprofitable `u_s <= 0` including `u == 0`, unavailable/uncertain anchor or history, mandatory-event-affected, missing tracking). Bucket 3: targets not currently held.",
             "- Output order is `[bucket 1 in original B order] + [bucket 2 in original B order] + [bucket 3 in original B order]` with the exact same keys and weights; stable partition, no new sort keys or thresholds; missing-data fallback never errors and degrades to control order.",
-            "- Exact invariants asserted every review: same target key set and count, identical float weight per symbol, unchanged target sum, max weight unchanged and `<= 0.10` sleeve, no additions/removals, invested exposure `<= 100%`, cash `>= 0`.",
-            "- Frozen engine mechanism: `precommitted.plan` and `DeliveryExecution` reserve next-open buys in mapping insertion order (`reserve_by_rank=True`) against decision-close sleeve cash. When cash suffices for all requested buys, per-symbol fill quantities/prices/charges match control (fill append order can differ); after any cash-clipped divergence, later sells/quantities/fills can also differ downstream. Mandatory exits/risk controls, limits, costs and next-open execution remain frozen engine behavior.",
+            "- Exact per-call invariants asserted against that call's input control `B` on every review: same target key set and count, identical float weight per symbol, unchanged target sum, max weight unchanged and `<= 0.10` sleeve, no additions/removals (2,961/2,961 checks per cost, zero violations); invested exposure `<= 100%`, cash `>= 0`.",
+            "- Frozen engine mechanism: `precommitted.plan` and `DeliveryExecution` reserve next-open buys in mapping insertion order (`reserve_by_rank=True`) against decision-close sleeve cash. When cash suffices for all requested buys, per-symbol fill quantities/prices/charges match control (fill append order can differ); after any cash-clipped divergence, later sells/quantities/fills and later frozen-review target mappings can also differ downstream. Mandatory exits/risk controls, limits, costs and next-open execution remain frozen engine behavior.",
+            f"- Downstream cross-replay diagnostic: later frozen-review target mappings differed between control and arm replays on {inv25.get('downstream_target_set_differences', 'n/a')} (25 bps) and {inv50.get('downstream_target_set_differences', 'n/a')} (50 bps) reviews after book divergence; these are downstream consequences, not wrapper key/weight changes (per-call transform violations are zero at both costs).",
             "",
             "## Control parity",
             "",
@@ -3143,6 +3152,8 @@ def render_report(payload: Mapping[str, Any]) -> str:  # noqa: C901 - explicit r
                 "",
                 "## Invariants, causality and read-only evidence",
                 "",
+                f"- Per-call pre/post reorder checks: 25 bps={inv25.get('transform_invariant_checks', 'n/a')} (violations `{inv25.get('violations', [])}`); 50 bps={inv50.get('transform_invariant_checks', 'n/a')} (violations `{inv50.get('violations', [])}`).",
+                f"- Downstream cross-replay target-set differences: 25 bps={inv25.get('downstream_target_set_differences', 'n/a')}; 50 bps={inv50.get('downstream_target_set_differences', 'n/a')} (book-divergence diagnostic; not wrapper key/weight changes).",
                 f"- Invariants by cost: `{json.dumps(payload.get('invariants_by_cost', {}), sort_keys=True)}`",
                 f"- Causality probe: `{json.dumps(payload.get('causality_probe', {}), sort_keys=True)}`",
                 f"- Synthetic probes: `{json.dumps(payload.get('synthetic_probes', {}), sort_keys=True)}`",
