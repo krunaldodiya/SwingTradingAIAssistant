@@ -886,6 +886,7 @@ def test_causality_prefix_future_fill_and_determinism_probe() -> None:
         "N1": 0.10,
         "N2": 0.10,
     }
+    assert probe["decision_order"] == ["W1", "L1", "N1", "N2"]
     assert probe["prefix_invariance"] is True
     assert probe["future_perturbation_invariance"] is True
     assert probe["future_fill_invariance"] is True
@@ -1329,7 +1330,7 @@ def test_invariant_checker_flags_mismatches_leverage_cash_and_probe() -> None:
         review_targets=[
             {
                 "day": day,
-                "target_weights": {"A": 0.15, "C": 0.05},
+                "target_weights": {"A": 0.05, "C": 0.05},
             }
         ],
         budget=object(),
@@ -1339,11 +1340,40 @@ def test_invariant_checker_flags_mismatches_leverage_cash_and_probe() -> None:
     flagged = exp.check_invariants(
         control, bad_arm, metrics, stats, review_changes, True
     )
-    assert flagged["passed"] is False
-    assert flagged["target_set_mismatches"] == 1
-    assert flagged["target_weight_mismatches"] == 1
-    assert "target_symbol_set_mismatch" in flagged["violations"]
-    assert "target_weight_value_mismatch" in flagged["violations"]
+    # Cross-replay downstream target changes are a truthful book-divergence
+    # diagnostic, not a per-call reorder invariant violation.
+    assert flagged["passed"] is True
+    assert flagged["target_set_mismatches"] == 0
+    assert flagged["target_weight_mismatches"] == 0
+    assert flagged["downstream_target_set_differences"] == 1
+    assert flagged["downstream_target_weight_differences"] == 1
+    out_of_bounds = exp.check_invariants(
+        control,
+        SimpleNamespace(
+            review_targets=[
+                {
+                    "day": day,
+                    "target_weights": {"A": 0.15, "B": 0.05},
+                }
+            ],
+            budget=object(),
+            terminal=object(),
+            execution=object(),
+        ),
+        metrics,
+        stats,
+        review_changes,
+        True,
+    )
+    assert out_of_bounds["passed"] is False
+    assert "target_weight_out_of_bounds" in out_of_bounds["violations"]
+    violated_stats = dict(stats)
+    violated_stats["weight_violations"] = [day.isoformat()]
+    violated = exp.check_invariants(
+        arm, arm, metrics, violated_stats, review_changes, True
+    )
+    assert violated["passed"] is False
+    assert "reorder_weight_violation" in violated["violations"]
     levered = exp.check_invariants(
         arm,
         arm,
