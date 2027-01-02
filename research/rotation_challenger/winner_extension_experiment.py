@@ -283,12 +283,14 @@ def _bar_close(bar: Any) -> float | None:
 
 
 class EpisodeTracker:
-    """Causal per-(sleeve, symbol) ownership episode tracker from fills."""
+    """Causal per-(sleeve, symbol) episode tracker from sequential fills."""
 
     def __init__(self, sleeves: Sequence[str]) -> None:
         self.sleeves = tuple(str(sleeve) for sleeve in sleeves)
         self.states: dict[tuple[str, str], dict[str, Any]] = {}
-        self.cursor = 0
+        self.sleeve_runtime: dict[str, dict[str, Any]] = {}
+        self.processed_fills: Counter[str] = Counter()
+        self.processed_transfer_days: Counter[str] = Counter()
 
     @staticmethod
     def _blank() -> dict[str, Any]:
@@ -302,24 +304,111 @@ class EpisodeTracker:
     def state_for(self, sleeve: str, symbol: str) -> dict[str, Any] | None:
         return self.states.get((str(sleeve), symbol))
 
-    def consume_fills(
+    def _runtime(self, sleeve: str) -> dict[str, Any]:
+        runtime = self.sleeve_runtime.get(sleeve)
+        if runtime is None:
+            runtime = {
+                "fill_scan_pos": 0,
+                "transfer_days": None,
+                "transfer_cursor": 0,
+                "transfer_container_malformed": False,
+                "malformed_transfer_seen": False,
+            }
+            self.sleeve_runtime[sleeve] = runtime
+        return runtime
+
+    @staticmethod
+    def _initialize_transfer_schedule(runtime: dict[str, Any], context: Any) -> None:
+        transfers = getattr(context, "transfers", None)
+        if transfers is None:
+            runtime["transfer_days"] = []
+            runtime["transfer_container_malformed"] = False
+            return
+        if not isinstance(transfers, Mapping):
+            runtime["transfer_days"] = []
+            runtime["transfer_container_malformed"] = True
+            return
+        days: list[date] = []
+        malformed_key = False
+        for key in transfers:
+            if type(key) is not date:
+                malformed_key = True
+                continue
+            days.append(key)
+        days.sort()
+        runtime["transfer_days"] = days
+        runtime["transfer_container_malformed"] = malformed_key
+
+    def consume_until(  # noqa: C901 - explicit per-sleeve sequential fill clock
         self,
         fills: Sequence[tuple[Any, ...]],
         day: date,
         context: Any,
         index: Mapping[date, int],
-    ) -> None:
-        while self.cursor < len(fills):
-            row = fills[self.cursor]
+        *,
+        sleeve: str,
+    ) -> bool:
+        """Consume one sleeve's fills and all transfer days through ``day``.
+
+        The frozen engine executes sleeves sequentially and appends each
+        sleeve's fills to one shared list. This method therefore scans only
+        rows for ``sleeve`` starting at that sleeve's own cursor, ignores other
+        sleeves' rows, and merges the sleeve's fills with all chronological
+        transfer days <= ``day`` (fills before same-day close transfers).
+        Returns True when malformed transfer evidence requires fail-closed.
+        """
+        sleeve_key = str(sleeve)
+        runtime = self._runtime(sleeve_key)
+        if runtime["transfer_days"] is None:
+            self._initialize_transfer_schedule(runtime, context)
+        fills_by_day: dict[date, list[Any]] = {}
+        pos = int(runtime["fill_scan_pos"])
+        while pos < len(fills):
+            row = fills[pos]
             if not isinstance(row, (tuple, list)) or len(row) < 8:
                 raise ValueError("malformed fill row")
             fill_day = row[0]
             if not isinstance(fill_day, date):
                 raise ValueError("malformed fill session")
+            row_sleeve = str(row[7])
+            if row_sleeve != sleeve_key:
+                pos += 1
+                continue
             if fill_day > day:
                 break
-            self._process_fill(row, context, index)
-            self.cursor += 1
+            fills_by_day.setdefault(fill_day, []).append(row)
+            pos += 1
+        runtime["fill_scan_pos"] = pos
+        transfer_entries: dict[date, set[str] | None] = {}
+        transfers = getattr(context, "transfers", None)
+        days_list = runtime["transfer_days"]
+        cursor = int(runtime["transfer_cursor"])
+        while cursor < len(days_list) and days_list[cursor] <= day:
+            transfer_day = days_list[cursor]
+            parsed = (
+                _parse_symbol_value(transfers.get(transfer_day))
+                if isinstance(transfers, Mapping)
+                else None
+            )
+            transfer_entries[transfer_day] = parsed
+            cursor += 1
+        runtime["transfer_cursor"] = cursor
+        event_days = sorted(set(fills_by_day) | set(transfer_entries))
+        for event_day in event_days:
+            for row in fills_by_day.get(event_day, ()):
+                self._process_fill(row, context, index)
+                self.processed_fills[sleeve_key] += 1
+            if event_day in transfer_entries:
+                parsed = transfer_entries[event_day]
+                if parsed is None:
+                    runtime["malformed_transfer_seen"] = True
+                else:
+                    self.apply_transfers(parsed, sleeves=(sleeve_key,))
+                    self.processed_transfer_days[sleeve_key] += 1
+        return bool(
+            runtime["transfer_container_malformed"]
+            or runtime["malformed_transfer_seen"]
+        )
 
     def _process_fill(  # noqa: C901 - explicit causal episode transition
         self,
@@ -368,10 +457,13 @@ class EpisodeTracker:
             return
         raise ValueError("malformed fill side")
 
-    def apply_transfers(self, symbols: set[str]) -> None:
+    def apply_transfers(
+        self, symbols: set[str], *, sleeves: Sequence[str] | None = None
+    ) -> None:
         if not symbols:
             return
-        for sleeve in self.sleeves:
+        targets = self.sleeves if sleeves is None else tuple(str(s) for s in sleeves)
+        for sleeve in targets:
             for symbol in symbols:
                 self.states[(sleeve, symbol)] = {
                     "status": "transfer_blocked",
@@ -437,6 +529,8 @@ def new_rule_stats() -> dict[str, Any]:
         "weight_violations": [],
         "symbol_count_violations": [],
         "weight_sum_violations": [],
+        "consumed_fills_by_sleeve": {},
+        "processed_transfer_days_by_sleeve": {},
         "events": [],
     }
 
@@ -498,6 +592,18 @@ def summarize_rule_stats(stats: Mapping[str, Any]) -> dict[str, Any]:
         "weight_violations": len(stats.get("weight_violations", ())),
         "symbol_count_violations": len(stats.get("symbol_count_violations", ())),
         "weight_sum_violations": len(stats.get("weight_sum_violations", ())),
+        "consumed_fills_by_sleeve": {
+            str(sleeve): int(count)
+            for sleeve, count in sorted(
+                stats.get("consumed_fills_by_sleeve", {}).items()
+            )
+        },
+        "processed_transfer_days_by_sleeve": {
+            str(sleeve): int(count)
+            for sleeve, count in sorted(
+                stats.get("processed_transfer_days_by_sleeve", {}).items()
+            )
+        },
     }
 
 
@@ -721,15 +827,14 @@ def apply_winner_extension(  # noqa: C901 - explicit frozen decision rule
             raise ValueError("invalid control target weight")
         if float(weight) <= 0:
             raise ValueError("invalid control target weight")
-    tracker.consume_fills(fills, day, context, index)
-    event_symbols, transfer_symbols, event_malformed = _parse_events(context, day)
-    if not event_malformed:
-        tracker.apply_transfers(transfer_symbols)
     sleeve_value = schedule.get(day) if isinstance(schedule, Mapping) else None
     if sleeve_value is None:
         stats["skipped_unknown_day"] = int(stats.get("skipped_unknown_day", 0)) + 1
         return base
     sleeve = str(sleeve_value)
+    transfer_malformed = tracker.consume_until(
+        fills, day, context, index, sleeve=sleeve
+    )
     tracker.reset_sleeve_against_book(sleeve, book)
     label = _regime_label(context, day)
     if label == "bear":
@@ -743,7 +848,8 @@ def apply_winner_extension(  # noqa: C901 - explicit frozen decision rule
         )
         stats[key] = int(stats.get(key, 0)) + 1
         return base
-    if event_malformed or event_symbols is None:
+    event_symbols, _transfer_symbols, event_malformed = _parse_events(context, day)
+    if event_malformed or transfer_malformed or event_symbols is None:
         stats["skipped_event_malformed"] = (
             int(stats.get("skipped_event_malformed", 0)) + 1
         )
@@ -1084,6 +1190,7 @@ def run_novol25_replay_with_transform(  # noqa: C901 - mirrors frozen replay loo
     events: list[dict[str, Any]] = []
     review_log: list[dict[str, Any]] = []
     stats = new_rule_stats() if enable_rule else None
+    tracker: EpisodeTracker | None = None
 
     with allocation.phase_context(spec.phases) as phases:
         schedule = research.daily_rank_first_schedule(days)
@@ -1187,6 +1294,15 @@ def run_novol25_replay_with_transform(  # noqa: C901 - mirrors frozen replay loo
         execution=execution,
         review_targets=review_log,
     )
+    if stats is not None and tracker is not None:
+        stats["consumed_fills_by_sleeve"] = {
+            sleeve: int(tracker.processed_fills.get(sleeve, 0))
+            for sleeve in tracker.sleeves
+        }
+        stats["processed_transfer_days_by_sleeve"] = {
+            sleeve: int(tracker.processed_transfer_days.get(sleeve, 0))
+            for sleeve in tracker.sleeves
+        }
     return replay, stats
 
 

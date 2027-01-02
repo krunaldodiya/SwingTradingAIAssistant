@@ -763,25 +763,25 @@ def test_episode_anchor_tracking_addon_reset_and_transfers() -> None:
         (days[110], "OPEN", "A", "SELL", 15, 100.0, 0.0, "0"),
         (days[115], "OPEN", "A", "BUY", 7, 200.0, 0.0, "0"),
     ]
-    tracker.consume_fills(fills[:1], days[100], context, index)
+    tracker.consume_until(fills, days[100], context, index, sleeve="0")
     state = tracker.state_for("0", "A")
     assert state is not None
     assert state["status"] == "valid"
     assert state["entry_day"] == days[100]
     assert state["anchor"] == 100.0
     assert state["position"] == 10
-    tracker.consume_fills(fills[:2], days[105], context, index)
+    tracker.consume_until(fills, days[105], context, index, sleeve="0")
     state_addon = tracker.state_for("0", "A")
     assert state_addon is not None
     assert state_addon["anchor"] == 100.0
     assert state_addon["entry_day"] == days[100]
     assert state_addon["position"] == 15
-    tracker.consume_fills(fills[:3], days[110], context, index)
+    tracker.consume_until(fills, days[110], context, index, sleeve="0")
     state_reset = tracker.state_for("0", "A")
     assert state_reset is not None
     assert state_reset["status"] is None
     assert state_reset["position"] == 0
-    tracker.consume_fills(fills, days[115], context, index)
+    tracker.consume_until(fills, days[115], context, index, sleeve="0")
     state_new = tracker.state_for("0", "A")
     assert state_new is not None
     assert state_new["status"] == "valid"
@@ -794,8 +794,8 @@ def test_episode_anchor_tracking_addon_reset_and_transfers() -> None:
         (days[100], "OPEN", "A", "BUY", 10, 100.0, 0.0, "0"),
         (days[130], "OPEN", "A", "SELL", 10, 100.0, 0.0, "0"),
     ]
-    future_tracker.consume_fills(future_fills, days[120], context, index)
-    assert future_tracker.cursor == 1
+    future_tracker.consume_until(future_fills, days[120], context, index, sleeve="0")
+    assert future_tracker.processed_fills["0"] == 1
     assert future_tracker.state_for("0", "A")["status"] == "valid"
     # Transfers reset and block both sides; clear only when sleeve book is flat.
     transfer_tracker = exp.EpisodeTracker(PHASES)
@@ -804,13 +804,17 @@ def test_episode_anchor_tracking_addon_reset_and_transfers() -> None:
         (days[105], "OPEN", "A", "BUY", 5, 120.0, 0.0, "0"),
         (days[115], "OPEN", "A", "BUY", 7, 200.0, 0.0, "0"),
     ]
-    transfer_tracker.consume_fills(transfer_fills, days[100], context, index)
+    transfer_tracker.consume_until(
+        transfer_fills, days[100], context, index, sleeve="0"
+    )
     transfer_tracker.apply_transfers({"A", "B"})
     for symbol in ("A", "B"):
         blocked = transfer_tracker.state_for("0", symbol)
         assert blocked is not None
         assert blocked["status"] == "transfer_blocked"
-    transfer_tracker.consume_fills(transfer_fills, days[105], context, index)
+    transfer_tracker.consume_until(
+        transfer_fills, days[105], context, index, sleeve="0"
+    )
     still_blocked = transfer_tracker.state_for("0", "A")
     assert still_blocked is not None
     assert still_blocked["status"] == "transfer_blocked"
@@ -818,7 +822,9 @@ def test_episode_anchor_tracking_addon_reset_and_transfers() -> None:
     assert transfer_tracker.state_for("0", "A")["status"] == "transfer_blocked"
     transfer_tracker.reset_sleeve_against_book("0", {})
     assert transfer_tracker.state_for("0", "A")["status"] is None
-    transfer_tracker.consume_fills(transfer_fills, days[115], context, index)
+    transfer_tracker.consume_until(
+        transfer_fills, days[115], context, index, sleeve="0"
+    )
     fresh = transfer_tracker.state_for("0", "A")
     assert fresh is not None
     assert fresh["status"] == "valid"
@@ -829,11 +835,12 @@ def test_episode_anchor_tracking_addon_reset_and_transfers() -> None:
     bad_opens[115] = 0.0
     bad_context = _context({"A": closes}, opens_by_symbol={"A": bad_opens})
     bad_tracker = exp.EpisodeTracker(PHASES)
-    bad_tracker.consume_fills(
+    bad_tracker.consume_until(
         [(days[115], "OPEN", "A", "BUY", 7, 200.0, 0.0, "0")],
         days[115],
         bad_context,
         index,
+        sleeve="0",
     )
     bad = bad_tracker.state_for("0", "A")
     assert bad is not None
@@ -1586,6 +1593,280 @@ def test_sanitizer_digest_report_and_cli_error() -> None:
     missing_root = Path("/secret/root")
     code = exp.main(["--data-root", str(missing_root)])
     assert code == 2
+
+
+def test_sequential_sleeve_fill_ledger_tracks_all_four_sleeves_without_starvation() -> (
+    None
+):
+    days = _days(150)
+    index = {day: i for i, day in enumerate(days)}
+    closes = _standard_closes()
+    opens = list(closes)
+    opens[100] = 100.0
+    context = _context(
+        {
+            "A": closes,
+            "C": closes,
+            "B": closes,
+            "D": closes,
+            "N": [50.0] * 150,
+        },
+        opens_by_symbol={
+            "A": opens,
+            "C": opens,
+            "B": opens,
+            "D": opens,
+            "N": [50.0] * 150,
+        },
+    )
+    # Reviewer probe: a prior sleeve's leftover future fill sits before a
+    # later sleeve's earlier fill in the shared sequential-sleeve list.
+    probe_fills = [
+        (days[0], "OPEN", "A", "BUY", 100, 90.0, 0.0, "0"),
+        (days[9], "OPEN", "A", "SELL", 100, 90.0, 0.0, "0"),
+        (days[1], "OPEN", "C", "BUY", 100, 90.0, 0.0, "10"),
+    ]
+    probe = exp.EpisodeTracker(PHASES)
+    probe.consume_until(probe_fills, days[2], context, index, sleeve="10")
+    state_day2 = probe.state_for("10", "C")
+    assert state_day2 is not None
+    assert state_day2["status"] == "valid"
+    assert state_day2["entry_day"] == days[1]
+    assert state_day2["anchor"] == 90.0
+    probe.consume_until(probe_fills, days[8], context, index, sleeve="10")
+    state_day8 = probe.state_for("10", "C")
+    assert state_day8 is not None
+    assert state_day8["status"] == "valid"
+    assert probe.processed_fills["10"] == 1
+    # Full four-sleeve sequential block order with post-last-review leftover
+    # fills from each prior sleeve before the next sleeve's earlier buys.
+    fills = [
+        (days[100], "OPEN", "A", "BUY", 100, 100.0, 0.0, "0"),
+        (days[140], "OPEN", "A", "SELL", 100, 130.0, 0.0, "0"),
+        (days[100], "OPEN", "B", "BUY", 100, 100.0, 0.0, "5"),
+        (days[141], "OPEN", "B", "SELL", 100, 130.0, 0.0, "5"),
+        (days[100], "OPEN", "C", "BUY", 100, 100.0, 0.0, "10"),
+        (days[142], "OPEN", "C", "SELL", 100, 130.0, 0.0, "10"),
+        (days[100], "OPEN", "D", "BUY", 100, 100.0, 0.0, "15"),
+        (days[143], "OPEN", "D", "SELL", 100, 130.0, 0.0, "15"),
+    ]
+    tracker = exp.EpisodeTracker(PHASES)
+    for sleeve, symbol in zip(PHASES, "ABCD", strict=True):
+        assert (
+            tracker.consume_until(fills, days[120], context, index, sleeve=sleeve)
+            is False
+        )
+        state = tracker.state_for(sleeve, symbol)
+        assert state is not None
+        assert state["status"] == "valid"
+        assert state["entry_day"] == days[100]
+        assert state["anchor"] == 100.0
+    assert dict(tracker.processed_fills) == {"0": 1, "5": 1, "10": 1, "15": 1}
+    # Integration through the frozen rule for all four sleeves at their own
+    # rotating review days (120/121/122/123 -> phases 0/5/10/15).
+    schedule = _schedule(days)
+    assert [schedule[days[120 + i]] for i in range(4)] == ["0", "5", "10", "15"]
+    integration_tracker = exp.EpisodeTracker(PHASES)
+    integration_stats = exp.new_rule_stats()
+    for offset, (_sleeve, symbol) in enumerate(zip(PHASES, "ABCD", strict=True)):
+        target_day = days[120 + offset]
+        result = exp.apply_winner_extension(
+            {"N": 0.10},
+            {symbol: 100},
+            target_day,
+            context,
+            index,
+            {i: [symbol, "N"] for i in range(150)},
+            schedule,
+            integration_tracker,
+            fills,
+            integration_stats,
+        )
+        assert result == {symbol: 0.10}
+    assert integration_stats["retained_events"] == 4
+    assert integration_stats["changed_review_days"] == 4
+    assert dict(integration_tracker.processed_fills) == {
+        "0": 1,
+        "5": 1,
+        "10": 1,
+        "15": 1,
+    }
+    # Leftover rows are reachable once that sleeve's own later review day is
+    # processed; no stale other-sleeve row blocks its own cursor.
+    for sleeve, symbol in zip(PHASES, "ABCD", strict=True):
+        assert (
+            tracker.consume_until(fills, days[-1], context, index, sleeve=sleeve)
+            is False
+        )
+        state_after = tracker.state_for(sleeve, symbol)
+        assert state_after is not None
+        assert state_after["status"] is None
+    assert dict(tracker.processed_fills) == {"0": 2, "5": 2, "10": 2, "15": 2}
+
+
+def test_transfer_between_review_dates_blocks_episode_and_fresh_anchor() -> None:
+    days = _days(150)
+    index = {day: i for i, day in enumerate(days)}
+    schedule = _schedule(days)
+    target_day = days[122]
+    transfer_day = days[121]
+    assert schedule[transfer_day] == "5"
+    assert schedule[target_day] == "10"
+    closes = _standard_closes()
+    opens = list(closes)
+    opens[100] = 100.0
+    opens[122] = 100.0
+    opens[130] = 100.0
+    context = _context(
+        {"A": closes, "NEW": closes, "N": [50.0] * 150},
+        opens_by_symbol={
+            "A": opens,
+            "NEW": opens,
+            "N": [50.0] * 150,
+        },
+        transfers={transfer_day: {"A": "NEW"}},
+    )
+    fills = [
+        (days[100], "OPEN", "A", "BUY", 100, 100.0, 0.0, "10"),
+        (days[122], "OPEN", "NEW", "BUY", 50, 100.0, 0.0, "10"),
+    ]
+    tracker = exp.EpisodeTracker(PHASES)
+    stats = exp.new_rule_stats()
+    result = exp.apply_winner_extension(
+        {"N": 0.10},
+        {"NEW": 50},
+        target_day,
+        context,
+        index,
+        {i: ["NEW", "N"] for i in range(150)},
+        schedule,
+        tracker,
+        fills,
+        stats,
+    )
+    assert result == {"N": 0.10}
+    assert stats["anchor_unavailable"] == 1
+    assert stats["retained_events"] == 0
+    state = tracker.state_for("10", "NEW")
+    assert state is not None
+    assert state["status"] == "transfer_blocked"
+    assert tracker.processed_transfer_days["10"] == 1
+    assert tracker.processed_fills["10"] == 2
+    # A later flat-book review clears the transfer block; only then can a new
+    # post-transfer BUY start a fresh valid episode.
+    flat_result = exp.apply_winner_extension(
+        {"N": 0.10},
+        {},
+        days[126],
+        context,
+        index,
+        {i: ["NEW", "N"] for i in range(150)},
+        schedule,
+        tracker,
+        fills,
+        stats,
+    )
+    assert flat_result == {"N": 0.10}
+    cleared = tracker.state_for("10", "NEW")
+    assert cleared is not None
+    assert cleared["status"] is None
+    fills.append((days[130], "OPEN", "NEW", "BUY", 50, 100.0, 0.0, "10"))
+    fresh_result = exp.apply_winner_extension(
+        {"N": 0.10},
+        {"NEW": 50},
+        days[134],
+        context,
+        index,
+        {i: ["NEW", "N"] for i in range(150)},
+        schedule,
+        tracker,
+        fills,
+        stats,
+    )
+    assert fresh_result == {"NEW": 0.10}
+    fresh = tracker.state_for("10", "NEW")
+    assert fresh is not None
+    assert fresh["status"] == "valid"
+    assert fresh["entry_day"] == days[130]
+    assert fresh["anchor"] == 100.0
+
+
+def test_malformed_transfer_evidence_fails_closed_and_preserves_prior_resets() -> None:
+    days = _days(150)
+    index = {day: i for i, day in enumerate(days)}
+    schedule = _schedule(days)
+    target_day = days[122]
+    closes = _standard_closes()
+    opens = list(closes)
+    opens[100] = 100.0
+    context = _context(
+        {"A": closes, "B": closes, "N": [50.0] * 150},
+        opens_by_symbol={
+            "A": opens,
+            "B": opens,
+            "N": [50.0] * 150,
+        },
+        transfers={days[110]: {"A": "B"}, days[121]: {"OLD": 123}},
+    )
+    fills = [(days[100], "OPEN", "A", "BUY", 100, 100.0, 0.0, "10")]
+    tracker = exp.EpisodeTracker(PHASES)
+    stats = exp.new_rule_stats()
+    result = exp.apply_winner_extension(
+        {"N": 0.10},
+        {"B": 50},
+        target_day,
+        context,
+        index,
+        {i: ["B", "N"] for i in range(150)},
+        schedule,
+        tracker,
+        fills,
+        stats,
+    )
+    assert result == {"N": 0.10}
+    assert stats["skipped_event_malformed"] == 1
+    assert stats["anchor_unavailable"] == 0
+    valid_state = tracker.state_for("10", "B")
+    assert valid_state is not None
+    assert valid_state["status"] == "transfer_blocked"
+    assert tracker.processed_transfer_days["10"] == 1
+    # Malformed evidence stays fail-closed on later reviews too.
+    later = exp.apply_winner_extension(
+        {"N": 0.10},
+        {"B": 50},
+        days[126],
+        context,
+        index,
+        {i: ["B", "N"] for i in range(150)},
+        schedule,
+        tracker,
+        fills,
+        stats,
+    )
+    assert later == {"N": 0.10}
+    assert stats["skipped_event_malformed"] == 2
+    # Whole malformed transfers container fails closed as well.
+    bad_context = _context(
+        {"A": closes, "N": [50.0] * 150},
+        opens_by_symbol={"A": opens, "N": [50.0] * 150},
+        transfers=["malformed"],
+    )
+    bad_tracker = exp.EpisodeTracker(PHASES)
+    bad_stats = exp.new_rule_stats()
+    bad_result = exp.apply_winner_extension(
+        {"N": 0.10},
+        {"A": 100},
+        target_day,
+        bad_context,
+        index,
+        {i: ["A", "N"] for i in range(150)},
+        schedule,
+        bad_tracker,
+        fills,
+        bad_stats,
+    )
+    assert bad_result == {"N": 0.10}
+    assert bad_stats["skipped_event_malformed"] == 1
 
 
 def test_production_module_has_no_forbidden_imports_or_private_markers() -> None:
